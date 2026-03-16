@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, ForeignKey
+from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Text
 from sqlalchemy.orm import relationship
 from app.database import Base
 
@@ -28,6 +28,11 @@ class Student(Base):
     email = Column(String(150), unique=True, index=True, nullable=False)
     enrollment_id = Column(String(50), unique=True, nullable=False)
     is_active = Column(Boolean, default=True)
+    
+    # --- NEW AI & APPROVAL COLUMNS ---
+    ai_approved = Column(Boolean, default=False)
+    ai_feedback = Column(Text, nullable=True) # Stores AI notes for you to read
+    needs_correction = Column(Boolean, default=False) # The flag that tells you "Me" to look at it
     
     # Connects the student to a Skill ID
     skill_id = Column(Integer, ForeignKey("skills.id"))

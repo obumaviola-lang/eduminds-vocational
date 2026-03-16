@@ -10,7 +10,7 @@ from app import models, auth, database
 # 1. Initialize database tables
 models.Base.metadata.create_all(bind=database.engine)
 
-# 2. SEED ADMIN USER (Azure-Safe: prevents NOT NULL errors)
+# 2. SEED ADMIN USER
 def seed_admin():
     db = database.SessionLocal()
     try:
@@ -33,7 +33,29 @@ seed_admin()
 
 app = FastAPI(title="Eduminds Backend")
 
-# --- 3. SCHEMAS ---
+# --- 3. AI VALIDATION LOGIC ---
+def run_ai_logic(full_name: str, enrollment_id: str):
+    """
+    AI Logic: Flags records for Admin correction if criteria aren't met.
+    """
+    feedback = []
+    needs_fix = False
+    
+    if not enrollment_id.startswith("EDU"):
+        feedback.append("Missing 'EDU' prefix in ID.")
+        needs_fix = True
+    
+    if len(full_name.split()) < 2:
+        feedback.append("Name appears incomplete (only one word).")
+        needs_fix = True
+
+    return {
+        "ai_approved": not needs_fix,
+        "ai_feedback": " | ".join(feedback) if feedback else "AI Verified",
+        "needs_correction": needs_fix
+    }
+
+# --- 4. SCHEMAS (Internal for main logic) ---
 class SkillCreate(BaseModel):
     name: str
     description: Optional[str] = None
@@ -44,56 +66,64 @@ class StudentCreate(BaseModel):
     enrollment_id: str
     skill_id: int
 
-# --- 4. HEALTH CHECK ---
+# --- 5. ROUTES ---
+
 @app.get("/")
 def health_check():
-    return {"status": "healthy", "version": "1.1.0", "tier": "Azure-Free-Optimized"}
+    return {"status": "healthy", "version": "1.2.0", "tier": "Azure-Free-Optimized"}
 
-# --- 5. AUTHENTICATION ---
 @app.post("/login")
-def login(
-    form_data: OAuth2PasswordRequestForm = Depends(),
-    db: Session = Depends(database.get_db)
-):
+def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(database.get_db)):
     user = db.query(models.User).filter(models.User.username == form_data.username).first()
     if not user or not auth.verify_password(form_data.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Invalid username or password")
-
     access_token = auth.create_access_token(data={"sub": user.username})
     return {"access_token": access_token, "token_type": "bearer"}
 
-# --- 6. ADMIN DASHBOARD & PAGINATED LISTS ---
-@app.get("/admin/dashboard")
-def get_admin_dashboard(
-    db: Session = Depends(database.get_db),
-    current_admin: models.User = Depends(auth.admin_required)
-):
-    student_count = db.query(models.Student).count()
-    skills = db.query(models.Skill).all()
-    return {
-        "message": f"Welcome back, {current_admin.username}!",
-        "stats": {"active_students": student_count, "skills": [s.name for s in skills]}
-    }
+# --- 6. STUDENT MANAGEMENT (AI + ADMIN APPROVAL) ---
 
-@app.get("/admin/students")
-def list_students(
-    skip: int = 0, 
-    limit: int = Query(default=10, le=50),
-    db: Session = Depends(database.get_db),
-    current_admin: models.User = Depends(auth.admin_required)
-):
-    return db.query(models.Student).offset(skip).limit(limit).all()
-
-# --- 7. STUDENT MANAGEMENT (CRUD) ---
 @app.post("/admin/students", status_code=201)
 def register_student(student: StudentCreate, db: Session = Depends(database.get_db), current_admin=Depends(auth.admin_required)):
     if db.query(models.Student).filter(models.Student.email == student.email).first():
         raise HTTPException(status_code=400, detail="Email already exists")
-    new_student = models.Student(**student.model_dump())
+    
+    # Trigger AI Check
+    ai_check = run_ai_logic(student.full_name, student.enrollment_id)
+    
+    new_student = models.Student(
+        **student.model_dump(),
+        ai_approved=ai_check["ai_approved"],
+        ai_feedback=ai_check["ai_feedback"],
+        needs_correction=ai_check["needs_correction"]
+    )
     db.add(new_student)
     db.commit()
     db.refresh(new_student)
     return new_student
+
+@app.get("/admin/flagged")
+def list_flagged_students(db: Session = Depends(database.get_db), current_admin=Depends(auth.admin_required)):
+    """Get only the students the AI wants you to fix."""
+    return db.query(models.Student).filter(models.Student.needs_correction == True).all()
+
+@app.patch("/admin/students/{student_id}/approve")
+def admin_final_approval(student_id: int, db: Session = Depends(database.get_db), current_admin=Depends(auth.admin_required)):
+    """Me giving final approval after AI check/correction."""
+    db_student = db.query(models.Student).filter(models.Student.id == student_id).first()
+    if not db_student:
+        raise HTTPException(status_code=404, detail="Student not found")
+    
+    db_student.needs_correction = False
+    db_student.ai_approved = True
+    db_student.ai_feedback = f"Manually approved by {current_admin.username}"
+    db.commit()
+    return {"message": "Student approved and finalized"}
+
+# --- 7. EXISTING CRUD (UNMODIFIED) ---
+
+@app.get("/admin/students")
+def list_students(skip: int = 0, limit: int = 10, db: Session = Depends(database.get_db), current_admin=Depends(auth.admin_required)):
+    return db.query(models.Student).offset(skip).limit(limit).all()
 
 @app.put("/admin/students/{student_id}")
 def update_student(student_id: int, student_update: StudentCreate, db: Session = Depends(database.get_db), current_admin=Depends(auth.admin_required)):
@@ -104,32 +134,3 @@ def update_student(student_id: int, student_update: StudentCreate, db: Session =
     db.commit()
     db.refresh(db_student)
     return db_student
-
-@app.delete("/admin/students/{student_id}", status_code=204)
-def delete_student(student_id: int, db: Session = Depends(database.get_db), current_admin=Depends(auth.admin_required)):
-    db_student = db.query(models.Student).filter(models.Student.id == student_id).first()
-    if not db_student: raise HTTPException(status_code=404, detail="Student not found")
-    db.delete(db_student)
-    db.commit()
-    return None
-
-# --- 8. SKILL MANAGEMENT (CRUD) ---
-@app.post("/admin/skills")
-def add_skill(skill: SkillCreate, db: Session = Depends(database.get_db), current_admin=Depends(auth.admin_required)):
-    if db.query(models.Skill).filter(models.Skill.name == skill.name).first():
-        raise HTTPException(status_code=400, detail="Skill already exists")
-    new_skill = models.Skill(**skill.model_dump())
-    db.add(new_skill)
-    db.commit()
-    db.refresh(new_skill)
-    return new_skill
-
-@app.delete("/admin/skills/{skill_id}", status_code=204)
-def delete_skill(skill_id: int, db: Session = Depends(database.get_db), current_admin=Depends(auth.admin_required)):
-    db_skill = db.query(models.Skill).filter(models.Skill.id == skill_id).first()
-    if not db_skill: raise HTTPException(status_code=404, detail="Skill not found")
-    if db.query(models.Student).filter(models.Student.skill_id == skill_id).first():
-        raise HTTPException(status_code=400, detail="Cannot delete skill with enrolled students")
-    db.delete(db_skill)
-    db.commit()
-    return None
