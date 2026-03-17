@@ -35,20 +35,14 @@ app = FastAPI(title="Eduminds Backend")
 
 # --- 3. AI VALIDATION LOGIC ---
 def run_ai_logic(full_name: str, enrollment_id: str):
-    """
-    AI Logic: Flags records for Admin correction if criteria aren't met.
-    """
     feedback = []
     needs_fix = False
-    
     if not enrollment_id.startswith("EDU"):
         feedback.append("Missing 'EDU' prefix in ID.")
         needs_fix = True
-    
     if len(full_name.split()) < 2:
         feedback.append("Name appears incomplete (only one word).")
         needs_fix = True
-
     return {
         "ai_approved": not needs_fix,
         "ai_feedback": " | ".join(feedback) if feedback else "AI Verified",
@@ -60,6 +54,13 @@ class SkillCreate(BaseModel):
     name: str
     description: Optional[str] = None
 
+class LessonCreate(BaseModel):
+    title: str
+    description: Optional[str] = None
+    video_url: Optional[str] = None
+    skill_id: int
+    order_index: int = 0
+
 class StudentCreate(BaseModel):
     full_name: str
     email: EmailStr
@@ -70,7 +71,7 @@ class StudentCreate(BaseModel):
 
 @app.get("/")
 def health_check():
-    return {"status": "healthy", "version": "1.2.0", "tier": "Azure-Free-Optimized"}
+    return {"status": "healthy", "version": "1.3.0", "tier": "Azure-Free-Optimized"}
 
 @app.post("/login")
 def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(database.get_db)):
@@ -80,16 +81,33 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
     access_token = auth.create_access_token(data={"sub": user.username})
     return {"access_token": access_token, "token_type": "bearer"}
 
-# --- 6. STUDENT MANAGEMENT (AI + ADMIN APPROVAL) ---
+# --- 6. LESSON MANAGEMENT (STEP 2) ---
+
+@app.post("/admin/lessons", status_code=201)
+def add_lesson(lesson: LessonCreate, db: Session = Depends(database.get_db), current_admin=Depends(auth.admin_required)):
+    # Verify skill exists first
+    if not db.query(models.Skill).filter(models.Skill.id == lesson.skill_id).first():
+        raise HTTPException(status_code=404, detail="Skill not found")
+    
+    new_lesson = models.Lesson(**lesson.model_dump())
+    db.add(new_lesson)
+    db.commit()
+    db.refresh(new_lesson)
+    return new_lesson
+
+@app.get("/skills/{skill_id}/lessons")
+def get_skill_lessons(skill_id: int, db: Session = Depends(database.get_db)):
+    """Fetch all lessons for a specific skill (Ordered)."""
+    return db.query(models.Lesson).filter(models.Lesson.skill_id == skill_id).order_by(models.Lesson.order_index).all()
+
+# --- 7. STUDENT MANAGEMENT (AI + ADMIN APPROVAL) ---
 
 @app.post("/admin/students", status_code=201)
 def register_student(student: StudentCreate, db: Session = Depends(database.get_db), current_admin=Depends(auth.admin_required)):
     if db.query(models.Student).filter(models.Student.email == student.email).first():
         raise HTTPException(status_code=400, detail="Email already exists")
     
-    # Trigger AI Check
     ai_check = run_ai_logic(student.full_name, student.enrollment_id)
-    
     new_student = models.Student(
         **student.model_dump(),
         ai_approved=ai_check["ai_approved"],
@@ -103,34 +121,31 @@ def register_student(student: StudentCreate, db: Session = Depends(database.get_
 
 @app.get("/admin/flagged")
 def list_flagged_students(db: Session = Depends(database.get_db), current_admin=Depends(auth.admin_required)):
-    """Get only the students the AI wants you to fix."""
     return db.query(models.Student).filter(models.Student.needs_correction == True).all()
 
 @app.patch("/admin/students/{student_id}/approve")
 def admin_final_approval(student_id: int, db: Session = Depends(database.get_db), current_admin=Depends(auth.admin_required)):
-    """Me giving final approval after AI check/correction."""
     db_student = db.query(models.Student).filter(models.Student.id == student_id).first()
     if not db_student:
         raise HTTPException(status_code=404, detail="Student not found")
-    
     db_student.needs_correction = False
     db_student.ai_approved = True
     db_student.ai_feedback = f"Manually approved by {current_admin.username}"
     db.commit()
     return {"message": "Student approved and finalized"}
 
-# --- 7. EXISTING CRUD (UNMODIFIED) ---
+# --- 8. SKILL MANAGEMENT ---
+
+@app.post("/admin/skills")
+def add_skill(skill: SkillCreate, db: Session = Depends(database.get_db), current_admin=Depends(auth.admin_required)):
+    if db.query(models.Skill).filter(models.Skill.name == skill.name).first():
+        raise HTTPException(status_code=400, detail="Skill already exists")
+    new_skill = models.Skill(**skill.model_dump())
+    db.add(new_skill)
+    db.commit()
+    db.refresh(new_skill)
+    return new_skill
 
 @app.get("/admin/students")
 def list_students(skip: int = 0, limit: int = 10, db: Session = Depends(database.get_db), current_admin=Depends(auth.admin_required)):
     return db.query(models.Student).offset(skip).limit(limit).all()
-
-@app.put("/admin/students/{student_id}")
-def update_student(student_id: int, student_update: StudentCreate, db: Session = Depends(database.get_db), current_admin=Depends(auth.admin_required)):
-    db_student = db.query(models.Student).filter(models.Student.id == student_id).first()
-    if not db_student: raise HTTPException(status_code=404, detail="Student not found")
-    for key, value in student_update.model_dump().items():
-        setattr(db_student, key, value)
-    db.commit()
-    db.refresh(db_student)
-    return db_student

@@ -19,6 +19,22 @@ class Skill(Base):
     name = Column(String(100), unique=True, nullable=False)
     description = Column(String(255))
     is_free = Column(Boolean, default=True)
+    
+    # Allows easy access: skill.lessons (One-to-Many)
+    lessons = relationship("Lesson", back_populates="skill", cascade="all, delete-orphan")
+
+class Lesson(Base):
+    __tablename__ = "lessons"
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String(150), nullable=False)
+    description = Column(Text, nullable=True)
+    video_url = Column(String(255), nullable=True) # For Step 3: Azure Blob URL
+    order_index = Column(Integer, default=0) # Keeps lessons in sequence (1, 2, 3...)
+    
+    # Link to Skill
+    skill_id = Column(Integer, ForeignKey("skills.id"))
+    skill = relationship("Skill", back_populates="lessons")
 
 class Student(Base):
     __tablename__ = "students"
@@ -29,13 +45,9 @@ class Student(Base):
     enrollment_id = Column(String(50), unique=True, nullable=False)
     is_active = Column(Boolean, default=True)
     
-    # --- NEW AI & APPROVAL COLUMNS ---
     ai_approved = Column(Boolean, default=False)
-    ai_feedback = Column(Text, nullable=True) # Stores AI notes for you to read
-    needs_correction = Column(Boolean, default=False) # The flag that tells you "Me" to look at it
+    ai_feedback = Column(Text, nullable=True) 
+    needs_correction = Column(Boolean, default=False) 
     
-    # Connects the student to a Skill ID
     skill_id = Column(Integer, ForeignKey("skills.id"))
-    
-    # Allows easy access: student.skill.name
     skill = relationship("Skill")
