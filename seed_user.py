@@ -1,6 +1,9 @@
 from app.database import SessionLocal, engine
 from app.models import User
 from app.auth import get_password_hash
+import logging
+
+logger = logging.getLogger(__name__)
 
 def create_admin():
     db = SessionLocal()
@@ -16,9 +19,9 @@ def create_admin():
         )
         db.add(new_admin)
         db.commit()
-        print("Admin user created successfully!")
+        logger.info("Admin user created successfully!")
     else:
-        print("Admin user already exists.")
+        logger.info("Admin user already exists.")
     db.close()
 
 if __name__ == "__main__":

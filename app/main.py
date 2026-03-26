@@ -1,151 +1,552 @@
-from fastapi import FastAPI, Depends, HTTPException, status, Query
-from fastapi.security import OAuth2PasswordRequestForm
+import hashlib
+import hmac
+import os
+
+from fastapi import FastAPI, Depends, HTTPException, status, BackgroundTasks, Request, Header
+from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from typing import List, Optional
-from pydantic import BaseModel, EmailStr
+from uuid import uuid4
+import logging
+from app import models, schemas, auth, database, storage, notifications
+from app.ai_service import evaluate_submission
+from app.certificates import email_certificate, generate_skill_certificate
+from app.payments import initialize_payment, paystack_verify_transaction, cleva_verify_transaction
 
-# Internal imports
-from app import models, auth, database
+app = FastAPI(title="EduMinds API")
 
-# 1. Initialize database tables
-models.Base.metadata.create_all(bind=database.engine)
+templates = Jinja2Templates(directory="templates")
 
-# 2. SEED ADMIN USER
-def seed_admin():
+oauth2_scheme_optional = OAuth2PasswordBearer(tokenUrl="login", auto_error=False)
+
+def get_current_user_optional(token: Optional[str] = Depends(oauth2_scheme_optional), db: Session = Depends(database.get_db)):
+    if not token:
+        return None
+    try:
+        return auth.get_current_user(token=token, db=db)
+    except HTTPException:
+        return None
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/", response_class=HTMLResponse)
+def landing_page(request: Request, db: Session = Depends(database.get_db)):
+    skills = db.query(models.Skill).order_by(models.Skill.is_featured.desc(), models.Skill.is_free.desc(), models.Skill.name.asc()).all()
+    return templates.TemplateResponse("index.html", {"request": request, "skills": skills})
+
+def _evaluate_video_submission_background(submission_id: int, video_url: str, user_lang: str = "en"):
     db = database.SessionLocal()
     try:
-        admin = db.query(models.User).filter(models.User.username == "admin").first()
-        if not admin:
-            new_admin = models.User(
-                username="admin",
-                email="admin@eduminds.com",
-                hashed_password=auth.get_password_hash("admin123"),
-                role="admin",
-                is_admin=True
-            )
-            db.add(new_admin)
-            db.commit()
-            print("--- Admin user 'admin' created ---")
+        submission = db.query(models.VideoSubmission).filter(models.VideoSubmission.id == submission_id).first()
+        if not submission:
+            return
+
+        results = evaluate_submission(video_url, user_lang)
+        submission.ai_score = results.get("ai_score")
+        submission.ai_feedback = results.get("ai_feedback")
+
+        status = results.get("status")
+        if status in ["approved", "rejected", "pending"]:
+            submission.status = status
+        elif results.get("ai_approved") is True:
+            submission.status = "approved"
+        elif results.get("ai_approved") is False:
+            submission.status = "rejected"
+
+        db.commit()
     finally:
         db.close()
 
-seed_admin()
 
-app = FastAPI(title="Eduminds Backend")
+@app.post("/register", response_model=schemas.UserOut)
+def register_user(user: schemas.UserCreate, db: Session = Depends(database.get_db)):
+    hashed_pwd = auth.get_password_hash(user.password)
+    new_user = models.User(username=user.username, email=user.email, hashed_password=hashed_pwd)
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+    return new_user
 
-# --- 3. AI VALIDATION LOGIC ---
-def run_ai_logic(full_name: str, enrollment_id: str):
-    feedback = []
-    needs_fix = False
-    if not enrollment_id.startswith("EDU"):
-        feedback.append("Missing 'EDU' prefix in ID.")
-        needs_fix = True
-    if len(full_name.split()) < 2:
-        feedback.append("Name appears incomplete (only one word).")
-        needs_fix = True
+@app.post("/login", response_model=schemas.Token)
+def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(database.get_db)):
+    user = db.query(models.User).filter(models.User.email == form_data.username).first()
+    if not user or not auth.verify_password(form_data.password, user.hashed_password):
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    token = auth.create_access_token(data={"sub": user.email})
+    return {"access_token": token, "token_type": "bearer"}
+
+@app.post("/uploads/generate-url", response_model=schemas.UploadURLResponse)
+def generate_upload_url(
+    payload: schemas.UploadURLRequest,
+    current_user: models.User = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db)
+):
+    # Validate the skill exists
+    skill = db.query(models.Skill).filter(models.Skill.id == payload.skill_id).first()
+    if not skill:
+        raise HTTPException(status_code=404, detail="Skill not found")
+    # Build blob path using skill and uuid to avoid collisions
+    clean_name = payload.file_name.replace(' ', '_')
+    blob_name = f"skills/{payload.skill_id}/{uuid4().hex}_{clean_name}"
+
+    upload_url = storage.generate_upload_sas(blob_name, expiry_minutes=30)
+
+    return schemas.UploadURLResponse(
+        skill_id=payload.skill_id,
+        blob_name=blob_name,
+        upload_url=upload_url,
+        container_name=storage.CONTAINER_NAME,
+    )
+
+
+@app.get("/users/me", response_model=schemas.UserOut)
+def get_my_profile(current_user: models.User = Depends(auth.get_current_user)):
+    return current_user
+
+@app.put("/users/me", response_model=schemas.UserOut)
+def update_profile(update_data: schemas.UserUpdate, current_user: models.User = Depends(auth.get_current_user), db: Session = Depends(database.get_db)):
+    if update_data.password:
+        current_user.hashed_password = auth.get_password_hash(update_data.password)
+    if update_data.email:
+        current_user.email = update_data.email
+    if update_data.username:
+        current_user.username = update_data.username
+    db.commit()
+    db.refresh(current_user)
+    return current_user
+
+@app.post("/video-submissions", response_model=schemas.VideoSubmissionOut)
+def create_video_submission(
+    submission: schemas.VideoSubmissionCreate,
+    background_tasks: BackgroundTasks,
+    current_user: models.User = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db)
+):
+    # Validate skill
+    skill = db.query(models.Skill).filter(models.Skill.id == submission.skill_id).first()
+    if not skill:
+        raise HTTPException(status_code=404, detail="Skill not found")
+    # Validate lesson
+    lesson = db.query(models.Lesson).filter(models.Lesson.id == submission.lesson_id, models.Lesson.skill_id == submission.skill_id).first()
+    if not lesson:
+        raise HTTPException(status_code=404, detail="Lesson not found for this skill")
+
+    video_submission = models.VideoSubmission(
+        user_id=current_user.id,
+        skill_id=submission.skill_id,
+        lesson_id=submission.lesson_id,
+        blob_name=submission.blob_name,
+        video_url=submission.video_url,
+        preferred_language=submission.preferred_language or "en",
+        status="pending"
+    )
+    db.add(video_submission)
+    db.commit()
+    db.refresh(video_submission)
+
+    background_tasks.add_task(
+        _evaluate_video_submission_background,
+        submission_id=video_submission.id,
+        video_url=video_submission.video_url,
+        user_lang=video_submission.preferred_language or "en"
+    )
+
+    return video_submission
+
+@app.get("/video-submissions", response_model=List[schemas.VideoSubmissionOut])
+def list_video_submissions(
+    current_user: models.User = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db)
+):
+    return db.query(models.VideoSubmission).filter(models.VideoSubmission.user_id == current_user.id).all()
+
+
+@app.get("/video-submissions/{submission_id}/stream")
+def stream_video_submission(
+    submission_id: int,
+    range_header: Optional[str] = Header(None, alias="Range"),
+    current_user: models.User = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db)
+):
+    submission = db.query(models.VideoSubmission).filter(models.VideoSubmission.id == submission_id, models.VideoSubmission.user_id == current_user.id).first()
+    if not submission:
+        raise HTTPException(status_code=404, detail="Submission not found")
+
+    blob_client = storage.blob_service_client.get_blob_client(container=storage.CONTAINER_NAME, blob=submission.blob_name)
+    props = blob_client.get_blob_properties()
+    total_size = props.size
+
+    if range_header:
+        try:
+            units, payload = range_header.split("=", 1)
+            if units.strip().lower() != "bytes":
+                raise ValueError("Only bytes range supported")
+            start_str, end_str = payload.split("-")
+            start = int(start_str) if start_str else 0
+            end = int(end_str) if end_str else total_size - 1
+            if end >= total_size:
+                end = total_size - 1
+            if start > end or start >= total_size:
+                raise HTTPException(status_code=416, detail="Range not satisfiable")
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid Range header")
+
+        length = end - start + 1
+        stream = blob_client.download_blob(offset=start, length=length).chunks()
+        headers = {
+            "Content-Range": f"bytes {start}-{end}/{total_size}",
+            "Accept-Ranges": "bytes",
+            "Content-Length": str(length),
+            "Cache-Control": "no-cache"
+        }
+        return StreamingResponse(stream, status_code=206, headers=headers, media_type="video/mp4")
+
+    stream = blob_client.download_blob().chunks()
+    headers = {
+        "Accept-Ranges": "bytes",
+        "Content-Length": str(total_size),
+        "Cache-Control": "no-cache"
+    }
+    return StreamingResponse(stream, status_code=200, headers=headers, media_type="video/mp4")
+
+
+@app.post("/payments/initialize", response_model=schemas.PaymentInitializeResponse, summary="Initialize payment and return checkout_url")
+def initialize_payment_route(
+    payload: schemas.TransactionCreate,
+    current_user: models.User = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db)
+):
+    skill = db.query(models.Skill).filter(models.Skill.id == payload.skill_id).first()
+    if not skill:
+        raise HTTPException(status_code=404, detail="Skill not found")
+
+    currency = payload.currency.upper()
+    reference_id = f"{current_user.id}-{payload.skill_id}-{uuid4().hex}"
+    processor = "cleva" if currency == "USD" else "paystack"
+
+    transaction = models.Transaction(
+        user_id=current_user.id,
+        skill_id=payload.skill_id,
+        amount=payload.amount,
+        currency=currency,
+        reference=reference_id,
+        status="pending",
+        provider=processor,
+    )
+    db.add(transaction)
+    db.commit()
+    db.refresh(transaction)
+
+    payment_result = initialize_payment(
+        email=current_user.email,
+        amount=payload.amount,
+        currency=currency,
+        reference=reference_id,
+        callback_url="",
+    )
+
+    if not payment_result.get("checkout_url"):
+        raise HTTPException(status_code=500, detail="Could not obtain checkout URL")
+
     return {
-        "ai_approved": not needs_fix,
-        "ai_feedback": " | ".join(feedback) if feedback else "AI Verified",
-        "needs_correction": needs_fix
+        "checkout_url": payment_result.get("checkout_url"),
+        "reference_id": payment_result.get("reference_id"),
+        "transaction_id": transaction.id,
     }
 
-# --- 4. SCHEMAS (Internal for main logic) ---
-class SkillCreate(BaseModel):
-    name: str
-    description: Optional[str] = None
 
-class LessonCreate(BaseModel):
-    title: str
-    description: Optional[str] = None
-    video_url: Optional[str] = None
-    skill_id: int
-    order_index: int = 0
+@app.post("/payments/webhook")
+def payments_webhook(
+    payload: dict,
+    db: Session = Depends(database.get_db),
+):
+    reference = payload.get("reference")
+    provider = payload.get("provider")
 
-class StudentCreate(BaseModel):
-    full_name: str
-    email: EmailStr
-    enrollment_id: str
-    skill_id: int
+    if not reference or not provider:
+        raise HTTPException(status_code=400, detail="reference and provider are required")
 
-# --- 5. ROUTES ---
+    transaction = db.query(models.Transaction).filter(models.Transaction.reference == reference).first()
+    if not transaction:
+        raise HTTPException(status_code=404, detail="Transaction not found")
 
-@app.get("/")
-def health_check():
-    return {"status": "healthy", "version": "1.3.0", "tier": "Azure-Free-Optimized"}
+    verified = False
+    if provider == "paystack":
+        verify_data = paystack_verify_transaction(reference)
+        status_value = verify_data.get("data", {}).get("status")
+        verified = status_value == "success"
+    elif provider == "cleva":
+        verify_data = cleva_verify_transaction(reference)
+        verified = verify_data.get("verified") is True
+    else:
+        raise HTTPException(status_code=400, detail="Unsupported provider")
 
-@app.post("/login")
-def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(database.get_db)):
-    user = db.query(models.User).filter(models.User.username == form_data.username).first()
-    if not user or not auth.verify_password(form_data.password, user.hashed_password):
-        raise HTTPException(status_code=401, detail="Invalid username or password")
-    access_token = auth.create_access_token(data={"sub": user.username})
-    return {"access_token": access_token, "token_type": "bearer"}
+    if verified:
+        transaction.status = "completed"
 
-# --- 6. LESSON MANAGEMENT (STEP 2) ---
+        access = db.query(models.UserSkillAccess).filter(
+            models.UserSkillAccess.user_id == transaction.user_id,
+            models.UserSkillAccess.skill_id == transaction.skill_id,
+        ).first()
+        if not access:
+            access = models.UserSkillAccess(user_id=transaction.user_id, skill_id=transaction.skill_id, active=True)
+            db.add(access)
+    else:
+        transaction.status = "pending"
 
-@app.post("/admin/lessons", status_code=201)
-def add_lesson(lesson: LessonCreate, db: Session = Depends(database.get_db), current_admin=Depends(auth.admin_required)):
-    # Verify skill exists first
-    if not db.query(models.Skill).filter(models.Skill.id == lesson.skill_id).first():
+    db.commit()
+
+    return {"status": transaction.status, "verified": verified}
+
+
+@app.put("/admin/video-submissions/{submission_id}/status", response_model=schemas.VideoSubmissionOut)
+def update_video_submission_status(
+    submission_id: int,
+    payload: schemas.VideoSubmissionStatusUpdate,
+    admin_user: models.User = Depends(auth.admin_required),
+    db: Session = Depends(database.get_db)
+):
+    submission = db.query(models.VideoSubmission).filter(models.VideoSubmission.id == submission_id).first()
+    if not submission: 
+        raise HTTPException(status_code=404, detail="Submission not found")
+    if payload.status not in ["approved", "rejected", "pending"]:
+        raise HTTPException(status_code=400, detail="Status must be 'approved', 'rejected', or 'pending'")
+
+    submission.status = payload.status
+    db.commit()
+    db.refresh(submission)
+
+    # Send notification email to user
+    user = db.query(models.User).filter(models.User.id == submission.user_id).first()
+    skill = db.query(models.Skill).filter(models.Skill.id == submission.skill_id).first()
+    lesson = db.query(models.Lesson).filter(models.Lesson.id == submission.lesson_id).first()
+    if user and skill and lesson:
+        notifications.send_submission_status_email(
+            user_email=user.email,
+            submission_id=submission.id,
+            status=payload.status,
+            skill_name=skill.name,
+            lesson_title=lesson.title,
+        )
+
+        if payload.status == "approved":
+            try:
+                email_certificate(
+                    user_email=user.email,
+                    user_full_name=user.username,
+                    skill_name=skill.name,
+                    submission_id=submission.id,
+                )
+            except Exception as e:
+                print(f"Certificate email sending failed: {e}")
+
+    return submission
+
+
+@app.get("/skills/{skill_id}/progress", response_model=schemas.SkillProgress)
+def get_skill_progress(skill_id: int, admin_user: models.User = Depends(auth.admin_required), db: Session = Depends(database.get_db)):
+    skill = db.query(models.Skill).filter(models.Skill.id == skill_id).first()
+    if not skill:
         raise HTTPException(status_code=404, detail="Skill not found")
-    
-    new_lesson = models.Lesson(**lesson.model_dump())
-    db.add(new_lesson)
-    db.commit()
-    db.refresh(new_lesson)
-    return new_lesson
 
-@app.get("/skills/{skill_id}/lessons")
-def get_skill_lessons(skill_id: int, db: Session = Depends(database.get_db)):
-    """Fetch all lessons for a specific skill (Ordered)."""
-    return db.query(models.Lesson).filter(models.Lesson.skill_id == skill_id).order_by(models.Lesson.order_index).all()
+    lessons = db.query(models.Lesson).filter(models.Lesson.skill_id == skill_id).all()
+    progress_items = []
 
-# --- 7. STUDENT MANAGEMENT (AI + ADMIN APPROVAL) ---
+    for lesson in lessons:
+        subs = db.query(models.VideoSubmission).filter(models.VideoSubmission.lesson_id == lesson.id)
+        total = subs.count()
+        approved = subs.filter(models.VideoSubmission.status == "approved").count()
+        rejected = subs.filter(models.VideoSubmission.status == "rejected").count()
+        pending = subs.filter(models.VideoSubmission.status == "pending").count()
 
-@app.post("/admin/students", status_code=201)
-def register_student(student: StudentCreate, db: Session = Depends(database.get_db), current_admin=Depends(auth.admin_required)):
-    if db.query(models.Student).filter(models.Student.email == student.email).first():
-        raise HTTPException(status_code=400, detail="Email already exists")
-    
-    ai_check = run_ai_logic(student.full_name, student.enrollment_id)
-    new_student = models.Student(
-        **student.model_dump(),
-        ai_approved=ai_check["ai_approved"],
-        ai_feedback=ai_check["ai_feedback"],
-        needs_correction=ai_check["needs_correction"]
+        progress_items.append(schemas.LessonProgress(
+            lesson_id=lesson.id,
+            lesson_title=lesson.title,
+            total_submissions=total,
+            approved=approved,
+            pending=pending,
+            rejected=rejected,
+        ))
+
+    return schemas.SkillProgress(skill_id=skill.id, skill_name=skill.name, lessons=progress_items)
+
+
+@app.get("/users/me/progress", response_model=List[schemas.LessonProgress])
+def get_user_progress(current_user: models.User = Depends(auth.get_current_user), db: Session = Depends(database.get_db)):
+    submissions = db.query(models.VideoSubmission).filter(models.VideoSubmission.user_id == current_user.id).all()
+    lessons_by_id = {lesson.id: lesson for lesson in db.query(models.Lesson).all()}
+
+    stats = {}
+    for submission in submissions:
+        l = lessons_by_id.get(submission.lesson_id)
+        if not l:
+            continue
+        key = (submission.lesson_id, l.title)
+        if key not in stats:
+            stats[key] = {"total": 0, "approved": 0, "rejected": 0, "pending": 0}
+
+        stats[key]["total"] += 1
+        stats[key][submission.status] += 1
+
+    return [
+        schemas.LessonProgress(
+            lesson_id=lesson_id,
+            lesson_title=lesson_title,
+            total_submissions=value["total"],
+            approved=value["approved"],
+            pending=value["pending"],
+            rejected=value["rejected"],
+        )
+        for (lesson_id, lesson_title), value in stats.items()
+    ]
+
+
+@app.get("/dashboard", response_class=HTMLResponse)
+def dashboard(request: Request, current_user: models.User = Depends(auth.get_current_user), db: Session = Depends(database.get_db)):
+    # Enrolled skills for this user
+    enrolled_accesses = db.query(models.UserSkillAccess).filter(models.UserSkillAccess.user_id == current_user.id, models.UserSkillAccess.active == True).all()
+    enrolled_skills = [ua.skill for ua in enrolled_accesses]
+
+    # AI progress from video submissions
+    submissions = db.query(models.VideoSubmission).filter(models.VideoSubmission.user_id == current_user.id).all()
+    progress = []
+    for s in submissions:
+        lesson = db.query(models.Lesson).filter(models.Lesson.id == s.lesson_id).first()
+        progress.append({
+            "skill_name": s.skill.name if s.skill else "Unknown",
+            "lesson_title": lesson.title if lesson else "Unknown",
+            "status": s.status,
+            "score": s.ai_score if s.ai_score is not None else 0,
+        })
+
+    return templates.TemplateResponse("dashboard.html", {
+        "request": request,
+        "user": current_user,
+        "skills": enrolled_skills,
+        "progress": progress,
+    })
+
+
+@app.get("/skills/{skill_id}", response_class=HTMLResponse)
+def skill_detail(skill_id: int, request: Request, db: Session = Depends(database.get_db), current_user: Optional[models.User] = Depends(get_current_user_optional)):
+    skill = db.query(models.Skill).filter(models.Skill.id == skill_id).first()
+    if not skill:
+        raise HTTPException(status_code=404, detail="Skill not found")
+
+    enrolled = False
+    if current_user:
+        access = db.query(models.UserSkillAccess).filter(models.UserSkillAccess.user_id == current_user.id, models.UserSkillAccess.skill_id == skill.id, models.UserSkillAccess.active == True).first()
+        enrolled = bool(access)
+
+    skill_progress = []
+    if current_user:
+        skill_progress = db.query(models.VideoSubmission).filter(models.VideoSubmission.user_id == current_user.id, models.VideoSubmission.skill_id == skill_id).all()
+
+    return templates.TemplateResponse("skill_detail.html", {
+        "request": request,
+        "skill": skill,
+        "enrolled": enrolled,
+        "progress": skill_progress,
+        "current_user": current_user,
+    })
+
+
+@app.get("/skills/{skill_id}/enroll")
+def enroll_skill(skill_id: int, request: Request, current_user: models.User = Depends(auth.get_current_user), db: Session = Depends(database.get_db)):
+    skill = db.query(models.Skill).filter(models.Skill.id == skill_id).first()
+    if not skill:
+        raise HTTPException(status_code=404, detail="Skill not found")
+
+    # Check if already enrolled
+    existing_access = db.query(models.UserSkillAccess).filter(models.UserSkillAccess.user_id == current_user.id, models.UserSkillAccess.skill_id == skill.id, models.UserSkillAccess.active == True).first()
+    if existing_access:
+        return templates.TemplateResponse("dashboard.html", {
+            "request": request,
+            "user": current_user,
+            "skills": [ua.skill for ua in db.query(models.UserSkillAccess).filter(models.UserSkillAccess.user_id == current_user.id, models.UserSkillAccess.active == True).all()],
+            "progress": [],
+            "message": "You are already enrolled in this course.",
+        })
+
+    if skill.is_free:
+        # Create access
+        access = models.UserSkillAccess(user_id=current_user.id, skill_id=skill.id, active=True)
+        db.add(access)
+        db.commit()
+
+        # Redirect to dashboard with success
+        return templates.TemplateResponse("dashboard.html", {
+            "request": request,
+            "user": current_user,
+            "skills": [ua.skill for ua in db.query(models.UserSkillAccess).filter(models.UserSkillAccess.user_id == current_user.id, models.UserSkillAccess.active == True).all()],
+            "progress": [],
+            "message": f"Successfully enrolled in {skill.name}!",
+        })
+    else:
+        # Redirect to checkout
+        return templates.TemplateResponse("checkout.html", {
+            "request": request,
+            "skill": skill,
+            "user": current_user,
+        })
+
+
+@app.get("/api/courses")
+def api_courses(db: Session = Depends(database.get_db)):
+    skills = db.query(models.Skill).order_by(models.Skill.is_featured.desc(), models.Skill.name.asc()).all()
+    return [
+        {
+            "id": s.id,
+            "name": s.name,
+            "description": s.description,
+            "is_free": s.is_free,
+            "is_featured": s.is_featured,
+            "price_ngn": s.price_ngn,
+            "price_usd": s.price_usd,
+        }
+        for s in skills
+    ]
+
+
+
+@app.post("/payments/paystack/initialize")
+def initialize_paystack_payment(payload: dict, current_user: models.User = Depends(auth.get_current_user)):
+    from app.payments import paystack_initialize_payment
+    email = current_user.email
+    amount = payload.get("amount_ngn")
+    reference = payload.get("reference")
+    if not amount or not reference:
+        raise HTTPException(status_code=400, detail="amount_ngn and reference are required")
+    return paystack_initialize_payment(email=email, amount_ngn=int(amount), reference=reference)
+
+
+@app.get("/payments/paystack/verify/{reference}")
+def verify_paystack(reference: str, current_user: models.User = Depends(auth.get_current_user)):
+    from app.payments import paystack_verify_transaction
+    return paystack_verify_transaction(reference=reference)
+
+
+@app.post("/payments/stripe/checkout")
+def stripe_checkout(payload: dict, current_user: models.User = Depends(auth.get_current_user)):
+    from app.payments import stripe_create_checkout_session
+    return stripe_create_checkout_session(
+        amount_usd=float(payload.get("amount_usd", 0)),
+        currency=payload.get("currency", "usd"),
+        success_url=payload.get("success_url", ""),
+        cancel_url=payload.get("cancel_url", ""),
     )
-    db.add(new_student)
-    db.commit()
-    db.refresh(new_student)
-    return new_student
 
-@app.get("/admin/flagged")
-def list_flagged_students(db: Session = Depends(database.get_db), current_admin=Depends(auth.admin_required)):
-    return db.query(models.Student).filter(models.Student.needs_correction == True).all()
 
-@app.patch("/admin/students/{student_id}/approve")
-def admin_final_approval(student_id: int, db: Session = Depends(database.get_db), current_admin=Depends(auth.admin_required)):
-    db_student = db.query(models.Student).filter(models.Student.id == student_id).first()
-    if not db_student:
-        raise HTTPException(status_code=404, detail="Student not found")
-    db_student.needs_correction = False
-    db_student.ai_approved = True
-    db_student.ai_feedback = f"Manually approved by {current_admin.username}"
-    db.commit()
-    return {"message": "Student approved and finalized"}
-
-# --- 8. SKILL MANAGEMENT ---
-
-@app.post("/admin/skills")
-def add_skill(skill: SkillCreate, db: Session = Depends(database.get_db), current_admin=Depends(auth.admin_required)):
-    if db.query(models.Skill).filter(models.Skill.name == skill.name).first():
-        raise HTTPException(status_code=400, detail="Skill already exists")
-    new_skill = models.Skill(**skill.model_dump())
-    db.add(new_skill)
-    db.commit()
-    db.refresh(new_skill)
-    return new_skill
-
-@app.get("/admin/students")
-def list_students(skip: int = 0, limit: int = 10, db: Session = Depends(database.get_db), current_admin=Depends(auth.admin_required)):
-    return db.query(models.Student).offset(skip).limit(limit).all()
+@app.get("/admin/dashboard")
+def admin_only_route(admin: models.User = Depends(auth.admin_required)):
+    return {"message": f"Welcome, Manager {admin.username}. You have full access."}

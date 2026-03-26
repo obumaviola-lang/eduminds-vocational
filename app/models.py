@@ -1,5 +1,6 @@
-from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Text
+from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Text, DateTime, Float
 from sqlalchemy.orm import relationship
+from sqlalchemy.sql import func
 from app.database import Base
 
 class User(Base):
@@ -8,9 +9,18 @@ class User(Base):
     id = Column(Integer, primary_key=True, index=True)
     username = Column(String(100), unique=True, index=True, nullable=False)
     email = Column(String(150), unique=True, index=True, nullable=False)
-    hashed_password = Column(String, nullable=False)
+    hashed_password = Column(String(255), nullable=False)
     is_admin = Column(Boolean, default=False)
     role = Column(String(50), default="student")
+    
+    # Audit Timestamps
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    # Added server_default here so Azure has a starting value
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    video_submissions = relationship("VideoSubmission", back_populates="user", cascade="all, delete-orphan")
+    transactions = relationship("Transaction", back_populates="user", cascade="all, delete-orphan")
+    skill_accesses = relationship("UserSkillAccess", back_populates="user", cascade="all, delete-orphan")
 
 class Skill(Base):
     __tablename__ = "skills"
@@ -19,9 +29,16 @@ class Skill(Base):
     name = Column(String(100), unique=True, nullable=False)
     description = Column(String(255))
     is_free = Column(Boolean, default=True)
+    price_ngn = Column(Float, default=0.0)
+    price_usd = Column(Float, default=0.0)
+    is_featured = Column(Boolean, default=False)
     
-    # Allows easy access: skill.lessons (One-to-Many)
     lessons = relationship("Lesson", back_populates="skill", cascade="all, delete-orphan")
+    video_submissions = relationship("VideoSubmission", back_populates="skill", cascade="all, delete-orphan")
+    transactions = relationship("Transaction", back_populates="skill", cascade="all, delete-orphan")
+    skill_accesses = relationship("UserSkillAccess", back_populates="skill", cascade="all, delete-orphan")
+    # NEW: Allows you to see all students in a skill (e.g., skill.enrolled_students)
+    enrolled_students = relationship("Student", back_populates="skill")
 
 class Lesson(Base):
     __tablename__ = "lessons"
@@ -29,12 +46,12 @@ class Lesson(Base):
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String(150), nullable=False)
     description = Column(Text, nullable=True)
-    video_url = Column(String(255), nullable=True) # For Step 3: Azure Blob URL
-    order_index = Column(Integer, default=0) # Keeps lessons in sequence (1, 2, 3...)
+    video_url = Column(String(255), nullable=True) 
+    order_index = Column(Integer, default=0) 
     
-    # Link to Skill
     skill_id = Column(Integer, ForeignKey("skills.id"))
     skill = relationship("Skill", back_populates="lessons")
+    video_submissions = relationship("VideoSubmission", back_populates="lesson", cascade="all, delete-orphan")
 
 class Student(Base):
     __tablename__ = "students"
@@ -50,4 +67,68 @@ class Student(Base):
     needs_correction = Column(Boolean, default=False) 
     
     skill_id = Column(Integer, ForeignKey("skills.id"))
+    # UPDATED: Link back to the Skill model's new relationship
+    skill = relationship("Skill", back_populates="enrolled_students")
+
+    submissions = relationship("Submission", back_populates="student")
+
+class VideoSubmission(Base):
+    __tablename__ = "video_submissions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    skill_id = Column(Integer, ForeignKey("skills.id"), nullable=False)
+    lesson_id = Column(Integer, ForeignKey("lessons.id"), nullable=False)
+    blob_name = Column(String(255), nullable=False)
+    video_url = Column(String(1000), nullable=True)
+    status = Column(String(50), default="pending")
+    preferred_language = Column(String(10), default="en")
+    ai_score = Column(Float, nullable=True)
+    ai_feedback = Column(String(1000), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    
+    user = relationship("User", back_populates="video_submissions")
+    skill = relationship("Skill", back_populates="video_submissions")
+    lesson = relationship("Lesson", back_populates="video_submissions")
+
+
+class Transaction(Base):
+    __tablename__ = "transactions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    skill_id = Column(Integer, ForeignKey("skills.id"), nullable=False)
+    amount = Column(Float, nullable=False)
+    currency = Column(String(10), nullable=False)
+    reference = Column(String(255), unique=True, index=True, nullable=False)
+    status = Column(String(50), default="pending")
+    provider = Column(String(50), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    user = relationship("User", back_populates="transactions")
+    skill = relationship("Skill", back_populates="transactions")
+
+
+class UserSkillAccess(Base):
+    __tablename__ = "user_skill_access"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    skill_id = Column(Integer, ForeignKey("skills.id"), nullable=False)
+    active = Column(Boolean, default=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    user = relationship("User", back_populates="skill_accesses")
     skill = relationship("Skill")
+
+
+class Submission(Base):
+    __tablename__ = "submissions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    student_id = Column(Integer, ForeignKey("students.id"))
+    video_url = Column(String(1000)) # Increased length for long SAS URLs
+    blob_name = Column(String(255)) 
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    student = relationship("Student", back_populates="submissions")

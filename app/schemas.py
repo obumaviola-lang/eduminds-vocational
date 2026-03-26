@@ -1,5 +1,6 @@
 from pydantic import BaseModel, EmailStr
 from typing import Optional, List
+from datetime import datetime
 
 class UserCreate(BaseModel):
     username: str
@@ -12,68 +13,94 @@ class UserOut(BaseModel):
     email: str
     is_admin: bool
     role: str
-
+    created_at: datetime
+    updated_at: datetime
     class Config:
         from_attributes = True
 
-# --- LESSON SCHEMAS (STEP 2) ---
+class UserUpdate(BaseModel):
+    email: Optional[EmailStr] = None
+    password: Optional[str] = None
+    username: Optional[str] = None
 
-class LessonCreate(BaseModel):
-    title: str
-    description: Optional[str] = None
-    video_url: Optional[str] = None
+class Token(BaseModel):
+    access_token: str
+    token_type: str
+
+class UploadURLRequest(BaseModel):
     skill_id: int
-    order_index: int = 0
+    file_name: str
 
-class LessonOut(BaseModel):
+class UploadURLResponse(BaseModel):
+    skill_id: int
+    blob_name: str
+    upload_url: str
+    container_name: str
+
+class VideoSubmissionCreate(BaseModel):
+    skill_id: int
+    lesson_id: int
+    blob_name: str
+    video_url: str
+    preferred_language: Optional[str] = "en"
+
+class VideoSubmissionOut(BaseModel):
     id: int
-    title: str
-    description: Optional[str]
-    video_url: Optional[str]
+    user_id: int
     skill_id: int
-    order_index: int
-
-    class Config:
-        from_attributes = True
-
-# --- SKILL SCHEMAS ---
-
-class SkillCreate(BaseModel):
-    name: str
-    description: Optional[str] = None
-    is_free: bool = True
-
-class SkillOut(BaseModel):
-    id: int
-    name: str
-    description: Optional[str]
-    is_free: bool
-
-    class Config:
-        from_attributes = True
-
-# Advanced schema to show a Skill and all its Lessons together
-class SkillWithLessons(SkillOut):
-    lessons: List[LessonOut] = []
-
-# --- STUDENT SCHEMAS ---
-
-class StudentCreate(BaseModel):
-    full_name: str
-    email: EmailStr
-    enrollment_id: str
-    skill_id: int
-
-class StudentOut(BaseModel):
-    id: int
-    full_name: str
-    email: EmailStr
-    enrollment_id: str
-    skill_id: int
-    is_active: bool
-    ai_approved: bool
+    lesson_id: int
+    blob_name: str
+    video_url: str
+    preferred_language: Optional[str] = "en"
+    status: str
+    ai_score: Optional[float] = None
     ai_feedback: Optional[str] = None
-    needs_correction: bool
+    created_at: datetime
 
     class Config:
         from_attributes = True
+
+class VideoSubmissionStatusUpdate(BaseModel):
+    status: str
+
+
+class TransactionCreate(BaseModel):
+    amount: float
+    currency: str
+    skill_id: int
+
+
+class TransactionOut(BaseModel):
+    id: int
+    user_id: int
+    skill_id: int
+    amount: float
+    currency: str
+    reference: str
+    status: str
+    provider: str
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class PaymentInitializeResponse(BaseModel):
+    checkout_url: str
+    reference_id: str
+    transaction_id: int
+    message: str = None
+
+
+class LessonProgress(BaseModel):
+    lesson_id: int
+    lesson_title: str
+    total_submissions: int
+    approved: int
+    pending: int
+    rejected: int
+
+class SkillProgress(BaseModel):
+    skill_id: int
+    skill_name: str
+    lessons: List[LessonProgress]
