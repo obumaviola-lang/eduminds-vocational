@@ -48,6 +48,69 @@
                     <p class="text-gray-600 mt-2">Explore new skills and track your progress.</p>
                 </div>
 
+            <!-- Instructor Broadcasts -->
+            <section class="mb-12">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-2xl font-semibold text-gray-800">Latest from your Instructors</h3>
+                    <div class="flex items-center gap-2">
+                        <label class="text-sm font-medium text-gray-700">Sort by:</label>
+                        <select id="sort-dropdown" onchange="changeSortFilter()" class="px-3 py-1 border border-gray-300 rounded-lg text-sm">
+                            <option value="newest">Newest</option>
+                            <option value="unread_only">Unread Only</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="broadcast-list" class="space-y-4">
+                    {% if broadcasts %}
+                        {% for broadcast in broadcasts %}
+                        <div id="broadcast-{{ broadcast.id }}" class="bg-white rounded-lg shadow-sm p-4 border border-gray-200">
+                            <div class="flex items-center justify-between mb-2 text-sm text-gray-500">
+                                <div class="flex items-center gap-2">
+                                    {% if broadcast.video_url %}
+                                        <span class="text-blue-600" title="Video update">
+                                            <svg class="w-5 h-5 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14m-6 0H5a2 2 0 00-2 2v2a2 2 0 002 2h4a2 2 0 002-2v-2a2 2 0 00-2-2z" />
+                                            </svg>
+                                        </span>
+                                        <span>Video update</span>
+                                    {% else %}
+                                        <span class="text-green-600" title="Text update">
+                                            <svg class="w-5 h-5 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.015 9.015 0 01-4.906-1.435L3 19l1.435-3.094A8.972 8.972 0 013 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                                            </svg>
+                                        </span>
+                                        <span>Text update</span>
+                                    {% endif %}
+                                    <span>•</span>
+                                    <span class="font-semibold text-gray-700">{{ broadcast.skill.name }}</span>
+                                    <span>• {{ broadcast.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                                </div>
+                                <span class="text-xs font-semibold {{ 'text-gray-400' if broadcast.is_read else 'text-blue-600' }}">{{ 'Read' if broadcast.is_read else 'Unread' }}</span>
+                            </div>
+                            <h4 class="font-bold text-gray-800">{{ broadcast.title }}</h4>
+                            <p class="text-gray-700">{{ broadcast.content }}</p>
+                            <div class="mt-3 flex items-center gap-2">
+                                {% if broadcast.video_url %}
+                                    <a href="{{ broadcast.video_url }}" target="_blank" class="inline-flex items-center text-blue-600 hover:underline">Watch lecture <span class="ml-1">▶</span></a>
+                                {% endif %}
+                                {% if not broadcast.is_read %}
+                                    <button onclick="markRead({{ broadcast.id }})" class="px-3 py-1 bg-blue-500 text-white rounded-lg text-xs">Mark as read</button>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-gray-500">No instructor updates yet. Enroll in a course to start receiving updates.</p>
+                    {% endif %}
+                </div>
+
+                <div id="load-more-container" class="mt-4">
+                    {% if broadcast_has_more %}
+                    <button id="load-more-btn" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700" onclick="loadMoreBroadcasts()">See Older Updates</button>
+                    {% endif %}
+                </div>
+            </section>
+
             <!-- Course Grid -->
             <section class="mb-12">
                 <h3 class="text-2xl font-semibold text-gray-800 mb-6">Available Skills</h3>
@@ -89,7 +152,7 @@
             </section>
 
             <!-- Progress Section -->
-            <section>
+            <section class="mb-12">
                 <h3 class="text-2xl font-semibold text-gray-800 mb-6">My Progress</h3>
                 <div class="bg-white rounded-lg shadow-md p-6">
                     {% if progress %}
@@ -109,6 +172,14 @@
                     {% else %}
                     <p class="text-gray-600">No progress yet. Start learning!</p>
                     {% endif %}
+                </div>
+            </section>
+
+            <!-- My Assignments Section -->
+            <section>
+                <h3 class="text-2xl font-semibold text-gray-800 mb-6">My Assignments</h3>
+                <div id="assignments-container" class="space-y-6">
+                    <p class="text-gray-600">Loading your assignments...</p>
                 </div>
             </section>
         </div>
@@ -248,6 +319,177 @@
                 alert('An error occurred');
             }
         });
+
+        let broadcastPage = {{ broadcast_page }};
+        const broadcastLimit = {{ broadcast_limit }};
+
+        // Restore sort preference from sessionStorage
+        function restoreSortPreference() {
+            const savedSort = sessionStorage.getItem('broadcastSortBy') || 'newest';
+            const sortDropdown = document.getElementById('sort-dropdown');
+            if (sortDropdown) {
+                sortDropdown.value = savedSort;
+            }
+        }
+
+        // Save sort preference to sessionStorage
+        function saveSortPreference(sortValue) {
+            sessionStorage.setItem('broadcastSortBy', sortValue);
+        }
+
+        // Restore on page load
+        document.addEventListener('DOMContentLoaded', restoreSortPreference);
+
+        async function markRead(broadcastId) {
+            try {
+                const response = await fetch(`/api/broadcast/${broadcastId}/read`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                if (!response.ok) {
+                    console.error('Failed to mark broadcast read');
+                    return;
+                }
+                const card = document.getElementById(`broadcast-${broadcastId}`);
+                if (card) {
+                    card.querySelector('.text-xs.font-semibold').textContent = 'Read';
+                }
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        async function loadMoreBroadcasts() {
+            broadcastPage += 1;
+            const sortValue = document.getElementById('sort-dropdown').value;
+            const unreadOnly = sortValue === 'unread_only';
+            try {
+                const response = await fetch(`/api/broadcasts?page=${broadcastPage}&limit=${broadcastLimit}&sort_by=${sortValue}&unread_only=${unreadOnly}`);
+                if (!response.ok) {
+                    throw new Error('Failed to load updates');
+                }
+                const data = await response.json();
+
+                const list = document.getElementById('broadcast-list');
+                data.broadcasts.forEach(b => {
+                    const card = document.createElement('div');
+                    card.id = `broadcast-${b.id}`;
+                    card.className = 'bg-white rounded-lg shadow-sm p-4 border border-gray-200';
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between mb-2 text-sm text-gray-500">
+                            <div class="flex items-center gap-2">
+                                ${b.video_url ? '<span class="text-blue-600" title="Video update">📹</span><span>Video update</span>' : '<span class="text-green-600" title="Text update">💬</span><span>Text update</span>'}
+                                <span>•</span>
+                                <span class="font-semibold text-gray-700">${b.skill_name}</span>
+                                <span>• ${new Date(b.created_at).toLocaleString()}</span>
+                            </div>
+                            <span class="text-xs font-semibold ${b.is_read ? 'text-gray-400' : 'text-blue-600'}">${b.is_read ? 'Read' : 'Unread'}</span>
+                        </div>
+                        <h4 class="font-bold text-gray-800">${b.title}</h4>
+                        <p class="text-gray-700">${b.content}</p>
+                        <div class="mt-3 flex items-center gap-2">
+                            ${b.video_url ? `<a href="${b.video_url}" target="_blank" class="inline-flex items-center text-blue-600 hover:underline">Watch lecture <span class="ml-1">▶</span></a>` : ''}
+                            ${!b.is_read ? `<button onclick="markRead(${b.id})" class="px-3 py-1 bg-blue-500 text-white rounded-lg text-xs">Mark as read</button>` : ''}
+                        </div>
+                    `;
+                    list.appendChild(card);
+                    observer.observe(card);
+                });
+
+                if (!data.has_more) {
+                    document.getElementById('load-more-container').innerHTML = '<p class="text-gray-500">No more updates.</p>';
+                }
+            } catch (error) {
+                console.error('Error loading more broadcasts:', error);
+            }
+        }
+
+        // Intersection Observer for auto-read on scroll
+        const observerOptions = {
+            root: null,
+            rootMargin: '0px',
+            threshold: 0.5
+        };
+
+        const readCallback = (entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    const card = entry.target;
+                    const broadcastId = card.id.replace('broadcast-', '');
+                    const unreadBadge = card.querySelector('.text-xs.font-semibold');
+                    if (unreadBadge && unreadBadge.textContent === 'Unread') {
+                        markRead(broadcastId);
+                    }
+                }
+            });
+        };
+
+        const observer = new IntersectionObserver(readCallback, observerOptions);
+
+        function setupObserversForBroadcasts() {
+            document.querySelectorAll('[id^="broadcast-"]').forEach(card => {
+                observer.observe(card);
+            });
+        }
+
+        // Initial setup
+        setupObserversForBroadcasts();
+
+        function changeSortFilter() {
+            const sortValue = document.getElementById('sort-dropdown').value;
+            saveSortPreference(sortValue);
+            broadcastPage = 1;
+            const unreadOnly = sortValue === 'unread_only';
+            try {
+                const response = fetch(`/api/broadcasts?page=1&limit=${broadcastLimit}&sort_by=${sortValue}&unread_only=${unreadOnly}`);
+                response.then(r => r.json()).then(data => {
+                    const list = document.getElementById('broadcast-list');
+                    list.innerHTML = '';
+                    
+                    if (data.broadcasts.length === 0) {
+                        list.innerHTML = '<p class="text-gray-500">No updates match your filter.</p>';
+                    } else {
+                        data.broadcasts.forEach(b => {
+                            const card = document.createElement('div');
+                            card.id = `broadcast-${b.id}`;
+                            card.className = 'bg-white rounded-lg shadow-sm p-4 border border-gray-200';
+                            card.innerHTML = `
+                                <div class="flex items-center justify-between mb-2 text-sm text-gray-500">
+                                    <div class="flex items-center gap-2">
+                                        ${b.video_url ? '<span class="text-blue-600" title="Video update">📹</span><span>Video update</span>' : '<span class="text-green-600" title="Text update">💬</span><span>Text update</span>'}
+                                        <span>•</span>
+                                        <span class="font-semibold text-gray-700">${b.skill_name}</span>
+                                        <span>• ${new Date(b.created_at).toLocaleString()}</span>
+                                    </div>
+                                    <span class="text-xs font-semibold ${b.is_read ? 'text-gray-400' : 'text-blue-600'}">${b.is_read ? 'Read' : 'Unread'}</span>
+                                </div>
+                                <h4 class="font-bold text-gray-800">${b.title}</h4>
+                                <p class="text-gray-700">${b.content}</p>
+                                <div class="mt-3 flex items-center gap-2">
+                                    ${b.video_url ? `<a href="${b.video_url}" target="_blank" class="inline-flex items-center text-blue-600 hover:underline">Watch lecture <span class="ml-1">▶</span></a>` : ''}
+                                    ${!b.is_read ? `<button onclick="markRead(${b.id})" class="px-3 py-1 bg-blue-500 text-white rounded-lg text-xs">Mark as read</button>` : ''}
+                                </div>
+                            `;
+                            list.appendChild(card);
+                            observer.observe(card);
+                        });
+                    }
+
+                    // Update load more button
+                    const loadMoreContainer = document.getElementById('load-more-container');
+                    if (data.has_more) {
+                        loadMoreContainer.innerHTML = '<button id="load-more-btn" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700" onclick="loadMoreBroadcasts()">See Older Updates</button>';
+                    } else {
+                        loadMoreContainer.innerHTML = '<p class="text-gray-500">No more updates.</p>';
+                    }
+                });
+            } catch (error) {
+                console.error('Error changing sort filter:', error);
+            }
+        }
+
     </script>
 </body>
 </html>

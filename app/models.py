@@ -21,6 +21,7 @@ class User(Base):
     video_submissions = relationship("VideoSubmission", back_populates="user", cascade="all, delete-orphan")
     transactions = relationship("Transaction", back_populates="user", cascade="all, delete-orphan")
     skill_accesses = relationship("UserSkillAccess", back_populates="user", cascade="all, delete-orphan")
+    broadcast_read_statuses = relationship("BroadcastReadStatus", back_populates="user", cascade="all, delete-orphan")
 
 class Skill(Base):
     __tablename__ = "skills"
@@ -39,6 +40,8 @@ class Skill(Base):
     skill_accesses = relationship("UserSkillAccess", back_populates="skill", cascade="all, delete-orphan")
     # NEW: Allows you to see all students in a skill (e.g., skill.enrolled_students)
     enrolled_students = relationship("Student", back_populates="skill")
+    # NEW: Instructor broadcasts for this skill
+    broadcasts = relationship("InstructorBroadcast", back_populates="skill", cascade="all, delete-orphan")
 
 class Lesson(Base):
     __tablename__ = "lessons"
@@ -71,6 +74,32 @@ class Student(Base):
     skill = relationship("Skill", back_populates="enrolled_students")
 
     submissions = relationship("Submission", back_populates="student")
+
+class InstructorBroadcast(Base):
+    __tablename__ = "instructor_broadcasts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    skill_id = Column(Integer, ForeignKey("skills.id"), nullable=False)
+    title = Column(String(150), nullable=False)
+    content = Column(Text, nullable=False)
+    video_url = Column(String(1000), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    skill = relationship("Skill", back_populates="broadcasts")
+    read_statuses = relationship("BroadcastReadStatus", back_populates="broadcast", cascade="all, delete-orphan")
+
+
+class BroadcastReadStatus(Base):
+    __tablename__ = "broadcast_read_status"
+
+    id = Column(Integer, primary_key=True, index=True)
+    broadcast_id = Column(Integer, ForeignKey("instructor_broadcasts.id"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    read_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    broadcast = relationship("InstructorBroadcast", back_populates="read_statuses")
+    user = relationship("User", back_populates="broadcast_read_statuses")
+
 
 class VideoSubmission(Base):
     __tablename__ = "video_submissions"
@@ -117,6 +146,14 @@ class UserSkillAccess(Base):
     skill_id = Column(Integer, ForeignKey("skills.id"), nullable=False)
     active = Column(Boolean, default=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+    
+    # AI Assignment Grading Fields
+    assignment_video_url = Column(String(1000), nullable=True)
+    assignment_blob_name = Column(String(255), nullable=True)
+    status = Column(String(50), default="not_started")  # not_started, Awaiting AI Grade, graded, needs_revision
+    ai_score = Column(Float, nullable=True)
+    ai_feedback = Column(Text, nullable=True)
+    graded_at = Column(DateTime(timezone=True), nullable=True)
 
     user = relationship("User", back_populates="skill_accesses")
     skill = relationship("Skill")

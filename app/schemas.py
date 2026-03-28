@@ -92,6 +92,25 @@ class PaymentInitializeResponse(BaseModel):
     message: str = None
 
 
+class InstructorBroadcastCreate(BaseModel):
+    skill_id: int
+    title: str
+    content: str
+    video_url: Optional[str] = None
+
+
+class InstructorBroadcastOut(BaseModel):
+    id: int
+    skill_id: int
+    title: str
+    content: str
+    video_url: Optional[str] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
 class LessonProgress(BaseModel):
     lesson_id: int
     lesson_title: str
@@ -104,3 +123,22 @@ class SkillProgress(BaseModel):
     skill_id: int
     skill_name: str
     lessons: List[LessonProgress]
+
+
+class AssignmentUploadRequest(BaseModel):
+    """Request to upload and grade a vocational assignment video."""
+    user_skill_id: int
+    
+
+class AssignmentGradeResponse(BaseModel):
+    """AI grading response for an assignment."""
+    user_skill_id: int
+    ai_score: float
+    ai_feedback: str
+    status: str  # "graded" or "needs_revision"
+    blob_name: str
+    video_url: str
+    graded_at: datetime
+    
+    class Config:
+        from_attributes = True

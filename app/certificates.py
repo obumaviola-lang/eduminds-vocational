@@ -1,10 +1,14 @@
 import io
 import logging
 from datetime import datetime
-from reportlab.lib.pagesizes import letter
+from reportlab.lib.pagesizes import letter, A4, landscape
 from reportlab.pdfgen import canvas
+from reportlab.lib import colors
+from reportlab.lib.units import inch, cm
 from app.notifications import send_email
 from app.i18n import Translator
+import qrcode
+from uuid import uuid4
 
 logger = logging.getLogger(__name__)
 
@@ -125,3 +129,141 @@ The EduMinds Team"""
     except Exception as e:
         logger.error(f"Failed to send welcome email to {user_email}: {e}")
         # Don't raise exception - email failure shouldn't break enrollment
+
+
+def generate_student_certificate(user_name: str, skill_name: str, score: float, date, unique_id: str = None):
+    """
+    Generate a professional A4 landscape certificate PDF with QR code for verification.
+    
+    Args:
+        user_name: Full name of the student
+        skill_name: Name of the skill/course
+        score: AI-verified score (0-100)
+        date: Date of certification
+        unique_id: Unique identifier for verification (auto-generated if not provided)
+    
+    Returns:
+        BytesIO buffer containing the PDF
+    """
+    import tempfile
+    from PIL import Image
+    
+    if unique_id is None:
+        unique_id = str(uuid4())[:8]
+    
+    # Create PDF in A4 landscape
+    buffer = io.BytesIO()
+    pagesize = landscape(A4)
+    width, height = pagesize
+    c = canvas.Canvas(buffer, pagesize=pagesize)
+    
+    # Format date
+    date_str = date.strftime("%d %B %Y") if hasattr(date, "strftime") else str(date)
+    
+    # === DECORATIVE BORDER ===
+    margin = 30
+    c.setLineWidth(3)
+    c.setStrokeColor(colors.HexColor("#1e40af"))  # Professional blue
+    c.rect(margin, margin, width - 2*margin, height - 2*margin)
+    
+    # Inner decorative line
+    c.setLineWidth(1)
+    c.setStrokeColor(colors.HexColor("#3b82f6"))
+    c.rect(margin + 8, margin + 8, width - 2*(margin + 8), height - 2*(margin + 8))
+    
+    # === HEADER ===
+    header_y = height - 80
+    c.setFont("Helvetica-Bold", 32)
+    c.setFillColor(colors.HexColor("#1e40af"))
+    c.drawCentredString(width / 2, header_y, "EduMinds")
+    
+    c.setFont("Helvetica", 12)
+    c.setFillColor(colors.HexColor("#64748b"))
+    c.drawCentredString(width / 2, header_y - 25, "Certificate of Professional Proficiency")
+    
+    # === MAIN CONTENT ===
+    y_pos = header_y - 60
+    
+    # "This Certificate is Proudly Presented to"
+    c.setFont("Helvetica-Oblique", 12)
+    c.setFillColor(colors.HexColor("#475569"))
+    c.drawCentredString(width / 2, y_pos, "This Certificate is Proudly Presented to")
+    
+    y_pos -= 30
+    # Student name
+    c.setFont("Helvetica-Bold", 24)
+    c.setFillColor(colors.HexColor("#1e40af"))
+    c.drawCentredString(width / 2, y_pos, user_name)
+    
+    y_pos -= 45
+    # Achievement text
+    c.setFont("Helvetica", 11)
+    c.setFillColor(colors.HexColor("#334155"))
+    achievement_text = f"Has successfully demonstrated professional proficiency in"
+    c.drawCentredString(width / 2, y_pos, achievement_text)
+    
+    y_pos -= 20
+    c.setFont("Helvetica-Bold", 13)
+    c.setFillColor(colors.HexColor("#1e40af"))
+    c.drawCentredString(width / 2, y_pos, skill_name)
+    
+    y_pos -= 25
+    c.setFont("Helvetica", 11)
+    c.setFillColor(colors.HexColor("#334155"))
+    score_text = f"with an AI-verified score of {score:.0f}%"
+    c.drawCentredString(width / 2, y_pos, score_text)
+    
+    y_pos -= 40
+    # Date and certification info
+    c.setFont("Helvetica", 10)
+    c.setFillColor(colors.HexColor("#64748b"))
+    c.drawCentredString(width / 2 - 100, y_pos, f"Issued: {date_str}")
+    c.drawCentredString(width / 2 + 100, y_pos, f"ID: {unique_id}")
+    
+    # === QR CODE (Bottom Left) ===
+    qr = qrcode.QRCode(
+        version=1,
+        error_correction=qrcode.constants.ERROR_CORRECT_L,
+        box_size=4,
+        border=1,
+    )
+    verify_url = f"https://eduminds.app/verify/{unique_id}"
+    qr.add_data(verify_url)
+    qr.make(fit=True)
+    
+    qr_img = qr.make_image(fill_color="black", back_color="white")
+    
+    # Save QR code to temporary file
+    with tempfile.NamedTemporaryFile(suffix='.png', delete=False) as tmp:
+        qr_img.save(tmp.name, format='PNG')
+        tmp_path = tmp.name
+    
+    try:
+        # Place QR code at bottom left
+        qr_size = 1.2 * inch
+        c.drawImage(tmp_path, margin + 20, margin + 10, width=qr_size, height=qr_size)
+    finally:
+        # Clean up temporary file
+        try:
+            os.unlink(tmp_path)
+        except:
+            pass
+    
+    # QR label
+    c.setFont("Helvetica", 8)
+    c.setFillColor(colors.HexColor("#64748b"))
+    c.drawString(margin + 20, margin - 5, "Verify at:")
+    c.drawString(margin + 20, margin - 15, "eduminds.app/verify")
+    
+    # === FOOTER (Right side) ===
+    c.setFont("Helvetica-Oblique", 9)
+    c.setFillColor(colors.HexColor("#94a3b8"))
+    c.drawRightString(width - margin - 20, margin + 15, "EduMinds Certification Authority")
+    c.drawRightString(width - margin - 20, margin, "Powered by AI-Verified Assessment")
+    
+    c.showPage()
+    c.save()
+    
+    buffer.seek(0)
+    return buffer
+

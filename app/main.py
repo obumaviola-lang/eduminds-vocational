@@ -1,9 +1,11 @@
 import hashlib
 import hmac
 import os
+import io
+from datetime import datetime
 
 from fastapi import FastAPI, Depends, HTTPException, status, BackgroundTasks, Request, Header
-from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, StreamingResponse, FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from fastapi.templating import Jinja2Templates
@@ -13,10 +15,12 @@ from uuid import uuid4
 import logging
 from app import models, schemas, auth, database, storage, notifications
 from app.ai_service import evaluate_submission
-from app.certificates import email_certificate, generate_skill_certificate
+from app.certificates import email_certificate, generate_skill_certificate, generate_student_certificate
 from app.payments import initialize_payment, paystack_verify_transaction, cleva_verify_transaction
 
 app = FastAPI(title="EduMinds API")
+
+logger = logging.getLogger(__name__)
 
 templates = Jinja2Templates(directory="templates")
 
@@ -317,7 +321,7 @@ def update_video_submission_status(
     db: Session = Depends(database.get_db)
 ):
     submission = db.query(models.VideoSubmission).filter(models.VideoSubmission.id == submission_id).first()
-    if not submission: 
+    if not submission:   
         raise HTTPException(status_code=404, detail="Submission not found")
     if payload.status not in ["approved", "rejected", "pending"]:
         raise HTTPException(status_code=400, detail="Status must be 'approved', 'rejected', or 'pending'")
@@ -413,27 +417,10 @@ def get_user_progress(current_user: models.User = Depends(auth.get_current_user)
 
 @app.get("/dashboard", response_class=HTMLResponse)
 def dashboard(request: Request, current_user: models.User = Depends(auth.get_current_user), db: Session = Depends(database.get_db)):
-    # Enrolled skills for this user
-    enrolled_accesses = db.query(models.UserSkillAccess).filter(models.UserSkillAccess.user_id == current_user.id, models.UserSkillAccess.active == True).all()
-    enrolled_skills = [ua.skill for ua in enrolled_accesses]
-
-    # AI progress from video submissions
-    submissions = db.query(models.VideoSubmission).filter(models.VideoSubmission.user_id == current_user.id).all()
-    progress = []
-    for s in submissions:
-        lesson = db.query(models.Lesson).filter(models.Lesson.id == s.lesson_id).first()
-        progress.append({
-            "skill_name": s.skill.name if s.skill else "Unknown",
-            "lesson_title": lesson.title if lesson else "Unknown",
-            "status": s.status,
-            "score": s.ai_score if s.ai_score is not None else 0,
-        })
-
-    return templates.TemplateResponse("dashboard.html", {
+    # Serve the mobile-first student dashboard
+    return templates.TemplateResponse("student_dashboard.html", {
         "request": request,
         "user": current_user,
-        "skills": enrolled_skills,
-        "progress": progress,
     })
 
 
@@ -518,6 +505,91 @@ def api_courses(db: Session = Depends(database.get_db)):
     ]
 
 
+@app.get("/api/my-assignments")
+def get_my_assignments(current_user: models.User = Depends(auth.get_current_user), db: Session = Depends(database.get_db)):
+    """Get all assignments for the current user with their status and feedback."""
+    # Get all user's skill accesses (enrolled courses)
+    assignments = db.query(models.UserSkillAccess).filter(
+        models.UserSkillAccess.user_id == current_user.id,
+        models.UserSkillAccess.active == True
+    ).all()
+    
+    result = []
+    for assignment in assignments:
+        skill = assignment.skill
+        result.append({
+            "id": assignment.id,
+            "skill_id": skill.id,
+            "skill_name": skill.name,
+            "status": assignment.status,  # not_started, Awaiting AI Grade, graded, needs_revision
+            "ai_score": assignment.ai_score,
+            "ai_feedback": assignment.ai_feedback,
+            "assignment_video_url": assignment.assignment_video_url,
+            "graded_at": assignment.graded_at.isoformat() if assignment.graded_at else None,
+        })
+    
+    return result
+
+
+
+@app.get("/api/certificates/download/{user_skill_id}")
+def download_certificate(
+    user_skill_id: int,
+    current_user: models.User = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db)
+):
+    """
+    Download a certificate for a completed skill.
+    
+    Requirements:
+    - The user_skill_id must belong to the logged-in user
+    - The status must be 'completed' (or 'graded') and ai_score >= 70
+    """
+    # Get the UserSkillAccess record
+    user_skill_access = db.query(models.UserSkillAccess).filter(
+        models.UserSkillAccess.id == user_skill_id,
+        models.UserSkillAccess.user_id == current_user.id
+    ).first()
+    
+    if not user_skill_access:
+        raise HTTPException(status_code=404, detail="Assignment not found")
+    
+    # Check if the assignment is completed with passing score
+    if user_skill_access.status not in ["completed", "graded"]:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot download certificate. Status is '{user_skill_access.status}'. Must be completed."
+        )
+    
+    if user_skill_access.ai_score is None or user_skill_access.ai_score < 70:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot download certificate. Score is {user_skill_access.ai_score}. Minimum required: 70%"
+        )
+    
+    # Generate the certificate PDF
+    skill = user_skill_access.skill
+    try:
+        pdf_buffer = generate_student_certificate(
+            user_name=current_user.username,
+            skill_name=skill.name,
+            score=user_skill_access.ai_score,
+            date=user_skill_access.graded_at or datetime.now(),
+            unique_id=f"CERT-{user_skill_access.id}-{uuid4().hex[:8]}"
+        )
+        
+        # Return as file response
+        filename = f"EduMinds_Certificate_{skill.name.replace(' ', '_')}.pdf"
+        return FileResponse(
+            pdf_buffer,
+            media_type="application/pdf",
+            filename=filename
+        )
+    except Exception as e:
+        logger.error(f"Failed to generate certificate for user {current_user.id}, skill {skill.id}: {e}")
+        raise HTTPException(status_code=500, detail="Failed to generate certificate")
+
+
 
 @app.post("/payments/paystack/initialize")
 def initialize_paystack_payment(payload: dict, current_user: models.User = Depends(auth.get_current_user)):
@@ -550,3 +622,78 @@ def stripe_checkout(payload: dict, current_user: models.User = Depends(auth.get_
 @app.get("/admin/dashboard")
 def admin_only_route(admin: models.User = Depends(auth.admin_required)):
     return {"message": f"Welcome, Manager {admin.username}. You have full access."}
+
+
+@app.get("/verify/{cert_id}", response_class=HTMLResponse)
+def verify_certificate(
+    cert_id: str,
+    request: Request,
+    db: Session = Depends(database.get_db)
+):
+    """
+    Public certificate verification endpoint.
+    Anyone with the QR code can scan it to verify the certificate.
+    
+    cert_id format: CERT-{user_skill_id}-{random_hash}
+    Example: CERT-123-abcd1234
+    """
+    # Extract the numeric user_skill_id from the certificate ID
+    try:
+        # Parse format: CERT-{id}-{hash}
+        parts = cert_id.split('-')
+        if len(parts) < 3 or parts[0] != 'CERT':
+            raise ValueError("Invalid certificate ID format")
+        user_skill_id = int(parts[1])
+    except (ValueError, IndexError):
+        # If format is just a number (for backward compatibility)
+        try:
+            user_skill_id = int(cert_id)
+        except ValueError:
+            return templates.TemplateResponse("verify.html", {
+                "request": request,
+                "is_valid": False,
+                "reason": "Invalid certificate ID format"
+            })
+    
+    # Query the UserSkillAccess record
+    user_skill_access = db.query(models.UserSkillAccess).filter(
+        models.UserSkillAccess.id == user_skill_id
+    ).first()
+    
+    # If not found, return invalid certificate page
+    if not user_skill_access:
+        return templates.TemplateResponse("verify.html", {
+            "request": request,
+            "is_valid": False,
+            "reason": "Certificate not found"
+        })
+    
+    # Check if the certificate is completed
+    if user_skill_access.status not in ["completed", "graded"]:
+        return templates.TemplateResponse("verify.html", {
+            "request": request,
+            "is_valid": False,
+            "reason": "Certificate is not eligible for verification"
+        })
+    
+    # Get the user and skill
+    user = user_skill_access.user
+    skill = user_skill_access.skill
+    
+    if not user or not skill:
+        return templates.TemplateResponse("verify.html", {
+            "request": request,
+            "is_valid": False,
+            "reason": "Certificate data is incomplete"
+        })
+    
+    # Return valid certificate page
+    return templates.TemplateResponse("verify.html", {
+        "request": request,
+        "is_valid": True,
+        "student_name": user.username,
+        "skill_name": skill.name,
+        "ai_score": user_skill_access.ai_score,
+        "completion_date": user_skill_access.graded_at,
+        "certificate_id": user_skill_id
+    })

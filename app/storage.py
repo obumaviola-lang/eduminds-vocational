@@ -21,6 +21,24 @@ def upload_video_to_azure(file, student_id):
     blob_client.upload_blob(file.file, overwrite=True)
     return blob_name
 
+
+def upload_assignment_video(file, user_id: int, skill_id: int):
+    """
+    Upload assignment video with naming convention: user_{user_id}_skill_{skill_id}_{timestamp}.mp4
+    Returns blob_name for storage in database.
+    """
+    timestamp = datetime.utcnow().strftime("%Y%m%d%H%M%S")
+    blob_name = f"assignments/user_{user_id}_skill_{skill_id}_{timestamp}.mp4"
+    blob_client = blob_service_client.get_blob_client(container=CONTAINER_NAME, blob=blob_name)
+    blob_client.upload_blob(file.file, overwrite=True)
+    return blob_name
+
+
+def get_video_url(blob_name: str, expiry_hours: int = 720):  # 30 days default
+    """Get a temporary SAS URL for video access."""
+    return generate_temp_url(blob_name, expiry_hours)
+
+
 def generate_temp_url(blob_name: str, expiry_hours: int = 2):
     """Generates a secure, temporary view link for the video."""
     sas_token = generate_blob_sas(
