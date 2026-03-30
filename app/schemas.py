@@ -131,14 +131,14 @@ class AssignmentUploadRequest(BaseModel):
     
 
 class AssignmentGradeResponse(BaseModel):
-    """AI grading response for an assignment."""
-    user_skill_id: int
-    ai_score: float
-    ai_feedback: str
-    status: str  # "graded" or "needs_revision"
-    blob_name: str
-    video_url: str
-    graded_at: datetime
-    
+    id: int
+    skill_id: int
+    skill_name: str
+    status: str
+    ai_score: Optional[float] = None
+    ai_feedback: Optional[str] = None
+    assignment_video_url: Optional[str] = None
+    graded_at: Optional[datetime] = None
+
     class Config:
         from_attributes = True

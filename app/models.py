@@ -154,6 +154,7 @@ class UserSkillAccess(Base):
     ai_score = Column(Float, nullable=True)
     ai_feedback = Column(Text, nullable=True)
     graded_at = Column(DateTime(timezone=True), nullable=True)
+    certificate_hash = Column(String(255), nullable=True, unique=True)
 
     user = relationship("User", back_populates="skill_accesses")
     skill = relationship("Skill")

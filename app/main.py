@@ -567,6 +567,14 @@ def download_certificate(
             detail=f"Cannot download certificate. Score is {user_skill_access.ai_score}. Minimum required: 70%"
         )
     
+    # Ensure the certificate hash is stored so public verification can validate the QR code
+    if not user_skill_access.certificate_hash:
+        user_skill_access.certificate_hash = uuid4().hex[:8]
+        db.commit()
+        db.refresh(user_skill_access)
+
+    certificate_id = f"CERT-{user_skill_access.id}-{user_skill_access.certificate_hash}"
+
     # Generate the certificate PDF
     skill = user_skill_access.skill
     try:
@@ -575,7 +583,7 @@ def download_certificate(
             skill_name=skill.name,
             score=user_skill_access.ai_score,
             date=user_skill_access.graded_at or datetime.now(),
-            unique_id=f"CERT-{user_skill_access.id}-{uuid4().hex[:8]}"
+            unique_id=certificate_id
         )
         
         # Return as file response
@@ -638,12 +646,15 @@ def verify_certificate(
     Example: CERT-123-abcd1234
     """
     # Extract the numeric user_skill_id from the certificate ID
+    certificate_hash = None
     try:
         # Parse format: CERT-{id}-{hash}
-        parts = cert_id.split('-')
-        if len(parts) < 3 or parts[0] != 'CERT':
+        parts = cert_id.split('-', 2)
+        if len(parts) == 3 and parts[0] == 'CERT':
+            user_skill_id = int(parts[1])
+            certificate_hash = parts[2]
+        else:
             raise ValueError("Invalid certificate ID format")
-        user_skill_id = int(parts[1])
     except (ValueError, IndexError):
         # If format is just a number (for backward compatibility)
         try:
@@ -686,6 +697,16 @@ def verify_certificate(
             "is_valid": False,
             "reason": "Certificate data is incomplete"
         })
+
+    # Validate certificate hash when available
+    if user_skill_access.certificate_hash and certificate_hash and certificate_hash != user_skill_access.certificate_hash:
+        return templates.TemplateResponse("verify.html", {
+            "request": request,
+            "is_valid": False,
+            "reason": "Certificate hash does not match"
+        })
+
+    certificate_display_id = f"CERT-{user_skill_access.id}-{user_skill_access.certificate_hash}" if user_skill_access.certificate_hash else f"CERT-{user_skill_id}"
     
     # Return valid certificate page
     return templates.TemplateResponse("verify.html", {
@@ -694,6 +715,7 @@ def verify_certificate(
         "student_name": user.username,
         "skill_name": skill.name,
         "ai_score": user_skill_access.ai_score,
+        "ai_feedback": user_skill_access.ai_feedback,
         "completion_date": user_skill_access.graded_at,
-        "certificate_id": user_skill_id
+        "certificate_id": certificate_display_id
     })
