@@ -8,15 +8,19 @@ from dotenv import load_dotenv
 load_dotenv()
 
 logger = logging.getLogger(__name__)
-azure_storage_enabled = os.getenv("WEBSITES_ENABLE_APP_SERVICE_STORAGE", "").lower() in ("1", "true", "yes")
-DATABASE_URL = "sqlite:////home/eduminds.db" if azure_storage_enabled else "sqlite:///./eduminds.db"
+azure_environment = bool(os.getenv("WEBSITES_PORT"))
+default_db_path = "/home/site/wwwroot/eduminds.db" if azure_environment else os.path.abspath("./eduminds.db")
+DATABASE_URL = f"sqlite:///{default_db_path}"
 
-if DATABASE_URL.startswith("sqlite:////home/"):
-    # Ensure Azure persistent volume mount point exists before DB initialization.
-    os.makedirs("/home", exist_ok=True)
+
+def _ensure_sqlite_directory(db_url: str):
+    db_path = db_url.replace("sqlite:///", "", 1)
+    os.makedirs(os.path.dirname(db_path), exist_ok=True)
 
 
 def _create_sqlite_engine(db_url: str):
+    _ensure_sqlite_directory(db_url)
+    print(f"[DB-DEBUG] Attempting to connect to database at: {db_url}")
     engine_instance = create_engine(
         db_url,
         connect_args={"check_same_thread": False},
@@ -34,18 +38,11 @@ try:
 except Exception as exc:
     print(f"Database initialization failed for {DATABASE_URL}: {exc}")
     logger.exception("Database initialization failed for %s", DATABASE_URL)
-
-    # If Azure blocks writes to /home, fallback to local app_data to keep API online.
-    if DATABASE_URL.startswith("sqlite:////home/"):
-        fallback_dir = "./app_data"
-        fallback_url = f"sqlite:///{fallback_dir}/eduminds.db"
-        os.makedirs(fallback_dir, exist_ok=True)
-        print(f"Falling back database path to {fallback_url}")
-        logger.warning("Falling back database path to %s", fallback_url)
-        engine = _create_sqlite_engine(fallback_url)
-        DATABASE_URL = fallback_url
-    else:
-        raise
+    fallback_url = "sqlite:////tmp/eduminds.db"
+    print(f"Falling back database path to {fallback_url}")
+    logger.warning("Falling back database path to %s", fallback_url)
+    engine = _create_sqlite_engine(fallback_url)
+    DATABASE_URL = fallback_url
 
 print(f"Database path initialized: {DATABASE_URL}")
 logger.info(f"Database path initialized: {DATABASE_URL}")

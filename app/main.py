@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 templates = Jinja2Templates(directory="templates")
 
-oauth2_scheme_optional = OAuth2PasswordBearer(tokenUrl="login", auto_error=False)
+oauth2_scheme_optional = OAuth2PasswordBearer(tokenUrl="token", auto_error=False)
 
 def get_current_user_optional(token: Optional[str] = Depends(oauth2_scheme_optional), db: Session = Depends(database.get_db)):
     if not token:
@@ -88,6 +88,11 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
         raise HTTPException(status_code=401, detail="Invalid credentials")
     token = auth.create_access_token(data={"sub": user.email})
     return {"access_token": token, "token_type": "bearer"}
+
+
+@app.post("/token", response_model=schemas.Token)
+def token_login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(database.get_db)):
+    return login(form_data=form_data, db=db)
 
 @app.post("/uploads/generate-url", response_model=schemas.UploadURLResponse)
 def generate_upload_url(
