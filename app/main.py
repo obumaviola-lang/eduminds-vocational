@@ -9,6 +9,7 @@ from fastapi.responses import HTMLResponse, StreamingResponse, FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from fastapi.templating import Jinja2Templates
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from uuid import uuid4
@@ -43,6 +44,16 @@ app.add_middleware(
 )
 
 
+@app.on_event("startup")
+def startup_create_schema():
+    try:
+        database.Base.metadata.create_all(bind=database.engine)
+        logger.info("Database schema ensured via create_all at startup")
+    except Exception as e:
+        print(f"[STARTUP-DB-ERROR]: {str(e)}")
+        logger.exception("Failed to create database schema at startup")
+
+
 @app.get("/", response_class=HTMLResponse)
 def landing_page(request: Request, db: Session = Depends(database.get_db)):
     skills = db.query(models.Skill).order_by(models.Skill.is_featured.desc(), models.Skill.is_free.desc(), models.Skill.name.asc()).all()
@@ -74,11 +85,28 @@ def _evaluate_video_submission_background(submission_id: int, video_url: str, us
 
 @app.post("/register", response_model=schemas.UserOut)
 def register_user(user: schemas.UserCreate, db: Session = Depends(database.get_db)):
-    hashed_pwd = auth.get_password_hash(user.password)
+    try:
+        hashed_pwd = auth.get_password_hash(user.password)
+    except Exception as e:
+        print(f"[REGISTRATION-ERROR]: {str(e)}")
+        logger.exception("Registration password hashing failed for email %s", user.email)
+        raise HTTPException(status_code=500, detail="Registration failed due to password hashing error.") from e
+
     new_user = models.User(username=user.username, email=user.email, hashed_password=hashed_pwd)
     db.add(new_user)
-    db.commit()
-    db.refresh(new_user)
+    try:
+        db.commit()
+        db.refresh(new_user)
+    except SQLAlchemyError as exc:
+        db.rollback()
+        print(f"[REGISTRATION-ERROR]: {str(exc)}")
+        logger.exception("Registration database write failed for email %s", user.email)
+        raise HTTPException(status_code=500, detail="Registration failed due to a database write error.") from exc
+    except Exception as e:
+        db.rollback()
+        print(f"[REGISTRATION-ERROR]: {str(e)}")
+        logger.exception("Registration failed with unexpected error for email %s", user.email)
+        raise HTTPException(status_code=500, detail="Registration failed due to an unexpected server error.") from e
     return new_user
 
 @app.post("/login", response_model=schemas.Token)

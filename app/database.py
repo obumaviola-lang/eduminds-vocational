@@ -8,13 +8,13 @@ from dotenv import load_dotenv
 load_dotenv()
 
 logger = logging.getLogger(__name__)
-azure_environment = bool(os.getenv("WEBSITES_PORT"))
-default_db_path = "/home/site/wwwroot/eduminds.db" if azure_environment else os.path.abspath("./eduminds.db")
-DATABASE_URL = f"sqlite:///{default_db_path}"
+azure_environment = bool(os.environ.get("WEBSITE_HOSTNAME"))
+DATABASE_URL = "sqlite:////home/site/wwwroot/eduminds.db" if azure_environment else "sqlite:///./eduminds.db"
+print(f"DEBUG: Using database URL: {DATABASE_URL}")
 
 
 def _ensure_sqlite_directory(db_url: str):
-    db_path = db_url.replace("sqlite:///", "", 1)
+    db_path = db_url.replace("sqlite:////", "/", 1) if db_url.startswith("sqlite:////") else db_url.replace("sqlite:///", "", 1)
     os.makedirs(os.path.dirname(db_path), exist_ok=True)
 
 
