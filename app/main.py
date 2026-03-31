@@ -9,9 +9,12 @@ from fastapi.responses import HTMLResponse, StreamingResponse, FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import jwt
+from pydantic import BaseModel, Field
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
+from sqlalchemy import Column, Integer, Boolean, String, ForeignKey, DateTime, UniqueConstraint
+from sqlalchemy.orm import Session, relationship
+from sqlalchemy.sql import func
 from typing import List, Optional
 from uuid import uuid4
 import logging
@@ -29,6 +32,46 @@ templates = Jinja2Templates(directory="templates")
 oauth2_scheme_optional = OAuth2PasswordBearer(tokenUrl="token", auto_error=False)
 
 BOOTSTRAP_ADMIN_USERNAME = "obumaniebisu"
+
+
+class Enrollment(database.Base):
+    __tablename__ = "enrollments"
+    __table_args__ = (UniqueConstraint("user_id", "course_id", name="uq_enrollment_user_course"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    course_id = Column(Integer, ForeignKey("skills.id"), nullable=False)
+    progress_percentage = Column(Integer, default=0, nullable=False)
+    completed = Column(Boolean, default=False, nullable=False)
+    certificate_uuid = Column(String(64), unique=True, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    user = relationship("User")
+    course = relationship("Skill")
+
+
+class CourseCreateRequest(BaseModel):
+    name: str
+    description: Optional[str] = None
+    is_free: bool = True
+    is_featured: bool = False
+    price_ngn: float = 0.0
+    price_usd: float = 0.0
+
+
+class EnrollmentProgressUpdateRequest(BaseModel):
+    progress_percentage: int = Field(ge=0, le=100)
+
+
+def _apply_enrollment_completion_gate(enrollment: Enrollment) -> None:
+    if enrollment.progress_percentage >= 100:
+        enrollment.progress_percentage = 100
+        enrollment.completed = True
+        if not enrollment.certificate_uuid:
+            enrollment.certificate_uuid = str(uuid4())
+    else:
+        enrollment.completed = False
 
 def get_current_user_optional(token: Optional[str] = Depends(oauth2_scheme_optional), db: Session = Depends(database.get_db)):
     if not token:
@@ -181,6 +224,130 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
 @app.post("/token", response_model=schemas.Token)
 def token_login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(database.get_db)):
     return login(form_data=form_data, db=db)
+
+
+@app.post("/courses", status_code=201)
+def create_course(
+    payload: CourseCreateRequest,
+    admin_user: models.User = Depends(auth.admin_required),
+    db: Session = Depends(database.get_db),
+):
+    existing = db.query(models.Skill).filter(models.Skill.name == payload.name).first()
+    if existing:
+        raise HTTPException(status_code=409, detail="Course already exists")
+
+    course = models.Skill(
+        name=payload.name,
+        description=payload.description,
+        is_free=payload.is_free,
+        is_featured=payload.is_featured,
+        price_ngn=payload.price_ngn,
+        price_usd=payload.price_usd,
+    )
+    db.add(course)
+    db.commit()
+    db.refresh(course)
+    return {
+        "id": course.id,
+        "name": course.name,
+        "description": course.description,
+        "is_free": course.is_free,
+        "is_featured": course.is_featured,
+        "price_ngn": course.price_ngn,
+        "price_usd": course.price_usd,
+        "created_by": admin_user.username,
+    }
+
+
+@app.post("/courses/{course_id}/enroll")
+def enroll_in_course(
+    course_id: int,
+    current_user: models.User = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+):
+    course = db.query(models.Skill).filter(models.Skill.id == course_id).first()
+    if not course:
+        raise HTTPException(status_code=404, detail="Course not found")
+
+    enrollment = db.query(Enrollment).filter(
+        Enrollment.user_id == current_user.id,
+        Enrollment.course_id == course_id,
+    ).first()
+    if enrollment:
+        return {
+            "enrollment_id": enrollment.id,
+            "course_id": course_id,
+            "progress_percentage": enrollment.progress_percentage,
+            "completed": enrollment.completed,
+            "certificate_uuid": enrollment.certificate_uuid,
+            "message": "Already enrolled",
+        }
+
+    enrollment = Enrollment(user_id=current_user.id, course_id=course_id)
+    _apply_enrollment_completion_gate(enrollment)
+    db.add(enrollment)
+    db.commit()
+    db.refresh(enrollment)
+
+    return {
+        "enrollment_id": enrollment.id,
+        "course_id": course_id,
+        "progress_percentage": enrollment.progress_percentage,
+        "completed": enrollment.completed,
+        "certificate_uuid": enrollment.certificate_uuid,
+        "message": "Enrolled successfully",
+    }
+
+
+@app.put("/courses/{course_id}/progress")
+def update_course_progress(
+    course_id: int,
+    payload: EnrollmentProgressUpdateRequest,
+    current_user: models.User = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+):
+    enrollment = db.query(Enrollment).filter(
+        Enrollment.user_id == current_user.id,
+        Enrollment.course_id == course_id,
+    ).first()
+    if not enrollment:
+        raise HTTPException(status_code=404, detail="Enrollment not found")
+
+    enrollment.progress_percentage = payload.progress_percentage
+    _apply_enrollment_completion_gate(enrollment)
+    db.commit()
+    db.refresh(enrollment)
+
+    return {
+        "enrollment_id": enrollment.id,
+        "course_id": enrollment.course_id,
+        "progress_percentage": enrollment.progress_percentage,
+        "completed": enrollment.completed,
+        "certificate_uuid": enrollment.certificate_uuid,
+    }
+
+
+@app.get("/my-certificates")
+def get_my_certificates(
+    current_user: models.User = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+):
+    earned = db.query(Enrollment).filter(
+        Enrollment.user_id == current_user.id,
+        Enrollment.completed == True,
+        Enrollment.certificate_uuid.isnot(None),
+    ).all()
+
+    return [
+        {
+            "certificate_uuid": row.certificate_uuid,
+            "course_id": row.course_id,
+            "course_name": row.course.name if row.course else None,
+            "progress_percentage": row.progress_percentage,
+            "completed": row.completed,
+        }
+        for row in earned
+    ]
 
 @app.post("/uploads/generate-url", response_model=schemas.UploadURLResponse)
 def generate_upload_url(
