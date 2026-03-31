@@ -8,7 +8,10 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 azure_environment = "WEBSITE_HOSTNAME" in os.environ
-DATABASE_URL = "sqlite:////home/eduminds.db" if azure_environment else "sqlite:///./eduminds.db"
+if azure_environment:
+    DATABASE_URL = "sqlite:////home/eduminds.db"
+else:
+    DATABASE_URL = "sqlite:///./eduminds.db"
 print(f"DEBUG: Using database URL: {DATABASE_URL}")
 
 
@@ -27,8 +30,13 @@ def _create_sqlite_engine(db_url: str):
         pool_recycle=3600,
     )
     # Force an early connection so sqlite file/permission issues surface at startup.
-    with engine_instance.connect():
-        pass
+    try:
+        with engine_instance.connect():
+            pass
+    except Exception as exc:
+        print(f"[DB-ERROR] engine.connect() failed for {db_url}: {exc}")
+        logger.exception("engine.connect() failed for %s", db_url)
+        raise
     return engine_instance
 
 
