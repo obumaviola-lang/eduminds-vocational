@@ -9,7 +9,7 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 azure_environment = "WEBSITE_HOSTNAME" in os.environ
 if azure_environment:
-    DATABASE_URL = "sqlite:////home/eduminds.db"
+    DATABASE_URL = "sqlite:////home/site/wwwroot/eduminds.db"
 else:
     DATABASE_URL = "sqlite:///./eduminds.db"
 print(f"DEBUG: WEBSITE_HOSTNAME present: {azure_environment}")
@@ -17,6 +17,9 @@ print(f"DEBUG: Resolved DATABASE_URL: {DATABASE_URL}")
 
 
 def _ensure_sqlite_directory(db_url: str):
+    if db_url.startswith("sqlite:////home/site/wwwroot/"):
+        print("[DB-DEBUG] Ensuring Azure sqlite directory exists: /home/site/wwwroot")
+        os.makedirs("/home/site/wwwroot", exist_ok=True)
     db_path = db_url.replace("sqlite:////", "/", 1) if db_url.startswith("sqlite:////") else db_url.replace("sqlite:///", "", 1)
     print(f"[DB-DEBUG] Ensuring sqlite directory exists for path: {db_path}")
     os.makedirs(os.path.dirname(db_path), exist_ok=True)
@@ -49,7 +52,7 @@ except Exception as exc:
     logger.exception("Database initialization failed for %s", DATABASE_URL)
     fallback_candidates = []
     if azure_environment:
-        fallback_candidates.append("sqlite:////home/site/wwwroot/eduminds.db")
+        fallback_candidates.append("sqlite:////home/eduminds.db")
     fallback_candidates.append("sqlite:////tmp/eduminds.db")
 
     last_exception = exc

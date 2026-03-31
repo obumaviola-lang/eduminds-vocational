@@ -142,14 +142,15 @@ def register_user(user: schemas.UserCreate, db: Session = Depends(database.get_d
         raise HTTPException(status_code=500, detail="Registration failed due to password hashing error.") from e
 
     new_user = models.User(username=user.username, email=user.email, hashed_password=hashed_pwd)
-    db.add(new_user)
     try:
+        db.add(new_user)
         db.commit()
         db.refresh(new_user)
     except SQLAlchemyError as exc:
         db.rollback()
-        print(f"[REGISTRATION-ERROR]: {str(exc)}")
-        logger.exception("Registration database write failed for email %s", user.email)
+        sqlite_error = getattr(exc, "orig", exc)
+        print(f"[REGISTRATION-DB-ERROR]: {sqlite_error}")
+        logger.exception("Registration database write failed for email %s | sqlite_error=%s", user.email, sqlite_error)
         raise HTTPException(status_code=500, detail="Registration failed due to a database write error.") from exc
     except Exception as e:
         db.rollback()
