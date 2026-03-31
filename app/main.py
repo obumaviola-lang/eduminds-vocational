@@ -2,12 +2,13 @@ import hashlib
 import hmac
 import os
 import io
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from fastapi import FastAPI, Depends, HTTPException, status, BackgroundTasks, Request, Header
 from fastapi.responses import HTMLResponse, StreamingResponse, FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+from jose import jwt
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -26,6 +27,8 @@ logger = logging.getLogger(__name__)
 templates = Jinja2Templates(directory="templates")
 
 oauth2_scheme_optional = OAuth2PasswordBearer(tokenUrl="token", auto_error=False)
+
+BOOTSTRAP_ADMIN_USERNAME = "obumaniebisu"
 
 def get_current_user_optional(token: Optional[str] = Depends(oauth2_scheme_optional), db: Session = Depends(database.get_db)):
     if not token:
@@ -109,12 +112,69 @@ def register_user(user: schemas.UserCreate, db: Session = Depends(database.get_d
         raise HTTPException(status_code=500, detail="Registration failed due to an unexpected server error.") from e
     return new_user
 
+
+@app.post("/internal/bootstrap/promote-admin")
+def bootstrap_promote_admin(
+    x_bootstrap_key: Optional[str] = Header(None, alias="X-Bootstrap-Key"),
+    db: Session = Depends(database.get_db),
+):
+    bootstrap_enabled = os.getenv("BOOTSTRAP_ADMIN_ENABLED", "false").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+    if not bootstrap_enabled:
+        raise HTTPException(status_code=404, detail="Not Found")
+
+    expected_key = os.getenv("BOOTSTRAP_ADMIN_KEY")
+    if not expected_key:
+        raise HTTPException(status_code=503, detail="Bootstrap admin key is not configured")
+    if not x_bootstrap_key or not hmac.compare_digest(x_bootstrap_key, expected_key):
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+    user = db.query(models.User).filter(models.User.username == BOOTSTRAP_ADMIN_USERNAME).first()
+    if not user:
+        raise HTTPException(status_code=404, detail=f"User '{BOOTSTRAP_ADMIN_USERNAME}' not found")
+
+    # One-time safety lock: once promoted, refuse all future bootstrap attempts.
+    if user.is_admin and user.role == "admin":
+        raise HTTPException(
+            status_code=410,
+            detail="Bootstrap promotion already completed; endpoint is now disabled for this user",
+        )
+
+    user.is_admin = True
+    user.role = "admin"
+    db.commit()
+    db.refresh(user)
+
+    return {
+        "message": "Bootstrap admin promotion complete",
+        "username": user.username,
+        "role": user.role,
+        "is_admin": user.is_admin,
+    }
+
+
 @app.post("/login", response_model=schemas.Token)
 def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(database.get_db)):
-    user = db.query(models.User).filter(models.User.email == form_data.username).first()
+    user = db.query(models.User).filter(models.User.username == form_data.username).first()
+    if not user:
+        user = db.query(models.User).filter(models.User.email == form_data.username).first()
+
     if not user or not auth.verify_password(form_data.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Invalid credentials")
-    token = auth.create_access_token(data={"sub": user.email})
+
+    expire = datetime.now(timezone.utc) + timedelta(hours=24)
+    token_payload = {
+        "sub": user.email,
+        "username": user.username,
+        "role": user.role,
+        "exp": expire,
+    }
+    token = jwt.encode(token_payload, auth.SECRET_KEY, algorithm=auth.ALGORITHM)
+
     return {"access_token": token, "token_type": "bearer"}
 
 
