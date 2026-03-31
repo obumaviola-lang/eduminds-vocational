@@ -12,11 +12,13 @@ if azure_environment:
     DATABASE_URL = "sqlite:////home/eduminds.db"
 else:
     DATABASE_URL = "sqlite:///./eduminds.db"
-print(f"DEBUG: Using database URL: {DATABASE_URL}")
+print(f"DEBUG: WEBSITE_HOSTNAME present: {azure_environment}")
+print(f"DEBUG: Resolved DATABASE_URL: {DATABASE_URL}")
 
 
 def _ensure_sqlite_directory(db_url: str):
     db_path = db_url.replace("sqlite:////", "/", 1) if db_url.startswith("sqlite:////") else db_url.replace("sqlite:///", "", 1)
+    print(f"[DB-DEBUG] Ensuring sqlite directory exists for path: {db_path}")
     os.makedirs(os.path.dirname(db_path), exist_ok=True)
 
 
@@ -45,11 +47,25 @@ try:
 except Exception as exc:
     print(f"Database initialization failed for {DATABASE_URL}: {exc}")
     logger.exception("Database initialization failed for %s", DATABASE_URL)
-    fallback_url = "sqlite:////tmp/eduminds.db"
-    print(f"Falling back database path to {fallback_url}")
-    logger.warning("Falling back database path to %s", fallback_url)
-    engine = _create_sqlite_engine(fallback_url)
-    DATABASE_URL = fallback_url
+    fallback_candidates = []
+    if azure_environment:
+        fallback_candidates.append("sqlite:////home/site/wwwroot/eduminds.db")
+    fallback_candidates.append("sqlite:////tmp/eduminds.db")
+
+    last_exception = exc
+    for fallback_url in fallback_candidates:
+        print(f"Falling back database path to {fallback_url}")
+        logger.warning("Falling back database path to %s", fallback_url)
+        try:
+            engine = _create_sqlite_engine(fallback_url)
+            DATABASE_URL = fallback_url
+            break
+        except Exception as fallback_exc:
+            last_exception = fallback_exc
+            print(f"Fallback database initialization failed for {fallback_url}: {fallback_exc}")
+            logger.exception("Fallback database initialization failed for %s", fallback_url)
+    else:
+        raise last_exception
 
 print(f"Database path initialized: {DATABASE_URL}")
 logger.info(f"Database path initialized: {DATABASE_URL}")

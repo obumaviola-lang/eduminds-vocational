@@ -36,10 +36,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = Fastcurl -X 'POST' \
-  'https://eduminds-backend-b3emb3dsd5defebz.canadacentral-01.azurewebsites.net/token' \
-  -H 'Content-Type: application/x-www-form-urlencoded' \
-  -d 'username=obumaniebisu&password=Eduminds2026'API(title="EduMinds API", lifespan=lifespan)
+app = FastAPI(title="EduMinds API", lifespan=lifespan)
 
 logger = logging.getLogger(__name__)
 

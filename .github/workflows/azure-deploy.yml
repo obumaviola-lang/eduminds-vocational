@@ -21,6 +21,6 @@ jobs:
       - name: Deploy to Azure Web App
         uses: azure/webapps-deploy@v2
         with:
-          app-name: eduminds-backend      # your Azure Web App name
+          app-name: eduminds-backend-b3emb3dsd5defebz
           slot-name: production
           package: .
