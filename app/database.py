@@ -7,8 +7,8 @@ from dotenv import load_dotenv
 load_dotenv()
 
 logger = logging.getLogger(__name__)
-azure_environment = bool(os.environ.get("WEBSITE_HOSTNAME"))
-DATABASE_URL = "sqlite:////home/site/wwwroot/eduminds.db" if azure_environment else "sqlite:///./eduminds.db"
+azure_environment = "WEBSITE_HOSTNAME" in os.environ
+DATABASE_URL = "sqlite:////home/eduminds.db" if azure_environment else "sqlite:///./eduminds.db"
 print(f"DEBUG: Using database URL: {DATABASE_URL}")
 
 
