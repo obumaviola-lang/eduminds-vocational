@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import os
 import io
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
 from fastapi import FastAPI, Depends, HTTPException, status, BackgroundTasks, Request, Header
@@ -23,7 +24,19 @@ from app.ai_service import evaluate_submission
 from app.certificates import email_certificate, generate_skill_certificate, generate_student_certificate
 from app.payments import initialize_payment, paystack_verify_transaction, cleva_verify_transaction
 
-app = FastAPI(title="EduMinds API")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    try:
+        database.Base.metadata.create_all(bind=database.engine)
+        logger.info("Database schema ensured via create_all at startup")
+    except Exception as e:
+        print(f"[STARTUP-DB-ERROR]: {str(e)}")
+        logger.exception("Failed to create database schema at startup")
+    yield
+
+
+app = FastAPI(title="EduMinds API", lifespan=lifespan)
 
 logger = logging.getLogger(__name__)
 
@@ -88,16 +101,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-@app.on_event("startup")
-def startup_create_schema():
-    try:
-        database.Base.metadata.create_all(bind=database.engine)
-        logger.info("Database schema ensured via create_all at startup")
-    except Exception as e:
-        print(f"[STARTUP-DB-ERROR]: {str(e)}")
-        logger.exception("Failed to create database schema at startup")
 
 
 @app.get("/", response_class=HTMLResponse)

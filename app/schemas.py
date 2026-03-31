@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, ConfigDict
 from typing import Optional, List
 from datetime import datetime
 
@@ -15,8 +15,7 @@ class UserOut(BaseModel):
     role: str
     created_at: datetime
     updated_at: datetime
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class UserUpdate(BaseModel):
     email: Optional[EmailStr] = None
@@ -57,8 +56,7 @@ class VideoSubmissionOut(BaseModel):
     ai_feedback: Optional[str] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class VideoSubmissionStatusUpdate(BaseModel):
     status: str
@@ -81,8 +79,7 @@ class TransactionOut(BaseModel):
     provider: str
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class PaymentInitializeResponse(BaseModel):
@@ -107,8 +104,7 @@ class InstructorBroadcastOut(BaseModel):
     video_url: Optional[str] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class LessonProgress(BaseModel):
@@ -140,5 +136,4 @@ class AssignmentGradeResponse(BaseModel):
     assignment_video_url: Optional[str] = None
     graded_at: Optional[datetime] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
