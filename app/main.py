@@ -5,7 +5,7 @@ import io
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
-from fastapi import FastAPI, Depends, HTTPException, status, BackgroundTasks, Request, Header
+from fastapi import FastAPI, Depends, HTTPException, status, BackgroundTasks, Request, Header, Form
 from fastapi.responses import HTMLResponse, StreamingResponse, FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
@@ -228,6 +228,198 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
 @app.post("/token", response_model=schemas.Token)
 def token_login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(database.get_db)):
     return login(form_data=form_data, db=db)
+
+
+def _broadcast_to_dict(broadcast: models.InstructorBroadcast, is_read: bool = False) -> dict:
+    return {
+        "id": broadcast.id,
+        "skill_id": broadcast.skill_id,
+        "title": broadcast.title,
+        "content": broadcast.content,
+        "video_url": broadcast.video_url,
+        "created_at": broadcast.created_at.isoformat() if broadcast.created_at else None,
+        "is_read": is_read,
+    }
+
+
+@app.post("/admin/broadcast")
+def create_broadcast(
+    skill_id: int = Form(...),
+    title: str = Form(...),
+    content: str = Form(...),
+    video_url: Optional[str] = Form(None),
+    _: models.User = Depends(auth.admin_required),
+    db: Session = Depends(database.get_db),
+):
+    skill = db.query(models.Skill).filter(models.Skill.id == skill_id).first()
+    if not skill:
+        raise HTTPException(status_code=404, detail="Skill not found")
+
+    broadcast = models.InstructorBroadcast(
+        skill_id=skill_id,
+        title=title,
+        content=content,
+        video_url=video_url or None,
+    )
+    db.add(broadcast)
+    db.commit()
+    db.refresh(broadcast)
+    return _broadcast_to_dict(broadcast)
+
+
+@app.post("/admin/broadcast/{broadcast_id}/edit")
+def edit_broadcast(
+    broadcast_id: int,
+    skill_id: int = Form(...),
+    title: str = Form(...),
+    content: str = Form(...),
+    video_url: Optional[str] = Form(None),
+    _: models.User = Depends(auth.admin_required),
+    db: Session = Depends(database.get_db),
+):
+    broadcast = db.query(models.InstructorBroadcast).filter(models.InstructorBroadcast.id == broadcast_id).first()
+    if not broadcast:
+        raise HTTPException(status_code=404, detail="Broadcast not found")
+
+    skill = db.query(models.Skill).filter(models.Skill.id == skill_id).first()
+    if not skill:
+        raise HTTPException(status_code=404, detail="Skill not found")
+
+    broadcast.skill_id = skill_id
+    broadcast.title = title
+    broadcast.content = content
+    broadcast.video_url = video_url or None
+    db.commit()
+    db.refresh(broadcast)
+    return _broadcast_to_dict(broadcast)
+
+
+@app.post("/admin/broadcast/{broadcast_id}/delete")
+def delete_broadcast(
+    broadcast_id: int,
+    _: models.User = Depends(auth.admin_required),
+    db: Session = Depends(database.get_db),
+):
+    broadcast = db.query(models.InstructorBroadcast).filter(models.InstructorBroadcast.id == broadcast_id).first()
+    if not broadcast:
+        raise HTTPException(status_code=404, detail="Broadcast not found")
+
+    db.delete(broadcast)
+    db.commit()
+    return {"status": "deleted", "id": broadcast_id}
+
+
+@app.post("/api/broadcast/{broadcast_id}/read")
+def mark_broadcast_read(
+    broadcast_id: int,
+    current_user: models.User = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+):
+    broadcast = db.query(models.InstructorBroadcast).filter(models.InstructorBroadcast.id == broadcast_id).first()
+    if not broadcast:
+        raise HTTPException(status_code=404, detail="Broadcast not found")
+
+    access = db.query(models.UserSkillAccess).filter(
+        models.UserSkillAccess.user_id == current_user.id,
+        models.UserSkillAccess.skill_id == broadcast.skill_id,
+        models.UserSkillAccess.active == True,
+    ).first()
+    if not access:
+        raise HTTPException(status_code=403, detail="Not enrolled in this skill")
+
+    existing = db.query(models.BroadcastReadStatus).filter(
+        models.BroadcastReadStatus.broadcast_id == broadcast_id,
+        models.BroadcastReadStatus.user_id == current_user.id,
+    ).first()
+    if existing:
+        return {"status": "already_read"}
+
+    status_row = models.BroadcastReadStatus(broadcast_id=broadcast_id, user_id=current_user.id)
+    db.add(status_row)
+    db.commit()
+    return {"status": "read"}
+
+
+@app.get("/api/broadcasts")
+def list_broadcasts(
+    page: int = 1,
+    limit: int = 10,
+    unread_only: bool = False,
+    sort_by: str = "newest",
+    current_user: models.User = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+):
+    skill_ids = [
+        row.skill_id
+        for row in db.query(models.UserSkillAccess).filter(
+            models.UserSkillAccess.user_id == current_user.id,
+            models.UserSkillAccess.active == True,
+        ).all()
+    ]
+    if not skill_ids:
+        return {"broadcasts": [], "page": page, "limit": limit, "total": 0}
+
+    query = db.query(models.InstructorBroadcast).filter(models.InstructorBroadcast.skill_id.in_(skill_ids))
+    if sort_by == "newest":
+        query = query.order_by(models.InstructorBroadcast.created_at.desc(), models.InstructorBroadcast.id.desc())
+    else:
+        query = query.order_by(models.InstructorBroadcast.created_at.asc(), models.InstructorBroadcast.id.asc())
+
+    broadcasts = query.all()
+    broadcast_ids = [b.id for b in broadcasts]
+    read_ids = set()
+    if broadcast_ids:
+        read_ids = {
+            row.broadcast_id
+            for row in db.query(models.BroadcastReadStatus).filter(
+                models.BroadcastReadStatus.user_id == current_user.id,
+                models.BroadcastReadStatus.broadcast_id.in_(broadcast_ids),
+            ).all()
+        }
+
+    payload = [_broadcast_to_dict(item, is_read=item.id in read_ids) for item in broadcasts]
+    if unread_only:
+        payload = [item for item in payload if not item["is_read"]]
+
+    start = max(0, (page - 1) * limit)
+    end = start + limit
+    paged = payload[start:end]
+    return {"broadcasts": paged, "page": page, "limit": limit, "total": len(payload)}
+
+
+@app.get("/api/broadcast/{broadcast_id}/analytics")
+def broadcast_analytics(
+    broadcast_id: int,
+    _: models.User = Depends(auth.admin_required),
+    db: Session = Depends(database.get_db),
+):
+    broadcast = db.query(models.InstructorBroadcast).filter(models.InstructorBroadcast.id == broadcast_id).first()
+    if not broadcast:
+        raise HTTPException(status_code=404, detail="Broadcast not found")
+
+    enrolled_user_ids = {
+        row.user_id
+        for row in db.query(models.UserSkillAccess).filter(
+            models.UserSkillAccess.skill_id == broadcast.skill_id,
+            models.UserSkillAccess.active == True,
+        ).all()
+    }
+    total_enrolled = len(enrolled_user_ids)
+
+    if total_enrolled == 0:
+        return {"total_enrolled": 0, "total_reads": 0, "read_rate": 0}
+
+    reads = db.query(models.BroadcastReadStatus).filter(
+        models.BroadcastReadStatus.broadcast_id == broadcast_id,
+        models.BroadcastReadStatus.user_id.in_(list(enrolled_user_ids)),
+    ).all()
+    total_reads = len({row.user_id for row in reads})
+    read_rate = round((total_reads / total_enrolled) * 100, 1)
+    return {
+        "total_enrolled": total_enrolled,
+        "total_reads": total_reads,
+        "read_rate": read_rate,
+    }
 
 
 @app.post("/courses", status_code=201)
