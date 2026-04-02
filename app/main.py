@@ -170,6 +170,7 @@ def register_user(user: schemas.UserCreate, db: Session = Depends(database.get_d
 
 @app.post("/internal/bootstrap/promote-admin")
 def bootstrap_promote_admin(
+    user_id: Optional[int] = None,
     x_bootstrap_key: Optional[str] = Header(None, alias="X-Bootstrap-Key"),
     db: Session = Depends(database.get_db),
 ):
@@ -188,9 +189,14 @@ def bootstrap_promote_admin(
     if not x_bootstrap_key or not hmac.compare_digest(x_bootstrap_key, expected_key):
         raise HTTPException(status_code=403, detail="Forbidden")
 
-    user = db.query(models.User).filter(models.User.username == BOOTSTRAP_ADMIN_USERNAME).first()
-    if not user:
-        raise HTTPException(status_code=404, detail=f"User '{BOOTSTRAP_ADMIN_USERNAME}' not found")
+    if user_id is not None:
+        user = db.query(models.User).filter(models.User.id == user_id).first()
+        if not user:
+            raise HTTPException(status_code=404, detail=f"User id '{user_id}' not found")
+    else:
+        user = db.query(models.User).filter(models.User.username == BOOTSTRAP_ADMIN_USERNAME).first()
+        if not user:
+            raise HTTPException(status_code=404, detail=f"User '{BOOTSTRAP_ADMIN_USERNAME}' not found")
 
     # One-time safety lock: once promoted, refuse all future bootstrap attempts.
     if user.is_admin and user.role == "admin":
@@ -206,6 +212,7 @@ def bootstrap_promote_admin(
 
     return {
         "message": "Bootstrap admin promotion complete",
+        "user_id": user.id,
         "username": user.username,
         "role": user.role,
         "is_admin": user.is_admin,
