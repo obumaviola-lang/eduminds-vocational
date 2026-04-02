@@ -27,13 +27,21 @@ from app.payments import initialize_payment, paystack_verify_transaction, cleva_
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    print("[STARTUP] FastAPI lifespan startup beginning...")
     try:
+        print("[STARTUP] Initializing database schema...")
         database.Base.metadata.create_all(bind=database.engine)
         logger.info("Database schema ensured via create_all at startup")
+        print("[STARTUP] Database initialization complete")
     except Exception as e:
-        print(f"[STARTUP-DB-ERROR]: {str(e)}")
-        logger.exception("Failed to create database schema at startup")
-    yield
+        error_msg = f"Failed to initialize database at startup: {str(e)}"
+        print(f"[STARTUP-DB-CRITICAL-ERROR]: {error_msg}")
+        logger.exception(error_msg)
+        raise RuntimeError(error_msg) from e
+    try:
+        yield
+    finally:
+        print("[SHUTDOWN] FastAPI lifespan shutdown complete")
 
 
 app = FastAPI(title="EduMinds API", lifespan=lifespan)
