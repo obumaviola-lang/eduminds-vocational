@@ -1188,32 +1188,4 @@ def verify_certificate(
         "ai_feedback": user_skill_access.ai_feedback,
         "completion_date": user_skill_access.graded_at,
         "certificate_id": certificate_display_id
-    })# --- ADD THIS TO main.py ---
-
-@app.put("/admin/courses/{course_id}/pricing", tags=["Admin"])
-async def update_pricing(
-    course_id: int, 
-    price_ngn: float, 
-    price_usd: float, 
-    db: Session = Depends(get_db),
-    current_admin: User = Depends(get_current_admin)
-):
-    """
-    Updates the pricing for a specific course.
-    Only accessible by verified Admins (obumaniebisu).
-    """
-    course = db.query(models.Course).filter(models.Course.id == course_id).first()
-    if not course:
-        raise HTTPException(status_code=404, detail="Course not found")
-    
-    course.price_ngn = price_ngn
-    course.price_usd = price_usd
-    
-    db.commit()
-    db.refresh(course)
-    
-    return {
-        "status": "success",
-        "message": f"Course {course_id} updated to {price_ngn} NGN / {price_usd} USD",
-        "updated_pricing": {"ngn": course.price_ngn, "usd": course.price_usd}
-    }
+    })
