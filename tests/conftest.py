@@ -1,10 +1,15 @@
 """pytest configuration and shared fixtures."""
 
+import os
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, Session
 from sqlalchemy.pool import StaticPool
+
+os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
+
 from app.database import Base, get_db
 from app.main import app
 from app import models, auth

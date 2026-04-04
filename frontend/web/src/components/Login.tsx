@@ -1,0 +1,133 @@
+import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import axios from 'axios'
+import { ArrowRight, KeyRound, ShieldCheck } from 'lucide-react'
+
+type LoginProps = {
+  onLoginSuccess: (token: string) => void
+}
+
+const BACKEND_URL = 'https://eduminds-backend-b3emb3dsd5defebz.azurewebsites.net'
+
+export default function Login({ onLoginSuccess }: LoginProps) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const seededEmail = params.get('email')
+    const seededPassword = params.get('password')
+    const shouldAutoLogin = params.get('autologin') === '1' && window.location.hostname === 'localhost'
+
+    if (seededEmail) {
+      setEmail(seededEmail)
+    }
+    if (seededPassword) {
+      setPassword(seededPassword)
+    }
+    if (shouldAutoLogin && seededEmail && seededPassword) {
+      void handleLogin(seededEmail, seededPassword)
+    }
+  }, [])
+
+  async function handleLogin(submittedEmail: string, submittedPassword: string) {
+    setIsSubmitting(true)
+    setError('')
+
+    try {
+      const body = new URLSearchParams({
+        username: submittedEmail,
+        password: submittedPassword,
+      })
+
+      const response = await axios.post(`${BACKEND_URL}/login`, body, {
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+      })
+
+      const token = response.data?.access_token
+      if (!token) {
+        throw new Error('Login succeeded but no access token was returned.')
+      }
+
+      localStorage.setItem('access_token', token)
+      onLoginSuccess(token)
+    } catch (loginError) {
+      if (axios.isAxiosError(loginError)) {
+        setError(loginError.response?.data?.detail ?? 'Unable to sign in with those credentials.')
+      } else if (loginError instanceof Error) {
+        setError(loginError.message)
+      } else {
+        setError('Unexpected login failure.')
+      }
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    await handleLogin(email, password)
+  }
+
+  return (
+    <section className="login-shell">
+      <div className="login-panel">
+        <div className="login-copy">
+          <p className="eyebrow">EduMinds Control Room</p>
+          <h1>Authenticate the frontend handshake.</h1>
+          <p className="lede">
+            This screen connects directly to the live Azure backend and stores the issued bearer token in localStorage.
+          </p>
+          <div className="signal-list" aria-hidden="true">
+            <div>
+              <ShieldCheck size={18} />
+              <span>Live API target: Azure App Service</span>
+            </div>
+            <div>
+              <KeyRound size={18} />
+              <span>Token persistence: localStorage</span>
+            </div>
+          </div>
+        </div>
+
+        <form className="login-card" onSubmit={handleSubmit}>
+          <label>
+            <span>Email or username</span>
+            <input
+              autoComplete="username"
+              name="email"
+              placeholder="admin@eduminds.com"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+            />
+          </label>
+
+          <label>
+            <span>Password</span>
+            <input
+              autoComplete="current-password"
+              name="password"
+              type="password"
+              placeholder="Enter your password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+            />
+          </label>
+
+          {error ? <p className="error-banner">{error}</p> : null}
+
+          <button className="primary-button" type="submit" disabled={isSubmitting}>
+            <span>{isSubmitting ? 'Signing in...' : 'Sign in to dashboard'}</span>
+            <ArrowRight size={18} />
+          </button>
+        </form>
+      </div>
+    </section>
+  )
+}
