@@ -30,9 +30,12 @@ jobs:
               { "name": "GEMINI_API_KEY", "value": "${{ secrets.GEMINI_API_KEY }}", "slotSetting": false }
             ]
 
+      - name: Zip artifacts for deployment
+        run: zip -r release.zip . -x "*.git*" -x ".venv*" -x "node_modules/*"
+
       - name: Deploy to Azure Web App
         uses: azure/webapps-deploy@v2
         with:
           app-name: eduminds-backend-b3emb3dsd5defebz
           slot-name: production
-          package: .
+          package: release.zip
