@@ -7,7 +7,7 @@ function jsxInJsPlugin() {
     name: 'jsx-in-js',
     enforce: 'pre' as const,
     async transform(code: string, id: string) {
-      if (id.endsWith('.js') && !id.includes('node_modules') && code.includes('<')) {
+      if (id.endsWith('.js') && !id.includes('node_modules') && /<\w[\w.:-]*[\s/>]/.test(code)) {
         return transformWithOxc(code, id.replace(/\.js$/, '.jsx'), {
           lang: 'jsx',
           jsx: { runtime: 'automatic' },

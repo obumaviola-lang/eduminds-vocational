@@ -18,7 +18,7 @@ export default function RoadmapDashboard() {
     axios
       .get(WEATHER_API)
       .then((res) => setWeather(res.data))
-      .catch((err) => setWeatherError(err.message ?? 'Unable to load weather'))
+      .catch((err) => setWeatherError(err.message || 'Unable to load weather'))
       .finally(() => setWeatherLoading(false))
   }, [])
 
@@ -34,7 +34,7 @@ export default function RoadmapDashboard() {
     axios
       .post('/api/v1/roadmap/generate', { skill: trimmed })
       .then((res) => setRoadmapResult(res.data))
-      .catch((err) => setRoadmapError(err.message ?? 'Roadmap generation failed'))
+      .catch((err) => setRoadmapError(err.message || 'Roadmap generation failed'))
       .finally(() => setRoadmapLoading(false))
   }
 
