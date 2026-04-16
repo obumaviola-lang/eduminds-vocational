@@ -1,4 +1,5 @@
 import { LogOut, Shield } from 'lucide-react'
+import RoadmapDashboard from './RoadmapDashboard'
 
 type DashboardProps = {
   role: string
@@ -12,7 +13,6 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
         <div className="dashboard-header">
           <div>
             <p className="eyebrow">Session Established</p>
-            <h1>Frontend handshake complete.</h1>
           </div>
           <button className="ghost-button" type="button" onClick={onLogout}>
             <LogOut size={18} />
@@ -29,6 +29,8 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
             <p className="status-value">{role}</p>
           </div>
         </div>
+
+        <RoadmapDashboard />
       </div>
     </section>
   )
