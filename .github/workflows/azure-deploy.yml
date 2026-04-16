@@ -18,6 +18,17 @@ jobs:
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
+      - name: Configure Azure App Service settings
+        uses: azure/appservice-settings@v1
+        with:
+          app-name: eduminds-backend-b3emb3dsd5defebz
+          slot-name: production
+          app-settings-json: |
+            [
+              { "name": "DATABASE_URL", "value": "${{ secrets.DATABASE_URL }}", "slotSetting": false },
+              { "name": "GEMINI_API_KEY", "value": "${{ secrets.GEMINI_API_KEY }}", "slotSetting": false }
+            ]
+
       - name: Deploy to Azure Web App
         uses: azure/webapps-deploy@v2
         with:
