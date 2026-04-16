@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main   # triggers deployment when you push to main
+  workflow_dispatch:   # allows manual trigger from GitHub Actions UI
 
 jobs:
   build-and-deploy:
