@@ -137,3 +137,36 @@ class AssignmentGradeResponse(BaseModel):
     graded_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class SkillRoadmapRequest(BaseModel):
+    """Request body for the AI skill roadmap generator."""
+
+    skill_name: str
+
+
+class SkillRoadmapResponse(BaseModel):
+    """Response from the AI skill roadmap generator.
+
+    Includes the database record ``id`` and ``created_at`` timestamp alongside
+    the structured roadmap produced by Gemini (or the built-in simulation).
+    """
+
+    id: int
+    skill_name: str
+    roadmap: dict
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class WeatherResponse(BaseModel):
+    """Current weather for Yenagoa/Bayelsa with an AI vocational tip."""
+
+    location: str
+    condition: str
+    description: str
+    temperature_c: float
+    humidity_percent: int
+    vocational_advice: str
+    source: str

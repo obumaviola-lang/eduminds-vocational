@@ -22,9 +22,10 @@ from typing import List, Optional
 from uuid import uuid4
 import logging
 from app import models, schemas, auth, database, storage, notifications
-from app.ai_service import evaluate_submission, generate_skill_roadmap, generate_weather_advice
+from app.ai_service import evaluate_submission, generate_skill_roadmap
 from app.certificates import email_certificate, generate_skill_certificate, generate_student_certificate
 from app.payments import initialize_payment, paystack_verify_transaction, cleva_verify_transaction
+from app.weather_service import fetch_bayelsa_weather
 
 load_dotenv()
 
@@ -1121,12 +1122,19 @@ def admin_only_route(admin: models.User = Depends(auth.admin_required)):
     return {"message": f"Welcome, Manager {admin.username}. You have full access."}
 
 
-class SkillRoadmapRequest(BaseModel):
-    skill_name: str
-
-
-@app.post("/api/v1/architect/generate")
-def generate_roadmap(payload: SkillRoadmapRequest, db: Session = Depends(database.get_db)):
+@app.post(
+    "/api/v1/architect/generate",
+    response_model=schemas.SkillRoadmapResponse,
+    tags=["AI Architect"],
+    summary="Generate & persist a vocational skill roadmap",
+    description=(
+        "Uses Gemini AI (with a built-in fallback) to produce a structured, "
+        "stage-by-stage learning roadmap for any vocational skill. "
+        "The generated plan is saved to Azure PostgreSQL and the persisted "
+        "record (including its database ``id``) is returned."
+    ),
+)
+def generate_roadmap(payload: schemas.SkillRoadmapRequest, db: Session = Depends(database.get_db)):
     """Generate and persist an AI-produced skill learning roadmap."""
     roadmap_data = generate_skill_roadmap(payload.skill_name)
 
@@ -1143,59 +1151,30 @@ def generate_roadmap(payload: SkillRoadmapRequest, db: Session = Depends(databas
         logger.exception("Failed to save roadmap for skill '%s': %s", payload.skill_name, exc)
         raise HTTPException(status_code=500, detail="Failed to save roadmap to database.") from exc
 
-    return roadmap_data
+    return schemas.SkillRoadmapResponse(
+        id=record.id,
+        skill_name=record.skill_name,
+        roadmap=roadmap_data,
+        created_at=record.created_at,
+    )
 
 
-@app.get("/api/v1/weather/bayelsa")
+@app.get(
+    "/api/v1/weather/bayelsa",
+    response_model=schemas.WeatherResponse,
+    tags=["Weather & Learning"],
+    summary="Yenagoa/Bayelsa weather with AI Vocational Focus",
+    description=(
+        "Returns the current weather conditions for Yenagoa, Bayelsa (Nigeria) "
+        "together with a Gemini-generated 'Vocational Focus' tip tailored to the "
+        "day's weather. Weather data is sourced from OpenWeatherMap when "
+        "``OPENWEATHER_API_KEY`` is configured; a sensible mock reading is used "
+        "as fallback so the endpoint always responds successfully."
+    ),
+)
 def get_bayelsa_weather():
-    """
-    Return current weather for Bayelsa (Yenagoa) and an AI-generated vocational tip.
-
-    Weather is fetched from OpenWeatherMap when OPENWEATHER_API_KEY is set in the
-    environment; otherwise a mock reading is used so the endpoint always responds.
-    """
-    location = "Yenagoa, Bayelsa"
-    openweather_key = os.getenv("OPENWEATHER_API_KEY", "").strip()
-
-    condition = "Clear"
-    temperature_c = 29.0
-    humidity = 75
-    description = "clear sky"
-    source = "mock"
-
-    if openweather_key:
-        try:
-            ow_url = (
-                "https://api.openweathermap.org/data/2.5/weather"
-                f"?q=Yenagoa,NG&appid={openweather_key}&units=metric"
-            )
-            resp = requests.get(ow_url, timeout=10)
-            resp.raise_for_status()
-            data = resp.json()
-            weather_list = data.get("weather", [{}])
-            condition = weather_list[0].get("main", "Clear")
-            description = weather_list[0].get("description", "clear sky")
-            temperature_c = data.get("main", {}).get("temp", temperature_c)
-            humidity = data.get("main", {}).get("humidity", humidity)
-            source = "openweathermap"
-        except requests.exceptions.Timeout:
-            logger.warning("OpenWeather API timed out; using mock weather data.")
-        except requests.exceptions.HTTPError as ex:
-            logger.warning("OpenWeather API HTTP error: %s; using mock weather data.", ex)
-        except Exception as ex:
-            logger.warning("OpenWeather API error: %s; using mock weather data.", ex)
-
-    vocational_advice = generate_weather_advice(condition, temperature_c, location)
-
-    return {
-        "location": location,
-        "condition": condition,
-        "description": description,
-        "temperature_c": round(temperature_c, 1),
-        "humidity_percent": humidity,
-        "vocational_advice": vocational_advice,
-        "source": source,
-    }
+    """Return current weather for Yenagoa/Bayelsa and an AI vocational tip."""
+    return fetch_bayelsa_weather()
 
 
 @app.get("/verify/{cert_id}", response_class=HTMLResponse)
