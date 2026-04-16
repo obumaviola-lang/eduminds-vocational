@@ -20,6 +20,7 @@ from app.ai_service import generate_weather_advice
 logger = logging.getLogger(__name__)
 
 _LOCATION = "Yenagoa, Bayelsa"
+_LOCATION_QUERY = "Yenagoa,NG"
 _OW_URL = "https://api.openweathermap.org/data/2.5/weather"
 
 
@@ -54,7 +55,7 @@ def fetch_bayelsa_weather() -> dict:
             resp = requests.get(
                 _OW_URL,
                 params={
-                    "q": "Yenagoa,NG",
+                    "q": _LOCATION_QUERY,
                     "appid": openweather_key,
                     "units": "metric",
                 },

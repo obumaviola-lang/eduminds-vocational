@@ -55,12 +55,12 @@ def evaluate_submission(video_url: str, user_lang: str = "en"):
             "ai_approved": False,
         }
 
-    endpoint = os.getenv("AZURE_VISION_ENDPOINT", "").strip()
-    key = os.getenv("AZURE_VISION_KEY")
+    endpoint = os.getenv("AZURE_VISION_ENDPOINT") or ""
+    key = os.getenv("AZURE_VISION_KEY") or ""
 
     client = None
     try:
-        if not key or not endpoint:
+        if not endpoint.strip() or not key.strip():
             raise ValueError("AZURE_VISION_ENDPOINT and AZURE_VISION_KEY environment variables are required for Azure Vision analysis")
 
         client = ImageAnalysisClient(endpoint=endpoint, credential=AzureKeyCredential(key))
@@ -274,12 +274,12 @@ def analyze_vocational_video(video_url: str, skill_type: str) -> dict:
             "status": "needs_revision",
         }
     
-    endpoint = os.getenv("AZURE_VISION_ENDPOINT", "").strip()
-    key = os.getenv("AZURE_VISION_KEY")
+    endpoint = os.getenv("AZURE_VISION_ENDPOINT") or ""
+    key = os.getenv("AZURE_VISION_KEY") or ""
     
     client = None
     try:
-        if not key or not endpoint:
+        if not endpoint.strip() or not key.strip():
             logger.warning("AZURE_VISION_ENDPOINT or AZURE_VISION_KEY not set; using simulation with rubric")
             return _simulate_vocational_analysis(skill_type)
         
