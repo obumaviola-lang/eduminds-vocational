@@ -1,6 +1,9 @@
 # app/ai_service.py
+import json
 import os
 import random
+import re
+import requests
 import time
 import logging
 from azure.core.credentials import AzureKeyCredential
@@ -410,3 +413,125 @@ def _simulate_vocational_analysis(skill_type: str) -> dict:
         "feedback": feedback,
         "status": status,
     }
+
+
+def _simulate_skill_roadmap(skill_name: str) -> dict:
+    """Generate a simulated structured learning roadmap for a skill."""
+    skill_lower = skill_name.lower()
+
+    if "barb" in skill_lower or "hair" in skill_lower:
+        stages = [
+            {"stage": 1, "title": "Introduction to Barbering Tools", "duration": "1 week",
+             "topics": ["Types of clippers", "Scissors and combs", "Hygiene and safety"], "outcome": "Identify and safely handle all barbering tools"},
+            {"stage": 2, "title": "Basic Haircut Techniques", "duration": "2 weeks",
+             "topics": ["Clipper guard sizes", "Fading basics", "Straight-line cuts"], "outcome": "Execute a basic fade and straight cut"},
+            {"stage": 3, "title": "Advanced Styling", "duration": "3 weeks",
+             "topics": ["Beard trims", "Skin fades", "Designs and patterns"], "outcome": "Deliver customer-ready advanced styles"},
+            {"stage": 4, "title": "Customer Service & Business Skills", "duration": "1 week",
+             "topics": ["Client communication", "Pricing", "Running a barbershop"], "outcome": "Operate professionally as a barber"},
+        ]
+        description = "A comprehensive roadmap to become a skilled barber, from tool handling to advanced styling."
+        certification = "EduMinds Certified Barber"
+    elif "sewing" in skill_lower or "tailor" in skill_lower:
+        stages = [
+            {"stage": 1, "title": "Sewing Fundamentals", "duration": "1 week",
+             "topics": ["Types of fabric", "Measuring and cutting", "Hand stitching"], "outcome": "Understand fabric types and perform basic hand stitching"},
+            {"stage": 2, "title": "Machine Sewing", "duration": "2 weeks",
+             "topics": ["Sewing machine operation", "Straight and zigzag stitches", "Hemming"], "outcome": "Operate a sewing machine to complete simple garments"},
+            {"stage": 3, "title": "Pattern Making & Garment Construction", "duration": "3 weeks",
+             "topics": ["Reading patterns", "Cutting to pattern", "Assembling garments"], "outcome": "Construct a complete garment from a pattern"},
+            {"stage": 4, "title": "Professional Finishing", "duration": "2 weeks",
+             "topics": ["Ironing and pressing", "Alterations", "Quality checks"], "outcome": "Deliver professional-quality finished garments"},
+        ]
+        description = "A step-by-step roadmap to master tailoring and garment construction."
+        certification = "EduMinds Certified Tailor"
+    elif "cater" in skill_lower or "cook" in skill_lower or "food" in skill_lower:
+        stages = [
+            {"stage": 1, "title": "Kitchen Safety & Hygiene", "duration": "1 week",
+             "topics": ["Food safety standards", "Personal hygiene", "Equipment handling"], "outcome": "Maintain a safe and hygienic kitchen environment"},
+            {"stage": 2, "title": "Basic Cooking Techniques", "duration": "2 weeks",
+             "topics": ["Knife skills", "Heat methods", "Basic recipes"], "outcome": "Prepare simple dishes using correct cooking methods"},
+            {"stage": 3, "title": "Menu Planning & Bulk Cooking", "duration": "2 weeks",
+             "topics": ["Balanced nutrition", "Portion control", "Batch cooking"], "outcome": "Plan and execute a full catering menu"},
+            {"stage": 4, "title": "Event Catering & Business", "duration": "2 weeks",
+             "topics": ["Event setup", "Client management", "Costing and pricing"], "outcome": "Cater a professional event independently"},
+        ]
+        description = "A practical roadmap to develop professional catering and cooking skills."
+        certification = "EduMinds Certified Caterer"
+    else:
+        stages = [
+            {"stage": 1, "title": f"Introduction to {skill_name}", "duration": "1 week",
+             "topics": ["Overview and history", "Required tools and materials", "Safety basics"], "outcome": f"Understand the fundamentals of {skill_name}"},
+            {"stage": 2, "title": "Core Techniques", "duration": "2 weeks",
+             "topics": ["Basic techniques", "Hands-on practice", "Common mistakes to avoid"], "outcome": "Apply core techniques with confidence"},
+            {"stage": 3, "title": "Intermediate Skills", "duration": "3 weeks",
+             "topics": ["Advanced methods", "Project work", "Quality assessment"], "outcome": "Complete intermediate-level projects independently"},
+            {"stage": 4, "title": "Professional Practice & Business", "duration": "2 weeks",
+             "topics": ["Client service", "Pricing your work", "Building a portfolio"], "outcome": "Work professionally and market your skills"},
+        ]
+        description = f"A structured roadmap to build expertise in {skill_name} from beginner to professional level."
+        certification = f"EduMinds Certified {skill_name.title()} Practitioner"
+
+    total_weeks = sum(int(s["duration"].split()[0]) for s in stages)
+    return {
+        "skill_name": skill_name,
+        "description": description,
+        "stages": stages,
+        "total_duration": f"{total_weeks} weeks",
+        "certification": certification,
+    }
+
+
+def generate_skill_roadmap(skill_name: str) -> dict:
+    """
+    Generate a structured learning roadmap for a vocational skill.
+
+    Attempts to use the Gemini REST API when GEMINI_API_KEY is set in the
+    environment.  Falls back to a locally simulated roadmap when the key is
+    absent or when the API call fails.
+
+    Returns a dict suitable for JSON serialisation.
+    """
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+
+    if gemini_key:
+        try:
+            url = (
+                "https://generativelanguage.googleapis.com/v1beta/models/"
+                f"gemini-pro:generateContent?key={gemini_key}"
+            )
+            prompt = (
+                f'Create a structured learning roadmap for the vocational skill: "{skill_name}". '
+                "Return only a JSON object with this exact structure:\n"
+                "{\n"
+                f'  "skill_name": "{skill_name}",\n'
+                '  "description": "brief description",\n'
+                '  "stages": [\n'
+                "    {\n"
+                '      "stage": 1,\n'
+                '      "title": "stage title",\n'
+                '      "duration": "estimated duration",\n'
+                '      "topics": ["topic1", "topic2"],\n'
+                '      "outcome": "what learner achieves"\n'
+                "    }\n"
+                "  ],\n"
+                '  "total_duration": "total estimated time",\n'
+                '  "certification": "what certificate is awarded"\n'
+                "}"
+            )
+            payload = {"contents": [{"parts": [{"text": prompt}]}]}
+            response = requests.post(url, json=payload, timeout=30)
+            response.raise_for_status()
+
+            candidates = response.json().get("candidates", [])
+            if candidates:
+                parts = candidates[0].get("content", {}).get("parts", [])
+                if parts:
+                    text = parts[0].get("text", "")
+                    json_match = re.search(r"\{.*\}", text, re.DOTALL)
+                    if json_match:
+                        return json.loads(json_match.group())
+        except Exception as ex:
+            logger.warning("Gemini API call failed for skill '%s': %s. Using simulated roadmap.", skill_name, ex)
+
+    return _simulate_skill_roadmap(skill_name)
