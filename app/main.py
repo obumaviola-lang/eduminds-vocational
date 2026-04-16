@@ -1,10 +1,12 @@
 import hashlib
 import hmac
+import json
 import os
 import io
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, Depends, HTTPException, status, BackgroundTasks, Request, Header, Form
 from fastapi.responses import HTMLResponse, StreamingResponse, FileResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -20,9 +22,11 @@ from typing import List, Optional
 from uuid import uuid4
 import logging
 from app import models, schemas, auth, database, storage, notifications
-from app.ai_service import evaluate_submission
+from app.ai_service import evaluate_submission, generate_skill_roadmap
 from app.certificates import email_certificate, generate_skill_certificate, generate_student_certificate
 from app.payments import initialize_payment, paystack_verify_transaction, cleva_verify_transaction
+
+load_dotenv()
 
 
 @asynccontextmanager
@@ -1115,6 +1119,31 @@ def stripe_checkout(payload: dict, current_user: models.User = Depends(auth.get_
 @app.get("/admin/dashboard")
 def admin_only_route(admin: models.User = Depends(auth.admin_required)):
     return {"message": f"Welcome, Manager {admin.username}. You have full access."}
+
+
+class SkillRoadmapRequest(BaseModel):
+    skill_name: str
+
+
+@app.post("/api/v1/architect/generate")
+def generate_roadmap(payload: SkillRoadmapRequest, db: Session = Depends(database.get_db)):
+    """Generate and persist an AI-produced skill learning roadmap."""
+    roadmap_data = generate_skill_roadmap(payload.skill_name)
+
+    record = models.SkillRoadmap(
+        skill_name=payload.skill_name,
+        roadmap=json.dumps(roadmap_data),
+    )
+    try:
+        db.add(record)
+        db.commit()
+        db.refresh(record)
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.exception("Failed to save roadmap for skill '%s': %s", payload.skill_name, exc)
+        raise HTTPException(status_code=500, detail="Failed to save roadmap to database.") from exc
+
+    return roadmap_data
 
 
 @app.get("/verify/{cert_id}", response_class=HTMLResponse)
