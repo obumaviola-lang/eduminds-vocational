@@ -110,12 +110,31 @@ pip install -r requirements.txt
 ```
 
 ### 4. Environment Configuration
-Create a `.env` file in the root directory with required variables:
+Create a `.env` file in the root directory with the required variables. The table below describes every supported key:
+
+| Variable | Required | Description |
+|---|---|---|
+| `DATABASE_URL` | ✅ | PostgreSQL connection string — e.g. `postgresql://user:password@host:5432/eduminds` |
+| `JWT_SECRET_KEY` | ✅ | Secret used to sign JWT access tokens |
+| `GEMINI_API_KEY` | Recommended | Google Gemini API key — enables AI roadmap generation and weather vocational advice. Get one from [Google AI Studio](https://aistudio.google.com/). When absent the app falls back to built-in simulated responses. |
+| `AZURE_STORAGE_CONNECTION_STRING` | Optional | Azure Blob Storage connection string for video uploads |
+| `AZURE_VISION_ENDPOINT` | Optional | Azure Computer Vision endpoint for video assessment |
+| `AZURE_VISION_KEY` | Optional | Azure Computer Vision API key |
+| `STRIPE_SECRET_KEY` | Optional | Stripe secret key for USD payments |
+| `OPENWEATHER_API_KEY` | Optional | OpenWeatherMap API key — enables live weather data for the Bayelsa weather endpoint. When absent a realistic mock reading for Yenagoa is used. Get a free key at [openweathermap.org](https://openweathermap.org/api). |
+| `MAIL_USERNAME` | Optional | SMTP username for transactional emails |
+| `MAIL_PASSWORD` | Optional | SMTP password |
+| `MAIL_FROM` | Optional | Sender email address |
+| `MAIL_PORT` | Optional | SMTP port (default 587) |
+| `MAIL_SERVER` | Optional | SMTP server hostname |
+| `BOOTSTRAP_ADMIN_ENABLED` | Optional | Set to `true` to enable the one-time admin bootstrap endpoint |
+| `BOOTSTRAP_ADMIN_KEY` | Optional | Secret key required by the bootstrap endpoint |
+
+A minimal `.env` for local development:
 ```bash
 DATABASE_URL=postgresql://user:password@localhost/eduminds
-AZURE_STORAGE_CONNECTION_STRING=your_connection_string
-STRIPE_SECRET_KEY=your_stripe_key
-JWT_SECRET_KEY=your_jwt_secret
+JWT_SECRET_KEY=change-me-to-a-long-random-string
+GEMINI_API_KEY=your_google_gemini_api_key
 ```
 
 ### 5. Initialize Database
@@ -161,6 +180,74 @@ The API will be available at `http://localhost:8000`
 Documentation at `http://localhost:8000/docs`
 
 ---  
+
+---
+
+## 🤖 AI Architect Feature
+
+The AI Architect generates a structured, multi-stage learning roadmap for any vocational skill using Google Gemini.
+
+### Endpoint
+```
+POST /api/v1/architect/generate
+```
+
+### Request body
+```json
+{
+  "skill_name": "Barbering"
+}
+```
+
+### Response
+```json
+{
+  "skill_name": "Barbering",
+  "description": "...",
+  "stages": [
+    {
+      "stage": 1,
+      "title": "Introduction to Barbering Tools",
+      "duration": "1 week",
+      "topics": ["Types of clippers", "Scissors and combs", "Hygiene and safety"],
+      "outcome": "Identify and safely handle all barbering tools"
+    }
+  ],
+  "total_duration": "7 weeks",
+  "certification": "EduMinds Certified Barber"
+}
+```
+
+The roadmap is persisted in the `skill_roadmaps` database table.  
+**Requires `GEMINI_API_KEY` in `.env` for live AI generation; falls back to a built-in simulation otherwise.**
+
+---
+
+## 🌦️ Bayelsa Weather & Vocational Advice Feature
+
+This endpoint returns current weather conditions for Yenagoa, Bayelsa, and an AI-generated vocational learning tip tailored to the weather.
+
+### Endpoint
+```
+GET /api/v1/weather/bayelsa
+```
+
+### Response
+```json
+{
+  "location": "Yenagoa, Bayelsa",
+  "condition": "Rainy",
+  "description": "moderate rain",
+  "temperature_c": 26.4,
+  "humidity_percent": 88,
+  "vocational_advice": "Rainy day in Yenagoa: Focus on indoor theory or machine maintenance.",
+  "source": "openweathermap"
+}
+```
+
+**Configuration:**
+- Set `OPENWEATHER_API_KEY` in `.env` for live weather data from [OpenWeatherMap](https://openweathermap.org/api). Without the key a realistic mock reading for Yenagoa is used.
+- Set `GEMINI_API_KEY` in `.env` for AI-generated advice. Without the key a rule-based fallback message is returned.
 
 ---
 

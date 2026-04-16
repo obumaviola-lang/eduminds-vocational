@@ -482,6 +482,31 @@ def _simulate_skill_roadmap(skill_name: str) -> dict:
     }
 
 
+GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
+GEMINI_MODEL = "gemini-1.5-flash"
+
+
+def _call_gemini(prompt: str, gemini_key: str, timeout: int = 30) -> str:
+    """
+    Send a prompt to the Gemini REST API and return the generated text.
+
+    Raises requests.HTTPError on non-2xx responses so the caller can decide
+    whether to fall back to a simulation.
+    """
+    url = f"{GEMINI_API_BASE}/{GEMINI_MODEL}:generateContent?key={gemini_key}"
+    payload = {"contents": [{"parts": [{"text": prompt}]}]}
+    response = requests.post(url, json=payload, timeout=timeout)
+    response.raise_for_status()
+
+    candidates = response.json().get("candidates", [])
+    if not candidates:
+        raise ValueError("Gemini returned no candidates")
+    parts = candidates[0].get("content", {}).get("parts", [])
+    if not parts:
+        raise ValueError("Gemini candidate contains no parts")
+    return parts[0].get("text", "")
+
+
 def generate_skill_roadmap(skill_name: str) -> dict:
     """
     Generate a structured learning roadmap for a vocational skill.
@@ -496,10 +521,6 @@ def generate_skill_roadmap(skill_name: str) -> dict:
 
     if gemini_key:
         try:
-            url = (
-                "https://generativelanguage.googleapis.com/v1beta/models/"
-                f"gemini-pro:generateContent?key={gemini_key}"
-            )
             prompt = (
                 f'Create a structured learning roadmap for the vocational skill: "{skill_name}". '
                 "Return only a JSON object with this exact structure:\n"
@@ -519,19 +540,65 @@ def generate_skill_roadmap(skill_name: str) -> dict:
                 '  "certification": "what certificate is awarded"\n'
                 "}"
             )
-            payload = {"contents": [{"parts": [{"text": prompt}]}]}
-            response = requests.post(url, json=payload, timeout=30)
-            response.raise_for_status()
-
-            candidates = response.json().get("candidates", [])
-            if candidates:
-                parts = candidates[0].get("content", {}).get("parts", [])
-                if parts:
-                    text = parts[0].get("text", "")
-                    json_match = re.search(r"\{.*\}", text, re.DOTALL)
-                    if json_match:
-                        return json.loads(json_match.group())
+            text = _call_gemini(prompt, gemini_key)
+            json_match = re.search(r"\{.*\}", text, re.DOTALL)
+            if json_match:
+                return json.loads(json_match.group())
+            logger.warning("Gemini response for skill '%s' contained no JSON; using simulation.", skill_name)
+        except requests.exceptions.Timeout:
+            logger.warning("Gemini API timed out for skill '%s'; using simulated roadmap.", skill_name)
+        except requests.exceptions.HTTPError as ex:
+            logger.warning("Gemini API HTTP error for skill '%s': %s; using simulated roadmap.", skill_name, ex)
+        except (json.JSONDecodeError, ValueError) as ex:
+            logger.warning("Gemini response parsing failed for skill '%s': %s; using simulated roadmap.", skill_name, ex)
         except Exception as ex:
-            logger.warning("Gemini API call failed for skill '%s': %s. Using simulated roadmap.", skill_name, ex)
+            logger.warning("Unexpected Gemini error for skill '%s': %s; using simulated roadmap.", skill_name, ex)
 
     return _simulate_skill_roadmap(skill_name)
+
+
+def generate_weather_advice(condition: str, temperature_c: float, location: str = "Yenagoa, Bayelsa") -> str:
+    """
+    Use Gemini to produce a short vocational learning tip based on current weather.
+
+    If GEMINI_API_KEY is not set or the API call fails, a rule-based fallback
+    message is returned so the endpoint always responds successfully.
+
+    Args:
+        condition: Human-readable weather condition (e.g. "Rainy", "Sunny").
+        temperature_c: Current temperature in Celsius.
+        location: Location name for context.
+
+    Returns:
+        A one-sentence vocational advice string.
+    """
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+
+    if gemini_key:
+        try:
+            prompt = (
+                f"The current weather in {location} is {condition} at {temperature_c:.1f}°C. "
+                "In one sentence, give a practical vocational learning tip for a student in Bayelsa, Nigeria "
+                "based on this weather. Examples: 'Rainy day in Yenagoa: Focus on indoor theory or machine maintenance.' "
+                "or 'Sunny weather in Bayelsa: Great day for outdoor fieldwork and practical skill drills.' "
+                "Return only the tip sentence, no extra text."
+            )
+            advice = _call_gemini(prompt, gemini_key, timeout=20).strip()
+            if advice:
+                return advice
+        except requests.exceptions.Timeout:
+            logger.warning("Gemini timed out generating weather advice; using fallback.")
+        except requests.exceptions.HTTPError as ex:
+            logger.warning("Gemini HTTP error generating weather advice: %s; using fallback.", ex)
+        except Exception as ex:
+            logger.warning("Gemini error generating weather advice: %s; using fallback.", ex)
+
+    # Rule-based fallback when Gemini is unavailable
+    condition_lower = condition.lower()
+    if any(word in condition_lower for word in ["rain", "storm", "drizzle", "thunder"]):
+        return f"Rainy day in {location}: Focus on indoor theory lessons or machine maintenance and calibration."
+    if any(word in condition_lower for word in ["cloud", "overcast", "mist", "fog"]):
+        return f"Cloudy weather in {location}: A good day to review notes, watch tutorial videos, and plan your next project."
+    if any(word in condition_lower for word in ["sun", "clear", "hot", "haze"]):
+        return f"Sunny weather in {location}: Great day for outdoor fieldwork, practical skill drills, and customer-facing practice."
+    return f"Current weather in {location}: Stay focused on your learning goals — every condition is an opportunity to improve your craft."
