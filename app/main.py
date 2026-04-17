@@ -108,7 +108,11 @@ def get_current_user_optional(token: Optional[str] = Depends(oauth2_scheme_optio
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[
+        "https://happy-mushroom-072277610.7.azurestaticapps.net",
+        "http://localhost:5173",
+        "http://localhost:3000",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
