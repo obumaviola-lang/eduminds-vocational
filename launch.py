@@ -1,8 +1,12 @@
+import os
 import requests
 import json
 
-BASE_URL = "https://eduminds-backend-b3emb3dsd5defebz.azurewebsites.net"
-USER_CREDENTIALS = {"username": "obumaniebisu", "password": "Eduminds2026"}
+BASE_URL = os.environ.get("APP_BASE_URL", "http://localhost:8000")
+USER_CREDENTIALS = {
+    "username": os.environ.get("ADMIN_USERNAME", ""),
+    "password": os.environ.get("ADMIN_PASSWORD", ""),
+}
 
 def run_mission():
     print("🚀 [1/3] Authenticating...")
