@@ -131,9 +131,9 @@ export default function RoadmapDashboard() {
             Your Roadmap:{' '}
             <span className="text-cyan-400">{roadmapResult.skill_name ?? skill}</span>
           </h2>
-          {Array.isArray(roadmapResult.roadmap?.stages) && roadmapResult.roadmap.stages.length > 0 ? (
+          {Array.isArray(roadmapResult.roadmap?.stages) && roadmapResult.roadmap?.stages.length > 0 ? (
             <ol className="space-y-3">
-              {roadmapResult.roadmap.stages.map((step, i) => (
+              {roadmapResult.roadmap?.stages.map((step, i) => (
                 <li
                   key={i}
                   className="flex gap-4 rounded-xl border border-white/8 bg-white/3 px-4 py-3"
