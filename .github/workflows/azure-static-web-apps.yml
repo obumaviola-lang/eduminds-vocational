@@ -27,7 +27,10 @@ jobs:
           app_location: /frontend/web
           api_location: ""
           output_location: dist
-          app_build_command: VITE_API_BASE_URL=https://eduminds-backend-b3emb3dsd5defebz.azurewebsites.net npm run build
+          app_build_command: npm run build
+        env:
+          VITE_API_BASE_URL: https://eduminds-backend-b3emb3dsd5defebz.azurewebsites.net
+          REACT_APP_API_URL: https://eduminds-backend-b3emb3dsd5defebz.azurewebsites.net
 
   close_pull_request_job:
     if: github.event_name == 'pull_request' && github.event.action == 'closed'

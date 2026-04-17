@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import axios from 'axios'
 import { CloudSun, Search, Loader2, MapPin, AlertCircle } from 'lucide-react'
 
-const WEATHER_API = '/api/v1/weather/bayelsa'
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
+const WEATHER_API = `${API_BASE_URL}/api/v1/weather/bayelsa`
 
 export default function RoadmapDashboard() {
   const [weather, setWeather] = useState(null)
@@ -32,7 +33,7 @@ export default function RoadmapDashboard() {
     setRoadmapError(null)
 
     axios
-      .post('/api/v1/roadmap/generate', { skill: trimmed })
+      .post(`${API_BASE_URL}/api/v1/roadmap/generate`, { skill: trimmed })
       .then((res) => setRoadmapResult(res.data))
       .catch((err) => setRoadmapError(err.message || 'Roadmap generation failed'))
       .finally(() => setRoadmapLoading(false))
