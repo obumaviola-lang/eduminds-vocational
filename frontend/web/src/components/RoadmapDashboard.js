@@ -33,7 +33,7 @@ export default function RoadmapDashboard() {
     setRoadmapError(null)
 
     axios
-      .post(`${API_BASE_URL}/api/v1/roadmap/generate`, { skill: trimmed })
+      .post(`${API_BASE_URL}/api/v1/architect/generate`, { skill_name: trimmed })
       .then((res) => setRoadmapResult(res.data))
       .catch((err) => setRoadmapError(err.message || 'Roadmap generation failed'))
       .finally(() => setRoadmapLoading(false))
@@ -129,11 +129,11 @@ export default function RoadmapDashboard() {
         <section className="rounded-2xl border border-white/10 bg-white/5 p-6 backdrop-blur-sm">
           <h2 className="mb-4 text-xl font-bold tracking-tight">
             Your Roadmap:{' '}
-            <span className="text-cyan-400">{roadmapResult.skill ?? skill}</span>
+            <span className="text-cyan-400">{roadmapResult.skill_name ?? skill}</span>
           </h2>
-          {Array.isArray(roadmapResult.steps) && roadmapResult.steps.length > 0 ? (
+          {Array.isArray(roadmapResult.roadmap?.stages) && roadmapResult.roadmap?.stages.length > 0 ? (
             <ol className="space-y-3">
-              {roadmapResult.steps.map((step, i) => (
+              {roadmapResult.roadmap?.stages.map((step, i) => (
                 <li
                   key={i}
                   className="flex gap-4 rounded-xl border border-white/8 bg-white/3 px-4 py-3"
