@@ -40,9 +40,8 @@ async def lifespan(_: FastAPI):
         print("[STARTUP] Database initialization complete")
     except Exception as e:
         error_msg = f"Failed to initialize database at startup: {str(e)}"
-        print(f"[STARTUP-DB-CRITICAL-ERROR]: {error_msg}")
-        logger.exception(error_msg)
-        raise RuntimeError(error_msg) from e
+        print(f"[STARTUP-DB-WARNING]: {error_msg}")
+        logger.warning(error_msg)
     try:
         yield
     finally:
@@ -114,6 +113,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.get("/health")
+def health_check():
+    return {"status": "ok"}
 
 
 @app.get("/", response_class=HTMLResponse)

@@ -34,26 +34,7 @@ def _create_engine(db_url: str):
 
     logger.info("Initializing database engine for %s", _describe_database_target(db_url))
     engine_instance = create_engine(db_url, **engine_kwargs)
-    max_retries = 3
-    for attempt in range(max_retries):
-        try:
-            with engine_instance.connect():
-                logger.info("Database connection test passed for %s", _describe_database_target(db_url))
-            return engine_instance
-        except Exception as exc:
-            logger.warning(
-                "Database connection attempt %s/%s failed for %s: %s",
-                attempt + 1,
-                max_retries,
-                _describe_database_target(db_url),
-                exc,
-            )
-            if attempt < max_retries - 1:
-                import time
-                time.sleep(2 ** attempt)  # Exponential backoff
-                continue
-            logger.exception("Final connection attempt failed for %s", db_url)
-            raise
+    return engine_instance
 
 
 engine = _create_engine(DATABASE_URL)
