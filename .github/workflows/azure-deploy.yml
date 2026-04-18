@@ -30,6 +30,20 @@ jobs:
               { "name": "GEMINI_API_KEY", "value": "${{ secrets.GEMINI_API_KEY }}", "slotSetting": false }
             ]
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Initialize database
+        run: python backend/scripts/init_db.py
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SECRET_KEY: ${{ secrets.SECRET_KEY }}
+
       - name: Zip artifacts for deployment
         run: zip -r release.zip . -x "*.git*" -x ".venv*" -x "node_modules/*"
 
