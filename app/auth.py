@@ -13,7 +13,9 @@ from app.database import get_db
 load_dotenv()
 
 # --- CONFIGURATION (Pulled from .env) ---
-SECRET_KEY = os.getenv("SECRET_KEY", "fallback_secret_for_local_testing")
+SECRET_KEY = os.getenv("SECRET_KEY")
+if not SECRET_KEY:
+    raise ValueError("SECRET_KEY environment variable must be set")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 480
 
