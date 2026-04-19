@@ -39,10 +39,11 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Allow Azure services to access PostgreSQL
+        continue-on-error: true
         run: |
           az postgres flexible-server firewall-rule create \
             --resource-group eduminds-rg \
-            --name eduminds-db-server \
+            --server-name eduminds-db-server \
             --rule-name AllowAllAzureIPs \
             --start-ip-address 0.0.0.0 \
             --end-ip-address 0.0.0.0
