@@ -600,3 +600,244 @@ def generate_weather_advice(condition: str, temperature_c: float, location: str 
     if any(word in condition_lower for word in ["sun", "clear", "hot", "haze"]):
         return f"Sunny weather in {location}: Great day for outdoor fieldwork, practical skill drills, and customer-facing practice."
     return f"Current weather in {location}: Stay focused on your learning goals — every condition is an opportunity to improve your craft."
+
+
+# ---------------------------------------------------------------------------
+# 4-Week Curriculum Generator
+# ---------------------------------------------------------------------------
+
+_BAYELSA_WORKSHOPS: dict[str, list[dict]] = {
+    "Technology": [
+        {"name": "Yenagoa Digital Skills Hub", "type": "Workshop", "location": "Yenagoa, Bayelsa"},
+        {"name": "Bayelsa ICT Centre", "type": "Resource Centre", "location": "Opolo, Yenagoa"},
+    ],
+    "Agriculture": [
+        {"name": "Bayelsa Agricultural Development Programme (BADP)", "type": "Training Farm", "location": "Yenagoa, Bayelsa"},
+        {"name": "NDDC Agric Extension Office", "type": "Extension Service", "location": "Ekeki, Yenagoa"},
+    ],
+    "Creative Arts": [
+        {"name": "Bayelsa State Arts Council", "type": "Workshop", "location": "Yenagoa, Bayelsa"},
+        {"name": "Ijele Creative Hub", "type": "Studio Space", "location": "Biogbolo, Yenagoa"},
+    ],
+    "Construction": [
+        {"name": "Bayelsa Builders Association Training Centre", "type": "Trade School", "location": "Yenagoa, Bayelsa"},
+        {"name": "NDE Vocational Training Centre", "type": "Government Programme", "location": "Amarata, Yenagoa"},
+    ],
+    "Healthcare": [
+        {"name": "Federal Medical Centre Yenagoa — Community Health Outreach", "type": "Training Facility", "location": "Yenagoa, Bayelsa"},
+        {"name": "Bayelsa State School of Health Technology", "type": "Educational Institution", "location": "Yenagoa, Bayelsa"},
+    ],
+    "Hospitality": [
+        {"name": "Bayelsa Hospitality & Tourism Training Institute", "type": "Vocational Institute", "location": "Yenagoa, Bayelsa"},
+        {"name": "Prosperity Kitchen Skills Centre", "type": "Workshop", "location": "Kpansia, Yenagoa"},
+    ],
+    "Fashion": [
+        {"name": "Yenagoa Fashion & Design Academy", "type": "Design School", "location": "Yenagoa, Bayelsa"},
+        {"name": "Bayelsa Tailors & Fashion Designers Guild", "type": "Guild Workshop", "location": "Swali Market, Yenagoa"},
+    ],
+    "Trades": [
+        {"name": "Bayelsa Technical Vocational Education Centre", "type": "Technical School", "location": "Yenagoa, Bayelsa"},
+        {"name": "NDE Artisan Skills Training Programme", "type": "Government Programme", "location": "Yenagoa, Bayelsa"},
+    ],
+}
+
+_DEFAULT_BAYELSA_WORKSHOPS = [
+    {"name": "Bayelsa EduMinds Skill Centre", "type": "Vocational Hub", "location": "Yenagoa, Bayelsa"},
+    {"name": "NDE Yenagoa Zonal Office", "type": "Government Programme", "location": "Yenagoa, Bayelsa"},
+]
+
+
+def _bayelsa_workshops_for(category: str) -> list[dict]:
+    """Return Bayelsa-specific workshops/resources for a vocational category."""
+    return _BAYELSA_WORKSHOPS.get(category, _DEFAULT_BAYELSA_WORKSHOPS)
+
+
+def _simulate_4week_curriculum(skill_title: str, category: str, bayelsa_focus: bool) -> dict:
+    """
+    Generate a simulated 4-week curriculum for a vocational track.
+
+    Returns a dict with keys: skill_title, weeks (list of 4 dicts), bayelsa_section.
+    Each week dict: { week, title, objectives (list[str]), activities (list[str]), resource }
+    """
+    skill_lower = skill_title.lower()
+
+    # ---- Skill-specific week definitions ----------------------------------
+    if any(k in skill_lower for k in ("barb", "hair", "cutting")):
+        weeks = [
+            {"week": 1, "title": "Tools & Hygiene Basics",
+             "objectives": ["Identify and safely handle barbering tools", "Apply hygiene and sanitation standards"],
+             "activities": ["Tool identification quiz", "Sanitisation drill", "Clipper safety walk-through"],
+             "resource": "EduMinds Barbering Module 1"},
+            {"week": 2, "title": "Basic Haircut Techniques",
+             "objectives": ["Execute straight-line cuts", "Use clipper guards for consistent fades"],
+             "activities": ["Practice on mannequin head", "Clipper guard exercises", "Peer feedback session"],
+             "resource": "EduMinds Barbering Module 2"},
+            {"week": 3, "title": "Fades, Designs & Beard Trims",
+             "objectives": ["Perform skin fades and taper cuts", "Execute beard shaping and line-ups"],
+             "activities": ["Live client practice (supervised)", "Fade technique drills", "Design pattern showcase"],
+             "resource": "EduMinds Barbering Module 3"},
+            {"week": 4, "title": "Business Skills & Client Service",
+             "objectives": ["Set competitive pricing", "Manage client relationships professionally"],
+             "activities": ["Mock barbershop simulation", "Pricing workshop", "Customer service role-play"],
+             "resource": "EduMinds Barbering Module 4"},
+        ]
+    elif any(k in skill_lower for k in ("sewing", "tailor", "fashion", "cloth")):
+        weeks = [
+            {"week": 1, "title": "Fabric & Measurement Fundamentals",
+             "objectives": ["Identify common fabric types and properties", "Take and record accurate body measurements"],
+             "activities": ["Fabric swatch activity", "Measurement practice with partner", "Hand-stitching basics"],
+             "resource": "EduMinds Fashion Module 1"},
+            {"week": 2, "title": "Machine Sewing & Pattern Reading",
+             "objectives": ["Operate a sewing machine safely", "Read and follow garment patterns"],
+             "activities": ["Sewing machine threading drill", "Straight stitch exercises", "Pattern cutting practice"],
+             "resource": "EduMinds Fashion Module 2"},
+            {"week": 3, "title": "Garment Construction",
+             "objectives": ["Assemble a simple garment from cut pieces", "Apply seam finishing techniques"],
+             "activities": ["Construct a basic top or skirt", "Seam allowance workshop", "Fitting and alteration practice"],
+             "resource": "EduMinds Fashion Module 3"},
+            {"week": 4, "title": "Professional Finishing & Business",
+             "objectives": ["Iron and press garments to professional standard", "Price and market handmade clothing"],
+             "activities": ["Final garment presentation", "Pricing calculation exercise", "Social media portfolio shoot"],
+             "resource": "EduMinds Fashion Module 4"},
+        ]
+    elif any(k in skill_lower for k in ("cater", "cook", "food", "bake")):
+        weeks = [
+            {"week": 1, "title": "Kitchen Safety & Food Hygiene",
+             "objectives": ["Apply food safety and hygiene standards", "Handle kitchen equipment safely"],
+             "activities": ["HACCP principle overview", "Kitchen safety audit", "Personal hygiene checklist"],
+             "resource": "EduMinds Catering Module 1"},
+            {"week": 2, "title": "Core Cooking Techniques",
+             "objectives": ["Use correct knife skills", "Apply boiling, frying, grilling, and baking methods"],
+             "activities": ["Knife skills drill", "Heat method practicals", "Basic Nigerian dishes session"],
+             "resource": "EduMinds Catering Module 2"},
+            {"week": 3, "title": "Menu Planning & Batch Cooking",
+             "objectives": ["Design a balanced menu for an event", "Cook in bulk maintaining quality"],
+             "activities": ["Menu design project", "Batch cooking simulation", "Tasting and feedback session"],
+             "resource": "EduMinds Catering Module 3"},
+            {"week": 4, "title": "Event Catering & Business",
+             "objectives": ["Set up and manage an event catering station", "Calculate costs and set prices"],
+             "activities": ["Mini-event catering practical", "Cost analysis worksheet", "Client management role-play"],
+             "resource": "EduMinds Catering Module 4"},
+        ]
+    elif any(k in skill_lower for k in ("web", "code", "software", "program", "tech", "ict", "computer")):
+        weeks = [
+            {"week": 1, "title": "Digital Literacy & Web Foundations",
+             "objectives": ["Navigate the internet and basic computer tools confidently", "Understand how the web works"],
+             "activities": ["Computer navigation exercises", "HTML basics hands-on", "Browser developer tools tour"],
+             "resource": "EduMinds Tech Module 1"},
+            {"week": 2, "title": "HTML & CSS Fundamentals",
+             "objectives": ["Build and style a simple web page", "Use semantic HTML elements correctly"],
+             "activities": ["Build a personal profile page", "CSS colour and layout challenges", "Peer code review"],
+             "resource": "EduMinds Tech Module 2"},
+            {"week": 3, "title": "JavaScript Basics & Interactivity",
+             "objectives": ["Write simple JavaScript to make pages interactive", "Understand variables and functions"],
+             "activities": ["Build a quiz app", "DOM manipulation exercises", "Debugging walkthrough"],
+             "resource": "EduMinds Tech Module 3"},
+            {"week": 4, "title": "Project Build & Freelancing",
+             "objectives": ["Complete a functional mini-project", "Understand how to freelance as a web developer in Nigeria"],
+             "activities": ["Final project: Build a local business website", "Freelance platform sign-up", "Portfolio review session"],
+             "resource": "EduMinds Tech Module 4"},
+        ]
+    else:
+        weeks = [
+            {"week": 1, "title": f"Introduction to {skill_title}",
+             "objectives": [f"Understand the history and scope of {skill_title}", "Identify required tools and safety practices"],
+             "activities": ["Overview lecture", "Tool identification exercise", "Safety protocol walkthrough"],
+             "resource": f"EduMinds {skill_title} Module 1"},
+            {"week": 2, "title": "Core Techniques",
+             "objectives": ["Apply foundational techniques correctly", "Avoid common beginner mistakes"],
+             "activities": ["Guided practical session", "Common errors workshop", "Peer technique critique"],
+             "resource": f"EduMinds {skill_title} Module 2"},
+            {"week": 3, "title": "Intermediate Application",
+             "objectives": ["Complete an intermediate project independently", "Evaluate and improve your own work quality"],
+             "activities": ["Supervised project work", "Self-assessment rubric", "Group critique session"],
+             "resource": f"EduMinds {skill_title} Module 3"},
+            {"week": 4, "title": "Professional Practice & Business",
+             "objectives": ["Price and present your work professionally", "Build a simple client-facing portfolio"],
+             "activities": ["Mock client brief exercise", "Pricing workshop", "Portfolio build session"],
+             "resource": f"EduMinds {skill_title} Module 4"},
+        ]
+
+    bayelsa_section = {
+        "headline": f"Bayelsa Resources for {skill_title}",
+        "description": (
+            "These local workshops, institutes, and programmes in Bayelsa State can supplement your "
+            "online EduMinds learning with hands-on, in-person practice."
+        ),
+        "workshops": _bayelsa_workshops_for(category),
+        "tip": (
+            "Visit the Bayelsa State Vocational & Enterprise Development Agency (VEDA) office in "
+            "Yenagoa for free registration and access to subsidised tools and materials."
+        ),
+    }
+
+    return {
+        "skill_title": skill_title,
+        "category": category,
+        "bayelsa_focus": bayelsa_focus,
+        "total_weeks": 4,
+        "weeks": weeks,
+        "bayelsa_section": bayelsa_section,
+    }
+
+
+def generate_4week_curriculum(skill_title: str, category: str, bayelsa_focus: bool) -> dict:
+    """
+    Generate a structured 4-week curriculum for a vocational track.
+
+    Attempts to use the Gemini REST API when GEMINI_API_KEY is present; falls
+    back to a locally simulated curriculum otherwise.
+
+    Returns a dict with: skill_title, category, bayelsa_focus, total_weeks,
+    weeks (list[dict]), bayelsa_section (dict).
+    """
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+
+    if gemini_key:
+        try:
+            prompt = (
+                f'Create a 4-week vocational curriculum for the skill: "{skill_title}" (category: {category}).\n'
+                "Return ONLY a JSON object with exactly this structure:\n"
+                "{\n"
+                f'  "skill_title": "{skill_title}",\n'
+                f'  "category": "{category}",\n'
+                f'  "bayelsa_focus": {"true" if bayelsa_focus else "false"},\n'
+                '  "total_weeks": 4,\n'
+                '  "weeks": [\n'
+                "    {\n"
+                '      "week": 1,\n'
+                '      "title": "week title",\n'
+                '      "objectives": ["objective 1", "objective 2"],\n'
+                '      "activities": ["activity 1", "activity 2", "activity 3"],\n'
+                '      "resource": "suggested reading or tool"\n'
+                "    }\n"
+                "  ],\n"
+                '  "bayelsa_section": {\n'
+                '    "headline": "Bayelsa Resources for ...",\n'
+                '    "description": "brief description",\n'
+                '    "workshops": [{"name": "...", "type": "...", "location": "Yenagoa, Bayelsa"}],\n'
+                '    "tip": "practical local tip for Bayelsa learners"\n'
+                "  }\n"
+                "}\n"
+                "All 4 weeks must be included. Focus on practical, hands-on learning suitable for Bayelsa, Nigeria."
+            )
+            text = _call_gemini(prompt, gemini_key, timeout=30)
+            json_match = re.search(r"\{.*\}", text, re.DOTALL)
+            if json_match:
+                parsed = json.loads(json_match.group())
+                # Ensure bayelsa_section always has local workshop data merged in
+                if "bayelsa_section" not in parsed or not parsed["bayelsa_section"].get("workshops"):
+                    parsed.setdefault("bayelsa_section", {})
+                    parsed["bayelsa_section"]["workshops"] = _bayelsa_workshops_for(category)
+                return parsed
+            logger.warning("Gemini response for curriculum '%s' contained no JSON; using simulation.", skill_title)
+        except requests.exceptions.Timeout:
+            logger.warning("Gemini API timed out for curriculum '%s'; using simulated curriculum.", skill_title)
+        except requests.exceptions.HTTPError as ex:
+            logger.warning("Gemini API HTTP error for curriculum '%s': %s; using simulated curriculum.", skill_title, ex)
+        except (json.JSONDecodeError, ValueError) as ex:
+            logger.warning("Gemini response parsing failed for curriculum '%s': %s; using simulated curriculum.", skill_title, ex)
+        except Exception as ex:
+            logger.warning("Unexpected Gemini error for curriculum '%s': %s; using simulated curriculum.", skill_title, ex)
+
+    return _simulate_4week_curriculum(skill_title, category, bayelsa_focus)

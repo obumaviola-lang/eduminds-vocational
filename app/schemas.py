@@ -189,3 +189,42 @@ class VocationalSkillOut(BaseModel):
     bayelsa_focus: bool
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class CurriculumWeek(BaseModel):
+    """A single week in a 4-week vocational curriculum."""
+
+    week: int
+    title: str
+    objectives: List[str]
+    activities: List[str]
+    resource: str
+
+
+class BayelsaWorkshop(BaseModel):
+    """A local Bayelsa workshop or resource centre."""
+
+    name: str
+    type: str
+    location: str
+
+
+class BayelsaSection(BaseModel):
+    """Bayelsa-specific resources and tips attached to a curriculum."""
+
+    headline: str
+    description: str
+    workshops: List[BayelsaWorkshop]
+    tip: str
+
+
+class CurriculumResponse(BaseModel):
+    """4-week curriculum for a vocational skill, with Bayelsa localisation."""
+
+    skill_id: int
+    skill_title: str
+    category: str
+    bayelsa_focus: bool
+    total_weeks: int
+    weeks: List[CurriculumWeek]
+    bayelsa_section: BayelsaSection
