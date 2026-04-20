@@ -1,9 +1,25 @@
 import { useEffect, useState } from 'react'
 import axios from 'axios'
-import { CloudSun, Search, Loader2, MapPin, AlertCircle } from 'lucide-react'
+import { CloudSun, Search, Loader2, MapPin, AlertCircle, BookOpen, Star } from 'lucide-react'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://eduminds-backend-b3emb3dsd5defebz.azurewebsites.net'
 const WEATHER_API = `${API_BASE_URL}/api/v1/weather/bayelsa`
+const SKILLS_API = `${API_BASE_URL}/api/v1/skills`
+
+const CATEGORY_COLOURS = {
+  Technology: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30',
+  Agriculture: 'bg-green-500/20 text-green-300 border-green-500/30',
+  'Creative Arts': 'bg-purple-500/20 text-purple-300 border-purple-500/30',
+  Construction: 'bg-orange-500/20 text-orange-300 border-orange-500/30',
+  Healthcare: 'bg-rose-500/20 text-rose-300 border-rose-500/30',
+  Hospitality: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30',
+  Fashion: 'bg-pink-500/20 text-pink-300 border-pink-500/30',
+  Trades: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+}
+
+function categoryColour(category) {
+  return CATEGORY_COLOURS[category] ?? 'bg-white/10 text-white/60 border-white/15'
+}
 
 export default function RoadmapDashboard() {
   const [weather, setWeather] = useState(null)
@@ -15,12 +31,22 @@ export default function RoadmapDashboard() {
   const [roadmapResult, setRoadmapResult] = useState(null)
   const [roadmapError, setRoadmapError] = useState(null)
 
+  const [tracks, setTracks] = useState([])
+  const [tracksLoading, setTracksLoading] = useState(true)
+  const [tracksError, setTracksError] = useState(null)
+
   useEffect(() => {
     axios
       .get(WEATHER_API)
       .then((res) => setWeather(res.data))
       .catch((err) => setWeatherError(err.message || 'Unable to load weather'))
       .finally(() => setWeatherLoading(false))
+
+    axios
+      .get(SKILLS_API)
+      .then((res) => setTracks((res.data ?? []).slice(0, 10)))
+      .catch((err) => setTracksError(err.message || 'Unable to load vocational tracks'))
+      .finally(() => setTracksLoading(false))
   }, [])
 
   function handleSearch(e) {
@@ -152,6 +178,70 @@ export default function RoadmapDashboard() {
           )}
         </section>
       )}
+
+      {/* Vocational Tracks */}
+      <section className="mt-12">
+        <div className="mb-5 flex items-center gap-3">
+          <BookOpen size={22} className="text-amber-400 shrink-0" />
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight">
+              Vocational Tracks
+            </h2>
+            <p className="text-sm text-white/50 mt-0.5">
+              10 in-demand skills available on the EduMinds platform
+            </p>
+          </div>
+        </div>
+
+        {tracksLoading && (
+          <div className="flex items-center gap-2 text-white/50">
+            <Loader2 size={18} className="animate-spin" />
+            <span className="text-sm">Loading tracks…</span>
+          </div>
+        )}
+
+        {!tracksLoading && tracksError && (
+          <div className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-5 py-3 text-red-300">
+            <AlertCircle size={16} className="shrink-0" />
+            {tracksError}
+          </div>
+        )}
+
+        {!tracksLoading && !tracksError && tracks.length === 0 && (
+          <p className="text-white/40 text-sm">No vocational tracks found. Add some via the admin panel.</p>
+        )}
+
+        {!tracksLoading && tracks.length > 0 && (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+            {tracks.map((track) => (
+              <div
+                key={track.id}
+                className="group flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/8"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span
+                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${categoryColour(track.category)}`}
+                  >
+                    {track.category}
+                  </span>
+                  {track.bayelsa_focus && (
+                    <span
+                      title="Bayelsa Focus"
+                      className="flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-300"
+                    >
+                      <Star size={11} className="shrink-0" />
+                      Bayelsa
+                    </span>
+                  )}
+                </div>
+                <p className="text-base font-semibold leading-snug tracking-tight text-white/90 group-hover:text-white transition">
+                  {track.title}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   )
 }
