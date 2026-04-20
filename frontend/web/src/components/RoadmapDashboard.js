@@ -43,9 +43,14 @@ export default function RoadmapDashboard() {
       .finally(() => setWeatherLoading(false))
 
     axios
-      .get(SKILLS_API)
+      .get(SKILLS_API, { timeout: 15000 })
       .then((res) => setTracks((res.data ?? []).slice(0, 10)))
-      .catch((err) => setTracksError(err.message || 'Unable to load vocational tracks'))
+      .catch((err) => {
+        const msg = err.code === 'ECONNABORTED'
+          ? 'Request timed out — please check your connection and try again.'
+          : (err.message || 'Unable to load vocational tracks')
+        setTracksError(msg)
+      })
       .finally(() => setTracksLoading(false))
   }, [])
 
