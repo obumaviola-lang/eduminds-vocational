@@ -22,7 +22,7 @@ from typing import List, Optional
 from uuid import uuid4
 import logging
 from app import models, schemas, auth, database, storage, notifications
-from app.ai_service import evaluate_submission, generate_skill_roadmap
+from app.ai_service import evaluate_submission, generate_skill_roadmap, generate_4week_curriculum
 from app.certificates import email_certificate, generate_skill_certificate, generate_student_certificate
 from app.payments import initialize_payment, paystack_verify_transaction, cleva_verify_transaction
 from app.weather_service import fetch_bayelsa_weather
@@ -1242,7 +1242,34 @@ def create_vocational_skill(
     return skill
 
 
-@app.get("/verify/{cert_id}", response_class=HTMLResponse)
+@app.get(
+    "/api/v1/curriculum/{skill_id}",
+    response_model=schemas.CurriculumResponse,
+    tags=["Vocational Skills"],
+    summary="Get 4-week curriculum for a vocational skill",
+    description=(
+        "Uses AI agent logic to fetch or generate a 4-week structured curriculum for the "
+        "given vocational track, including a Bayelsa Focus section with local workshops."
+    ),
+)
+def get_curriculum(
+    skill_id: int,
+    db: Session = Depends(database.get_db),
+):
+    """Return a 4-week AI-generated curriculum for a vocational skill."""
+    skill = db.query(models.VocationalSkill).filter(models.VocationalSkill.id == skill_id).first()
+    if not skill:
+        raise HTTPException(status_code=404, detail="Vocational skill not found.")
+
+    curriculum = generate_4week_curriculum(
+        skill_title=skill.title,
+        category=skill.category,
+        bayelsa_focus=skill.bayelsa_focus,
+    )
+
+    # Inject the database skill_id so the response schema is satisfied
+    curriculum["skill_id"] = skill.id
+    return curriculum
 def verify_certificate(
     cert_id: str,
     request: Request,

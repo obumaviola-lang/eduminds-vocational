@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import axios from 'axios'
-import { CloudSun, Search, Loader2, MapPin, AlertCircle, BookOpen, Star } from 'lucide-react'
+import { CloudSun, Search, Loader2, MapPin, AlertCircle, BookOpen, Star, ChevronRight } from 'lucide-react'
+import CurriculumPanel from './CurriculumPanel'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://eduminds-backend-b3emb3dsd5defebz.azurewebsites.net'
 const WEATHER_API = `${API_BASE_URL}/api/v1/weather/bayelsa`
@@ -34,6 +35,8 @@ export default function RoadmapDashboard() {
   const [tracks, setTracks] = useState([])
   const [tracksLoading, setTracksLoading] = useState(true)
   const [tracksError, setTracksError] = useState(null)
+
+  const [activeTrack, setActiveTrack] = useState(null)
 
   useEffect(() => {
     axios
@@ -239,14 +242,29 @@ export default function RoadmapDashboard() {
                     </span>
                   )}
                 </div>
-                <p className="text-base font-semibold leading-snug tracking-tight text-white/90 group-hover:text-white transition">
+                <p className="flex-1 text-base font-semibold leading-snug tracking-tight text-white/90 group-hover:text-white transition">
                   {track.title}
                 </p>
+                <button
+                  onClick={() => setActiveTrack(track)}
+                  className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 py-2 text-xs font-semibold text-cyan-300 transition hover:border-cyan-400/60 hover:bg-cyan-500/20 hover:text-cyan-200"
+                >
+                  View Roadmap
+                  <ChevronRight size={13} className="shrink-0" />
+                </button>
               </div>
             ))}
           </div>
         )}
       </section>
+
+      {/* Curriculum Side Panel */}
+      {activeTrack && (
+        <CurriculumPanel
+          track={activeTrack}
+          onClose={() => setActiveTrack(null)}
+        />
+      )}
     </div>
   )
 }
