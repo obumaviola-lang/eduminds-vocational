@@ -170,3 +170,14 @@ class WeatherResponse(BaseModel):
     humidity_percent: int
     vocational_advice: str
     source: str
+
+
+class VocationalSkillOut(BaseModel):
+    """Lightweight schema for VocationalSkill — optimised for high-latency mobile connections in Bayelsa."""
+
+    id: int
+    title: str
+    category: str
+    bayelsa_focus: bool
+
+    model_config = ConfigDict(from_attributes=True)

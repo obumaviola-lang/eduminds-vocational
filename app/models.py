@@ -179,3 +179,12 @@ class SkillRoadmap(Base):
     skill_name = Column(String(100), nullable=False, index=True)
     roadmap = Column(Text, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class VocationalSkill(Base):
+    __tablename__ = "vocational_skills"
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String(150), nullable=False, index=True)
+    category = Column(String(100), nullable=False, index=True)
+    bayelsa_focus = Column(Boolean, default=False, server_default="false", nullable=False)
