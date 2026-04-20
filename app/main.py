@@ -1270,6 +1270,9 @@ def get_curriculum(
     # Inject the database skill_id so the response schema is satisfied
     curriculum["skill_id"] = skill.id
     return curriculum
+
+
+@app.get("/verify/{cert_id}", response_class=HTMLResponse)
 def verify_certificate(
     cert_id: str,
     request: Request,

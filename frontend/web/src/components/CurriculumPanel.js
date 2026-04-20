@@ -54,7 +54,7 @@ export default function CurriculumPanel({ track, onClose }) {
     setExpandedWeek(null)
 
     axios
-      .get(`${API_BASE_URL}/api/v1/curriculum/${track.id}`, { timeout: 20000 })
+      .get(`${API_BASE_URL}/api/v1/curriculum/${track.id}`, { timeout: 12000 })
       .then((res) => setCurriculum(res.data))
       .catch((err) => {
         const msg =
