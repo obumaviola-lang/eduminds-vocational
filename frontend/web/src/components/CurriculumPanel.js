@@ -13,6 +13,8 @@ import {
   BookOpen,
   CheckCircle2,
   Wrench,
+  ImageOff,
+  VideoOff,
 } from 'lucide-react'
 
 const API_BASE_URL =
@@ -86,12 +88,12 @@ export default function CurriculumPanel({ track, onClose }) {
         aria-hidden="true"
       />
 
-      {/* Panel */}
+      {/* Panel — slides in from the right */}
       <aside
         role="dialog"
         aria-modal="true"
         aria-label={`${track.title} curriculum`}
-        className="fixed right-0 top-0 z-50 flex h-full w-full max-w-lg flex-col border-l border-white/10 bg-[#0d1a26] shadow-2xl overflow-hidden"
+        className="fixed right-0 top-0 z-50 flex h-full w-full max-w-lg flex-col border-l border-white/10 bg-[#0d1a26] shadow-2xl overflow-hidden translate-x-0 transition-transform duration-300 ease-out"
       >
         {/* ── Header ─────────────────────────────────────────── */}
         <div className="flex items-start justify-between gap-4 border-b border-white/10 px-6 py-5">
@@ -150,7 +152,7 @@ export default function CurriculumPanel({ track, onClose }) {
           {loading && (
             <div className="flex flex-col items-center gap-3 py-16 text-white/50">
               <Loader2 size={30} className="animate-spin text-cyan-400" />
-              <p className="text-sm">Generating your curriculum…</p>
+              <p className="text-sm">Generating your Bayelsa roadmap...</p>
             </div>
           )}
 
@@ -253,6 +255,24 @@ export default function CurriculumPanel({ track, onClose }) {
                                     </li>
                                   ))}
                                 </ul>
+                              </div>
+                            )}
+
+                            {/* Image & video placeholders — hidden in low-bandwidth mode */}
+                            {!lowBandwidth && (
+                              <div className="grid grid-cols-2 gap-2">
+                                <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/4 py-4">
+                                  <ImageOff size={20} className="text-white/25" />
+                                  <span className="text-[10px] text-white/35">
+                                    Week {w.week} image
+                                  </span>
+                                </div>
+                                <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/4 py-4">
+                                  <VideoOff size={20} className="text-white/25" />
+                                  <span className="text-[10px] text-white/35">
+                                    Video tutorial
+                                  </span>
+                                </div>
                               </div>
                             )}
 
