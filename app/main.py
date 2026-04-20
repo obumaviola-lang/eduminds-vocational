@@ -1185,6 +1185,63 @@ def get_bayelsa_weather():
     return fetch_bayelsa_weather()
 
 
+@app.get(
+    "/api/v1/skills",
+    response_model=List[schemas.VocationalSkillOut],
+    tags=["Vocational Skills"],
+    summary="List vocational skills",
+    description="Returns vocational tracks with optional filtering by category and/or bayelsa_focus.",
+)
+def list_vocational_skills(
+    category: Optional[str] = None,
+    bayelsa_focus: Optional[bool] = None,
+    db: Session = Depends(database.get_db),
+):
+    """Return vocational skills, optionally filtered by category or Bayelsa focus."""
+    query = db.query(models.VocationalSkill)
+    if category is not None:
+        query = query.filter(models.VocationalSkill.category == category)
+    if bayelsa_focus is not None:
+        query = query.filter(models.VocationalSkill.bayelsa_focus == bayelsa_focus)
+    return query.all()
+
+
+@app.post(
+    "/api/v1/skills",
+    response_model=schemas.VocationalSkillOut,
+    status_code=201,
+    tags=["Vocational Skills"],
+    summary="Create a vocational skill",
+    description="Add a new vocational track. Restricted to admin users.",
+)
+def create_vocational_skill(
+    payload: schemas.VocationalSkillCreate,
+    admin_user: models.User = Depends(auth.admin_required),
+    db: Session = Depends(database.get_db),
+):
+    """Create and persist a new vocational skill track."""
+    existing = db.query(models.VocationalSkill).filter(
+        models.VocationalSkill.title == payload.title
+    ).first()
+    if existing:
+        raise HTTPException(status_code=409, detail="A vocational skill with this title already exists.")
+
+    skill = models.VocationalSkill(
+        title=payload.title,
+        category=payload.category,
+        bayelsa_focus=payload.bayelsa_focus,
+    )
+    try:
+        db.add(skill)
+        db.commit()
+        db.refresh(skill)
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.exception("Failed to create vocational skill '%s': %s", payload.title, exc)
+        raise HTTPException(status_code=500, detail="Failed to save vocational skill.") from exc
+    return skill
+
+
 @app.get("/verify/{cert_id}", response_class=HTMLResponse)
 def verify_certificate(
     cert_id: str,
