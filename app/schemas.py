@@ -172,6 +172,14 @@ class WeatherResponse(BaseModel):
     source: str
 
 
+class VocationalSkillCreate(BaseModel):
+    """Input schema for creating a new vocational track."""
+
+    title: str
+    category: str
+    bayelsa_focus: bool = False
+
+
 class VocationalSkillOut(BaseModel):
     """Lightweight schema for VocationalSkill — optimised for high-latency mobile connections in Bayelsa."""
 
