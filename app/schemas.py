@@ -218,6 +218,10 @@ class BayelsaSection(BaseModel):
     tip: str
 
 
+# Valid values for CurriculumResponse.generated_by
+CURRICULUM_SOURCES = frozenset({"gemini", "simulation"})
+
+
 class CurriculumResponse(BaseModel):
     """4-week curriculum for a vocational skill, with Bayelsa localisation."""
 

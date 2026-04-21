@@ -790,7 +790,18 @@ def generate_4week_curriculum(skill_title: str, category: str, bayelsa_focus: bo
     back to a locally simulated curriculum otherwise.
 
     Returns a dict with: skill_title, category, bayelsa_focus, total_weeks,
-    weeks (list[dict]), bayelsa_section (dict).
+    weeks (list[dict]), bayelsa_section (dict), generated_by (str).
+
+    Prompt design notes (EduMinds Protocol):
+    - Gemini is instructed with explicit Bayelsa economic context so that
+      every generated activity is grounded in real local income opportunities
+      (oil-and-gas support, fishing, farming, SMEs).
+    - Each activity must name the specific tool or material required — this
+      keeps responses practical and actionable for vocational learners.
+    - Responses are kept concise because students access EduMinds on Android
+      phones over low-bandwidth connections in Bayelsa.
+    - 'generated_by' is set to "gemini" on success or "simulation" on fallback
+      so API consumers can display appropriate provenance messaging.
     """
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
 

@@ -7,6 +7,7 @@ from tests.conftest import override_get_db
 from app import models
 from app.database import Base
 from app.main import app
+from app.schemas import CURRICULUM_SOURCES
 
 
 @pytest.fixture
@@ -74,8 +75,8 @@ def test_curriculum_generated_by_field(client: TestClient, vocational_skill: mod
     assert response.status_code == 200
 
     generated_by = response.json().get("generated_by")
-    assert generated_by in ("gemini", "simulation"), (
-        f"generated_by must be 'gemini' or 'simulation', got: {generated_by!r}"
+    assert generated_by in CURRICULUM_SOURCES, (
+        f"generated_by must be one of {CURRICULUM_SOURCES}, got: {generated_by!r}"
     )
 
 
