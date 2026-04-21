@@ -61,11 +61,6 @@ function _updateItem(localId: string, patch: Partial<LocalMessage>): void {
   }
 }
 
-function _removeItem(localId: string): void {
-  const queue = _loadQueue().filter((m) => m.localId !== localId)
-  _saveQueue(queue)
-}
-
 // ---------------------------------------------------------------------------
 // Auth header helper
 // ---------------------------------------------------------------------------
