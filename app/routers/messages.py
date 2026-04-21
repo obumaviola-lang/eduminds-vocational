@@ -1,16 +1,18 @@
 """Messaging router — POST /api/v1/messages/send and GET /api/v1/messages/{user_id}.
 
 Low-Connectivity Check: if the database write does not complete within
-10 seconds (network timeout to Azure PostgreSQL), the endpoint returns
-status="queued_locally" so the frontend can retry later without losing
-the message payload.
+SEND_TIMEOUT_SECONDS (default 10, configurable via the SEND_TIMEOUT_SECONDS
+env var), the endpoint returns status="queued_locally" so the frontend can
+retry later without losing the message payload.
 """
 
 import asyncio
 import logging
+import os
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app import models, schemas
@@ -22,8 +24,9 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/messages", tags=["messages"])
 
 # Maximum seconds to wait for the DB write before signalling the frontend
-# to queue the message locally and retry.
-_SEND_TIMEOUT_SECONDS = 10
+# to queue the message locally and retry.  Configurable to accommodate
+# real-world Azure North Europe latency from Bayelsa, Nigeria.
+_SEND_TIMEOUT_SECONDS: int = int(os.getenv("SEND_TIMEOUT_SECONDS", "10"))
 
 
 def _persist_message(db: Session, sender_id: int, receiver_id: int, content: str) -> models.Message:
@@ -47,9 +50,9 @@ async def send_message(
 ):
     """Send a message to a mentor or peer.
 
-    If the database write does not complete within 10 seconds, returns
-    ``status="queued_locally"`` with HTTP 202 so the frontend knows to
-    retry the request later (low-bandwidth / connectivity resilience for
+    If the database write does not complete within ``SEND_TIMEOUT_SECONDS``
+    (default 10 s), returns HTTP 202 with ``status="queued_locally"`` so the
+    frontend can retry later (low-bandwidth / connectivity resilience for
     Bayelsa users).
     """
     if not db.query(models.User).filter(models.User.id == payload.receiver_id).first():
@@ -68,13 +71,21 @@ async def send_message(
             ),
             timeout=_SEND_TIMEOUT_SECONDS,
         )
-    except (asyncio.TimeoutError, Exception) as exc:
-        logger.warning("Message send timed out or failed for user %s: %s", current_user.id, exc)
-        from fastapi.responses import JSONResponse
-
+    except asyncio.TimeoutError:
+        logger.warning(
+            "Message send timed out after %ss for user %s",
+            _SEND_TIMEOUT_SECONDS,
+            current_user.id,
+        )
         return JSONResponse(
             status_code=status.HTTP_202_ACCEPTED,
-            content={"status": "queued_locally", "detail": "Message could not reach the server in time. It will be retried."},
+            content={
+                "status": "queued_locally",
+                "detail": (
+                    "Message could not reach the server in time. "
+                    "It has been queued locally and will be retried."
+                ),
+            },
         )
 
     return schemas.MessageSendResponse(status="sent", message=schemas.MessageOut.model_validate(msg))
@@ -89,11 +100,9 @@ def get_chat_history(
     """Retrieve the full chat history between the authenticated user and *user_id*.
 
     Results are ordered oldest-first for straightforward rendering in a
-    chat UI.  Only the two participants may access this conversation.
+    chat UI.  The query already scopes results to the two participants so
+    users can only ever see their own conversations.
     """
-    if current_user.id != user_id and not current_user.is_admin:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
-
     messages = (
         db.query(models.Message)
         .filter(
