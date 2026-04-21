@@ -15,7 +15,7 @@ from jose import jwt
 from pydantic import BaseModel, Field
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy import Column, Integer, Boolean, String, ForeignKey, DateTime, UniqueConstraint
+from sqlalchemy import Column, Integer, Boolean, String, ForeignKey, DateTime, UniqueConstraint, text
 from sqlalchemy.orm import Session, relationship
 from sqlalchemy.sql import func
 from typing import List, Optional
@@ -124,7 +124,43 @@ app.include_router(messages_router.router)
 
 @app.get("/health")
 def health_check():
-    return {"status": "ok"}
+    """
+    System health probe.
+
+    Checks:
+    - api:      The application process is running and accepting requests.
+    - database: A live round-trip SELECT 1 succeeds against Azure PostgreSQL.
+    - ssl:      The database URL is configured to enforce SSL (sslmode=require).
+
+    HTTP 200 is returned in all cases so monitoring tools can always read the
+    payload; inspect the individual ``status`` fields to determine degradation.
+    """
+    db_ok = False
+    db_error: Optional[str] = None
+
+    # Confirm SSL by inspecting the connect_args actually wired to the engine.
+    engine_connect_args = database.engine.dialect.create_connect_args(database.engine.url)[1] if hasattr(database.engine.dialect, "create_connect_args") else {}
+    ssl_active = engine_connect_args.get("sslmode") == "require"
+
+    try:
+        with database.engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        db_ok = True
+    except Exception as exc:
+        db_error = "Database ping failed"
+        logger.warning("Health check – database ping failed: %s", exc)
+
+    return {
+        "api": {"status": "ok"},
+        "database": {
+            "status": "ok" if db_ok else "error",
+            **({"error": db_error} if db_error else {}),
+        },
+        "ssl": {
+            "status": "active" if ssl_active else "inactive",
+            "note": "sslmode=require enforced for Azure PostgreSQL" if ssl_active else "SSL not required for this database backend",
+        },
+    }
 
 
 @app.get("/", response_class=HTMLResponse)

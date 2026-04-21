@@ -1,9 +1,64 @@
+import { useEffect, useState } from 'react'
 import { LogOut, Shield } from 'lucide-react'
 import RoadmapDashboard from './RoadmapDashboard'
 
 type DashboardProps = {
   role: string
   onLogout: () => void
+}
+
+type ApiStatus = 'checking' | 'online' | 'offline'
+
+const BACKEND_URL = import.meta.env.VITE_API_BASE_URL || 'https://eduminds-backend-b3emb3dsd5defebz.azurewebsites.net'
+
+function SystemStatus() {
+  const [apiStatus, setApiStatus] = useState<ApiStatus>('checking')
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function ping() {
+      if (document.hidden) {
+        return
+      }
+      try {
+        const res = await fetch(`${BACKEND_URL}/health`, { method: 'GET' })
+        if (!cancelled) {
+          setApiStatus(res.ok ? 'online' : 'offline')
+        }
+      } catch {
+        if (!cancelled) {
+          setApiStatus('offline')
+        }
+      }
+    }
+
+    void ping()
+    const interval = setInterval(() => { void ping() }, 30_000)
+    document.addEventListener('visibilitychange', ping)
+    return () => {
+      cancelled = true
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', ping)
+    }
+  }, [])
+
+  const dotClass =
+    apiStatus === 'online'
+      ? 'system-status-dot system-status-dot--online'
+      : apiStatus === 'offline'
+        ? 'system-status-dot system-status-dot--offline'
+        : 'system-status-dot system-status-dot--checking'
+
+  const label =
+    apiStatus === 'online' ? 'API Online' : apiStatus === 'offline' ? 'API Unreachable' : 'Checking…'
+
+  return (
+    <footer className="system-status-bar">
+      <span className={dotClass} aria-hidden="true" />
+      <span className="system-status-label">{label}</span>
+    </footer>
+  )
 }
 
 export default function Dashboard({ role, onLogout }: DashboardProps) {
@@ -31,6 +86,8 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
         </div>
 
         <RoadmapDashboard />
+
+        <SystemStatus />
       </div>
     </section>
   )
