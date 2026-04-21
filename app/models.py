@@ -202,3 +202,27 @@ class Message(Base):
 
     sender = relationship("User", foreign_keys=[sender_id])
     receiver = relationship("User", foreign_keys=[receiver_id])
+
+
+class MessageQueue(Base):
+    """Stores outgoing messages that could not be delivered to the database
+    immediately (e.g. due to high latency on Bayelsa network connections).
+    The frontend writes here first; a background sync flushes rows into the
+    canonical ``messages`` table once connectivity is stable."""
+
+    __tablename__ = "message_queue"
+
+    id = Column(Integer, primary_key=True, index=True)
+    sender_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    receiver_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    content = Column(Text, nullable=False)
+    # Client-generated ISO timestamp so messages are ordered correctly even
+    # after the network comes back.
+    client_timestamp = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    # Tracks delivery state: "pending" → "synced" | "failed"
+    status = Column(String(20), default="pending", nullable=False)
+    queued_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    synced_at = Column(DateTime(timezone=True), nullable=True)
+
+    sender = relationship("User", foreign_keys=[sender_id])
+    receiver = relationship("User", foreign_keys=[receiver_id])
