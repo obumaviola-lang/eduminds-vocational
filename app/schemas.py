@@ -261,3 +261,34 @@ class MessageSendResponse(BaseModel):
     status: str  # "sent" | "queued_locally"
     message: Optional[MessageOut] = None
     detail: Optional[str] = None
+
+
+class MessageQueueCreate(BaseModel):
+    """Payload submitted by the frontend to enqueue a message locally."""
+
+    receiver_id: int
+    content: str
+    client_timestamp: Optional[datetime] = None
+
+
+class MessageQueueOut(BaseModel):
+    """Outbound representation of a single queued message."""
+
+    id: int
+    sender_id: int
+    receiver_id: int
+    content: str
+    client_timestamp: datetime
+    status: str
+    queued_at: datetime
+    synced_at: Optional[datetime] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class MessageSyncResponse(BaseModel):
+    """Result returned after flushing the server-side message queue."""
+
+    synced: int
+    failed: int
+    messages: List[MessageOut]
