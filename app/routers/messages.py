@@ -163,9 +163,15 @@ def sync_queued_messages(
     synced_count = 0
     failed_count = 0
 
+    # Pre-fetch all unique receiver IDs in a single query to avoid N+1 lookups.
+    receiver_ids = {q.receiver_id for q in pending}
+    valid_receiver_ids = {
+        row[0]
+        for row in db.query(models.User.id).filter(models.User.id.in_(receiver_ids)).all()
+    }
+
     for queued in pending:
-        receiver_exists = db.query(models.User).filter(models.User.id == queued.receiver_id).first()
-        if not receiver_exists:
+        if queued.receiver_id not in valid_receiver_ids:
             queued.status = "failed"
             failed_count += 1
             continue

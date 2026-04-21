@@ -101,7 +101,7 @@ export async function enqueueMessage(
 
   // Fire-and-forget — don't await so the UI is never blocked.
   syncQueue().catch(() => {
-    /* handled inside syncQueue */
+    /* errors are reflected in the returned LocalMessage status */
   })
 
   return localMsg
@@ -124,12 +124,15 @@ export function getPendingMessages(): LocalMessage[] {
  *
  * Successfully synced items are removed from localStorage.
  * Failed items are left with status "failed" so they can be retried.
+ *
+ * Returns a summary of items synced and items that could not be delivered.
  */
-export async function syncQueue(): Promise<void> {
+export async function syncQueue(): Promise<{ synced: number; failed: number }> {
   const pending = _loadQueue().filter((m) => m.status === 'pending')
-  if (pending.length === 0) return
+  if (pending.length === 0) return { synced: 0, failed: 0 }
 
   const headers = _authHeaders()
+  let enqueueFailed = 0
 
   // Step 1 — push each pending item to the server's message_queue table.
   for (const msg of pending) {
@@ -146,18 +149,26 @@ export async function syncQueue(): Promise<void> {
       _updateItem(msg.localId, { status: 'syncing' })
     } catch {
       _updateItem(msg.localId, { status: 'failed' })
+      enqueueFailed++
     }
   }
 
   // Step 2 — ask the server to promote all queued items into the messages table.
   try {
-    await axios.post(`${API_BASE}/api/v1/messages/sync`, {}, { headers })
+    const { data } = await axios.post<{ synced: number; failed: number }>(
+      `${API_BASE}/api/v1/messages/sync`,
+      {},
+      { headers },
+    )
     // All items that reached "syncing" are now fully persisted.
     const queue = _loadQueue()
     const remaining = queue.filter((m) => m.status !== 'syncing')
     _saveQueue(remaining)
-  } catch {
+    return { synced: data.synced, failed: enqueueFailed + data.failed }
+  } catch (err) {
     // Leave items as "syncing" — the next call to syncQueue will retry.
+    const stillSyncing = _loadQueue().filter((m) => m.status === 'syncing').length
+    return { synced: 0, failed: enqueueFailed + stillSyncing }
   }
 }
 
