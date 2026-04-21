@@ -228,3 +228,4 @@ class CurriculumResponse(BaseModel):
     total_weeks: int
     weeks: List[CurriculumWeek]
     bayelsa_section: BayelsaSection
+    generated_by: str = "gemini"

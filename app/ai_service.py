@@ -778,6 +778,7 @@ def _simulate_4week_curriculum(skill_title: str, category: str, bayelsa_focus: b
         "total_weeks": 4,
         "weeks": weeks,
         "bayelsa_section": bayelsa_section,
+        "generated_by": "simulation",
     }
 
 
@@ -795,9 +796,26 @@ def generate_4week_curriculum(skill_title: str, category: str, bayelsa_focus: bo
 
     if gemini_key:
         try:
+            bayelsa_context = (
+                "Bayelsa State, Nigeria is an oil-producing Niger Delta state whose economy centres on "
+                "oil-and-gas support services, artisanal fishing, subsistence and commercial farming "
+                "(cassava, plantain, yam, palm produce), riverine transport, and local trade/SMEs. "
+                "Electricity supply is intermittent, so tool-based and offline-capable activities are preferred. "
+                "Students typically own basic smartphones and can access low-bandwidth resources."
+            )
             prompt = (
-                f'Create a 4-week vocational curriculum for the skill: "{skill_title}" (category: {category}).\n'
-                "Return ONLY a JSON object with exactly this structure:\n"
+                f"You are the EduMinds AI Curriculum Designer for Bayelsa, Nigeria.\n\n"
+                f"Context: {bayelsa_context}\n\n"
+                f'Design a 4-week practical vocational curriculum for: "{skill_title}" (category: {category}).\n\n'
+                "Requirements:\n"
+                "1. Every activity must name the specific tools or materials a student needs "
+                "(e.g., 'Use a hand-held clipper to practice fade cuts on a mannequin head').\n"
+                "2. Tie at least one activity per week to a real Bayelsa economic opportunity "
+                "(e.g., catering for oil-company events, tailoring uniforms for government workers, "
+                "web development for local fishing cooperatives).\n"
+                "3. Keep each objective and activity concise — students read on Android phones with slow data.\n"
+                "4. The 'resource' field must name a specific affordable tool, free online guide, or local material.\n\n"
+                "Return ONLY a JSON object with exactly this structure (all 4 weeks required):\n"
                 "{\n"
                 f'  "skill_title": "{skill_title}",\n'
                 f'  "category": "{category}",\n'
@@ -807,28 +825,28 @@ def generate_4week_curriculum(skill_title: str, category: str, bayelsa_focus: bo
                 "    {\n"
                 '      "week": 1,\n'
                 '      "title": "week title",\n'
-                '      "objectives": ["objective 1", "objective 2"],\n'
-                '      "activities": ["activity 1", "activity 2", "activity 3"],\n'
-                '      "resource": "suggested reading or tool"\n'
+                '      "objectives": ["objective 1 (tool/outcome focused)", "objective 2"],\n'
+                '      "activities": ["activity 1 — name the tool used", "activity 2", "activity 3 — Bayelsa economy link"],\n'
+                '      "resource": "specific tool or free guide name"\n'
                 "    }\n"
                 "  ],\n"
                 '  "bayelsa_section": {\n'
                 '    "headline": "Bayelsa Resources for ...",\n'
-                '    "description": "brief description",\n'
+                '    "description": "one sentence on local opportunity for this skill in Bayelsa",\n'
                 '    "workshops": [{"name": "...", "type": "...", "location": "Yenagoa, Bayelsa"}],\n'
-                '    "tip": "practical local tip for Bayelsa learners"\n'
+                '    "tip": "one actionable tip linking this skill to a Bayelsa income source"\n'
                 "  }\n"
-                "}\n"
-                "All 4 weeks must be included. Focus on practical, hands-on learning suitable for Bayelsa, Nigeria."
+                "}"
             )
             text = _call_gemini(prompt, gemini_key, timeout=30)
             json_match = re.search(r"\{.*\}", text, re.DOTALL)
             if json_match:
                 parsed = json.loads(json_match.group())
-                # Ensure bayelsa_section always has local workshop data merged in
+                # Always ensure local Bayelsa workshop data is present
                 if "bayelsa_section" not in parsed or not parsed["bayelsa_section"].get("workshops"):
                     parsed.setdefault("bayelsa_section", {})
                     parsed["bayelsa_section"]["workshops"] = _bayelsa_workshops_for(category)
+                parsed["generated_by"] = "gemini"
                 return parsed
             logger.warning("Gemini response for curriculum '%s' contained no JSON; using simulation.", skill_title)
         except requests.exceptions.Timeout:
