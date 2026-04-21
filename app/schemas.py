@@ -233,3 +233,31 @@ class CurriculumResponse(BaseModel):
     weeks: List[CurriculumWeek]
     bayelsa_section: BayelsaSection
     generated_by: str = "gemini"
+
+
+class MessageCreate(BaseModel):
+    """Payload for sending a message to a mentor or peer."""
+
+    receiver_id: int
+    content: str
+
+
+class MessageOut(BaseModel):
+    """Outbound representation of a single message."""
+
+    id: int
+    sender_id: int
+    receiver_id: int
+    content: str
+    timestamp: datetime
+    is_read: bool
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class MessageSendResponse(BaseModel):
+    """Response returned after attempting to send a message."""
+
+    status: str  # "sent" | "queued_locally"
+    message: Optional[MessageOut] = None
+    detail: Optional[str] = None

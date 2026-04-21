@@ -22,6 +22,7 @@ from typing import List, Optional
 from uuid import uuid4
 import logging
 from app import models, schemas, auth, database, storage, notifications
+from app.routers import messages as messages_router
 from app.ai_service import evaluate_submission, generate_skill_roadmap, generate_4week_curriculum
 from app.certificates import email_certificate, generate_skill_certificate, generate_student_certificate
 from app.payments import initialize_payment, paystack_verify_transaction, cleva_verify_transaction
@@ -117,6 +118,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(messages_router.router)
 
 
 @app.get("/health")
