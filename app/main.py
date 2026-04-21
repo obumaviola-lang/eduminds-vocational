@@ -1272,7 +1272,170 @@ def get_curriculum(
     return curriculum
 
 
-@app.get("/verify/{cert_id}", response_class=HTMLResponse)
+# ── Mentor Connect ────────────────────────────────────────────────────────────
+
+# Static roster of Niger Delta mentors.  A production implementation would
+# persist these in the database; for now they serve as a reliable placeholder
+# that lets the Paystack monetisation flow be wired up without a migration.
+_MENTOR_ROSTER = [
+    {
+        "id": 1,
+        "name": "Engr. Ebiakpo Owei",
+        "expertise": "Swamp-Buggy Maintenance",
+        "bio": "15 years servicing off-road swamp vehicles across Bayelsa creeks.",
+        "rate_ngn": 5000,
+    },
+    {
+        "id": 2,
+        "name": "Mrs. Patience Alagoa",
+        "expertise": "Artisanal Fish Smoking & Processing",
+        "bio": "Expert in traditional Ijaw fish-smoking techniques and market linkages.",
+        "rate_ngn": 3500,
+    },
+    {
+        "id": 3,
+        "name": "Mr. Timipre Doubra",
+        "expertise": "Boat Engine Repair & Overhaul",
+        "bio": "Certified marine mechanic with deep knowledge of inboard/outboard engines.",
+        "rate_ngn": 4500,
+    },
+    {
+        "id": 4,
+        "name": "Barr. Ebiemi Keme",
+        "expertise": "Palm Oil Processing & Quality Control",
+        "bio": "Runs a cooperative of 40 producers; specialises in hygienic processing.",
+        "rate_ngn": 3000,
+    },
+    {
+        "id": 5,
+        "name": "Engr. Boma Fiberesima",
+        "expertise": "Creekside Solar Installation",
+        "bio": "Has installed over 200 solar systems in off-grid Niger Delta communities.",
+        "rate_ngn": 6000,
+    },
+    {
+        "id": 6,
+        "name": "Ms. Diepreye Amara",
+        "expertise": "Mangrove Timber Carpentry",
+        "bio": "Furniture craftsperson specialising in sustainably harvested mangrove wood.",
+        "rate_ngn": 4000,
+    },
+    {
+        "id": 7,
+        "name": "Mr. Tamaraebi Ogoun",
+        "expertise": "Freshwater Aquaculture (Catfish & Tilapia)",
+        "bio": "Manages a 3-hectare catfish pond and runs training programmes for youth.",
+        "rate_ngn": 3500,
+    },
+    {
+        "id": 8,
+        "name": "Mrs. Ibifuro Eremie",
+        "expertise": "Ijaw Traditional Textile & Weaving",
+        "bio": "Preserving indigenous weaving patterns while connecting artisans to export markets.",
+        "rate_ngn": 3000,
+    },
+]
+
+
+class MentorOut(BaseModel):
+    id: int
+    name: str
+    expertise: str
+    bio: Optional[str] = None
+    rate_ngn: Optional[int] = None
+
+
+class MentorSessionRequest(BaseModel):
+    mentor_id: int
+    user_email: Optional[str] = Field(default=None, description="Learner email for Paystack receipt")
+
+
+class MentorSessionResponse(BaseModel):
+    checkout_url: Optional[str] = None
+    reference_id: Optional[str] = None
+    provider: str
+    message: str
+
+
+@app.get(
+    "/api/v1/mentors",
+    response_model=List[MentorOut],
+    tags=["Mentor Connect"],
+    summary="List available mentors",
+    description="Returns the roster of Bayelsa-based mentors available for one-on-one sessions.",
+)
+def list_mentors():
+    """Return the static list of Niger Delta mentors."""
+    return _MENTOR_ROSTER
+
+
+@app.post(
+    "/api/v1/mentors/{mentor_id}/request-session",
+    response_model=MentorSessionResponse,
+    tags=["Mentor Connect"],
+    summary="Request a paid mentor session via Paystack",
+    description=(
+        "Initialises a Paystack payment for a one-hour mentor session. "
+        "Returns a checkout URL that redirects the learner to Paystack. "
+        "If PAYSTACK_SECRET_KEY is not configured the endpoint returns a "
+        "placeholder response so the UI can be tested without live credentials."
+    ),
+)
+def request_mentor_session(
+    mentor_id: int,
+    payload: MentorSessionRequest,
+    current_user: models.User = Depends(auth.get_current_user),
+):
+    """Initialise a Paystack payment for a mentor session."""
+    mentor = next((m for m in _MENTOR_ROSTER if m["id"] == mentor_id), None)
+    if mentor is None:
+        raise HTTPException(status_code=404, detail="Mentor not found.")
+
+    rate_ngn = mentor.get("rate_ngn") or 5000
+    email = payload.user_email or current_user.email
+    reference = f"MENTOR-{mentor_id}-{current_user.id}-{uuid4().hex[:8]}"
+
+    paystack_key = os.getenv("PAYSTACK_SECRET_KEY")
+    if not paystack_key:
+        # Placeholder response — allows front-end integration testing without live keys
+        logger.info(
+            "PAYSTACK_SECRET_KEY not set; returning placeholder for mentor session request "
+            "(mentor_id=%s, user=%s)",
+            mentor_id,
+            current_user.username,
+        )
+        return MentorSessionResponse(
+            checkout_url=None,
+            reference_id=reference,
+            provider="paystack",
+            message=(
+                f"Paystack integration placeholder — session with {mentor['name']} "
+                f"({mentor['expertise']}) at ₦{rate_ngn:,}/hr. "
+                "Configure PAYSTACK_SECRET_KEY to enable live payments."
+            ),
+        )
+
+    try:
+        result = initialize_payment(
+            email=email,
+            amount=float(rate_ngn),
+            currency="NGN",
+            reference=reference,
+        )
+        return MentorSessionResponse(
+            checkout_url=result.get("checkout_url"),
+            reference_id=result.get("reference_id"),
+            provider=result.get("provider", "paystack"),
+            message=f"Payment initialised for session with {mentor['name']}.",
+        )
+    except Exception as exc:
+        logger.exception("Paystack session init failed for mentor %s: %s", mentor_id, exc)
+        raise HTTPException(
+            status_code=502,
+            detail="Payment provider is temporarily unavailable. Please try again shortly.",
+        ) from exc
+
+
 def verify_certificate(
     cert_id: str,
     request: Request,

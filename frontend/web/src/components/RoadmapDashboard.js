@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import axios from 'axios'
-import { CloudSun, Search, Loader2, MapPin, AlertCircle, BookOpen, Star, ChevronRight } from 'lucide-react'
+import { CloudSun, Search, Loader2, MapPin, AlertCircle, BookOpen, Star, ChevronRight, Users } from 'lucide-react'
 import CurriculumPanel from './CurriculumPanel'
+import MentorCard from './MentorCard'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://eduminds-backend-b3emb3dsd5defebz.azurewebsites.net'
 const WEATHER_API = `${API_BASE_URL}/api/v1/weather/bayelsa`
 const SKILLS_API = `${API_BASE_URL}/api/v1/skills`
+const MENTORS_API = `${API_BASE_URL}/api/v1/mentors`
 
 const CATEGORY_COLOURS = {
   Technology: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30',
@@ -37,6 +39,41 @@ export default function RoadmapDashboard() {
   const [tracksError, setTracksError] = useState(null)
 
   const [activeTrack, setActiveTrack] = useState(null)
+
+  // Mentors — lazy-loaded when the section scrolls into view
+  const [mentors, setMentors] = useState([])
+  const [mentorsLoading, setMentorsLoading] = useState(false)
+  const [mentorsError, setMentorsError] = useState(null)
+  const [mentorsFetched, setMentorsFetched] = useState(false)
+  const mentorsSectionRef = useRef(null)
+
+  useEffect(() => {
+    const node = mentorsSectionRef.current
+    if (!node) return
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting && !mentorsFetched) {
+          setMentorsFetched(true)
+          setMentorsLoading(true)
+          axios
+            .get(MENTORS_API, { timeout: 15000 })
+            .then((res) => setMentors(res.data ?? []))
+            .catch((err) => {
+              const msg =
+                err.code === 'ECONNABORTED'
+                  ? 'Request timed out — please check your connection.'
+                  : err.message || 'Unable to load mentors.'
+              setMentorsError(msg)
+            })
+            .finally(() => setMentorsLoading(false))
+        }
+      },
+      { rootMargin: '200px' },
+    )
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [mentorsFetched])
 
   useEffect(() => {
     axios
@@ -265,6 +302,45 @@ export default function RoadmapDashboard() {
           onClose={() => setActiveTrack(null)}
         />
       )}
+
+      {/* ── Mentors ──────────────────────────────────────────── */}
+      <section className="mt-16" ref={mentorsSectionRef}>
+        <div className="mb-5 flex items-center gap-3">
+          <Users size={22} className="text-amber-400 shrink-0" />
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight">Connect with a Mentor</h2>
+            <p className="mt-0.5 text-sm text-white/50">
+              Bayelsa-based experts available for one-on-one sessions
+            </p>
+          </div>
+        </div>
+
+        {mentorsLoading && (
+          <div className="flex items-center gap-2 text-white/50">
+            <Loader2 size={18} className="animate-spin" />
+            <span className="text-sm">Loading mentors…</span>
+          </div>
+        )}
+
+        {!mentorsLoading && mentorsError && (
+          <div className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-5 py-3 text-red-300">
+            <AlertCircle size={16} className="shrink-0" />
+            {mentorsError}
+          </div>
+        )}
+
+        {!mentorsLoading && !mentorsError && mentors.length === 0 && mentorsFetched && (
+          <p className="text-sm text-white/40">No mentors available at the moment.</p>
+        )}
+
+        {!mentorsLoading && mentors.length > 0 && (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {mentors.map((mentor) => (
+              <MentorCard key={mentor.id} mentor={mentor} />
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   )
 }
