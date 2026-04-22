@@ -27,7 +27,9 @@ jobs:
           app-settings-json: |
             [
               { "name": "DATABASE_URL", "value": "${{ secrets.DATABASE_URL }}", "slotSetting": false },
-              { "name": "GEMINI_API_KEY", "value": "${{ secrets.GEMINI_API_KEY }}", "slotSetting": false }
+              { "name": "GEMINI_API_KEY", "value": "${{ secrets.GEMINI_API_KEY }}", "slotSetting": false },
+              { "name": "SCM_DO_BUILD_DURING_DEPLOYMENT", "value": "true", "slotSetting": false },
+              { "name": "WEBSITE_RUN_FROM_PACKAGE", "value": "0", "slotSetting": false }
             ]
 
       - name: Set up Python
@@ -63,3 +65,4 @@ jobs:
           app-name: eduminds-backend-b3emb3dsd5defebz
           slot-name: production
           package: release.zip
+          startup-command: 'gunicorn -c backend/gunicorn.conf.py app.main:app'
