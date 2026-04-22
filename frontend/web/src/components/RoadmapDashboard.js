@@ -214,7 +214,11 @@ export default function RoadmapDashboard() {
       )}
 
       {roadmapResult && (
-        <RoadmapView skillName={skill} roadmap={roadmapResult.roadmap ?? roadmapResult} />
+        <RoadmapView
+          skillName={skill}
+          roadmap={roadmapResult.roadmap ?? roadmapResult}
+          roadmapId={roadmapResult.id}
+        />
       )}
 
       {/* Recommended Mentors (shown after a roadmap is generated) */}

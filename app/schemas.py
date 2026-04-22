@@ -245,6 +245,14 @@ class MentorCreate(BaseModel):
     rate_ngn: Optional[int] = None
 
 
+class MentorUpdate(BaseModel):
+    """Fields a mentor can self-update."""
+
+    bio: Optional[str] = None
+    rate_ngn: Optional[int] = None
+    profile_image: Optional[str] = None
+
+
 class MentorOut(BaseModel):
     """Lightweight mentor representation optimised for mobile bandwidth."""
 
@@ -254,6 +262,8 @@ class MentorOut(BaseModel):
     location: str
     bio: Optional[str] = None
     rate_ngn: Optional[int] = None
+    auth_id: Optional[str] = None
+    profile_image: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -315,3 +325,23 @@ class MessageSyncResponse(BaseModel):
     synced: int
     failed: int
     messages: List[MessageOut]
+
+
+class UserProgressOut(BaseModel):
+    """Completion state for one stage of a roadmap."""
+
+    id: int
+    user_id: int
+    roadmap_id: int
+    stage_index: int
+    is_completed: bool
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class UserProgressToggle(BaseModel):
+    """Request body for toggling a roadmap stage (creates or flips the record)."""
+
+    roadmap_id: int
+    stage_index: int
