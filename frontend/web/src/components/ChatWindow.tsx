@@ -70,11 +70,12 @@ export default function ChatWindow({ partnerId, partnerName, onClose }: ChatWind
   const bottomRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  // Fetch history + set up polling
+  // Fetch history + set up polling (paused when tab is hidden)
   useEffect(() => {
     if (!token) return
 
     async function fetchHistory() {
+      if (document.hidden) return
       try {
         const res = await axios.get<RemoteMessage[]>(
           `${API_BASE}/api/v1/chat/${partnerId}`,
@@ -95,7 +96,11 @@ export default function ChatWindow({ partnerId, partnerName, onClose }: ChatWind
 
     void fetchHistory()
     const interval = setInterval(() => { void fetchHistory() }, 5000)
-    return () => clearInterval(interval)
+    document.addEventListener('visibilitychange', fetchHistory)
+    return () => {
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', fetchHistory)
+    }
   }, [partnerId, token])
 
   // Auto-scroll to bottom whenever messages change

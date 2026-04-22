@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Text, DateTime, Float
+from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Text, DateTime, Float, UniqueConstraint
 from sqlalchemy.sql import expression, func
 from sqlalchemy.orm import relationship
 from app.database import Base
@@ -223,6 +223,9 @@ class UserProgress(Base):
     """Tracks per-user completion of individual roadmap stages."""
 
     __tablename__ = "user_progress"
+    __table_args__ = (
+        UniqueConstraint("user_id", "roadmap_id", "stage_index", name="uq_user_progress_stage"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)

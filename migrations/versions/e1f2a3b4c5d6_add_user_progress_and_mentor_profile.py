@@ -34,6 +34,7 @@ def upgrade() -> None:
         ),
         sa.ForeignKeyConstraint(['roadmap_id'], ['skill_roadmaps.id']),
         sa.ForeignKeyConstraint(['user_id'], ['users.id']),
+        sa.UniqueConstraint('user_id', 'roadmap_id', 'stage_index', name='uq_user_progress_stage'),
         sa.PrimaryKeyConstraint('id'),
     )
     op.create_index(op.f('ix_user_progress_id'), 'user_progress', ['id'], unique=False)
