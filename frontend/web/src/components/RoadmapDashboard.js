@@ -3,6 +3,7 @@ import axios from 'axios'
 import { CloudSun, Search, Loader2, MapPin, AlertCircle, BookOpen, Star, ChevronRight, Users } from 'lucide-react'
 import CurriculumPanel from './CurriculumPanel'
 import MentorCard from './MentorCard'
+import RoadmapView from './RoadmapView'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://eduminds-backend-b3emb3dsd5defebz.azurewebsites.net'
 const WEATHER_API = `${API_BASE_URL}/api/v1/weather/bayelsa`
@@ -197,31 +198,7 @@ export default function RoadmapDashboard() {
       )}
 
       {roadmapResult && (
-        <section className="rounded-2xl border border-white/10 bg-white/5 p-6 backdrop-blur-sm">
-          <h2 className="mb-4 text-xl font-bold tracking-tight">
-            Your Roadmap:{' '}
-            <span className="text-cyan-400">{roadmapResult.skill_name ?? skill}</span>
-          </h2>
-          {Array.isArray(roadmapResult.roadmap?.stages) && roadmapResult.roadmap?.stages.length > 0 ? (
-            <ol className="space-y-3">
-              {roadmapResult.roadmap?.stages.map((step, i) => (
-                <li
-                  key={i}
-                  className="flex gap-4 rounded-xl border border-white/8 bg-white/3 px-4 py-3"
-                >
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-sm font-bold text-[#101820]">
-                    {i + 1}
-                  </span>
-                  <span className="text-white/85">{typeof step === 'string' ? step : step.title ?? JSON.stringify(step)}</span>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <pre className="overflow-x-auto rounded-xl bg-black/30 p-4 text-sm text-white/70">
-              {JSON.stringify(roadmapResult, null, 2)}
-            </pre>
-          )}
-        </section>
+        <RoadmapView skillName={skill} roadmap={roadmapResult.roadmap ?? roadmapResult} />
       )}
 
       {/* Vocational Tracks */}
