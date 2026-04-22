@@ -1245,11 +1245,11 @@ BASE_ROADMAP_TEMPLATE = [
         "The plan is saved to Azure PostgreSQL so students can revisit it later."
     ),
 )
-def generate_roadmap(
+def generate_roadmap_hardcoded(
     payload: schemas.SkillRoadmapRequest,
     db: Session = Depends(database.get_db),
 ):
-    """Return a 5-step roadmap for the given skill and persist it."""
+    """Return a hardcoded 5-step roadmap for the given skill and persist it."""
     roadmap_data = {
         "skill_name": payload.skill_name,
         "stages": [
