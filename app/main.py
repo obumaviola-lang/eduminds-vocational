@@ -1206,6 +1206,85 @@ def generate_roadmap(payload: schemas.SkillRoadmapRequest, db: Session = Depends
     )
 
 
+BASE_ROADMAP_TEMPLATE = [
+    {
+        "step": 1,
+        "title": "Foundation & Safety",
+        "description": "Learn the core principles, safety rules, and essential tools required for the skill.",
+    },
+    {
+        "step": 2,
+        "title": "Basic Techniques",
+        "description": "Practice the fundamental hands-on techniques under guided supervision.",
+    },
+    {
+        "step": 3,
+        "title": "Intermediate Projects",
+        "description": "Apply your skills by completing real-world mini-projects with increasing complexity.",
+    },
+    {
+        "step": 4,
+        "title": "Advanced Mastery",
+        "description": "Tackle complex scenarios, refine your craft, and meet professional standards.",
+    },
+    {
+        "step": 5,
+        "title": "Certification & Career Launch",
+        "description": "Complete your EduMinds assessment, earn your certificate, and build your portfolio.",
+    },
+]
+
+
+@app.post(
+    "/generate-roadmap",
+    response_model=schemas.SkillRoadmapResponse,
+    tags=["AI Roadmap"],
+    summary="Generate a 5-step vocational skill roadmap",
+    description=(
+        "Accepts a ``skill_name`` and returns a structured 5-step learning roadmap. "
+        "The plan is saved to Azure PostgreSQL so students can revisit it later."
+    ),
+)
+def generate_roadmap(
+    payload: schemas.SkillRoadmapRequest,
+    db: Session = Depends(database.get_db),
+):
+    """Return a 5-step roadmap for the given skill and persist it."""
+    roadmap_data = {
+        "skill_name": payload.skill_name,
+        "stages": [
+            {**step, "title": f"{step['title']} for {payload.skill_name}"}
+            for step in BASE_ROADMAP_TEMPLATE
+        ],
+        "total_duration": "10 weeks",
+        "certification": f"EduMinds Certified {payload.skill_name.title()} Practitioner",
+    }
+
+    record = models.SkillRoadmap(
+        skill_name=payload.skill_name,
+        roadmap=json.dumps(roadmap_data),
+    )
+    try:
+        db.add(record)
+        db.commit()
+        db.refresh(record)
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.exception(
+            "Failed to save roadmap for skill '%s': %s", payload.skill_name, exc
+        )
+        raise HTTPException(
+            status_code=500, detail="Failed to save roadmap to database."
+        ) from exc
+
+    return schemas.SkillRoadmapResponse(
+        id=record.id,
+        skill_name=record.skill_name,
+        roadmap=roadmap_data,
+        created_at=record.created_at,
+    )
+
+
 @app.get(
     "/api/v1/weather/bayelsa",
     response_model=schemas.WeatherResponse,
