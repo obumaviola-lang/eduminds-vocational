@@ -427,9 +427,12 @@ def _simulate_skill_roadmap(skill_name: str) -> dict:
              "topics": ["Beard trims", "Skin fades", "Designs and patterns"], "outcome": "Deliver customer-ready advanced styles"},
             {"stage": 4, "title": "Customer Service & Business Skills", "duration": "1 week",
              "topics": ["Client communication", "Pricing", "Running a barbershop"], "outcome": "Operate professionally as a barber"},
+            {"stage": 5, "title": "Certification & Career Launch", "duration": "1 week",
+             "topics": ["EduMinds assessment", "Portfolio photos", "Marketing your services"], "outcome": "Earn your certificate and attract paying clients"},
         ]
         description = "A comprehensive roadmap to become a skilled barber, from tool handling to advanced styling."
         certification = "EduMinds Certified Barber"
+        local_tip = "Visit the barber clusters around Swali Market in Yenagoa to observe professional techniques and network with established barbers in Bayelsa."
     elif "sewing" in skill_lower or "tailor" in skill_lower:
         stages = [
             {"stage": 1, "title": "Sewing Fundamentals", "duration": "1 week",
@@ -440,9 +443,12 @@ def _simulate_skill_roadmap(skill_name: str) -> dict:
              "topics": ["Reading patterns", "Cutting to pattern", "Assembling garments"], "outcome": "Construct a complete garment from a pattern"},
             {"stage": 4, "title": "Professional Finishing", "duration": "2 weeks",
              "topics": ["Ironing and pressing", "Alterations", "Quality checks"], "outcome": "Deliver professional-quality finished garments"},
+            {"stage": 5, "title": "Certification & Career Launch", "duration": "1 week",
+             "topics": ["EduMinds assessment", "Building a client list", "Setting up a workshop"], "outcome": "Earn your certificate and launch your tailoring business"},
         ]
         description = "A step-by-step roadmap to master tailoring and garment construction."
         certification = "EduMinds Certified Tailor"
+        local_tip = "Source quality Ankara and Aso-Oke fabrics from Tombia Street market in Yenagoa at wholesale prices — many top Bayelsa tailors build their reputation on Ijaw traditional attire orders."
     elif "cater" in skill_lower or "cook" in skill_lower or "food" in skill_lower:
         stages = [
             {"stage": 1, "title": "Kitchen Safety & Hygiene", "duration": "1 week",
@@ -453,9 +459,12 @@ def _simulate_skill_roadmap(skill_name: str) -> dict:
              "topics": ["Balanced nutrition", "Portion control", "Batch cooking"], "outcome": "Plan and execute a full catering menu"},
             {"stage": 4, "title": "Event Catering & Business", "duration": "2 weeks",
              "topics": ["Event setup", "Client management", "Costing and pricing"], "outcome": "Cater a professional event independently"},
+            {"stage": 5, "title": "Certification & Career Launch", "duration": "1 week",
+             "topics": ["EduMinds assessment", "Food business registration", "Social media marketing"], "outcome": "Earn your certificate and attract catering contracts"},
         ]
         description = "A practical roadmap to develop professional catering and cooking skills."
         certification = "EduMinds Certified Caterer"
+        local_tip = "Niger Delta cuisine — including banga soup, starch, and fresh fish pepper soup — is highly valued at Bayelsa social events; specialising in local delicacies can set you apart from competitors in Yenagoa."
     else:
         stages = [
             {"stage": 1, "title": f"Introduction to {skill_name}", "duration": "1 week",
@@ -466,9 +475,12 @@ def _simulate_skill_roadmap(skill_name: str) -> dict:
              "topics": ["Advanced methods", "Project work", "Quality assessment"], "outcome": "Complete intermediate-level projects independently"},
             {"stage": 4, "title": "Professional Practice & Business", "duration": "2 weeks",
              "topics": ["Client service", "Pricing your work", "Building a portfolio"], "outcome": "Work professionally and market your skills"},
+            {"stage": 5, "title": "Certification & Career Launch", "duration": "1 week",
+             "topics": ["EduMinds assessment", "Networking in Bayelsa", "Online presence"], "outcome": "Earn your certificate and launch your career"},
         ]
         description = f"A structured roadmap to build expertise in {skill_name} from beginner to professional level."
         certification = f"EduMinds Certified {skill_name.title()} Practitioner"
+        local_tip = f"Connect with the Bayelsa State Skills Development Agency (BASSDA) in Yenagoa — they offer equipment grants and workshop space for certified {skill_name} practitioners in the Niger Delta."
 
     total_weeks = sum(int(s["duration"].split()[0]) for s in stages)
     return {
@@ -477,6 +489,7 @@ def _simulate_skill_roadmap(skill_name: str) -> dict:
         "stages": stages,
         "total_duration": f"{total_weeks} weeks",
         "certification": certification,
+        "local_tip": local_tip,
     }
 
 
@@ -520,7 +533,8 @@ def generate_skill_roadmap(skill_name: str) -> dict:
     if gemini_key:
         try:
             prompt = (
-                f'Create a structured learning roadmap for the vocational skill: "{skill_name}". '
+                f'Create a structured 5-step learning roadmap for the vocational skill: "{skill_name}". '
+                "The learner is based in Bayelsa, Nigeria. "
                 "Return only a JSON object with this exact structure:\n"
                 "{\n"
                 f'  "skill_name": "{skill_name}",\n'
@@ -535,8 +549,11 @@ def generate_skill_roadmap(skill_name: str) -> dict:
                 "    }\n"
                 "  ],\n"
                 '  "total_duration": "total estimated time",\n'
-                '  "certification": "what certificate is awarded"\n'
-                "}"
+                '  "certification": "what certificate is awarded",\n'
+                '  "local_tip": "one practical tip specifically for learning this skill in Nigeria or Bayelsa"\n'
+                "}\n"
+                "Include exactly 5 stages. The local_tip must mention a specific resource, market, community, "
+                "or opportunity available in Nigeria or Bayelsa State."
             )
             text = _call_gemini(prompt, gemini_key)
             json_match = re.search(r"\{.*\}", text, re.DOTALL)

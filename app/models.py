@@ -204,6 +204,19 @@ class Message(Base):
     receiver = relationship("User", foreign_keys=[receiver_id])
 
 
+class Mentor(Base):
+    __tablename__ = "mentors"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(100), nullable=False)
+    expertise = Column(String(100), nullable=False, index=True)
+    location = Column(String(100), nullable=False, server_default="Bayelsa")
+    bio = Column(Text, nullable=True)
+    rate_ngn = Column(Integer, nullable=True)
+    is_active = Column(Boolean, default=True, server_default="true", nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
 class MessageQueue(Base):
     """Stores outgoing messages that could not be delivered to the database
     immediately (e.g. due to high latency on Bayelsa network connections).

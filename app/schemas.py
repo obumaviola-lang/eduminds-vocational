@@ -235,6 +235,29 @@ class CurriculumResponse(BaseModel):
     generated_by: str = "gemini"
 
 
+class MentorCreate(BaseModel):
+    """Input schema for registering a new mentor."""
+
+    name: str
+    expertise: str
+    location: str = "Bayelsa"
+    bio: Optional[str] = None
+    rate_ngn: Optional[int] = None
+
+
+class MentorOut(BaseModel):
+    """Lightweight mentor representation optimised for mobile bandwidth."""
+
+    id: int
+    name: str
+    expertise: str
+    location: str
+    bio: Optional[str] = None
+    rate_ngn: Optional[int] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class MessageCreate(BaseModel):
     """Payload for sending a message to a mentor or peer."""
 
