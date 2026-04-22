@@ -1206,7 +1206,7 @@ def generate_roadmap(payload: schemas.SkillRoadmapRequest, db: Session = Depends
     )
 
 
-_HARDCODED_ROADMAP_STEPS = [
+BASE_ROADMAP_TEMPLATE = [
     {
         "step": 1,
         "title": "Foundation & Safety",
@@ -1245,16 +1245,16 @@ _HARDCODED_ROADMAP_STEPS = [
         "The plan is saved to Azure PostgreSQL so students can revisit it later."
     ),
 )
-def generate_roadmap_simple(
+def generate_roadmap(
     payload: schemas.SkillRoadmapRequest,
     db: Session = Depends(database.get_db),
 ):
-    """Return a hardcoded 5-step roadmap for the given skill and persist it."""
+    """Return a 5-step roadmap for the given skill and persist it."""
     roadmap_data = {
         "skill_name": payload.skill_name,
         "stages": [
-            {**step, "title": f"{step['title']} — {payload.skill_name}"}
-            for step in _HARDCODED_ROADMAP_STEPS
+            {**step, "title": f"{step['title']} for {payload.skill_name}"}
+            for step in BASE_ROADMAP_TEMPLATE
         ],
         "total_duration": "10 weeks",
         "certification": f"EduMinds Certified {payload.skill_name.title()} Practitioner",
