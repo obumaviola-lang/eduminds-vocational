@@ -1623,3 +1623,51 @@ def verify_certificate(
         "completion_date": user_skill_access.graded_at,
         "certificate_id": certificate_display_id
     })
+
+
+# ---------------------------------------------------------------------------
+# TEMPORARY SEED ROUTE — remove after first use
+# ---------------------------------------------------------------------------
+@app.get("/api/seed", tags=["Seed"], summary="One-time starter-course seed (remove after use)")
+def seed_starter_courses(db: Session = Depends(database.get_db)):
+    """Insert 3 starter vocational courses into the skills table.
+
+    Safe to call multiple times — existing courses are skipped.
+    **Remove this route once seeding is complete.**
+    """
+    starter_courses = [
+        {"name": "Barbing", "description": "Professional barbering and hair-cutting techniques for the modern barber."},
+        {"name": "Sewing", "description": "Garment construction, tailoring, and fashion design fundamentals."},
+        {"name": "Catering", "description": "Food preparation, presentation, and catering business essentials."},
+    ]
+
+    inserted: list[str] = []
+    skipped: list[str] = []
+
+    for course in starter_courses:
+        exists = db.query(models.Skill).filter(models.Skill.name == course["name"]).first()
+        if exists:
+            skipped.append(course["name"])
+        else:
+            db.add(models.Skill(
+                name=course["name"],
+                description=course["description"],
+                is_free=True,
+                price_ngn=0.0,
+                price_usd=0.0,
+                is_featured=True,
+            ))
+            inserted.append(course["name"])
+
+    if inserted:
+        db.commit()
+
+    return {
+        "status": "ok",
+        "inserted": inserted,
+        "skipped": skipped,
+        "message": (
+            f"Seeded {len(inserted)} course(s). "
+            "Remove the /api/seed route from app/main.py for security."
+        ),
+    }
