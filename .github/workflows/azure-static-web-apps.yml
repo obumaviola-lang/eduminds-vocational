@@ -34,6 +34,9 @@ jobs:
         env:
           VITE_API_BASE_URL: https://eduminds-backend-b3emb3dsd5defebz.azurewebsites.net
 
+      - name: Remove node_modules before deploy
+        run: rm -rf frontend/web/node_modules
+
       - name: Deploy to Azure Static Web Apps
         id: builddeploy
         uses: Azure/static-web-apps-deploy@v1
