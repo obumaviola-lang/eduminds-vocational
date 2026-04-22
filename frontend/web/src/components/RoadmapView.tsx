@@ -1,4 +1,4 @@
-import { CheckCircle2 } from 'lucide-react'
+import { CheckCircle2, Lightbulb } from 'lucide-react'
 
 type RoadmapStage = {
   step?: number
@@ -16,6 +16,7 @@ type RoadmapData = {
   stages?: RoadmapStage[]
   total_duration?: string
   certification?: string
+  local_tip?: string
 }
 
 type RoadmapViewProps = {
@@ -35,6 +36,19 @@ export default function RoadmapView({ skillName, roadmap }: RoadmapViewProps) {
 
       {roadmap?.description && (
         <p className="mb-6 text-sm text-white/50">{roadmap.description}</p>
+      )}
+
+      {/* Local Tip callout */}
+      {roadmap?.local_tip && (
+        <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3">
+          <Lightbulb size={18} className="mt-0.5 shrink-0 text-amber-400" />
+          <div>
+            <p className="mb-0.5 text-xs font-bold uppercase tracking-wider text-amber-400">
+              Local Tip for Nigeria / Bayelsa
+            </p>
+            <p className="text-sm leading-relaxed text-amber-100/80">{roadmap.local_tip}</p>
+          </div>
+        </div>
       )}
 
       {stages.length > 0 ? (

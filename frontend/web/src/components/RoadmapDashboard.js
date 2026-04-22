@@ -34,6 +34,11 @@ export default function RoadmapDashboard() {
   const [roadmapLoading, setRoadmapLoading] = useState(false)
   const [roadmapResult, setRoadmapResult] = useState(null)
   const [roadmapError, setRoadmapError] = useState(null)
+  const [lastSearchedSkill, setLastSearchedSkill] = useState('')
+
+  // Recommended mentors — fetched when a roadmap is generated
+  const [recommendedMentors, setRecommendedMentors] = useState([])
+  const [recommendedMentorsLoading, setRecommendedMentorsLoading] = useState(false)
 
   const [tracks, setTracks] = useState([])
   const [tracksLoading, setTracksLoading] = useState(true)
@@ -103,10 +108,21 @@ export default function RoadmapDashboard() {
     setRoadmapLoading(true)
     setRoadmapResult(null)
     setRoadmapError(null)
+    setRecommendedMentors([])
+    setLastSearchedSkill(trimmed)
 
     axios
       .post(`${API_BASE_URL}/api/v1/architect/generate`, { skill_name: trimmed })
-      .then((res) => setRoadmapResult(res.data))
+      .then((res) => {
+        setRoadmapResult(res.data)
+        // Fetch recommended mentors filtered by the searched skill
+        setRecommendedMentorsLoading(true)
+        axios
+          .get(MENTORS_API, { params: { expertise: trimmed }, timeout: 15000 })
+          .then((mRes) => setRecommendedMentors(mRes.data ?? []))
+          .catch(() => setRecommendedMentors([]))
+          .finally(() => setRecommendedMentorsLoading(false))
+      })
       .catch((err) => setRoadmapError(err.message || 'Roadmap generation failed'))
       .finally(() => setRoadmapLoading(false))
   }
@@ -199,6 +215,45 @@ export default function RoadmapDashboard() {
 
       {roadmapResult && (
         <RoadmapView skillName={skill} roadmap={roadmapResult.roadmap ?? roadmapResult} />
+      )}
+
+      {/* Recommended Mentors (shown after a roadmap is generated) */}
+      {(recommendedMentorsLoading || recommendedMentors.length > 0) && (
+        <section className="mt-8">
+          <div className="mb-4 flex items-center gap-3">
+            <Users size={20} className="text-amber-400 shrink-0" />
+            <div>
+              <h2 className="text-xl font-bold tracking-tight">
+                Recommended Mentors for{' '}
+                <span className="text-cyan-400">{lastSearchedSkill}</span>
+              </h2>
+              <p className="mt-0.5 text-sm text-white/50">
+                Local experts who can help you complete this roadmap
+              </p>
+            </div>
+          </div>
+
+          {recommendedMentorsLoading && (
+            <div className="flex items-center gap-2 text-white/50">
+              <Loader2 size={16} className="animate-spin" />
+              <span className="text-sm">Finding local mentors…</span>
+            </div>
+          )}
+
+          {!recommendedMentorsLoading && recommendedMentors.length > 0 && (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {recommendedMentors.map((mentor) => (
+                <MentorCard key={mentor.id} mentor={mentor} />
+              ))}
+            </div>
+          )}
+
+          {!recommendedMentorsLoading && recommendedMentors.length === 0 && (
+            <p className="text-sm text-white/40">
+              No specialist mentors found for this skill yet — check the full mentor list below.
+            </p>
+          )}
+        </section>
       )}
 
       {/* Vocational Tracks */}
