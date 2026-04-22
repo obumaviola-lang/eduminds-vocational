@@ -21,7 +21,7 @@
 import axios from 'axios'
 import { getStoredToken } from './auth'
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? ''
+const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'https://eduminds-backend-b3emb3dsd5defebz.azurewebsites.net'
 const QUEUE_STORAGE_KEY = 'eduminds_message_queue'
 
 export type LocalMessageStatus = 'pending' | 'syncing' | 'sent' | 'failed'
