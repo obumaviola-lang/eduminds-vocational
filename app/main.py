@@ -23,6 +23,8 @@ from uuid import uuid4
 import logging
 from app import models, schemas, auth, database, storage, notifications
 from app.routers import messages as messages_router
+from app.routers import progress as progress_router
+from app.routers import chat as chat_router
 from app.ai_service import evaluate_submission, generate_skill_roadmap, generate_4week_curriculum
 from app.certificates import email_certificate, generate_skill_certificate, generate_student_certificate
 from app.payments import initialize_payment, paystack_verify_transaction, cleva_verify_transaction
@@ -120,6 +122,8 @@ app.add_middleware(
 )
 
 app.include_router(messages_router.router)
+app.include_router(progress_router.router)
+app.include_router(chat_router.router)
 
 
 @app.get("/health")
@@ -1493,6 +1497,45 @@ def request_mentor_session(
             detail="Payment provider is temporarily unavailable. Please try again shortly.",
         ) from exc
 
+
+@app.put(
+    "/api/v1/mentors/me",
+    response_model=schemas.MentorOut,
+    tags=["Mentor Connect"],
+    summary="Mentor self-update — update bio, rate, and profile image",
+)
+def update_mentor_profile(
+    payload: schemas.MentorUpdate,
+    current_user: models.User = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+):
+    """Allow a mentor to update their own profile (bio, rate_ngn, profile_image).
+
+    Mentors are matched to their User account via ``auth_id`` (= their
+    User.username).  If the current user has not yet been linked to a mentor
+    record a 404 is returned so the frontend can prompt them to register first.
+    """
+    mentor = (
+        db.query(models.Mentor)
+        .filter(models.Mentor.auth_id == current_user.username)
+        .first()
+    )
+    if mentor is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No mentor profile is linked to this account.",
+        )
+
+    if payload.bio is not None:
+        mentor.bio = payload.bio
+    if payload.rate_ngn is not None:
+        mentor.rate_ngn = payload.rate_ngn
+    if payload.profile_image is not None:
+        mentor.profile_image = payload.profile_image
+
+    db.commit()
+    db.refresh(mentor)
+    return mentor
 
 def verify_certificate(
     cert_id: str,

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Text, DateTime, Float
+from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Text, DateTime, Float, UniqueConstraint
 from sqlalchemy.sql import expression, func
 from sqlalchemy.orm import relationship
 from app.database import Base
@@ -214,7 +214,28 @@ class Mentor(Base):
     bio = Column(Text, nullable=True)
     rate_ngn = Column(Integer, nullable=True)
     is_active = Column(Boolean, default=True, server_default="true", nullable=False)
+    auth_id = Column(String(255), nullable=True, unique=True, index=True)
+    profile_image = Column(String(500), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class UserProgress(Base):
+    """Tracks per-user completion of individual roadmap stages."""
+
+    __tablename__ = "user_progress"
+    __table_args__ = (
+        UniqueConstraint("user_id", "roadmap_id", "stage_index", name="uq_user_progress_stage"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    roadmap_id = Column(Integer, ForeignKey("skill_roadmaps.id"), nullable=False, index=True)
+    stage_index = Column(Integer, nullable=False)
+    is_completed = Column(Boolean, default=False, server_default=expression.false(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    user = relationship("User")
+    roadmap = relationship("SkillRoadmap")
 
 
 class MessageQueue(Base):
