@@ -33,7 +33,9 @@ def _create_engine(db_url: str):
         engine_kwargs["connect_args"] = {"check_same_thread": False}
     elif db_url.startswith("postgresql"):
         # Azure PostgreSQL (Basic1 tier) requires SSL on all connections.
-        engine_kwargs["connect_args"] = {"sslmode": "require"}
+        # connect_timeout ensures a slow/unreachable DB fails fast instead of
+        # hanging the container past Azure's health-probe window.
+        engine_kwargs["connect_args"] = {"sslmode": "require", "connect_timeout": 10}
 
     logger.info("Initializing database engine for %s", _describe_database_target(db_url))
     engine_instance = create_engine(db_url, **engine_kwargs)
