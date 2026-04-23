@@ -17,11 +17,10 @@ from sqlalchemy.orm import Session
 
 VOCATIONAL_TRACKS = [
     {"title": "Solar Power Installation & Maintenance", "category": "Energy"},
-    {"title": "Industrial Sewing & Fashion Design", "category": "Vocational"},
+    {"title": "Professional Barbing", "category": "Vocational"},
+    {"title": "Tailoring & Fashion Design", "category": "Vocational"},
     {"title": "Professional Catering & Hospitality", "category": "Services"},
     {"title": "Sustainable Aquaculture & Fish Farming", "category": "Agriculture"},
-    {"title": "Marine Engine Repair", "category": "Technical"},
-    {"title": "Automated Palm Oil Processing", "category": "Agro-Processing"},
     {"title": "Welding & Industrial Fabrications", "category": "Technical"},
     {"title": "Modern Carpentry & Furniture Joinery", "category": "Vocational"},
     {"title": "Plumbing & Irrigation Systems", "category": "Technical"},

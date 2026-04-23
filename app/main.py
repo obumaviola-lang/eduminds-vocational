@@ -674,37 +674,21 @@ _TRACK_FEEDBACK: dict = {
         ("Your battery bank wiring is clean and symmetrical. "
          "Next step: practice calculating the correct fuse rating for each sub-circuit to meet IEC 62109 standards."),
     ],
-    "electrical": [
-        ("Solid conduit bending and box fill calculation — well done. "
-         "Review your neutral-conductor sizing on the 3-phase run; it needs to be at least 125% of the highest single-phase load."),
-        ("Your ring-main layout is professionally executed. "
-         "Always test earth continuity with a loop-impedance tester before energising any new circuit."),
-        ("Clean panel labelling and neat bus-bar arrangement. "
-         "Confirm your RCD tripping time is within 30 ms at rated current — this is critical for life safety."),
+    "barbing": [
+        ("Outstanding fade transition and clean edge-up lines — your razor control is world-class. "
+         "Work on blending your mid-skin fade seamlessly; consistent guard changes are the hallmark of a master barber."),
+        ("Excellent client consultation and scalp preparation technique. "
+         "Focus on your scissor-over-comb rhythm on the top section — even tension produces uniform length throughout."),
+        ("Your taper on the neckline is precise and professional. "
+         "Practice your beard shaping technique next — symmetrical cheek lines and a crisp jaw outline elevate any style."),
     ],
-    "plumbing": [
-        ("Great pipe-support spacing and correct use of push-fit fittings for the CPVC run. "
-         "Pressure-test the entire system to 1.5× working pressure and hold for 30 minutes before backfilling."),
-        ("Your soldered joints are smooth with minimal flux residue — a mark of a seasoned plumber. "
-         "Insulate all cold-water pipes in the ceiling void to prevent condensation drip onto electrical fixtures."),
-        ("Excellent slope on your waste-water line; self-cleaning velocity is achieved. "
-         "Double-check the trap seal depth on the floor drain — 50 mm minimum prevents sewer-gas ingress."),
-    ],
-    "welding": [
-        ("Consistent bead width and good penetration on the butt joint — your arc-gap control is excellent. "
-         "Grind and inspect the root pass with a dye-penetrant test before capping to catch any hidden porosity."),
-        ("Your MIG travel speed produces a tight, ripple-free weld. "
-         "Remember to pre-heat the base metal above 150 °C when working on thick sections (>12 mm) to avoid cold cracking."),
-        ("Clean slag removal and straight-line passes on the fillet weld. "
-         "Practice your vertical-up technique next — it is the most common gap in learner portfolios."),
-    ],
-    "catering": [
-        ("Outstanding knife skills and mise en place discipline — your prep station is a model of efficiency. "
-         "Practice your sauce reduction timing; consistent viscosity separates a good cook from a great chef."),
-        ("Your plating demonstrates a strong sense of colour balance and portion control. "
-         "Focus on temperature management: hot food must leave the pass above 63 °C to meet food-safety standards."),
-        ("Excellent hygiene practice and allergen-labelling awareness. "
-         "Work on your dough lamination technique — even layers are the foundation of quality pastry."),
+    "tailoring": [
+        ("Your seam allowances are consistent and your stitching lines are perfectly straight — a sign of real discipline. "
+         "Work on your pattern-matching at the seams; aligned prints are the difference between amateur and couture work."),
+        ("Excellent fabric cutting precision and grain-line alignment. "
+         "Focus on your finishing techniques — French seams and flat-felled edges extend garment life and add a luxury feel."),
+        ("Your hand-stitching on the hem is neat and almost invisible — outstanding craftsmanship. "
+         "Practice your dart placement next; accurate darts create the professional fit that separates a good tailor from a great one."),
     ],
 }
 
