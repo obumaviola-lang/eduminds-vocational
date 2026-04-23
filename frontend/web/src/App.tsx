@@ -4,6 +4,7 @@ import './App.css'
 import Dashboard from './components/Dashboard'
 import Login from './components/Login'
 import Signup from './components/Signup'
+import UploadPractical from './components/UploadPractical'
 import { clearStoredToken, decodeRoleFromToken, getStoredToken } from './lib/auth'
 
 function AuthShell() {
@@ -47,6 +48,7 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/signup" element={<Signup />} />
+        <Route path="/upload-practical" element={<UploadPractical />} />
         <Route path="/" element={<AuthShell />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

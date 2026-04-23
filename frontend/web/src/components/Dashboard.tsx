@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { LogOut, Shield } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { LogOut, Shield, Upload } from 'lucide-react'
 import RoadmapDashboard from './RoadmapDashboard'
 
 type DashboardProps = {
@@ -69,10 +70,20 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
           <div>
             <p className="eyebrow">Session Established</p>
           </div>
-          <button className="ghost-button" type="button" onClick={onLogout}>
-            <LogOut size={18} />
-            <span>Log out</span>
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <Link
+              to="/upload-practical"
+              className="ghost-button"
+              style={{ display: 'inline-flex', textDecoration: 'none' }}
+            >
+              <Upload size={16} />
+              <span>Upload Practical</span>
+            </Link>
+            <button className="ghost-button" type="button" onClick={onLogout}>
+              <LogOut size={18} />
+              <span>Log out</span>
+            </button>
+          </div>
         </div>
 
         <div className="status-tile">

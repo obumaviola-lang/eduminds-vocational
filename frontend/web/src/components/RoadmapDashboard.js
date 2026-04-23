@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
-import { CloudSun, Search, Loader2, MapPin, AlertCircle, BookOpen, Star, ChevronRight, Users } from 'lucide-react'
+import { CloudSun, Search, Loader2, MapPin, AlertCircle, BookOpen, Star, ChevronRight, Users, Upload } from 'lucide-react'
 import CurriculumPanel from './CurriculumPanel'
 import MentorCard from './MentorCard'
 import RoadmapView from './RoadmapView'
@@ -47,41 +47,6 @@ export default function RoadmapDashboard() {
   const [tracksError, setTracksError] = useState(null)
 
   const [activeTrack, setActiveTrack] = useState(null)
-
-  // Mentors — lazy-loaded when the section scrolls into view
-  const [mentors, setMentors] = useState([])
-  const [mentorsLoading, setMentorsLoading] = useState(false)
-  const [mentorsError, setMentorsError] = useState(null)
-  const [mentorsFetched, setMentorsFetched] = useState(false)
-  const mentorsSectionRef = useRef(null)
-
-  useEffect(() => {
-    const node = mentorsSectionRef.current
-    if (!node) return
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !mentorsFetched) {
-          setMentorsFetched(true)
-          setMentorsLoading(true)
-          axios
-            .get(MENTORS_API, { timeout: 15000 })
-            .then((res) => setMentors(res.data ?? []))
-            .catch((err) => {
-              const msg =
-                err.code === 'ECONNABORTED'
-                  ? 'Request timed out — please check your connection.'
-                  : err.message || 'Unable to load mentors.'
-              setMentorsError(msg)
-            })
-            .finally(() => setMentorsLoading(false))
-        }
-      },
-      { rootMargin: '200px' },
-    )
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [mentorsFetched])
 
   useEffect(() => {
     axios
@@ -209,6 +174,16 @@ export default function RoadmapDashboard() {
                   <p className="mt-0.5 text-xs text-white/55">Instant AI feedback.</p>
                 </div>
               </div>
+              <button
+                onClick={() => navigate('/upload-practical')}
+                className="flex items-start gap-3 rounded-2xl border border-cyan-500/20 bg-cyan-500/10 p-4 backdrop-blur-sm text-left transition hover:border-cyan-400/40 hover:bg-cyan-500/15 w-full"
+              >
+                <Upload size={22} className="text-cyan-400 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold text-cyan-300 text-sm">Upload Practical</p>
+                  <p className="mt-0.5 text-xs text-white/55">Submit video for AI grading.</p>
+                </div>
+              </button>
             </div>
           </div>
         </div>
@@ -390,7 +365,7 @@ export default function RoadmapDashboard() {
       )}
 
       {/* ── Mentors ──────────────────────────────────────────── */}
-      <section className="mt-16" ref={mentorsSectionRef}>
+      <section className="mt-16">
         <div className="mb-5 flex items-center gap-3">
           <Users size={22} className="text-amber-400 shrink-0" />
           <div>
@@ -401,31 +376,16 @@ export default function RoadmapDashboard() {
           </div>
         </div>
 
-        {mentorsLoading && (
-          <div className="flex items-center gap-2 text-white/50">
-            <Loader2 size={18} className="animate-spin" />
-            <span className="text-sm">Loading mentors…</span>
-          </div>
-        )}
-
-        {!mentorsLoading && mentorsError && (
-          <div className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-5 py-3 text-red-300">
-            <AlertCircle size={16} className="shrink-0" />
-            {mentorsError}
-          </div>
-        )}
-
-        {!mentorsLoading && !mentorsError && mentors.length === 0 && mentorsFetched && (
-          <p className="text-sm text-white/40">No mentors available at the moment.</p>
-        )}
-
-        {!mentorsLoading && mentors.length > 0 && (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {mentors.map((mentor) => (
-              <MentorCard key={mentor.id} mentor={mentor} />
-            ))}
-          </div>
-        )}
+        <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-amber-500/20 bg-amber-500/5 px-8 py-10 text-center backdrop-blur-sm">
+          <span className="text-4xl" aria-hidden="true">🧑‍🏫</span>
+          <h3 className="text-xl font-bold text-white/90">Mentors Coming Soon</h3>
+          <p className="max-w-md text-sm text-white/60">
+            We are onboarding top Bayelsa-based experts. Stay tuned!
+          </p>
+          <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-300">
+            Coming Soon
+          </span>
+        </div>
       </section>
     </div>
   )
