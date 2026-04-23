@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { LogOut, Shield, Upload } from 'lucide-react'
+import { LogOut, Wrench, Upload } from 'lucide-react'
 import RoadmapDashboard from './RoadmapDashboard'
 
 type DashboardProps = {
@@ -88,7 +88,7 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
 
         <div className="status-tile">
           <div className="status-icon">
-            <Shield size={20} />
+            <Wrench size={20} />
           </div>
           <div>
             <p className="status-label">Signed-in role</p>

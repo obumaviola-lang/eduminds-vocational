@@ -14,8 +14,8 @@ from app.schemas import CURRICULUM_SOURCES
 def vocational_skill(db):
     """Create a VocationalSkill record for testing."""
     skill = models.VocationalSkill(
-        title="Web Development",
-        category="Technology",
+        title="Solar Power Installation",
+        category="Energy",
         bayelsa_focus=True,
     )
     db.add(skill)
