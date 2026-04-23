@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { CloudSun, Search, Loader2, MapPin, AlertCircle, BookOpen, Star, ChevronRight, Users } from 'lucide-react'
 import CurriculumPanel from './CurriculumPanel'
@@ -26,6 +27,7 @@ function categoryColour(category) {
 }
 
 export default function RoadmapDashboard() {
+  const navigate = useNavigate()
   const [weather, setWeather] = useState(null)
   const [weatherLoading, setWeatherLoading] = useState(true)
   const [weatherError, setWeatherError] = useState(null)
@@ -156,19 +158,60 @@ export default function RoadmapDashboard() {
 
       {/* Hero Section */}
       <section className="mb-10">
-        <p className="mb-3 text-xs font-semibold uppercase tracking-[0.24em] text-amber-400">
-          EduMinds Dashboard
-        </p>
-        <h1 className="text-5xl font-extrabold leading-tight tracking-tight md:text-6xl lg:text-7xl">
-          Welcome,{' '}
-          <span className="bg-gradient-to-r from-amber-400 to-cyan-400 bg-clip-text text-transparent">
-            Learning Architect.
-          </span>
-        </h1>
-        <p className="mt-4 max-w-prose text-white/60 text-lg">
-          Enter a skill below and let AI generate your personalised learning
-          roadmap — step by step.
-        </p>
+        <div className="flex flex-col gap-6 md:flex-row md:items-center md:gap-10">
+          {/* Left: hero image */}
+          <div className="shrink-0 md:w-[45%]">
+            <img
+              src="https://images.unsplash.com/photo-1590674899484-d5640e854abe?auto=format&fit=crop&q=80&w=800"
+              alt="Vocational learner in a practical session"
+              style={{ borderRadius: '20px', width: '100%', objectFit: 'cover', maxHeight: '320px' }}
+            />
+          </div>
+
+          {/* Right: headline + feature cards */}
+          <div className="flex flex-1 flex-col gap-4">
+            <div>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.24em] text-amber-400">
+                EduMinds Dashboard
+              </p>
+              <h1 className="text-4xl font-extrabold leading-tight tracking-tight md:text-5xl lg:text-6xl">
+                Welcome,{' '}
+                <span className="bg-gradient-to-r from-amber-400 to-cyan-400 bg-clip-text text-transparent">
+                  Learning Architect.
+                </span>
+              </h1>
+              <p className="mt-3 max-w-prose text-white/60">
+                Enter a skill below and let AI generate your personalised
+                learning roadmap — step by step.
+              </p>
+            </div>
+
+            {/* Interactive Success cards */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
+                <span className="text-2xl leading-none" aria-hidden="true">📺</span>
+                <div>
+                  <p className="font-bold text-white/90 text-sm">Watch</p>
+                  <p className="mt-0.5 text-xs text-white/55">Expert-led vocational videos.</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
+                <span className="text-2xl leading-none" aria-hidden="true">📸</span>
+                <div>
+                  <p className="font-bold text-white/90 text-sm">Record</p>
+                  <p className="mt-0.5 text-xs text-white/55">Film your practical sessions.</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
+                <span className="text-2xl leading-none" aria-hidden="true">🤖</span>
+                <div>
+                  <p className="font-bold text-white/90 text-sm">Grade</p>
+                  <p className="mt-0.5 text-xs text-white/55">Instant AI feedback.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
 
       {/* Search Bar */}
@@ -323,6 +366,13 @@ export default function RoadmapDashboard() {
                   className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 py-2 text-xs font-semibold text-cyan-300 transition hover:border-cyan-400/60 hover:bg-cyan-500/20 hover:text-cyan-200"
                 >
                   View Roadmap
+                  <ChevronRight size={13} className="shrink-0" />
+                </button>
+                <button
+                  onClick={() => navigate('/signup')}
+                  className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 py-2 text-xs font-semibold text-amber-300 transition hover:border-amber-400/60 hover:bg-amber-500/20 hover:text-amber-200"
+                >
+                  Enroll Now
                   <ChevronRight size={13} className="shrink-0" />
                 </button>
               </div>
