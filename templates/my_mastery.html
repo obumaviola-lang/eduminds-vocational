@@ -75,12 +75,12 @@
                 {% endif %}
                 {% endfor %}
 
-                <!-- Placeholder certificate cards for upcoming tracks -->
+                <!-- Placeholder certificate cards for the Global Trio tracks -->
                 <div class="cert-card rounded-2xl p-5 text-white shadow-lg opacity-60">
                     <div class="flex items-start justify-between mb-3">
                         <div>
                             <p class="text-xs text-indigo-200 uppercase tracking-widest font-semibold">Coming Soon</p>
-                            <h3 class="text-lg font-extrabold mt-1">Solar Energy Installation</h3>
+                            <h3 class="text-lg font-extrabold mt-1">Solar Power Installation</h3>
                         </div>
                         <svg class="w-8 h-8 text-gray-400 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
                             <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
@@ -93,13 +93,26 @@
                     <div class="flex items-start justify-between mb-3">
                         <div>
                             <p class="text-xs text-indigo-200 uppercase tracking-widest font-semibold">Coming Soon</p>
-                            <h3 class="text-lg font-extrabold mt-1">Electrical Wiring</h3>
+                            <h3 class="text-lg font-extrabold mt-1">Professional Barbing</h3>
                         </div>
                         <svg class="w-8 h-8 text-gray-400 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
                             <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
                         </svg>
                     </div>
-                    <p class="text-xs text-indigo-300">Complete your Electrical Wiring track submission to unlock this certificate.</p>
+                    <p class="text-xs text-indigo-300">Complete your Professional Barbing track submission to unlock this certificate.</p>
+                </div>
+
+                <div class="cert-card rounded-2xl p-5 text-white shadow-lg opacity-60">
+                    <div class="flex items-start justify-between mb-3">
+                        <div>
+                            <p class="text-xs text-indigo-200 uppercase tracking-widest font-semibold">Coming Soon</p>
+                            <h3 class="text-lg font-extrabold mt-1">Tailoring &amp; Fashion Design</h3>
+                        </div>
+                        <svg class="w-8 h-8 text-gray-400 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                        </svg>
+                    </div>
+                    <p class="text-xs text-indigo-300">Complete your Tailoring &amp; Fashion Design track submission to unlock this certificate.</p>
                 </div>
 
             </div>
@@ -243,12 +256,9 @@
             }
 
             const trackLabel = {
-                solar: 'Solar Energy Installation',
-                electrical: 'Electrical Wiring',
-                plumbing: 'Plumbing',
-                welding: 'Welding & Fabrication',
-                catering: 'Catering & Hospitality',
-                general: 'General / Other',
+                solar: 'Solar Power Installation',
+                barbing: 'Professional Barbing',
+                tailoring: 'Tailoring & Fashion Design',
             }[sub.track] || sub.track;
 
             const uploadedAt = sub.uploaded_at
