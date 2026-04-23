@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import './App.css'
 import Dashboard from './components/Dashboard'
 import Login from './components/Login'
+import Signup from './components/Signup'
 import { clearStoredToken, decodeRoleFromToken, getStoredToken } from './lib/auth'
 
-function App() {
+function AuthShell() {
   const [token, setToken] = useState<string | null>(null)
   const [role, setRole] = useState('Unknown')
 
@@ -37,6 +39,18 @@ function App() {
         <Login onLoginSuccess={handleLoginSuccess} />
       )}
     </main>
+  )
+}
+
+function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/signup" element={<Signup />} />
+        <Route path="/*" element={<AuthShell />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
   )
 }
 
