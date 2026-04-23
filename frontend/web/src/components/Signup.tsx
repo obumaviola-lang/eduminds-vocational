@@ -32,8 +32,19 @@ export default function Signup() {
 
     try {
       await axios.post(`${BACKEND_URL}/register`, { username, email, password })
+
+      // Auto-login after successful registration
+      const loginBody = new URLSearchParams({ username: email, password })
+      const loginResponse = await axios.post(`${BACKEND_URL}/login`, loginBody, {
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      })
+      const token = loginResponse.data?.access_token
+      if (token) {
+        localStorage.setItem('access_token', token)
+      }
+
       setSuccess(true)
-      setTimeout(() => navigate('/'), 2500)
+      setTimeout(() => navigate('/dashboard'), 1500)
     } catch (err) {
       if (axios.isAxiosError(err)) {
         setError(err.response?.data?.detail ?? 'Unable to create account. Check your connection or try a different email.')
@@ -158,7 +169,7 @@ export default function Signup() {
                 color: '#86efac',
               }}
             >
-              Account created! Redirecting you to sign in…
+              Account created! Taking you to your dashboard…
             </p>
           ) : null}
 

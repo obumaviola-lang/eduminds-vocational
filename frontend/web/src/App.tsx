@@ -43,11 +43,35 @@ function AuthShell() {
   )
 }
 
+function DashboardShell() {
+  const token = getStoredToken()
+  const [role] = useState(() => {
+    const t = getStoredToken()
+    return t ? decodeRoleFromToken(t) : 'Unknown'
+  })
+
+  function handleLogout() {
+    clearStoredToken()
+    window.location.replace('/')
+  }
+
+  if (!token) {
+    return <Navigate to="/" replace />
+  }
+
+  return (
+    <main className="app-shell">
+      <Dashboard role={role} onLogout={handleLogout} />
+    </main>
+  )
+}
+
 function App() {
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/signup" element={<Signup />} />
+        <Route path="/dashboard" element={<DashboardShell />} />
         <Route path="/upload-practical" element={<UploadPractical />} />
         <Route path="/" element={<AuthShell />} />
         <Route path="*" element={<Navigate to="/" replace />} />

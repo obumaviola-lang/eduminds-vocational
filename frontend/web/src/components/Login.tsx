@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import axios from 'axios'
 import { ArrowRight, KeyRound, ShieldCheck } from 'lucide-react'
 
@@ -77,19 +78,20 @@ export default function Login({ onLoginSuccess }: LoginProps) {
     <section className="login-shell">
       <div className="login-panel">
         <div className="login-copy">
-          <p className="eyebrow">EduMinds Control Room</p>
-          <h1>Authenticate the frontend handshake.</h1>
+          <p className="eyebrow">EduMinds Platform</p>
+          <h1>Welcome back. Continue your journey.</h1>
           <p className="lede">
-            This screen connects directly to the live Azure backend and stores the issued bearer token in localStorage.
+            Sign in to access your courses, track your progress, and earn globally
+            recognised certificates from anywhere in the world.
           </p>
           <div className="signal-list" aria-hidden="true">
             <div>
               <ShieldCheck size={18} />
-              <span>Live API target: Azure App Service</span>
+              <span>Secure, encrypted sign-in</span>
             </div>
             <div>
               <KeyRound size={18} />
-              <span>Token persistence: localStorage</span>
+              <span>Join our Global Community</span>
             </div>
           </div>
         </div>
@@ -126,6 +128,20 @@ export default function Login({ onLoginSuccess }: LoginProps) {
             <span>{isSubmitting ? 'Signing in...' : 'Sign in to dashboard'}</span>
             <ArrowRight size={18} />
           </button>
+
+          <p
+            style={{
+              margin: 0,
+              fontSize: '0.82rem',
+              color: 'rgba(244,239,228,0.5)',
+              textAlign: 'center',
+            }}
+          >
+            New to EduMinds?{' '}
+            <Link to="/signup" style={{ color: '#f28925', textDecoration: 'none' }}>
+              Join our Global Community
+            </Link>
+          </p>
         </form>
       </div>
     </section>

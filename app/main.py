@@ -7,7 +7,8 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, Depends, HTTPException, status, BackgroundTasks, Request, Header, Form
+import shutil
+from fastapi import FastAPI, Depends, HTTPException, status, BackgroundTasks, Request, Header, Form, UploadFile, File
 from fastapi.responses import HTMLResponse, StreamingResponse, FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
@@ -652,6 +653,58 @@ def generate_upload_url(
         upload_url=upload_url,
         container_name=storage.CONTAINER_NAME,
     )
+
+
+UPLOADS_DIR = os.path.join(os.path.dirname(__file__), "..", "uploads")
+os.makedirs(UPLOADS_DIR, exist_ok=True)
+
+ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".mov"}
+MAX_UPLOAD_BYTES = 200 * 1024 * 1024  # 200 MB
+
+
+@app.post("/api/upload-video")
+async def upload_video(
+    file: UploadFile = File(...),
+    current_user: models.User = Depends(auth.get_current_user),
+):
+    """Receive a practical video upload and save it to the secure uploads/ directory."""
+    ext = os.path.splitext(file.filename or "")[1].lower()
+    if ext not in ALLOWED_VIDEO_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file type '{ext}'. Allowed: {', '.join(ALLOWED_VIDEO_EXTENSIONS)}",
+        )
+
+    safe_filename = f"{uuid4().hex}_{current_user.id}{ext}"
+    dest_path = os.path.join(UPLOADS_DIR, safe_filename)
+
+    try:
+        with open(dest_path, "wb") as out_file:
+            bytes_written = 0
+            chunk_size = 1024 * 1024  # 1 MB chunks
+            while True:
+                chunk = await file.read(chunk_size)
+                if not chunk:
+                    break
+                bytes_written += len(chunk)
+                if bytes_written > MAX_UPLOAD_BYTES:
+                    out_file.close()
+                    os.remove(dest_path)
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"File exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)} MB limit.",
+                    )
+                out_file.write(chunk)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Video upload failed for user %s", current_user.id)
+        raise HTTPException(status_code=500, detail="Video upload failed. Please try again.") from exc
+    finally:
+        await file.close()
+
+    logger.info("Video uploaded: %s by user %s", safe_filename, current_user.id)
+    return {"filename": safe_filename, "message": "Video uploaded successfully."}
 
 
 @app.get("/users/me", response_model=schemas.UserOut)
