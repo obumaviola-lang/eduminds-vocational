@@ -15,3 +15,7 @@ env/
 
 # IDEs
 .vscode/
+
+# Video uploads - ignore files but keep directory
+uploads/*
+!uploads/.gitkeep

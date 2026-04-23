@@ -60,7 +60,7 @@
         </p>
         <div class="mt-8 flex flex-col sm:flex-row gap-4">
           <a href="#courses" class="rounded-lg bg-indigo-600 px-6 py-4 text-base font-semibold text-white shadow hover:bg-indigo-700 min-h-[48px] flex items-center justify-center">Browse Courses</a>
-          <a href="/register" class="rounded-lg border border-indigo-300 px-6 py-4 text-base font-semibold text-indigo-600 hover:bg-indigo-50 min-h-[48px] flex items-center justify-center">Create account</a>
+          <a href="/signup" class="rounded-lg border border-indigo-300 px-6 py-4 text-base font-semibold text-indigo-600 hover:bg-indigo-50 min-h-[48px] flex items-center justify-center">Get Started Free</a>
         </div>
       </div>
       <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -110,11 +110,11 @@
                   {% endif %}
                 </div>
                 {% if skill.is_featured %}
-                  <a href="/skills/{{ skill.id }}/enroll" class="rounded-lg bg-amber-500 px-4 py-3 text-sm font-semibold text-white shadow hover:bg-amber-600 min-h-[44px] flex items-center justify-center">Buy Certification</a>
+                  <a href="/signup" class="rounded-lg bg-amber-500 px-4 py-3 text-sm font-semibold text-white shadow hover:bg-amber-600 min-h-[44px] flex items-center justify-center">Join Now</a>
                 {% elif skill.is_free %}
-                  <a href="/skills/{{ skill.id }}/enroll" class="rounded-lg bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow hover:bg-emerald-700 min-h-[44px] flex items-center justify-center">Enroll Now</a>
+                  <a href="/signup" class="rounded-lg bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow hover:bg-emerald-700 min-h-[44px] flex items-center justify-center">Enroll Now</a>
                 {% else %}
-                  <a href="/skills/{{ skill.id }}" class="rounded-lg border border-indigo-300 px-4 py-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 min-h-[44px] flex items-center justify-center">Learn More</a>
+                  <a href="/signup" class="rounded-lg border border-indigo-300 px-4 py-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 min-h-[44px] flex items-center justify-center">Get Started</a>
                 {% endif %}
               </div>
             </article>
@@ -136,9 +136,9 @@
           <p class="mt-2 text-sm text-slate-600">Instant feedback on your practical videos with smart, human-like scoring.</p>
         </article>
         <article class="rounded-xl border border-slate-100 p-6 text-center">
-          <div class="mb-4 text-4xl">🇳🇬</div>
-          <h3 class="text-lg font-bold text-slate-900">Local/Global</h3>
-          <p class="mt-2 text-sm text-slate-600">Pay in ₦ via Paystack or $ via Cleva. Built for Nigeria and global learners.</p>
+          <div class="mb-4 text-4xl">🌍</div>
+          <h3 class="text-lg font-bold text-slate-900">Global Community</h3>
+          <p class="mt-2 text-sm text-slate-600">Pay in ₦ via Paystack or $ via Cleva. Built for Nigeria and learners worldwide.</p>
         </article>
         <article class="rounded-xl border border-slate-100 p-6 text-center">
           <div class="mb-4 text-4xl">🎓</div>
@@ -233,17 +233,17 @@
           badgeHtml = '<span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">FREE</span>';
           buttonText = 'Enroll Now';
           buttonClasses = 'rounded-lg bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow hover:bg-emerald-700 min-h-[44px] flex items-center justify-center';
-          buttonHref = `/skills/${skill.id}/enroll`;
+          buttonHref = '/signup';
         } else if (isFeatured) {
           badgeHtml = '<span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">FEATURED</span>';
           cardClasses += ' border-amber-300 bg-amber-50 shadow-glow';
-          buttonText = 'Buy Certification';
+          buttonText = 'Join Now';
           buttonClasses = 'rounded-lg bg-amber-500 px-4 py-3 text-sm font-semibold text-white shadow hover:bg-amber-600 min-h-[44px] flex items-center justify-center';
-          buttonHref = `/skills/${skill.id}/enroll`;
+          buttonHref = '/signup';
         } else {
-          buttonText = 'Learn More';
+          buttonText = 'Get Started';
           buttonClasses = 'rounded-lg border border-indigo-300 px-4 py-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 min-h-[44px] flex items-center justify-center';
-          buttonHref = `/skills/${skill.id}`;
+          buttonHref = '/signup';
         }
 
         const priceHtml = isFree ? '<p class="font-semibold text-emerald-700">Free access</p>' : `<p class="font-semibold text-indigo-700">₦${skill.price_ngn} / $${skill.price_usd}</p>`;

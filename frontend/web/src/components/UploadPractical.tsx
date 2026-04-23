@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Upload, Video, CheckCircle } from 'lucide-react'
+import axios from 'axios'
+import { ArrowLeft, Upload, Video, CheckCircle, Loader2 } from 'lucide-react'
 
 const COURSES = [
   'Solar Power Installation',
@@ -22,16 +23,23 @@ const MAX_FILE_SIZE_MB = 200
 const SOLAR_TIP =
   'Tip: Ensure your video clearly shows the multimeter readings and the safety connection of the battery bank for AI grading.'
 
+const BACKEND_URL =
+  import.meta.env.VITE_API_BASE_URL ||
+  'https://eduminds-backend-b3emb3dsd5defebz.azurewebsites.net'
+
 export default function UploadPractical() {
   const [course, setCourse] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [fileError, setFileError] = useState('')
   const [submitted, setSubmitted] = useState(false)
+  const [isUploading, setIsUploading] = useState(false)
+  const [uploadError, setUploadError] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     const selected = e.target.files?.[0] ?? null
     setFileError('')
+    setUploadError('')
     if (selected) {
       if (selected.size > MAX_FILE_SIZE_MB * BYTES_PER_MB) {
         setFileError(`File exceeds the ${MAX_FILE_SIZE_MB} MB limit. Please compress your video and try again.`)
@@ -43,10 +51,36 @@ export default function UploadPractical() {
     setFile(selected)
   }
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    // Placeholder: AI review submission not yet implemented
-    setSubmitted(true)
+    if (!file || !course) return
+
+    setIsUploading(true)
+    setUploadError('')
+
+    const formData = new FormData()
+    formData.append('file', file)
+
+    try {
+      const token = localStorage.getItem('access_token')
+      await axios.post(`${BACKEND_URL}/api/upload-video`, formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      })
+      setSubmitted(true)
+    } catch (err) {
+      if (axios.isAxiosError(err)) {
+        setUploadError(err.response?.data?.detail ?? 'Upload failed. Please check your connection and try again.')
+      } else if (err instanceof Error) {
+        setUploadError(err.message)
+      } else {
+        setUploadError('An unexpected error occurred during upload.')
+      }
+    } finally {
+      setIsUploading(false)
+    }
   }
 
   return (
@@ -119,7 +153,7 @@ export default function UploadPractical() {
               </p>
             </div>
             <Link
-              to="/"
+              to="/dashboard"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -281,20 +315,35 @@ export default function UploadPractical() {
               </p>
             )}
 
+            {uploadError && (
+              <p style={{ margin: '-8px 0 0', fontSize: '0.82rem', color: '#fca5a5' }}>
+                {uploadError}
+              </p>
+            )}
+
             <button
               className="primary-button"
               type="submit"
-              disabled={!course || !file}
+              disabled={!course || !file || isUploading}
               style={{ marginTop: '4px' }}
             >
-              <span>Submit for AI Review</span>
-              <Upload size={18} />
+              {isUploading ? (
+                <>
+                  <Loader2 size={18} className="spin" />
+                  <span>Uploading…</span>
+                </>
+              ) : (
+                <>
+                  <span>Submit for AI Review</span>
+                  <Upload size={18} />
+                </>
+              )}
             </button>
           </form>
         )}
 
         <Link
-          to="/"
+          to="/dashboard"
           className="ghost-button"
           style={{ display: 'inline-flex', textDecoration: 'none', width: 'fit-content' }}
         >
