@@ -14,8 +14,15 @@ const MENTORS_API = `${API_BASE_URL}/api/v1/mentors`
 const SOLAR_IMAGE_URL =
   'https://images.unsplash.com/photo-1508514177221-188b1cf16e9d?auto=format&fit=crop&q=80&w=800'
 
+const BARBING_IMAGE_URL =
+  'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&q=80&w=800'
+
 function isSolarTrack(title) {
   return title?.toLowerCase().includes('solar')
+}
+
+function isBarbingTrack(title) {
+  return title?.toLowerCase().includes('barb')
 }
 
 const CATEGORY_COLOURS = {
@@ -322,16 +329,27 @@ export default function RoadmapDashboard() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {tracks.map((track) => {
               const solar = isSolarTrack(track.title)
+              const barbing = isBarbingTrack(track.title)
               return (
                 <div
                   key={track.id}
-                  className={`group flex flex-col gap-3 rounded-2xl border p-5 backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-white/20 ${solar ? 'border-yellow-500/30 bg-yellow-500/5 hover:bg-yellow-500/8' : 'border-white/10 bg-white/5 hover:bg-white/8'}`}
+                  className={`group flex flex-col gap-3 rounded-2xl border p-5 backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-white/20 ${solar ? 'border-yellow-500/30 bg-yellow-500/5 hover:bg-yellow-500/8' : barbing ? 'border-cyan-500/30 bg-cyan-500/5 hover:bg-cyan-500/8' : 'border-white/10 bg-white/5 hover:bg-white/8'}`}
                 >
                   {/* Solar Power spotlight image */}
                   {solar && (
                     <img
                       src={SOLAR_IMAGE_URL}
                       alt="Solar Power Installation"
+                      className="w-full rounded-xl object-cover"
+                      style={{ maxHeight: '120px' }}
+                      loading="lazy"
+                    />
+                  )}
+                  {/* Professional Barbing spotlight image */}
+                  {barbing && (
+                    <img
+                      src={BARBING_IMAGE_URL}
+                      alt="Professional Barbing"
                       className="w-full rounded-xl object-cover"
                       style={{ maxHeight: '120px' }}
                       loading="lazy"

@@ -65,9 +65,11 @@
                 <label for="track" class="block text-sm font-semibold text-gray-700 mb-1">Vocational Track</label>
                 <select id="track" name="track"
                     class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    <option value="solar">Solar Power Installation</option>
-                    <option value="barbing">Professional Barbing</option>
-                    <option value="tailoring">Tailoring &amp; Fashion Design</option>
+                    <option value="" disabled selected>Loading tracks…</option>
+                    <!-- Fallback options shown if the API is unavailable -->
+                    <option value="Solar Power Installation &amp; Maintenance" class="js-fallback">Solar Power Installation &amp; Maintenance</option>
+                    <option value="Professional Barbing" class="js-fallback">Professional Barbing</option>
+                    <option value="Tailoring &amp; Fashion Design" class="js-fallback">Tailoring &amp; Fashion Design</option>
                 </select>
             </div>
 
@@ -129,6 +131,34 @@
         const statusMsg    = document.getElementById('status-msg');
 
         let selectedFile = null;
+
+        // ── Dynamic track loader ────────────────────────────────────────────
+        (async function loadTracks() {
+            const trackSelect = document.getElementById('track');
+            try {
+                const res = await fetch('/api/v1/skills');
+                if (!res.ok) throw new Error('API error');
+                const skills = await res.json();
+                if (Array.isArray(skills) && skills.length > 0) {
+                    // Replace options with API-sourced tracks
+                    trackSelect.innerHTML = '<option value="" disabled selected>Choose a track…</option>';
+                    skills.forEach(function(skill) {
+                        const opt = document.createElement('option');
+                        opt.value = skill.title;
+                        opt.textContent = skill.title;
+                        trackSelect.appendChild(opt);
+                    });
+                } else {
+                    // API returned empty — show fallbacks with proper labels
+                    document.querySelectorAll('#track .js-fallback').forEach(function(el) { el.removeAttribute('class'); });
+                    trackSelect.querySelector('option[disabled]').textContent = 'Choose a track…';
+                }
+            } catch (_) {
+                // Network failure — reveal fallback options
+                document.querySelectorAll('#track .js-fallback').forEach(function(el) { el.removeAttribute('class'); });
+                trackSelect.querySelector('option[disabled]').textContent = 'Choose a track…';
+            }
+        })();
 
         // ── File selection helpers ──────────────────────────────────────────
         function onFileSelected(file) {
