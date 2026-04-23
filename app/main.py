@@ -655,7 +655,9 @@ def generate_upload_url(
     )
 
 
-UPLOADS_DIR = os.path.join(os.path.dirname(__file__), "..", "uploads")
+UPLOADS_DIR = os.path.abspath(
+    os.getenv("EDUMINDS_UPLOADS_DIR", os.path.join(os.path.dirname(__file__), "..", "uploads"))
+)
 os.makedirs(UPLOADS_DIR, exist_ok=True)
 
 ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".mov"}
@@ -675,7 +677,7 @@ async def upload_video(
             detail=f"Unsupported file type '{ext}'. Allowed: {', '.join(ALLOWED_VIDEO_EXTENSIONS)}",
         )
 
-    safe_filename = f"{uuid4().hex}_{current_user.id}{ext}"
+    safe_filename = f"{uuid4().hex}{ext}"
     dest_path = os.path.join(UPLOADS_DIR, safe_filename)
 
     try:

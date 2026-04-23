@@ -329,7 +329,7 @@ export default function UploadPractical() {
             >
               {isUploading ? (
                 <>
-                  <Loader2 size={18} style={{ animation: 'spin 1s linear infinite' }} />
+                  <Loader2 size={18} className="spin" />
                   <span>Uploading…</span>
                 </>
               ) : (
