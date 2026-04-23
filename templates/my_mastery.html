@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
+    <title>My Mastery – EduMinds</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .badge-passed   { @apply inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800; }
+        .badge-review   { @apply inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800; }
+        .badge-pending  { @apply inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800; }
+        .cert-card {
+            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 60%, #4c1d95 100%);
+        }
+        .score-ring {
+            stroke-dasharray: 251.2;
+            stroke-dashoffset: 251.2;
+            transition: stroke-dashoffset 1.2s ease-out;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-b from-slate-50 to-slate-100 min-h-screen pb-12">
+
+    <!-- Header -->
+    <header class="bg-white sticky top-0 z-40 border-b border-gray-200 shadow-sm">
+        <div class="max-w-md mx-auto px-4 py-4 flex items-center gap-3">
+            <a href="/dashboard" class="text-gray-500 hover:text-indigo-600 transition-colors" title="Back to Dashboard">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                </svg>
+            </a>
+            <div>
+                <h1 class="text-lg font-bold text-gray-900">My Mastery</h1>
+                <p class="text-xs text-gray-500">Your skills portfolio &amp; certificates</p>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-md mx-auto px-4 py-6 space-y-8">
+
+        <!-- ── GLOBAL CERTIFICATES ──────────────────────────────────────── -->
+        <section>
+            <h2 class="text-base font-bold text-gray-700 uppercase tracking-wide mb-3">🏆 Your Global Certificates</h2>
+
+            <div class="space-y-4" id="certificates-container">
+
+                {% for access in skill_accesses %}
+                {% if access.status in ['graded', 'completed'] and access.ai_score and access.ai_score >= 70 %}
+                <!-- Earned certificate -->
+                <div class="cert-card rounded-2xl p-5 text-white shadow-lg">
+                    <div class="flex items-start justify-between mb-3">
+                        <div>
+                            <p class="text-xs text-indigo-200 uppercase tracking-widest font-semibold">EduMinds Certified</p>
+                            <h3 class="text-lg font-extrabold mt-1">{{ access.skill.name }}</h3>
+                        </div>
+                        <svg class="w-8 h-8 text-yellow-400 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                        </svg>
+                    </div>
+                    <div class="flex items-center justify-between mt-2">
+                        <div>
+                            <p class="text-xs text-indigo-200">Score</p>
+                            <p class="text-2xl font-black">{{ access.ai_score | int }}<span class="text-base font-normal text-indigo-200">/100</span></p>
+                        </div>
+                        <a href="/api/certificates/download/{{ access.id }}"
+                            class="bg-yellow-400 hover:bg-yellow-300 text-gray-900 text-xs font-bold px-3 py-2 rounded-lg transition-colors flex items-center gap-1">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                            </svg>
+                            Download
+                        </a>
+                    </div>
+                </div>
+                {% endif %}
+                {% endfor %}
+
+                <!-- Placeholder certificate cards for upcoming tracks -->
+                <div class="cert-card rounded-2xl p-5 text-white shadow-lg opacity-60">
+                    <div class="flex items-start justify-between mb-3">
+                        <div>
+                            <p class="text-xs text-indigo-200 uppercase tracking-widest font-semibold">Coming Soon</p>
+                            <h3 class="text-lg font-extrabold mt-1">Solar Energy Installation</h3>
+                        </div>
+                        <svg class="w-8 h-8 text-gray-400 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                        </svg>
+                    </div>
+                    <p class="text-xs text-indigo-300">Complete your Solar track submission to unlock this certificate.</p>
+                </div>
+
+                <div class="cert-card rounded-2xl p-5 text-white shadow-lg opacity-60">
+                    <div class="flex items-start justify-between mb-3">
+                        <div>
+                            <p class="text-xs text-indigo-200 uppercase tracking-widest font-semibold">Coming Soon</p>
+                            <h3 class="text-lg font-extrabold mt-1">Electrical Wiring</h3>
+                        </div>
+                        <svg class="w-8 h-8 text-gray-400 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                        </svg>
+                    </div>
+                    <p class="text-xs text-indigo-300">Complete your Electrical Wiring track submission to unlock this certificate.</p>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ── RECENT SUBMISSIONS ───────────────────────────────────────── -->
+        <section>
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-base font-bold text-gray-700 uppercase tracking-wide">📹 Recent Submissions</h2>
+                <a href="/upload-practical"
+                    class="text-xs text-indigo-600 font-semibold hover:underline flex items-center gap-1">
+                    + New Upload
+                </a>
+            </div>
+
+            <!-- Server-rendered enrolled courses with AI grades -->
+            {% for access in skill_accesses %}
+            {% if access.assignment_video_url or access.ai_score %}
+            <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4 mb-3 hover:shadow-md transition-shadow">
+                <div class="flex items-start justify-between gap-2 mb-2">
+                    <div class="min-w-0">
+                        <p class="font-semibold text-gray-900 text-sm truncate">{{ access.skill.name }}</p>
+                        {% if access.assignment_video_url %}
+                        <p class="text-xs text-gray-400 truncate mt-0.5" title="{{ access.assignment_video_url }}">
+                            {{ access.assignment_video_url.split('/')[-1] if '/' in access.assignment_video_url else access.assignment_video_url }}
+                        </p>
+                        {% endif %}
+                    </div>
+                    <div class="flex-shrink-0">
+                        {% if access.status == 'graded' or access.status == 'completed' %}
+                            {% if access.ai_score and access.ai_score >= 70 %}
+                            <span class="badge-passed">✓ Passed</span>
+                            {% else %}
+                            <span class="badge-review">⚑ Needs Review</span>
+                            {% endif %}
+                        {% else %}
+                        <span class="badge-pending">⏳ Pending</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                {% if access.ai_score is not none %}
+                <!-- Score ring -->
+                <div class="flex items-center gap-3 mb-2">
+                    <div class="relative w-12 h-12 flex-shrink-0">
+                        <svg class="w-12 h-12 -rotate-90" viewBox="0 0 100 100">
+                            <circle cx="50" cy="50" r="40" fill="none" stroke="#e5e7eb" stroke-width="10"/>
+                            <circle cx="50" cy="50" r="40" fill="none"
+                                stroke="{% if access.ai_score >= 70 %}#10b981{% else %}#f59e0b{% endif %}"
+                                stroke-width="10" stroke-linecap="round"
+                                stroke-dasharray="251.2"
+                                stroke-dashoffset="{{ (251.2 * (1 - access.ai_score / 100)) | round(1) }}"/>
+                        </svg>
+                        <span class="absolute inset-0 flex items-center justify-center text-xs font-bold text-gray-800">{{ access.ai_score | int }}</span>
+                    </div>
+                    <p class="text-xs text-gray-500 leading-relaxed">
+                        <span class="font-semibold text-gray-700">AI Score:</span> {{ access.ai_score | int }}/100
+                    </p>
+                </div>
+                {% endif %}
+
+                {% if access.ai_feedback %}
+                <div class="bg-blue-50 border border-blue-100 rounded-lg p-3">
+                    <p class="text-xs font-semibold text-blue-700 mb-1">🧠 AI Mentor Feedback</p>
+                    <p class="text-xs text-blue-800 leading-relaxed">{{ access.ai_feedback }}</p>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+            {% endfor %}
+
+            <!-- JavaScript-rendered local submissions (from localStorage) -->
+            <div id="local-submissions-container"></div>
+
+            <!-- Empty state (shown by JS when both server and local are empty) -->
+            <div id="empty-submissions" class="hidden text-center py-10">
+                <svg class="w-14 h-14 mx-auto text-gray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                        d="M15 10l4.553-2.277A1 1 0 0121 8.693v6.614a1 1 0 01-1.447.894L15 14m0-4v4m0-4l-6-3m6 7l-6 3"/>
+                </svg>
+                <p class="text-gray-500 text-sm mb-4">You haven't submitted any practicals yet.</p>
+                <a href="/upload-practical"
+                    class="inline-block bg-indigo-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl hover:bg-indigo-700 transition-colors">
+                    Upload Your First Practical
+                </a>
+            </div>
+        </section>
+
+        <!-- ── QUICK ACTIONS ────────────────────────────────────────────── -->
+        <section>
+            <h2 class="text-base font-bold text-gray-700 uppercase tracking-wide mb-3">⚡ Quick Actions</h2>
+            <div class="grid grid-cols-2 gap-3">
+                <a href="/upload-practical"
+                    class="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl p-4 flex flex-col items-center gap-2 text-center transition-colors shadow">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                    </svg>
+                    <span class="text-sm font-bold">Upload Practical</span>
+                </a>
+                <a href="/dashboard"
+                    class="bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 rounded-xl p-4 flex flex-col items-center gap-2 text-center transition-colors shadow-sm">
+                    <svg class="w-7 h-7 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M3 12l9-9 9 9M5 10v10a1 1 0 001 1h4v-5h4v5h4a1 1 0 001-1V10"/>
+                    </svg>
+                    <span class="text-sm font-bold">Dashboard</span>
+                </a>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // Render locally-stored submissions (from localStorage after /upload-practical)
+        const container = document.getElementById('local-submissions-container');
+        const emptyEl   = document.getElementById('empty-submissions');
+
+        const submissions = JSON.parse(localStorage.getItem('eduminds_submissions') || '[]');
+
+        // Count server-rendered items (assess using hidden data attribute)
+        const serverCount = document.querySelectorAll('[data-server-item]').length;
+
+        if (submissions.length === 0 && serverCount === 0) {
+            // Check if there are any server-rendered submission cards
+            const serverCards = document.querySelectorAll('#local-submissions-container').length;
+            // If no server items present in the DOM (only placeholders), show empty state
+            const hasServerSubmissions = document.querySelector('.bg-white.rounded-xl.border');
+            if (!hasServerSubmissions) {
+                emptyEl.classList.remove('hidden');
+            }
+        }
+
+        submissions.forEach((sub) => {
+            const scoreColor = sub.score >= 70 ? '#10b981' : '#f59e0b';
+            const offset = sub.score !== null
+                ? (251.2 * (1 - sub.score / 100)).toFixed(1)
+                : '251.2';
+
+            let badgeHtml;
+            if (sub.status === 'Passed') {
+                badgeHtml = '<span class="badge-passed">✓ Passed</span>';
+            } else if (sub.status === 'Needs Review') {
+                badgeHtml = '<span class="badge-review">⚑ Needs Review</span>';
+            } else {
+                badgeHtml = '<span class="badge-pending">⏳ Pending</span>';
+            }
+
+            const trackLabel = {
+                solar: 'Solar Energy Installation',
+                electrical: 'Electrical Wiring',
+                plumbing: 'Plumbing',
+                welding: 'Welding & Fabrication',
+                catering: 'Catering & Hospitality',
+                general: 'General / Other',
+            }[sub.track] || sub.track;
+
+            const uploadedAt = sub.uploaded_at
+                ? new Date(sub.uploaded_at).toLocaleString('en-NG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+                : '';
+
+            const card = document.createElement('div');
+            card.className = 'bg-white rounded-xl border border-gray-200 shadow-sm p-4 mb-3 hover:shadow-md transition-shadow';
+            card.innerHTML = `
+                <div class="flex items-start justify-between gap-2 mb-2">
+                    <div class="min-w-0">
+                        <p class="font-semibold text-gray-900 text-sm truncate">${escHtml(trackLabel)}</p>
+                        <p class="text-xs text-gray-400 truncate mt-0.5" title="${escHtml(sub.filename)}">${escHtml(sub.filename)}</p>
+                        ${uploadedAt ? `<p class="text-xs text-gray-300 mt-0.5">${uploadedAt}</p>` : ''}
+                    </div>
+                    <div class="flex-shrink-0">${badgeHtml}</div>
+                </div>
+
+                ${sub.score !== null ? `
+                <div class="flex items-center gap-3 mb-2">
+                    <div class="relative w-12 h-12 flex-shrink-0">
+                        <svg class="w-12 h-12 -rotate-90" viewBox="0 0 100 100">
+                            <circle cx="50" cy="50" r="40" fill="none" stroke="#e5e7eb" stroke-width="10"/>
+                            <circle cx="50" cy="50" r="40" fill="none"
+                                stroke="${scoreColor}"
+                                stroke-width="10" stroke-linecap="round"
+                                stroke-dasharray="251.2"
+                                stroke-dashoffset="${offset}"/>
+                        </svg>
+                        <span class="absolute inset-0 flex items-center justify-center text-xs font-bold text-gray-800">${sub.score}</span>
+                    </div>
+                    <p class="text-xs text-gray-500"><span class="font-semibold text-gray-700">AI Score:</span> ${sub.score}/100</p>
+                </div>` : ''}
+
+                ${sub.feedback ? `
+                <div class="bg-blue-50 border border-blue-100 rounded-lg p-3">
+                    <p class="text-xs font-semibold text-blue-700 mb-1">🧠 AI Mentor Feedback</p>
+                    <p class="text-xs text-blue-800 leading-relaxed">${escHtml(sub.feedback)}</p>
+                </div>` : ''}
+            `;
+            container.appendChild(card);
+        });
+
+        function escHtml(str) {
+            const d = document.createElement('div');
+            d.textContent = str;
+            return d.innerHTML;
+        }
+    </script>
+</body>
+</html>

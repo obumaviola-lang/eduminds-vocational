@@ -663,13 +663,98 @@ os.makedirs(UPLOADS_DIR, exist_ok=True)
 ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".mov"}
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024  # 200 MB
 
+# ── Track-specific feedback banks for the AI analysis mockup ─────────────────
+
+_TRACK_FEEDBACK: dict = {
+    "solar": [
+        ("Great panel alignment and cable management — your tilting angle maximises energy harvest. "
+         "Ensure all wire terminations use heat-shrink insulation to prevent corrosion in humid Bayelsa weather."),
+        ("Excellent grounding technique and charge-controller wiring. "
+         "Focus on tightening your MC4 connector crimps; a loose connection under load can arc and cause fire."),
+        ("Your battery bank wiring is clean and symmetrical. "
+         "Next step: practice calculating the correct fuse rating for each sub-circuit to meet IEC 62109 standards."),
+    ],
+    "electrical": [
+        ("Solid conduit bending and box fill calculation — well done. "
+         "Review your neutral-conductor sizing on the 3-phase run; it needs to be at least 125% of the highest single-phase load."),
+        ("Your ring-main layout is professionally executed. "
+         "Always test earth continuity with a loop-impedance tester before energising any new circuit."),
+        ("Clean panel labelling and neat bus-bar arrangement. "
+         "Confirm your RCD tripping time is within 30 ms at rated current — this is critical for life safety."),
+    ],
+    "plumbing": [
+        ("Great pipe-support spacing and correct use of push-fit fittings for the CPVC run. "
+         "Pressure-test the entire system to 1.5× working pressure and hold for 30 minutes before backfilling."),
+        ("Your soldered joints are smooth with minimal flux residue — a mark of a seasoned plumber. "
+         "Insulate all cold-water pipes in the ceiling void to prevent condensation drip onto electrical fixtures."),
+        ("Excellent slope on your waste-water line; self-cleaning velocity is achieved. "
+         "Double-check the trap seal depth on the floor drain — 50 mm minimum prevents sewer-gas ingress."),
+    ],
+    "welding": [
+        ("Consistent bead width and good penetration on the butt joint — your arc-gap control is excellent. "
+         "Grind and inspect the root pass with a dye-penetrant test before capping to catch any hidden porosity."),
+        ("Your MIG travel speed produces a tight, ripple-free weld. "
+         "Remember to pre-heat the base metal above 150 °C when working on thick sections (>12 mm) to avoid cold cracking."),
+        ("Clean slag removal and straight-line passes on the fillet weld. "
+         "Practice your vertical-up technique next — it is the most common gap in learner portfolios."),
+    ],
+    "catering": [
+        ("Outstanding knife skills and mise en place discipline — your prep station is a model of efficiency. "
+         "Practice your sauce reduction timing; consistent viscosity separates a good cook from a great chef."),
+        ("Your plating demonstrates a strong sense of colour balance and portion control. "
+         "Focus on temperature management: hot food must leave the pass above 63 °C to meet food-safety standards."),
+        ("Excellent hygiene practice and allergen-labelling awareness. "
+         "Work on your dough lamination technique — even layers are the foundation of quality pastry."),
+    ],
+}
+
+_DEFAULT_FEEDBACK = (
+    "Your practical submission demonstrates a solid foundational understanding. "
+    "Focus on refining your technique, double-checking safety protocols, and maintaining consistent quality "
+    "throughout the entire task — these are the hallmarks of a world-class tradesperson."
+)
+
+
+def analyze_practical_video(video_path: str, track: str) -> dict:
+    """
+    Mock AI analysis of a practical-skills video submission.
+
+    Returns a dict with:
+      - score (int 0–100)
+      - feedback (str)  — world-class-instructor language
+      - status ("Passed" | "Needs Review")
+    """
+    # Derive a deterministic but varied score from the file path so repeated
+    # calls on the same file always return the same result (idempotent mock).
+    digest = int(hashlib.sha256(video_path.encode()).hexdigest(), 16)
+
+    # Map digest to a score in the realistic 55–97 range
+    score = 55 + (digest % 43)
+
+    # Pick feedback from the track bank (or fall back to generic)
+    normalised_track = track.lower().strip()
+    bank = _TRACK_FEEDBACK.get(normalised_track)
+    if bank:
+        feedback = bank[digest % len(bank)]
+    else:
+        feedback = _DEFAULT_FEEDBACK
+
+    status = "Passed" if score >= 70 else "Needs Review"
+
+    logger.info(
+        "analyze_practical_video | path=%s track=%s score=%d status=%s",
+        video_path, track, score, status,
+    )
+    return {"score": score, "feedback": feedback, "status": status}
+
 
 @app.post("/api/upload-video")
 async def upload_video(
     file: UploadFile = File(...),
+    track: str = Form(default="general"),
     current_user: models.User = Depends(auth.get_current_user),
 ):
-    """Receive a practical video upload and save it to the secure uploads/ directory."""
+    """Receive a practical video upload, save it, and run AI analysis."""
     ext = os.path.splitext(file.filename or "")[1].lower()
     if ext not in ALLOWED_VIDEO_EXTENSIONS:
         raise HTTPException(
@@ -705,8 +790,19 @@ async def upload_video(
     finally:
         await file.close()
 
-    logger.info("Video uploaded: %s by user %s", safe_filename, current_user.id)
-    return {"filename": safe_filename, "message": "Video uploaded successfully."}
+    # Trigger AI analysis immediately after a successful upload
+    ai_result = analyze_practical_video(dest_path, track)
+
+    logger.info(
+        "Video uploaded and analysed: %s by user %s | score=%s status=%s",
+        safe_filename, current_user.id, ai_result["score"], ai_result["status"],
+    )
+    return {
+        "filename": safe_filename,
+        "original_filename": file.filename,
+        "message": "Video uploaded successfully.",
+        "ai_analysis": ai_result,
+    }
 
 
 @app.get("/users/me", response_model=schemas.UserOut)
@@ -1017,6 +1113,42 @@ def dashboard(request: Request, current_user: models.User = Depends(auth.get_cur
     return templates.TemplateResponse("student_dashboard.html", {
         "request": request,
         "user": current_user,
+    })
+
+
+@app.get("/upload-practical", response_class=HTMLResponse)
+def upload_practical_page(
+    request: Request,
+    current_user: models.User = Depends(auth.get_current_user),
+):
+    """Serve the practical video upload page."""
+    return templates.TemplateResponse("upload_practical.html", {
+        "request": request,
+        "user": current_user,
+    })
+
+
+@app.get("/my-mastery", response_class=HTMLResponse)
+def my_mastery_page(
+    request: Request,
+    current_user: models.User = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+):
+    """Serve the student portfolio / mastery page."""
+    # Fetch graded skill-access records to populate the Recent Submissions list
+    skill_accesses = (
+        db.query(models.UserSkillAccess)
+        .filter(
+            models.UserSkillAccess.user_id == current_user.id,
+            models.UserSkillAccess.active == True,
+        )
+        .order_by(models.UserSkillAccess.created_at.desc())
+        .all()
+    )
+    return templates.TemplateResponse("my_mastery.html", {
+        "request": request,
+        "user": current_user,
+        "skill_accesses": skill_accesses,
     })
 
 
