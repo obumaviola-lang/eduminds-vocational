@@ -196,12 +196,12 @@ export default function UploadPractical() {
                   gap: '10px',
                   padding: '14px 16px',
                   borderRadius: '14px',
-                  border: '1px solid rgba(250, 204, 21, 0.30)',
-                  background: 'rgba(250, 204, 21, 0.08)',
+                  border: '1px solid rgba(180, 83, 9, 0.35)',
+                  background: 'rgba(180, 83, 9, 0.08)',
                 }}
               >
                 <span style={{ fontSize: '1.1rem', lineHeight: 1 }}>⚡</span>
-                <p style={{ margin: 0, fontSize: '0.875rem', color: 'rgba(250, 204, 21, 0.9)', lineHeight: 1.5 }}>
+                <p style={{ margin: 0, fontSize: '0.875rem', color: '#b45309', lineHeight: 1.5 }}>
                   {SOLAR_TIP}
                 </p>
               </div>

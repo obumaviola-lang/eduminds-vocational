@@ -26,6 +26,7 @@ const CATEGORY_COLOURS = {
   Hospitality: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30',
   Fashion: 'bg-pink-500/20 text-pink-300 border-pink-500/30',
   Trades: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+  Energy: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30',
 }
 
 function categoryColour(category) {
