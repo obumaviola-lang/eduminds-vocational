@@ -132,7 +132,7 @@ export default function RoadmapView({ skillName, roadmap, roadmapId }: RoadmapVi
           <Lightbulb size={18} className="mt-0.5 shrink-0 text-amber-400" />
           <div>
             <p className="mb-0.5 text-xs font-bold uppercase tracking-wider text-amber-400">
-              Local Tip for Nigeria / Bayelsa
+              Industry Insight
             </p>
             <p className="text-sm leading-relaxed text-amber-100/80">{roadmap.local_tip}</p>
           </div>

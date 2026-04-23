@@ -55,7 +55,7 @@ export default function Signup() {
           <p className="eyebrow">EduMinds Platform</p>
           <h1>Start your vocational journey.</h1>
           <p className="lede">
-            Join thousands of learners in Bayelsa building real skills through
+            Join learners worldwide building real skills through
             expert-led video courses, hands-on practice, and instant AI feedback.
           </p>
 
@@ -99,7 +99,7 @@ export default function Signup() {
             <input
               autoComplete="username"
               name="username"
-              placeholder="e.g. bayelsa_builder"
+              placeholder="e.g. global_builder"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required

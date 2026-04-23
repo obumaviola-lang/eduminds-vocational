@@ -153,8 +153,9 @@ export default function RoadmapDashboard() {
                 </span>
               </h1>
               <p className="mt-3 max-w-prose text-white/60">
-                Enter a skill below and let AI generate your personalised
-                learning roadmap — step by step.
+                Skill mastery for the global workforce — enter a skill below
+                and let AI generate your personalised learning roadmap, step
+                by step.
               </p>
             </div>
 
@@ -205,7 +206,7 @@ export default function RoadmapDashboard() {
           />
           <input
             type="text"
-            placeholder="e.g. Tailoring, Web Development, Carpentry…"
+            placeholder="e.g. Tailoring, Carpentry, Solar Installation…"
             value={skill}
             onChange={(e) => setSkill(e.target.value)}
             className="w-full rounded-2xl border border-white/15 bg-white/5 py-4 pl-11 pr-4 text-white placeholder-white/30 outline-none backdrop-blur-sm transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/30"
@@ -257,7 +258,7 @@ export default function RoadmapDashboard() {
                 <span className="text-cyan-400">{lastSearchedSkill}</span>
               </h2>
               <p className="mt-0.5 text-sm text-white/50">
-                Local experts who can help you complete this roadmap
+                World-class mentors who can help you complete this roadmap
               </p>
             </div>
           </div>
@@ -265,7 +266,7 @@ export default function RoadmapDashboard() {
           {recommendedMentorsLoading && (
             <div className="flex items-center gap-2 text-white/50">
               <Loader2 size={16} className="animate-spin" />
-              <span className="text-sm">Finding local mentors…</span>
+              <span className="text-sm">Finding world-class mentors…</span>
             </div>
           )}
 
@@ -354,11 +355,11 @@ export default function RoadmapDashboard() {
                       )}
                       {track.bayelsa_focus && (
                         <span
-                          title="Bayelsa Focus"
+                          title="Global Focus"
                           className="flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-300"
                         >
                           <Star size={11} className="shrink-0" />
-                          Bayelsa
+                          Global Focus
                         </span>
                       )}
                     </div>
@@ -402,7 +403,7 @@ export default function RoadmapDashboard() {
           <div>
             <h2 className="text-2xl font-bold tracking-tight">Connect with a Mentor</h2>
             <p className="mt-0.5 text-sm text-white/50">
-              Bayelsa-based experts available for one-on-one sessions
+              World-class vocational mentors from around the globe
             </p>
           </div>
         </div>
@@ -411,7 +412,7 @@ export default function RoadmapDashboard() {
           <span className="text-4xl" aria-hidden="true">🧑‍🏫</span>
           <h3 className="text-xl font-bold text-white/90">Mentors Coming Soon</h3>
           <p className="max-w-md text-sm text-white/60">
-            We are onboarding top Bayelsa-based experts. Stay tuned!
+            We are onboarding world-class vocational mentors from around the globe. Stay tuned!
           </p>
           <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-300">
             Coming Soon
