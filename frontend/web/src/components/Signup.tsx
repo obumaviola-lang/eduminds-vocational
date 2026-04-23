@@ -36,7 +36,7 @@ export default function Signup() {
       setTimeout(() => navigate('/'), 2500)
     } catch (err) {
       if (axios.isAxiosError(err)) {
-        setError(err.response?.data?.detail ?? 'Registration failed. Please try again.')
+        setError(err.response?.data?.detail ?? 'Unable to create account. Check your connection or try a different email.')
       } else if (err instanceof Error) {
         setError(err.message)
       } else {
