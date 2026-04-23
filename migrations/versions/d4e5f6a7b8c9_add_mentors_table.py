@@ -90,9 +90,9 @@ _SEED_MENTORS = [
     },
     {
         "name": "Engr. Doubra Kemefa",
-        "expertise": "Tech & Web Development",
+        "expertise": "Solar Power & Renewable Energy",
         "location": "Bayelsa",
-        "bio": "Full-stack developer and 3MTT alumnus helping Bayelsa youth break into tech.",
+        "bio": "Renewable energy engineer and 3MTT alumnus helping Bayelsa communities adopt solar power solutions.",
         "rate_ngn": 5500,
     },
     {

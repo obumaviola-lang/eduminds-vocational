@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
-import { CloudSun, Search, Loader2, MapPin, AlertCircle, BookOpen, Star, ChevronRight, Users, Upload } from 'lucide-react'
+import { CloudSun, Search, Loader2, MapPin, AlertCircle, Wrench, Star, ChevronRight, Users, Upload, Sun } from 'lucide-react'
 import CurriculumPanel from './CurriculumPanel'
 import MentorCard from './MentorCard'
 import RoadmapView from './RoadmapView'
@@ -11,8 +11,14 @@ const WEATHER_API = `${API_BASE_URL}/api/v1/weather/bayelsa`
 const SKILLS_API = `${API_BASE_URL}/api/v1/skills`
 const MENTORS_API = `${API_BASE_URL}/api/v1/mentors`
 
+const SOLAR_IMAGE_URL =
+  'https://images.unsplash.com/photo-1508514177221-188b1cf16e9d?auto=format&fit=crop&q=80&w=800'
+
+function isSolarTrack(title) {
+  return title?.toLowerCase().includes('solar')
+}
+
 const CATEGORY_COLOURS = {
-  Technology: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30',
   Agriculture: 'bg-green-500/20 text-green-300 border-green-500/30',
   'Creative Arts': 'bg-purple-500/20 text-purple-300 border-purple-500/30',
   Construction: 'bg-orange-500/20 text-orange-300 border-orange-500/30',
@@ -20,6 +26,7 @@ const CATEGORY_COLOURS = {
   Hospitality: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30',
   Fashion: 'bg-pink-500/20 text-pink-300 border-pink-500/30',
   Trades: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+  Energy: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30',
 }
 
 function categoryColour(category) {
@@ -281,7 +288,7 @@ export default function RoadmapDashboard() {
       {/* Vocational Tracks */}
       <section className="mt-12">
         <div className="mb-5 flex items-center gap-3">
-          <BookOpen size={22} className="text-amber-400 shrink-0" />
+          <Wrench size={22} className="text-amber-400 shrink-0" />
           <div>
             <h2 className="text-2xl font-bold tracking-tight">
               Vocational Tracks
@@ -312,46 +319,70 @@ export default function RoadmapDashboard() {
 
         {!tracksLoading && tracks.length > 0 && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-            {tracks.map((track) => (
-              <div
-                key={track.id}
-                className="group flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/8"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <span
-                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${categoryColour(track.category)}`}
-                  >
-                    {track.category}
-                  </span>
-                  {track.bayelsa_focus && (
-                    <span
-                      title="Bayelsa Focus"
-                      className="flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-300"
-                    >
-                      <Star size={11} className="shrink-0" />
-                      Bayelsa
-                    </span>
+            {tracks.map((track) => {
+              const solar = isSolarTrack(track.title)
+              return (
+                <div
+                  key={track.id}
+                  className={`group flex flex-col gap-3 rounded-2xl border p-5 backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-white/20 ${solar ? 'border-yellow-500/30 bg-yellow-500/5 hover:bg-yellow-500/8' : 'border-white/10 bg-white/5 hover:bg-white/8'}`}
+                >
+                  {/* Solar Power spotlight image */}
+                  {solar && (
+                    <img
+                      src={SOLAR_IMAGE_URL}
+                      alt="Solar Power Installation"
+                      className="w-full rounded-xl object-cover"
+                      style={{ maxHeight: '120px' }}
+                      loading="lazy"
+                    />
                   )}
+                  <div className="flex items-start justify-between gap-2">
+                    <span
+                      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${categoryColour(track.category)}`}
+                    >
+                      {track.category}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {solar && (
+                        <span
+                          title="High Demand"
+                          className="flex items-center gap-1 rounded-full border border-yellow-400/40 bg-yellow-400/15 px-2 py-0.5 text-xs font-semibold text-yellow-300"
+                        >
+                          <Sun size={11} className="shrink-0" />
+                          High Demand
+                        </span>
+                      )}
+                      {track.bayelsa_focus && (
+                        <span
+                          title="Bayelsa Focus"
+                          className="flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-300"
+                        >
+                          <Star size={11} className="shrink-0" />
+                          Bayelsa
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <p className="flex-1 text-base font-semibold leading-snug tracking-tight text-white/90 group-hover:text-white transition">
+                    {track.title}
+                  </p>
+                  <button
+                    onClick={() => setActiveTrack(track)}
+                    className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 py-2 text-xs font-semibold text-cyan-300 transition hover:border-cyan-400/60 hover:bg-cyan-500/20 hover:text-cyan-200"
+                  >
+                    View Roadmap
+                    <ChevronRight size={13} className="shrink-0" />
+                  </button>
+                  <button
+                    onClick={() => navigate('/signup')}
+                    className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 py-2 text-xs font-semibold text-amber-300 transition hover:border-amber-400/60 hover:bg-amber-500/20 hover:text-amber-200"
+                  >
+                    Enroll Now
+                    <ChevronRight size={13} className="shrink-0" />
+                  </button>
                 </div>
-                <p className="flex-1 text-base font-semibold leading-snug tracking-tight text-white/90 group-hover:text-white transition">
-                  {track.title}
-                </p>
-                <button
-                  onClick={() => setActiveTrack(track)}
-                  className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 py-2 text-xs font-semibold text-cyan-300 transition hover:border-cyan-400/60 hover:bg-cyan-500/20 hover:text-cyan-200"
-                >
-                  View Roadmap
-                  <ChevronRight size={13} className="shrink-0" />
-                </button>
-                <button
-                  onClick={() => navigate('/signup')}
-                  className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 py-2 text-xs font-semibold text-amber-300 transition hover:border-amber-400/60 hover:bg-amber-500/20 hover:text-amber-200"
-                >
-                  Enroll Now
-                  <ChevronRight size={13} className="shrink-0" />
-                </button>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </section>

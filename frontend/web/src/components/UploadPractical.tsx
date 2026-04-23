@@ -4,11 +4,11 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, Upload, Video, CheckCircle } from 'lucide-react'
 
 const COURSES = [
+  'Solar Power Installation',
   'Barbing',
   'Sewing & Fashion Design',
   'Tailoring',
   'Carpentry & Woodwork',
-  'Web Development',
   'Agriculture & Farming',
   'Hair Styling & Beauty',
   'Catering & Hospitality',
@@ -18,6 +18,9 @@ const COURSES = [
 
 const BYTES_PER_MB = 1024 * 1024
 const MAX_FILE_SIZE_MB = 200
+
+const SOLAR_TIP =
+  'Tip: Ensure your video clearly shows the multimeter readings and the safety connection of the battery bank for AI grading.'
 
 export default function UploadPractical() {
   const [course, setCourse] = useState('')
@@ -183,6 +186,26 @@ export default function UploadPractical() {
                 ))}
               </select>
             </label>
+
+            {/* Solar Power tip */}
+            {course === 'Solar Power Installation' && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '10px',
+                  padding: '14px 16px',
+                  borderRadius: '14px',
+                  border: '1px solid rgba(180, 83, 9, 0.35)',
+                  background: 'rgba(180, 83, 9, 0.08)',
+                }}
+              >
+                <span style={{ fontSize: '1.1rem', lineHeight: 1 }}>⚡</span>
+                <p style={{ margin: 0, fontSize: '0.875rem', color: '#b45309', lineHeight: 1.5 }}>
+                  {SOLAR_TIP}
+                </p>
+              </div>
+            )}
 
             {/* File upload */}
             <label style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
