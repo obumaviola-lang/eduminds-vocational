@@ -16,14 +16,27 @@ const COURSES = [
   'Welding & Fabrication',
 ]
 
+const BYTES_PER_MB = 1024 * 1024
+const MAX_FILE_SIZE_MB = 200
+
 export default function UploadPractical() {
   const [course, setCourse] = useState('')
   const [file, setFile] = useState<File | null>(null)
+  const [fileError, setFileError] = useState('')
   const [submitted, setSubmitted] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     const selected = e.target.files?.[0] ?? null
+    setFileError('')
+    if (selected) {
+      if (selected.size > MAX_FILE_SIZE_MB * BYTES_PER_MB) {
+        setFileError(`File exceeds the ${MAX_FILE_SIZE_MB} MB limit. Please compress your video and try again.`)
+        setFile(null)
+        e.target.value = ''
+        return
+      }
+    }
     setFile(selected)
   }
 
@@ -211,7 +224,7 @@ export default function UploadPractical() {
                         {file.name}
                       </p>
                       <p style={{ margin: 0, fontSize: '0.8rem', color: 'rgba(244,239,228,0.45)' }}>
-                        {(file.size / (1024 * 1024)).toFixed(1)} MB · Click to change
+                        {(file.size / BYTES_PER_MB).toFixed(1)} MB · Click to change
                       </p>
                     </div>
                   </>
@@ -223,7 +236,7 @@ export default function UploadPractical() {
                         Click to select a video
                       </p>
                       <p style={{ margin: 0, fontSize: '0.8rem', color: 'rgba(244,239,228,0.4)' }}>
-                        Accepted formats: .mp4, .mov
+                        Accepted formats: .mp4, .mov · Max {MAX_FILE_SIZE_MB} MB
                       </p>
                     </div>
                   </>
@@ -239,6 +252,11 @@ export default function UploadPractical() {
                 aria-label="Upload practical video"
               />
             </label>
+            {fileError && (
+              <p style={{ margin: '-8px 0 0', fontSize: '0.82rem', color: '#fca5a5' }}>
+                {fileError}
+              </p>
+            )}
 
             <button
               className="primary-button"
