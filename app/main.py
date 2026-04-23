@@ -794,7 +794,7 @@ async def upload_video(
     ai_result = analyze_practical_video(dest_path, track)
 
     logger.info(
-        "Video uploaded and analysed: %s by user %s | score=%s status=%s",
+        "Video uploaded and analyzed: %s by user %s | score=%s status=%s",
         safe_filename, current_user.id, ai_result["score"], ai_result["status"],
     )
     return {

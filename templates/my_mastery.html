@@ -219,13 +219,8 @@
 
         const submissions = JSON.parse(localStorage.getItem('eduminds_submissions') || '[]');
 
-        // Count server-rendered items (assess using hidden data attribute)
-        const serverCount = document.querySelectorAll('[data-server-item]').length;
-
-        if (submissions.length === 0 && serverCount === 0) {
-            // Check if there are any server-rendered submission cards
-            const serverCards = document.querySelectorAll('#local-submissions-container').length;
-            // If no server items present in the DOM (only placeholders), show empty state
+        if (submissions.length === 0) {
+            // Show empty state only when there are also no server-rendered submission cards
             const hasServerSubmissions = document.querySelector('.bg-white.rounded-xl.border');
             if (!hasServerSubmissions) {
                 emptyEl.classList.remove('hidden');

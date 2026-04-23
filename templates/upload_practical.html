@@ -110,7 +110,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                         d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
                 </svg>
-                <span id="btn-text">Upload &amp; Analyse</span>
+                <span id="btn-text">Upload &amp; Analyze</span>
             </button>
 
             <!-- Error / status message -->
@@ -164,7 +164,7 @@
 
             // Update UI to loading state
             submitBtn.disabled = true;
-            btnText.textContent = 'Analysing…';
+            btnText.textContent = 'Analyzing…';
             btnIcon.outerHTML = '<span class="loader" id="btn-icon"></span>';
             progressWrap.classList.remove('hidden');
             statusMsg.classList.add('hidden');
@@ -227,7 +227,7 @@
             submitBtn.disabled = false;
             // Restore button
             document.getElementById('btn-icon')?.remove?.();
-            btnText.textContent = 'Upload & Analyse';
+            btnText.textContent = 'Upload & Analyze';
             statusMsg.textContent = '⚠️ ' + msg;
             statusMsg.className = 'text-sm text-center text-red-600';
             statusMsg.classList.remove('hidden');
