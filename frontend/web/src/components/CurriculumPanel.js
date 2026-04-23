@@ -152,7 +152,7 @@ export default function CurriculumPanel({ track, onClose }) {
           {loading && (
             <div className="flex flex-col items-center gap-3 py-16 text-white/50">
               <Loader2 size={30} className="animate-spin text-cyan-400" />
-              <p className="text-sm">Generating your Bayelsa roadmap...</p>
+              <p className="text-sm">Generating your personalised roadmap...</p>
             </div>
           )}
 
