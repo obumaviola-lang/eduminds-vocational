@@ -718,12 +718,13 @@ def analyze_practical_video(video_path: str, track: str) -> dict:
     # Pick feedback from the track bank (or fall back to generic).
     # Match by exact key first, then by substring so full titles like
     # "Professional Barbing" resolve to the "barbing" feedback bank.
+    # Keys are checked longest-first to prevent short keys matching prematurely.
     normalised_track = track.lower().strip()
     bank = _TRACK_FEEDBACK.get(normalised_track)
     if bank is None:
-        for key, value in _TRACK_FEEDBACK.items():
+        for key in sorted(_TRACK_FEEDBACK, key=len, reverse=True):
             if key in normalised_track:
-                bank = value
+                bank = _TRACK_FEEDBACK[key]
                 break
     if bank:
         feedback = bank[digest % len(bank)]
