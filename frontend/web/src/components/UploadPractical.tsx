@@ -1,21 +1,8 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, useEffect } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import axios from 'axios'
 import { ArrowLeft, Upload, Video, CheckCircle, Loader2 } from 'lucide-react'
-
-const COURSES = [
-  'Solar Power Installation',
-  'Barbing',
-  'Sewing & Fashion Design',
-  'Tailoring',
-  'Carpentry & Woodwork',
-  'Agriculture & Farming',
-  'Hair Styling & Beauty',
-  'Catering & Hospitality',
-  'Electrical Installation',
-  'Welding & Fabrication',
-]
 
 const BYTES_PER_MB = 1024 * 1024
 const MAX_FILE_SIZE_MB = 200
@@ -29,12 +16,32 @@ const BACKEND_URL =
 
 export default function UploadPractical() {
   const [course, setCourse] = useState('')
+  const [courses, setCourses] = useState<string[]>([])
+  const [coursesLoading, setCoursesLoading] = useState(true)
   const [file, setFile] = useState<File | null>(null)
   const [fileError, setFileError] = useState('')
   const [submitted, setSubmitted] = useState(false)
   const [isUploading, setIsUploading] = useState(false)
   const [uploadError, setUploadError] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    axios
+      .get<{ title: string }[]>(`${BACKEND_URL}/api/v1/skills`, { timeout: 10000 })
+      .then((res) => {
+        const titles = (res.data ?? []).map((s) => s.title).filter(Boolean)
+        setCourses(titles.length > 0 ? titles : [])
+      })
+      .catch(() => {
+        // Fall back to a minimal default list if the API is unreachable
+        setCourses([
+          'Solar Power Installation & Maintenance',
+          'Professional Barbing',
+          'Tailoring & Fashion Design',
+        ])
+      })
+      .finally(() => setCoursesLoading(false))
+  }, [])
 
   function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     const selected = e.target.files?.[0] ?? null
@@ -192,6 +199,7 @@ export default function UploadPractical() {
                 value={course}
                 onChange={(e) => setCourse(e.target.value)}
                 required
+                disabled={coursesLoading}
                 style={{
                   width: '100%',
                   padding: '12px 16px',
@@ -201,7 +209,7 @@ export default function UploadPractical() {
                   color: course ? '#f4efe4' : 'rgba(244,239,228,0.35)',
                   fontSize: '0.95rem',
                   outline: 'none',
-                  cursor: 'pointer',
+                  cursor: coursesLoading ? 'wait' : 'pointer',
                   appearance: 'none',
                   WebkitAppearance: 'none',
                   backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='rgba(244,239,228,0.4)' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")`,
@@ -211,9 +219,9 @@ export default function UploadPractical() {
                 }}
               >
                 <option value="" disabled style={{ background: '#0d1f2d' }}>
-                  Choose a course…
+                  {coursesLoading ? 'Loading courses…' : 'Choose a course…'}
                 </option>
-                {COURSES.map((c) => (
+                {courses.map((c) => (
                   <option key={c} value={c} style={{ background: '#0d1f2d', color: '#f4efe4' }}>
                     {c}
                   </option>
@@ -222,7 +230,7 @@ export default function UploadPractical() {
             </label>
 
             {/* Solar Power tip */}
-            {course === 'Solar Power Installation' && (
+            {course.toLowerCase().includes('solar') && (
               <div
                 style={{
                   display: 'flex',

@@ -715,9 +715,16 @@ def analyze_practical_video(video_path: str, track: str) -> dict:
     # Map digest to a score in the realistic 55–97 range
     score = 55 + (digest % 43)
 
-    # Pick feedback from the track bank (or fall back to generic)
+    # Pick feedback from the track bank (or fall back to generic).
+    # Match by exact key first, then by substring so full titles like
+    # "Professional Barbing" resolve to the "barbing" feedback bank.
     normalised_track = track.lower().strip()
     bank = _TRACK_FEEDBACK.get(normalised_track)
+    if bank is None:
+        for key, value in _TRACK_FEEDBACK.items():
+            if key in normalised_track:
+                bank = value
+                break
     if bank:
         feedback = bank[digest % len(bank)]
     else:
