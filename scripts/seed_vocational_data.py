@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 VOCATIONAL_TRACKS = [
     {"title": "Solar Power Installation & Maintenance", "category": "Energy"},
-    {"title": "Professional Barbing", "category": "Vocational"},
+    {"title": "Professional Barbing", "category": "Personal Services"},
     {"title": "Tailoring & Fashion Design", "category": "Vocational"},
     {"title": "Professional Catering & Hospitality", "category": "Services"},
     {"title": "Sustainable Aquaculture & Fish Farming", "category": "Agriculture"},
