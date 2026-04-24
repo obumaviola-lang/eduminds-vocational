@@ -57,6 +57,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
       localStorage.setItem('access_token', token)
       onLoginSuccess(token)
     } catch (loginError) {
+      console.error(loginError)
       if (axios.isAxiosError(loginError)) {
         setError(loginError.response?.data?.detail ?? 'Unable to sign in with those credentials.')
       } else if (loginError instanceof Error) {
@@ -71,7 +72,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    await handleLogin(email, password)
+    await handleLogin(email.trim(), password.trim())
   }
 
   return (
@@ -100,9 +101,11 @@ export default function Login({ onLoginSuccess }: LoginProps) {
           <label>
             <span>Email or username</span>
             <input
+              autoCapitalize="none"
               autoComplete="username"
               name="email"
               placeholder="admin@eduminds.com"
+              spellCheck="false"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               required
@@ -112,6 +115,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
           <label>
             <span>Password</span>
             <input
+              autoCapitalize="none"
               autoComplete="current-password"
               name="password"
               type="password"
