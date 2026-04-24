@@ -34,6 +34,7 @@ const CATEGORY_COLOURS = {
   Fashion: 'bg-pink-500/20 text-pink-300 border-pink-500/30',
   Trades: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
   Energy: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30',
+  'Personal Services': 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30',
 }
 
 function categoryColour(category) {
@@ -302,7 +303,7 @@ export default function RoadmapDashboard() {
               Vocational Tracks
             </h2>
             <p className="text-sm text-white/50 mt-0.5">
-              10 in-demand skills available on the EduMinds platform
+              {tracks.length} in-demand skills available on the EduMinds platform
             </p>
           </div>
         </div>
