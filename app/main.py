@@ -278,14 +278,15 @@ def bootstrap_promote_admin(
 
 @app.post("/login", response_model=schemas.Token)
 def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(database.get_db)):
-    user = db.query(models.User).filter(models.User.username == form_data.username).first()
+    normalized = form_data.username.lower().strip()
+    user = db.query(models.User).filter(models.User.username == normalized).first()
     if not user:
-        user = db.query(models.User).filter(models.User.email == form_data.username).first()
+        user = db.query(models.User).filter(models.User.email == normalized).first()
 
     if not user or not auth.verify_password(form_data.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Invalid credentials")
 
-    expire = datetime.now(timezone.utc) + timedelta(hours=24)
+    expire = datetime.now(timezone.utc) + timedelta(days=30)
     token_payload = {
         "sub": user.email,
         "username": user.username,
