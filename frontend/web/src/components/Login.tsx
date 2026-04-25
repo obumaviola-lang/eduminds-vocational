@@ -59,6 +59,10 @@ export default function Login({ onLoginSuccess }: LoginProps) {
     } catch (loginError) {
       console.error(loginError)
       if (axios.isAxiosError(loginError)) {
+        if (loginError.response?.status === 401) {
+          localStorage.removeItem('access_token')
+          sessionStorage.removeItem('access_token')
+        }
         setError(loginError.response?.data?.detail ?? 'Unable to sign in with those credentials.')
       } else if (loginError instanceof Error) {
         setError(loginError.message)

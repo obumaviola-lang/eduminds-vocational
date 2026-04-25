@@ -4,14 +4,16 @@ Seed EduMinds database with Bayelsa-focused vocational skill tracks.
 Uses get-or-create logic to avoid duplicate entries.
 """
 
+import os
 import sys
 from pathlib import Path
 
 # Add project root to path so app modules resolve correctly
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from app.auth import get_password_hash
 from app.database import SessionLocal
-from app.models import VocationalSkill
+from app.models import User, VocationalSkill
 from sqlalchemy.orm import Session
 
 
@@ -60,9 +62,51 @@ def seed_vocational_data(db: Session) -> None:
     print(f"Total vocational tracks in DB: {db.query(VocationalSkill).count()}")
 
 
+ADMIN_EMAIL = "ObumaNi-ebisu@ebimobosu.onmicrosoft.com"
+
+
+def ensure_admin_user(db: Session) -> None:
+    """Create the primary Learning Architect admin if they do not already exist.
+
+    The password is read from the ADMIN_INITIAL_PASSWORD environment variable so
+    that no credentials are stored in source code.  Set this variable in the
+    Azure Portal (App Service → Configuration → Application settings) before
+    running the seed.
+    """
+    existing = db.query(User).filter(User.email == ADMIN_EMAIL).first()
+    if existing:
+        print(f"\nℹ️  Admin user already exists: '{ADMIN_EMAIL}' — no changes made.")
+        return
+
+    initial_password = os.environ.get("ADMIN_INITIAL_PASSWORD", "").strip()
+    if not initial_password:
+        print(
+            "\n⚠️  ADMIN_INITIAL_PASSWORD environment variable is not set. "
+            "Skipping admin user creation."
+        )
+        return
+
+    admin = User(
+        username=ADMIN_EMAIL,
+        email=ADMIN_EMAIL,
+        hashed_password=get_password_hash(initial_password),
+        role="Learning Architect",
+        is_admin=True,
+    )
+    try:
+        db.add(admin)
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        print(f"\n❌ Failed to create admin user: {exc}")
+        return
+    print(f"\n✓ Admin user created: '{ADMIN_EMAIL}' [Learning Architect]")
+
+
 if __name__ == "__main__":
     db = SessionLocal()
     try:
         seed_vocational_data(db)
+        ensure_admin_user(db)
     finally:
         db.close()
