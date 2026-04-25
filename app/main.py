@@ -278,14 +278,27 @@ def bootstrap_promote_admin(
 
 @app.post("/login", response_model=schemas.Token)
 def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(database.get_db)):
-    user = db.query(models.User).filter(models.User.username == form_data.username).first()
+    if not form_data.username or not form_data.username.strip():
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+
+    # Normalize to lowercase so iOS auto-capitalize does not break login
+    normalized = form_data.username.lower().strip()
+    user = (
+        db.query(models.User).filter(models.User.username == normalized).first()
+        or db.query(models.User).filter(models.User.email == normalized).first()
+    )
+    # Fallback: try the original input in case existing records use mixed case
     if not user:
-        user = db.query(models.User).filter(models.User.email == form_data.username).first()
+        original = form_data.username.strip()
+        user = (
+            db.query(models.User).filter(models.User.username == original).first()
+            or db.query(models.User).filter(models.User.email == original).first()
+        )
 
     if not user or not auth.verify_password(form_data.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Invalid credentials")
 
-    expire = datetime.now(timezone.utc) + timedelta(hours=24)
+    expire = datetime.now(timezone.utc) + timedelta(days=30)
     token_payload = {
         "sub": user.email,
         "username": user.username,

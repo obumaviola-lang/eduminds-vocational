@@ -23,13 +23,13 @@ export default function Login({ onLoginSuccess }: LoginProps) {
     const shouldAutoLogin = params.get('autologin') === '1' && window.location.hostname === 'localhost'
 
     if (seededEmail) {
-      setEmail(seededEmail)
+      setEmail(seededEmail.toLowerCase().trim())
     }
     if (seededPassword) {
       setPassword(seededPassword)
     }
     if (shouldAutoLogin && seededEmail && seededPassword) {
-      void handleLogin(seededEmail, seededPassword)
+      void handleLogin(seededEmail.toLowerCase().trim(), seededPassword)
     }
   }, [])
 
@@ -72,7 +72,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    await handleLogin(email.trim(), password.trim())
+    await handleLogin(email.toLowerCase().trim(), password.trim())
   }
 
   return (
