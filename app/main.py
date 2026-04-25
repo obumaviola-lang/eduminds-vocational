@@ -206,7 +206,7 @@ def register_user(user: schemas.UserCreate, db: Session = Depends(database.get_d
         logger.exception("Registration password hashing failed for email %s", user.email)
         raise HTTPException(status_code=500, detail="Registration failed due to password hashing error.") from e
 
-    new_user = models.User(username=user.username, email=user.email, hashed_password=hashed_pwd)
+    new_user = models.User(username=user.username.lower().strip(), email=user.email.lower().strip(), hashed_password=hashed_pwd)
     try:
         db.add(new_user)
         db.commit()
@@ -281,19 +281,14 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
     if not form_data.username or not form_data.username.strip():
         raise HTTPException(status_code=401, detail="Invalid credentials")
 
-    # Normalize to lowercase so iOS auto-capitalize does not break login
+    # Normalize to lowercase so iOS auto-capitalize does not break login.
+    # Use func.lower() for case-insensitive matching to handle accounts
+    # that may have been registered with mixed-case email or username.
     normalized = form_data.username.lower().strip()
     user = (
-        db.query(models.User).filter(models.User.username == normalized).first()
-        or db.query(models.User).filter(models.User.email == normalized).first()
+        db.query(models.User).filter(func.lower(models.User.username) == normalized).first()
+        or db.query(models.User).filter(func.lower(models.User.email) == normalized).first()
     )
-    # Fallback: try the original input in case existing records use mixed case
-    if not user:
-        original = form_data.username.strip()
-        user = (
-            db.query(models.User).filter(models.User.username == original).first()
-            or db.query(models.User).filter(models.User.email == original).first()
-        )
 
     if not user or not auth.verify_password(form_data.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Invalid credentials")
