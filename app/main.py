@@ -102,11 +102,11 @@ def _apply_enrollment_completion_gate(enrollment: Enrollment) -> None:
     else:
         enrollment.completed = False
 
-def get_current_user_optional(token: Optional[str] = Depends(oauth2_scheme_optional), db: Session = Depends(database.get_db)):
+async def get_current_user_optional(token: Optional[str] = Depends(oauth2_scheme_optional), db: Session = Depends(database.get_db)):
     if not token:
         return None
     try:
-        return auth.get_current_user(token=token, db=db)
+        return await auth.get_current_user(token=token, db=db)
     except HTTPException:
         return None
 

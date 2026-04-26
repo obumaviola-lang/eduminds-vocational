@@ -7,8 +7,10 @@ Usage (from repository root):
 Environment variables:
     DATABASE_URL        - required; SQLAlchemy-compatible connection string
     SECRET_KEY          - required; used by the auth module
-    DEV_USER_PASSWORD   - required to seed the development user; if absent the
-                          seed step is skipped with an informational log message
+    ADMIN_EMAIL         - email for the admin user to seed (default: obuma@eduminds.com)
+    ADMIN_USERNAME      - username for the admin user to seed (default: obuma)
+    ADMIN_PASSWORD      - password for the admin user; if absent the seed step is
+                          skipped with a warning (DEV_USER_PASSWORD accepted as alias)
 """
 
 import logging
@@ -33,46 +35,52 @@ def create_tables() -> None:
     logger.info("Database tables are up to date.")
 
 
-def seed_dev_user() -> None:
+def seed_admin_user() -> None:
     """
-    Ensure the development user obuma@eduminds.com exists.
+    Ensure the admin user exists.
 
-    The plain-text password is read from the DEV_USER_PASSWORD environment
-    variable so that it is never embedded in source code or printed in logs.
-    If the variable is not set the function logs a warning and returns without
-    making any changes.
+    Reads credentials from ADMIN_EMAIL, ADMIN_PASSWORD, and ADMIN_USERNAME
+    environment variables so that secrets are never embedded in source code.
+    Falls back to DEV_USER_PASSWORD / obuma@eduminds.com for backwards
+    compatibility with existing deployments.
+
+    If none of the variables are set the function logs a warning and returns
+    without making any changes.
     """
-    dev_email = "obuma@eduminds.com"
-    dev_username = "obuma"
+    admin_email = (os.getenv("ADMIN_EMAIL") or "obuma@eduminds.com").lower().strip()
+    admin_username = (os.getenv("ADMIN_USERNAME") or "obuma").lower().strip()
+    admin_password_env = os.getenv("ADMIN_PASSWORD")
+    dev_password_env = os.getenv("DEV_USER_PASSWORD")
+    password = admin_password_env if admin_password_env is not None else dev_password_env
 
-    password = os.getenv("DEV_USER_PASSWORD")
     if not password:
         logger.warning(
-            "DEV_USER_PASSWORD is not set; skipping dev-user seed for %s.",
-            dev_email,
+            "ADMIN_PASSWORD (and DEV_USER_PASSWORD) are not set; "
+            "skipping admin-user seed for %s.",
+            admin_email,
         )
         return
 
     db = SessionLocal()
     try:
-        existing = db.query(models.User).filter(models.User.email == dev_email).first()
+        existing = db.query(models.User).filter(models.User.email == admin_email).first()
         if existing:
-            logger.info("Dev user %s already exists; no changes made.", dev_email)
+            logger.info("Admin user %s already exists; no changes made.", admin_email)
             return
 
         user = models.User(
-            username=dev_username,
-            email=dev_email,
+            username=admin_username,
+            email=admin_email,
             hashed_password=get_password_hash(password),
             is_admin=True,
             role="admin",
         )
         db.add(user)
         db.commit()
-        logger.info("Dev user %s created successfully.", dev_email)
+        logger.info("Admin user %s created successfully.", admin_email)
     except Exception:
         db.rollback()
-        logger.exception("Failed to seed dev user %s.", dev_email)
+        logger.exception("Failed to seed admin user %s.", admin_email)
         raise
     finally:
         db.close()
@@ -80,4 +88,4 @@ def seed_dev_user() -> None:
 
 if __name__ == "__main__":
     create_tables()
-    seed_dev_user()
+    seed_admin_user()
