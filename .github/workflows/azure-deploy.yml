@@ -19,6 +19,27 @@ jobs:
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
+      - name: Configure Azure infrastructure (Free tier)
+        continue-on-error: true
+        run: |
+          az appservice plan update \
+            --name obumaniebisu1985_asp_9902 \
+            --resource-group eduminds-rg \
+            --sku F1
+          az webapp config set \
+            --name eduminds-backend-b3emb3dsd5defebz \
+            --resource-group eduminds-rg \
+            --always-on false
+          az staticwebapp update \
+            --name eduminds-frontend \
+            --resource-group eduminds-rg \
+            --sku Free
+          az postgres flexible-server update \
+            --name eduminds-db-server \
+            --resource-group eduminds-rg \
+            --tier Burstable \
+            --sku-name Standard_B1ms
+
       - name: Configure Azure App Service settings
         uses: azure/appservice-settings@v1
         with:
