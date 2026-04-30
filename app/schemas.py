@@ -359,3 +359,56 @@ class CateringSubmissionOut(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class BarbingSubmissionOut(BaseModel):
+    """Response returned after the AI Barber's Eye grades a haircut photo."""
+
+    id: int
+    user_id: int
+    image_filename: str
+    ai_score: Optional[float]
+    ai_tips: Optional[List[str]]
+    ai_summary: Optional[str]
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TailoringSubmissionOut(BaseModel):
+    """Response returned after the AI Tailor analyses a seam photo."""
+
+    id: int
+    user_id: int
+    image_filename: str
+    ai_score: Optional[float]
+    ai_tips: Optional[List[str]]
+    ai_summary: Optional[str]
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SolarCalculationRequest(BaseModel):
+    """Input parameters for the Bayelsa Solar Calculator."""
+
+    daily_kwh: float
+    autonomy_days: float = 1.0
+
+
+class SolarCalculationOut(BaseModel):
+    """Response returned after a solar panel/battery calculation."""
+
+    id: int
+    user_id: int
+    daily_kwh: float
+    autonomy_days: float
+    panel_watts: float
+    panel_count: int
+    battery_kwh: float
+    battery_count: int
+    peak_sun_hours: float
+    ai_summary: Optional[str]
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)

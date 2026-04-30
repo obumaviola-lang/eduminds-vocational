@@ -257,6 +257,68 @@ class CateringSubmission(Base):
     user = relationship("User")
 
 
+class BarbingSubmission(Base):
+    """Stores a student's haircut photo submission and the AI Barber's Eye feedback."""
+
+    __tablename__ = "barbing_submissions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    image_filename = Column(String(255), nullable=False)
+    # 1-10 score from the Gemini Barber Vision
+    ai_score = Column(Float, nullable=True)
+    # JSON-serialised list of three improvement tips
+    ai_tips = Column(Text, nullable=True)
+    # Raw one-liner summary returned by the AI
+    ai_summary = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    user = relationship("User")
+
+
+class TailoringSubmission(Base):
+    """Stores a student's seam photo submission and the AI Tailor's analysis."""
+
+    __tablename__ = "tailoring_submissions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    image_filename = Column(String(255), nullable=False)
+    # 1-10 score from the Gemini Tailor Vision
+    ai_score = Column(Float, nullable=True)
+    # JSON-serialised list of three improvement tips
+    ai_tips = Column(Text, nullable=True)
+    # Raw one-liner summary returned by the AI
+    ai_summary = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    user = relationship("User")
+
+
+class SolarCalculation(Base):
+    """Stores a student's solar panel/battery calculation result."""
+
+    __tablename__ = "solar_calculations"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    # Input parameters
+    daily_kwh = Column(Float, nullable=False)
+    autonomy_days = Column(Float, nullable=False)
+    # Calculated outputs
+    panel_watts = Column(Float, nullable=False)
+    panel_count = Column(Integer, nullable=False)
+    battery_kwh = Column(Float, nullable=False)
+    battery_count = Column(Integer, nullable=False)
+    # Bayelsa-specific peak sun hours used for the calculation
+    peak_sun_hours = Column(Float, nullable=False)
+    # Brief AI-generated summary
+    ai_summary = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    user = relationship("User")
+
+
 class MessageQueue(Base):
     """Stores outgoing messages that could not be delivered to the database
     immediately (e.g. due to high latency on Bayelsa network connections).
