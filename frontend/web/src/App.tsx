@@ -6,6 +6,9 @@ import Login from './components/Login'
 import Signup from './components/Signup'
 import UploadPractical from './components/UploadPractical'
 import CateringSubmission from './components/CateringSubmission'
+import BarberAnalysis from './components/BarberAnalysis'
+import TailorStitch from './components/TailorStitch'
+import SolarCalculator from './components/SolarCalculator'
 import { clearStoredToken, decodeRoleFromToken, getStoredToken } from './lib/auth'
 
 function AuthShell() {
@@ -75,6 +78,9 @@ function App() {
         <Route path="/dashboard" element={<DashboardShell />} />
         <Route path="/upload-practical" element={<UploadPractical />} />
         <Route path="/catering" element={<CateringSubmission />} />
+        <Route path="/barbing" element={<BarberAnalysis />} />
+        <Route path="/tailoring" element={<TailorStitch />} />
+        <Route path="/solar" element={<SolarCalculator />} />
         <Route path="/" element={<AuthShell />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

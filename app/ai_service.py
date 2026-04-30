@@ -1002,3 +1002,302 @@ def grade_catering_dish(image_bytes: bytes, mime_type: str = "image/jpeg") -> di
 
     return _simulate_chef_grade()
 
+
+# ---------------------------------------------------------------------------
+# AI Barber's Eye — Haircut Photo Grader (Gemini Pro Vision)
+# ---------------------------------------------------------------------------
+
+_BARBER_SYSTEM_PROMPT = (
+    "You are a Master Barber and grooming instructor reviewing a haircut photo "
+    "submitted by a barbing student from Bayelsa, Nigeria. "
+    "Evaluate the haircut on Symmetry (40%), Fade Quality (35%), and Clean Lines (25%). "
+    "Score the haircut from 1 to 10 (whole numbers only). "
+    "Provide exactly three short, specific, and encouraging improvement tips suitable for "
+    "a vocational student. Keep each tip under 25 words. "
+    "Return ONLY a JSON object with this exact structure:\n"
+    "{\n"
+    '  "score": <integer 1-10>,\n'
+    '  "summary": "<one sentence overall assessment>",\n'
+    '  "tips": ["<tip 1>", "<tip 2>", "<tip 3>"]\n'
+    "}"
+)
+
+_BARBER_FALLBACK_TIPS = [
+    "Check symmetry by combing both sides to the same length before making final cuts.",
+    "Blend your fade gradually — use guard sizes in small steps for a smooth transition.",
+    "Define the hairline with an outliner for clean, sharp edges that impress every client.",
+]
+
+
+def _simulate_barber_grade() -> dict:
+    """Fallback simulation when Gemini is unavailable for barbing grading."""
+    score = random.randint(5, 9)
+    summary = (
+        "Your haircut shows real promise! Focus on symmetry and blending your fade "
+        "smoothly to achieve a professional finish."
+    )
+    return {"score": score, "summary": summary, "tips": _BARBER_FALLBACK_TIPS}
+
+
+def grade_barbing_photo(image_bytes: bytes, mime_type: str = "image/jpeg") -> dict:
+    """
+    Grade a barbing student's haircut photo using Gemini Pro Vision.
+
+    Returns a dict:
+        {
+            "score": int (1-10),
+            "summary": str,
+            "tips": list[str]   # exactly 3 tips
+        }
+
+    Falls back to a simulation if GEMINI_API_KEY is not set or the API fails.
+    """
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+
+    if gemini_key:
+        try:
+            image_b64 = base64.b64encode(image_bytes).decode("utf-8")
+            url = f"{GEMINI_API_BASE}/gemini-1.5-flash:generateContent?key={gemini_key}"
+            payload = {
+                "contents": [
+                    {
+                        "parts": [
+                            {
+                                "inline_data": {
+                                    "mime_type": mime_type,
+                                    "data": image_b64,
+                                }
+                            },
+                            {"text": _BARBER_SYSTEM_PROMPT},
+                        ]
+                    }
+                ]
+            }
+            response = requests.post(url, json=payload, timeout=45)
+            response.raise_for_status()
+
+            candidates = response.json().get("candidates", [])
+            if not candidates:
+                raise ValueError("Gemini returned no candidates")
+            parts = candidates[0].get("content", {}).get("parts", [])
+            if not parts:
+                raise ValueError("Gemini candidate contains no parts")
+            text = parts[0].get("text", "")
+
+            json_match = re.search(r"\{.*\}", text, re.DOTALL)
+            if not json_match:
+                raise ValueError("Gemini response contained no JSON block")
+
+            result = json.loads(json_match.group())
+
+            score = int(result.get("score", 5))
+            score = max(1, min(10, score))
+            summary = str(result.get("summary", "")).strip() or "Haircut graded by AI Barber."
+            tips = result.get("tips", [])
+            if not isinstance(tips, list) or len(tips) < 3:
+                tips = _BARBER_FALLBACK_TIPS
+            tips = [str(t).strip() for t in tips[:3]]
+
+            return {"score": score, "summary": summary, "tips": tips}
+
+        except requests.exceptions.Timeout:
+            logger.warning("Gemini timed out grading barbing photo; using fallback.")
+        except requests.exceptions.HTTPError as ex:
+            logger.warning("Gemini HTTP error grading barbing photo: %s; using fallback.", ex)
+        except (json.JSONDecodeError, ValueError) as ex:
+            logger.warning("Gemini response parsing failed for barbing photo: %s; using fallback.", ex)
+        except Exception as ex:
+            logger.warning("Unexpected Gemini error grading barbing photo: %s; using fallback.", ex)
+
+    return _simulate_barber_grade()
+
+
+# ---------------------------------------------------------------------------
+# AI Tailor's Eye — Seam Photo Analyser (Gemini Pro Vision)
+# ---------------------------------------------------------------------------
+
+_TAILOR_SYSTEM_PROMPT = (
+    "You are a Master Tailor and garment-construction instructor reviewing a seam photo "
+    "submitted by a tailoring student from Bayelsa, Nigeria. "
+    "Evaluate the seam on Straightness (40%), Stitch Consistency (35%), and Finish Quality (25%). "
+    "Score the seam from 1 to 10 (whole numbers only). "
+    "Provide exactly three short, specific, and encouraging improvement tips suitable for "
+    "a vocational student. Keep each tip under 25 words. "
+    "Return ONLY a JSON object with this exact structure:\n"
+    "{\n"
+    '  "score": <integer 1-10>,\n'
+    '  "summary": "<one sentence overall assessment>",\n'
+    '  "tips": ["<tip 1>", "<tip 2>", "<tip 3>"]\n'
+    "}"
+)
+
+_TAILOR_FALLBACK_TIPS = [
+    "Use tailor's chalk and a ruler to mark a straight guide line before sewing.",
+    "Maintain steady fabric tension as you feed it through the machine for consistent stitches.",
+    "Press seams open with an iron after sewing — a flat seam signals professional craftsmanship.",
+]
+
+
+def _simulate_tailor_grade() -> dict:
+    """Fallback simulation when Gemini is unavailable for tailoring grading."""
+    score = random.randint(5, 9)
+    summary = (
+        "Your seam work shows dedication! Focus on keeping a steady hand and consistent "
+        "stitch length to achieve a professional finish."
+    )
+    return {"score": score, "summary": summary, "tips": _TAILOR_FALLBACK_TIPS}
+
+
+def grade_tailoring_photo(image_bytes: bytes, mime_type: str = "image/jpeg") -> dict:
+    """
+    Grade a tailoring student's seam photo using Gemini Pro Vision.
+
+    Returns a dict:
+        {
+            "score": int (1-10),
+            "summary": str,
+            "tips": list[str]   # exactly 3 tips
+        }
+
+    Falls back to a simulation if GEMINI_API_KEY is not set or the API fails.
+    """
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+
+    if gemini_key:
+        try:
+            image_b64 = base64.b64encode(image_bytes).decode("utf-8")
+            url = f"{GEMINI_API_BASE}/gemini-1.5-flash:generateContent?key={gemini_key}"
+            payload = {
+                "contents": [
+                    {
+                        "parts": [
+                            {
+                                "inline_data": {
+                                    "mime_type": mime_type,
+                                    "data": image_b64,
+                                }
+                            },
+                            {"text": _TAILOR_SYSTEM_PROMPT},
+                        ]
+                    }
+                ]
+            }
+            response = requests.post(url, json=payload, timeout=45)
+            response.raise_for_status()
+
+            candidates = response.json().get("candidates", [])
+            if not candidates:
+                raise ValueError("Gemini returned no candidates")
+            parts = candidates[0].get("content", {}).get("parts", [])
+            if not parts:
+                raise ValueError("Gemini candidate contains no parts")
+            text = parts[0].get("text", "")
+
+            json_match = re.search(r"\{.*\}", text, re.DOTALL)
+            if not json_match:
+                raise ValueError("Gemini response contained no JSON block")
+
+            result = json.loads(json_match.group())
+
+            score = int(result.get("score", 5))
+            score = max(1, min(10, score))
+            summary = str(result.get("summary", "")).strip() or "Seam graded by AI Tailor."
+            tips = result.get("tips", [])
+            if not isinstance(tips, list) or len(tips) < 3:
+                tips = _TAILOR_FALLBACK_TIPS
+            tips = [str(t).strip() for t in tips[:3]]
+
+            return {"score": score, "summary": summary, "tips": tips}
+
+        except requests.exceptions.Timeout:
+            logger.warning("Gemini timed out grading tailoring photo; using fallback.")
+        except requests.exceptions.HTTPError as ex:
+            logger.warning("Gemini HTTP error grading tailoring photo: %s; using fallback.", ex)
+        except (json.JSONDecodeError, ValueError) as ex:
+            logger.warning("Gemini response parsing failed for tailoring photo: %s; using fallback.", ex)
+        except Exception as ex:
+            logger.warning("Unexpected Gemini error grading tailoring photo: %s; using fallback.", ex)
+
+    return _simulate_tailor_grade()
+
+
+# ---------------------------------------------------------------------------
+# Bayelsa Solar Calculator
+# ---------------------------------------------------------------------------
+
+# Average peak sun hours per month in Bayelsa, Nigeria (Yenagoa, ~4.5°N 6.3°E).
+# Source: NASA POWER / PVGIS data for the Niger Delta region.
+_BAYELSA_PEAK_SUN_HOURS_BY_MONTH = {
+    1: 5.2,   # January   — harmattan, clear skies
+    2: 5.5,   # February  — late harmattan, best irradiance
+    3: 5.3,   # March     — transitional
+    4: 4.8,   # April     — onset of rains
+    5: 4.2,   # May       — rainy season begins
+    6: 3.8,   # June      — peak rains
+    7: 3.6,   # July      — peak rains
+    8: 3.9,   # August    — rains ease slightly
+    9: 4.1,   # September — late rains
+    10: 4.5,  # October   — rains receding
+    11: 5.0,  # November  — dry season onset
+    12: 5.1,  # December  — harmattan dry season
+}
+
+# System design constants for Bayelsa's tropical off-grid context
+_SYSTEM_EFFICIENCY = 0.80       # 80 % — accounts for wiring, inverter, and temperature losses
+_PANEL_WATT_PEAK = 400          # Standard 400 Wp monocrystalline panel (widely available in Nigeria)
+_BATTERY_VOLTAGE = 48           # 48 V battery bank (cost-effective at this scale)
+_DEPTH_OF_DISCHARGE = 0.80      # 80 % DoD for lithium / lead-acid hybrid banks
+_BATTERY_UNIT_KWH = 2.4         # 48 V × 50 Ah = 2.4 kWh per battery unit
+
+
+def calculate_solar_requirements(daily_kwh: float, autonomy_days: float = 1.0) -> dict:
+    """
+    Calculate solar panel and battery requirements for a given daily energy demand
+    using Bayelsa-specific peak sun hour data.
+
+    Args:
+        daily_kwh:      Daily energy consumption in kWh.
+        autonomy_days:  Number of cloudy days the battery bank must cover (default 1).
+
+    Returns a dict:
+        {
+            "panel_watts":    float,   # Total installed PV capacity in Watts
+            "panel_count":    int,     # Number of 400 Wp panels required
+            "battery_kwh":    float,   # Total usable battery capacity in kWh
+            "battery_count":  int,     # Number of 2.4 kWh battery units required
+            "peak_sun_hours": float,   # Bayelsa monthly average used for sizing
+            "ai_summary":     str,     # Human-readable recommendation
+        }
+    """
+    import math
+    from datetime import date
+
+    month = date.today().month
+    peak_sun_hours = _BAYELSA_PEAK_SUN_HOURS_BY_MONTH.get(month, 4.5)
+
+    # Panel sizing: daily_kwh / (PSH × efficiency) → total Wp needed
+    panel_watts = (daily_kwh / (peak_sun_hours * _SYSTEM_EFFICIENCY)) * 1000
+    panel_count = math.ceil(panel_watts / _PANEL_WATT_PEAK)
+    actual_panel_watts = panel_count * _PANEL_WATT_PEAK
+
+    # Battery sizing: daily_kwh × autonomy / DoD → usable kWh needed
+    battery_kwh = (daily_kwh * autonomy_days) / _DEPTH_OF_DISCHARGE
+    battery_count = math.ceil(battery_kwh / _BATTERY_UNIT_KWH)
+    actual_battery_kwh = battery_count * _BATTERY_UNIT_KWH
+
+    ai_summary = (
+        f"For a {daily_kwh:.1f} kWh/day load in Bayelsa (peak sun: {peak_sun_hours} h), "
+        f"you need {panel_count} × 400 Wp panel(s) ({actual_panel_watts} Wp total) and "
+        f"{battery_count} × 2.4 kWh battery unit(s) ({actual_battery_kwh:.1f} kWh usable) "
+        f"for {autonomy_days:.0f}-day autonomy. "
+        "Install panels facing due south at a 5–10° tilt for best year-round yield in the Niger Delta."
+    )
+
+    return {
+        "panel_watts": round(actual_panel_watts, 1),
+        "panel_count": panel_count,
+        "battery_kwh": round(actual_battery_kwh, 1),
+        "battery_count": battery_count,
+        "peak_sun_hours": peak_sun_hours,
+        "ai_summary": ai_summary,
+    }
