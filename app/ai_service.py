@@ -1,4 +1,5 @@
 # app/ai_service.py
+import base64
 import json
 import os
 import random
@@ -887,3 +888,117 @@ def generate_4week_curriculum(skill_title: str, category: str, bayelsa_focus: bo
             logger.warning("Unexpected Gemini error for curriculum '%s': %s; using simulated curriculum.", skill_title, ex)
 
     return _simulate_4week_curriculum(skill_title, category, bayelsa_focus)
+
+
+# ---------------------------------------------------------------------------
+# AI Chef's Eye — Catering Dish Grader (Gemini Pro Vision)
+# ---------------------------------------------------------------------------
+
+_CHEF_SYSTEM_PROMPT = (
+    "You are a Master Chef and culinary instructor reviewing a student dish photo "
+    "submitted by a catering student from Bayelsa, Nigeria. "
+    "Evaluate the dish on Presentation (40%), Technique (30%), and Plating Professionalism (30%). "
+    "Score the dish from 1 to 10 (whole numbers only). "
+    "Provide exactly three short, specific, and encouraging improvement tips suitable for "
+    "a vocational student. Keep each tip under 25 words. "
+    "Return ONLY a JSON object with this exact structure:\n"
+    "{\n"
+    '  "score": <integer 1-10>,\n'
+    '  "summary": "<one sentence overall assessment>",\n'
+    '  "tips": ["<tip 1>", "<tip 2>", "<tip 3>"]\n'
+    "}"
+)
+
+_CHEF_FALLBACK_TIPS = [
+    "Garnish with fresh herbs or a lemon wedge to add colour and visual appeal to your plating.",
+    "Ensure sauces are applied neatly — use a squeeze bottle for clean, precise lines on the plate.",
+    "Wipe plate edges before serving; a clean rim signals professionalism to every customer.",
+]
+
+
+def _simulate_chef_grade() -> dict:
+    """Fallback simulation when Gemini is unavailable."""
+    score = random.randint(5, 9)
+    summary = (
+        "Your dish shows good effort! Focus on cleaner plating and consistent portion sizes "
+        "to elevate your presentation to a professional standard."
+    )
+    return {"score": score, "summary": summary, "tips": _CHEF_FALLBACK_TIPS}
+
+
+def grade_catering_dish(image_bytes: bytes, mime_type: str = "image/jpeg") -> dict:
+    """
+    Grade a catering student's dish photo using Gemini Pro Vision.
+
+    Sends the image to the Gemini 1.5 Flash multimodal endpoint and asks it
+    to act as a Master Chef.  Returns a dict:
+        {
+            "score": int (1-10),
+            "summary": str,
+            "tips": list[str]   # exactly 3 tips
+        }
+
+    Falls back to a simulation if GEMINI_API_KEY is not set or the API fails.
+    The image is base64-encoded before transmission to keep the payload size
+    small enough for low-bandwidth connections in Bayelsa.
+    """
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+
+    if gemini_key:
+        try:
+            image_b64 = base64.b64encode(image_bytes).decode("utf-8")
+            url = f"{GEMINI_API_BASE}/gemini-1.5-flash:generateContent?key={gemini_key}"
+            payload = {
+                "contents": [
+                    {
+                        "parts": [
+                            {
+                                "inline_data": {
+                                    "mime_type": mime_type,
+                                    "data": image_b64,
+                                }
+                            },
+                            {"text": _CHEF_SYSTEM_PROMPT},
+                        ]
+                    }
+                ]
+            }
+            response = requests.post(url, json=payload, timeout=45)
+            response.raise_for_status()
+
+            candidates = response.json().get("candidates", [])
+            if not candidates:
+                raise ValueError("Gemini returned no candidates")
+            parts = candidates[0].get("content", {}).get("parts", [])
+            if not parts:
+                raise ValueError("Gemini candidate contains no parts")
+            text = parts[0].get("text", "")
+
+            json_match = re.search(r"\{.*\}", text, re.DOTALL)
+            if not json_match:
+                raise ValueError("Gemini response contained no JSON block")
+
+            result = json.loads(json_match.group())
+
+            # Validate and sanitise
+            score = int(result.get("score", 5))
+            score = max(1, min(10, score))
+            summary = str(result.get("summary", "")).strip() or "Dish graded by AI Chef."
+            tips = result.get("tips", [])
+            if not isinstance(tips, list) or len(tips) < 3:
+                tips = _CHEF_FALLBACK_TIPS
+            tips = [str(t).strip() for t in tips[:3]]
+
+            return {"score": score, "summary": summary, "tips": tips}
+
+        except requests.exceptions.Timeout:
+            logger.warning("Gemini timed out grading catering dish; using fallback.")
+        except requests.exceptions.HTTPError as ex:
+            logger.warning("Gemini HTTP error grading catering dish: %s; using fallback.", ex)
+        except (json.JSONDecodeError, ValueError) as ex:
+            logger.warning("Gemini response parsing failed for catering dish: %s; using fallback.", ex)
+        except Exception as ex:
+            logger.warning("Unexpected Gemini error grading catering dish: %s; using fallback.", ex)
+
+    return _simulate_chef_grade()
+

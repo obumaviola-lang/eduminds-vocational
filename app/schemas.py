@@ -345,3 +345,17 @@ class UserProgressToggle(BaseModel):
 
     roadmap_id: int
     stage_index: int
+
+
+class CateringSubmissionOut(BaseModel):
+    """Response returned after the AI Chef's Eye grades a catering dish photo."""
+
+    id: int
+    user_id: int
+    image_filename: str
+    ai_score: Optional[float]
+    ai_tips: Optional[List[str]]
+    ai_summary: Optional[str]
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)

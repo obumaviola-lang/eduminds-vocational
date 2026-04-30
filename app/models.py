@@ -238,6 +238,25 @@ class UserProgress(Base):
     roadmap = relationship("SkillRoadmap")
 
 
+class CateringSubmission(Base):
+    """Stores a student's dish photo submission and the AI Chef's Eye feedback."""
+
+    __tablename__ = "catering_submissions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    image_filename = Column(String(255), nullable=False)
+    # 1-10 score from the Gemini Master Chef
+    ai_score = Column(Float, nullable=True)
+    # JSON-serialised list of three improvement tips
+    ai_tips = Column(Text, nullable=True)
+    # Raw one-liner summary returned by the AI
+    ai_summary = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    user = relationship("User")
+
+
 class MessageQueue(Base):
     """Stores outgoing messages that could not be delivered to the database
     immediately (e.g. due to high latency on Bayelsa network connections).
