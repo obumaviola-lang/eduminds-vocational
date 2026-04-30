@@ -6,6 +6,10 @@ on:
       - main   # triggers deployment when you push to main
   workflow_dispatch:   # allows manual trigger from GitHub Actions UI
 
+concurrency:
+  group: azure-deploy-eduminds-backend
+  cancel-in-progress: false
+
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
