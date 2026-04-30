@@ -1,12 +1,14 @@
 # app/ai_service.py
 import base64
 import json
+import math
 import os
 import random
 import re
 import requests
 import time
 import logging
+from datetime import date
 from azure.core.credentials import AzureKeyCredential
 from azure.ai.vision.imageanalysis import ImageAnalysisClient
 from azure.ai.vision.imageanalysis.models import VisualFeatures
@@ -1269,9 +1271,6 @@ def calculate_solar_requirements(daily_kwh: float, autonomy_days: float = 1.0) -
             "ai_summary":     str,     # Human-readable recommendation
         }
     """
-    import math
-    from datetime import date
-
     month = date.today().month
     peak_sun_hours = _BAYELSA_PEAK_SUN_HOURS_BY_MONTH.get(month, 4.5)
 
