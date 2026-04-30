@@ -63,9 +63,24 @@ def seed_admin_user() -> None:
 
     db = SessionLocal()
     try:
-        existing = db.query(models.User).filter(models.User.email == admin_email).first()
+        existing = (
+            db.query(models.User).filter(models.User.email == admin_email).first()
+            or db.query(models.User).filter(models.User.username == admin_username).first()
+        )
         if existing:
-            logger.info("Admin user %s already exists; no changes made.", admin_email)
+            # Always sync the password hash so that rotating ADMIN_PASSWORD in
+            # GitHub Secrets takes effect on the next deployment rather than
+            # leaving a stale hash that causes "Invalid credentials".
+            try:
+                existing.hashed_password = get_password_hash(password)
+                existing.is_admin = True
+                existing.role = "admin"
+                db.commit()
+                logger.info("Admin user %s password and role synced.", existing.email)
+            except Exception:
+                db.rollback()
+                logger.exception("Failed to sync admin user %s.", existing.email)
+                raise
             return
 
         user = models.User(
