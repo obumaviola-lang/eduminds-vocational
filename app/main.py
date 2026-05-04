@@ -412,7 +412,7 @@ def mark_broadcast_read(
         models.UserSkillAccess.skill_id == broadcast.skill_id,
         models.UserSkillAccess.active == True,
     ).first()
-    if not access:
+    if not access and not current_user.is_admin:
         raise HTTPException(status_code=403, detail="Not enrolled in this skill")
 
     existing = db.query(models.BroadcastReadStatus).filter(

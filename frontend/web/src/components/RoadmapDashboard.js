@@ -41,7 +41,25 @@ function categoryColour(category) {
   return CATEGORY_COLOURS[category] ?? 'bg-white/10 text-white/60 border-white/15'
 }
 
-export default function RoadmapDashboard() {
+const TRACK_LAB_ROUTES = {
+  solar: '/solar',
+  barb: '/barbing',
+  tailor: '/tailoring',
+  fashion: '/tailoring',
+  cater: '/catering',
+  hospit: '/catering',
+}
+
+function getLabRoute(title) {
+  const lower = (title || '').toLowerCase()
+  for (const [keyword, route] of Object.entries(TRACK_LAB_ROUTES)) {
+    if (lower.includes(keyword)) return route
+  }
+  return '/upload-practical'
+}
+
+export default function RoadmapDashboard({ role }) {
+  const isAdmin = role === 'Learning Architect'
   const navigate = useNavigate()
   const [weather, setWeather] = useState(null)
   const [weatherLoading, setWeatherLoading] = useState(true)
@@ -393,13 +411,23 @@ export default function RoadmapDashboard() {
                     View Roadmap
                     <ChevronRight size={13} className="shrink-0" />
                   </button>
-                  <button
-                    onClick={() => navigate('/signup')}
-                    className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 py-2 text-xs font-semibold text-amber-300 transition hover:border-amber-400/60 hover:bg-amber-500/20 hover:text-amber-200"
-                  >
-                    Enroll Now
-                    <ChevronRight size={13} className="shrink-0" />
-                  </button>
+                  {isAdmin ? (
+                    <button
+                      onClick={() => navigate(getLabRoute(track.title))}
+                      className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl border border-green-500/30 bg-green-500/10 py-2 text-xs font-semibold text-green-300 transition hover:border-green-400/60 hover:bg-green-500/20 hover:text-green-200"
+                    >
+                      Enter Lab
+                      <ChevronRight size={13} className="shrink-0" />
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => navigate('/signup')}
+                      className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 py-2 text-xs font-semibold text-amber-300 transition hover:border-amber-400/60 hover:bg-amber-500/20 hover:text-amber-200"
+                    >
+                      Enroll Now
+                      <ChevronRight size={13} className="shrink-0" />
+                    </button>
+                  )}
                 </div>
               )
             })}
