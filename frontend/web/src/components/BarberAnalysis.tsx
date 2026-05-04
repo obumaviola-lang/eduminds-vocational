@@ -17,6 +17,7 @@ import type { ChangeEvent, FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import axios from 'axios'
 import { ArrowLeft, Camera, CheckCircle, Loader2, Scissors, Star } from 'lucide-react'
+import MentorReviewPanel from './MentorReviewPanel'
 
 const BYTES_PER_MB = 1024 * 1024
 const MAX_IMAGE_MB = 5
@@ -252,6 +253,13 @@ export default function BarberAnalysis() {
                 </div>
               ))}
             </div>
+
+            {/* Mentor Review Panel */}
+            <MentorReviewPanel
+              submissionId={feedback.id}
+              submissionType="barbing"
+              aiSummary={feedback.ai_summary}
+            />
 
             {/* Actions */}
             <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>

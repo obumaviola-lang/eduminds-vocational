@@ -9,6 +9,8 @@ import CateringSubmission from './components/CateringSubmission'
 import BarberAnalysis from './components/BarberAnalysis'
 import TailorStitch from './components/TailorStitch'
 import SolarCalculator from './components/SolarCalculator'
+import StudentProgress from './components/StudentProgress'
+import ProfessionalPortfolio from './components/ProfessionalPortfolio'
 import { clearStoredToken, decodeRoleFromToken, getStoredToken } from './lib/auth'
 
 function AuthShell() {
@@ -81,6 +83,9 @@ function App() {
         <Route path="/barbing" element={<BarberAnalysis />} />
         <Route path="/tailoring" element={<TailorStitch />} />
         <Route path="/solar" element={<SolarCalculator />} />
+        <Route path="/progress" element={<StudentProgress />} />
+        <Route path="/portfolio/me" element={<ProfessionalPortfolio />} />
+        <Route path="/portfolio/:userId" element={<ProfessionalPortfolio />} />
         <Route path="/" element={<AuthShell />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

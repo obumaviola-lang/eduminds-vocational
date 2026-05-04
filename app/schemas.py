@@ -412,3 +412,65 @@ class SolarCalculationOut(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+# ── Mentor Review schemas ────────────────────────────────────────────────────
+
+class MentorReviewCreate(BaseModel):
+    """Payload for a mentor submitting a review on a graded submission."""
+
+    submission_id: int
+    submission_type: str  # barbing | catering | tailoring | video
+    comment: str
+    voice_note_url: Optional[str] = None
+
+
+class MentorReviewOut(BaseModel):
+    """Outbound representation of a single mentor review."""
+
+    id: int
+    submission_id: int
+    submission_type: str
+    reviewer_id: int
+    comment: str
+    voice_note_url: Optional[str] = None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ── Analytics schemas ────────────────────────────────────────────────────────
+
+class ProgressDataPoint(BaseModel):
+    """One AI-scored event in a student's score history."""
+
+    skill: str
+    score: float
+    graded_at: datetime
+    source: str  # barbing | catering | tailoring | video
+
+
+class ProgressResponse(BaseModel):
+    """Full progress history for the current user."""
+
+    data: List[ProgressDataPoint]
+
+
+# ── Portfolio schemas ────────────────────────────────────────────────────────
+
+class PortfolioEntry(BaseModel):
+    """Best submission for one skill in a student's public portfolio."""
+
+    skill_id: int
+    skill_name: str
+    top_score: float
+    graded_at: Optional[datetime] = None
+
+
+class PortfolioResponse(BaseModel):
+    """Public portfolio for a student."""
+
+    user_id: int
+    username: str
+    entries: List[PortfolioEntry]
+    mastery_level: str  # Beginner | Developing | Proficient | Master

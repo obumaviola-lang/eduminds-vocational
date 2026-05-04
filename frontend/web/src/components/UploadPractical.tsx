@@ -3,9 +3,11 @@ import type { ChangeEvent, FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import axios from 'axios'
 import { ArrowLeft, Upload, Video, CheckCircle, Loader2 } from 'lucide-react'
+import { compressVideo } from '../lib/videoCompressor'
 
 const BYTES_PER_MB = 1024 * 1024
 const MAX_FILE_SIZE_MB = 200
+const COMPRESS_THRESHOLD_MB = 10
 
 const SOLAR_TIP =
   'Tip: Ensure your video clearly shows the multimeter readings and the safety connection of the battery bank for AI grading.'
@@ -19,6 +21,9 @@ export default function UploadPractical() {
   const [courses, setCourses] = useState<string[]>([])
   const [coursesLoading, setCoursesLoading] = useState(true)
   const [file, setFile] = useState<File | null>(null)
+  const [originalSizeMB, setOriginalSizeMB] = useState<number | null>(null)
+  const [isCompressing, setIsCompressing] = useState(false)
+  const [compressionPct, setCompressionPct] = useState(0)
   const [fileError, setFileError] = useState('')
   const [submitted, setSubmitted] = useState(false)
   const [isUploading, setIsUploading] = useState(false)
@@ -47,11 +52,29 @@ export default function UploadPractical() {
     const selected = e.target.files?.[0] ?? null
     setFileError('')
     setUploadError('')
+    setOriginalSizeMB(null)
+    setCompressionPct(0)
     if (selected) {
       if (selected.size > MAX_FILE_SIZE_MB * BYTES_PER_MB) {
         setFileError(`File exceeds the ${MAX_FILE_SIZE_MB} MB limit. Please compress your video and try again.`)
         setFile(null)
         e.target.value = ''
+        return
+      }
+      const rawMB = selected.size / BYTES_PER_MB
+      // Auto-compress files above threshold
+      if (rawMB > COMPRESS_THRESHOLD_MB) {
+        setOriginalSizeMB(rawMB)
+        setIsCompressing(true)
+        compressVideo(selected, (pct) => setCompressionPct(pct))
+          .then((compressed) => {
+            setFile(compressed)
+          })
+          .catch(() => {
+            // Compression failed — use original
+            setFile(selected)
+          })
+          .finally(() => setIsCompressing(false))
         return
       }
     }
@@ -289,7 +312,25 @@ export default function UploadPractical() {
                         {file.name}
                       </p>
                       <p style={{ margin: 0, fontSize: '0.8rem', color: 'rgba(244,239,228,0.45)' }}>
-                        {(file.size / BYTES_PER_MB).toFixed(1)} MB · Click to change
+                        {(file.size / BYTES_PER_MB).toFixed(1)} MB
+                        {originalSizeMB && file.size / BYTES_PER_MB < originalSizeMB - 0.1 && (
+                          <span style={{ color: '#86efac', marginLeft: '6px' }}>
+                            (compressed from {originalSizeMB.toFixed(1)} MB)
+                          </span>
+                        )}
+                        {' '}· Click to change
+                      </p>
+                    </div>
+                  </>
+                ) : isCompressing ? (
+                  <>
+                    <Loader2 size={32} className="spin" style={{ color: '#f28925' }} />
+                    <div style={{ textAlign: 'center' }}>
+                      <p style={{ margin: '0 0 4px', fontWeight: 600, color: '#f28925', fontSize: '0.95rem' }}>
+                        Compressing video… {compressionPct}%
+                      </p>
+                      <p style={{ margin: 0, fontSize: '0.8rem', color: 'rgba(244,239,228,0.45)' }}>
+                        Reducing file size for faster upload on your connection
                       </p>
                     </div>
                   </>
@@ -332,10 +373,15 @@ export default function UploadPractical() {
             <button
               className="primary-button"
               type="submit"
-              disabled={!course || !file || isUploading}
+              disabled={!course || !file || isUploading || isCompressing}
               style={{ marginTop: '4px' }}
             >
-              {isUploading ? (
+              {isCompressing ? (
+                <>
+                  <Loader2 size={18} className="spin" />
+                  <span>Compressing… {compressionPct}%</span>
+                </>
+              ) : isUploading ? (
                 <>
                   <Loader2 size={18} className="spin" />
                   <span>Uploading…</span>

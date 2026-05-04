@@ -30,6 +30,9 @@ from app.routers import catering as catering_router
 from app.routers import barbing as barbing_router
 from app.routers import tailoring as tailoring_router
 from app.routers import solar as solar_router
+from app.routers import analytics as analytics_router
+from app.routers import mentor_reviews as mentor_reviews_router
+from app.routers import portfolio as portfolio_router
 from app.ai_service import evaluate_submission, generate_skill_roadmap, generate_4week_curriculum
 from app.certificates import email_certificate, generate_skill_certificate, generate_student_certificate
 from app.payments import initialize_payment, paystack_verify_transaction, cleva_verify_transaction
@@ -133,6 +136,9 @@ app.include_router(catering_router.router)
 app.include_router(barbing_router.router)
 app.include_router(tailoring_router.router)
 app.include_router(solar_router.router)
+app.include_router(analytics_router.router)
+app.include_router(mentor_reviews_router.router)
+app.include_router(portfolio_router.router)
 
 
 @app.get("/health")
