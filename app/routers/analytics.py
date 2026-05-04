@@ -112,9 +112,12 @@ def get_progress(
         .order_by(models.UserSkillAccess.graded_at.asc())
         .all()
     )
+    # Normalise 0-100 video score to 0-10 scale for consistency with other tracks.
+    # Video assignment scores are stored 0-100 (AI percentage), while barbing/catering/
+    # tailoring scores are 1-10 from Gemini's structured output.
+    _VIDEO_SCORE_SCALE = 10
     for row in video_rows:
-        # Normalise 0-100 video score to 0-10 scale for consistency
-        normalised = round((row.ai_score / 10.0), 1) if row.ai_score > 10 else row.ai_score
+        normalised = round((row.ai_score / _VIDEO_SCORE_SCALE), 1) if row.ai_score > _VIDEO_SCORE_SCALE else row.ai_score
         points.append(
             schemas.ProgressDataPoint(
                 skill=row.skill.name if row.skill else "Video Assignment",

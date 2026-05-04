@@ -51,11 +51,11 @@ def _build_portfolio(user: models.User, db: Session) -> schemas.PortfolioRespons
     )
 
     # Group by skill — keep only the best score per skill
-    seen_skills: dict[int, bool] = {}
+    seen_skills: set[int] = set()
     for access in graded_accesses:
         if access.skill_id in seen_skills:
             continue
-        seen_skills[access.skill_id] = True
+        seen_skills.add(access.skill_id)
         # Normalise to 0-10 if the stored score is on 0-100 scale
         top_score = access.ai_score
         if top_score and top_score > 10:

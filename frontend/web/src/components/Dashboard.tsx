@@ -77,9 +77,9 @@ function AdminMentorPanel() {
           No mentor reviews submitted yet.
         </p>
       )}
-      {reviews.map((r) => (
+      {reviews.map((review) => (
         <div
-          key={r.id}
+          key={review.id}
           style={{
             padding: '12px 14px',
             borderRadius: '12px',
@@ -89,16 +89,16 @@ function AdminMentorPanel() {
         >
           <div style={{ display: 'flex', gap: '8px', marginBottom: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
             <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#818cf8', textTransform: 'uppercase' }}>
-              {r.submission_type}
+              {review.submission_type}
             </span>
             <span style={{ fontSize: '0.72rem', color: 'rgba(244,239,228,0.3)' }}>
-              {r.submission_type} #{r.submission_id} · Reviewer #{r.reviewer_id}
+              {review.submission_type} #{review.submission_id} · Reviewer #{review.reviewer_id}
             </span>
             <span style={{ fontSize: '0.72rem', color: 'rgba(244,239,228,0.3)', marginLeft: 'auto' }}>
-              {new Date(r.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+              {new Date(review.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
             </span>
           </div>
-          <p style={{ margin: 0, fontSize: '0.85rem', color: '#f4efe4', lineHeight: 1.5 }}>{r.comment}</p>
+          <p style={{ margin: 0, fontSize: '0.85rem', color: '#f4efe4', lineHeight: 1.5 }}>{review.comment}</p>
         </div>
       ))}
     </div>

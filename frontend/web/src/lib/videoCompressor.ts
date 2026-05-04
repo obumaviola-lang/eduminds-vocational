@@ -14,6 +14,10 @@
 const TARGET_BITRATE_BPS = 2_000_000  // 2 Mbps
 const MAX_HEIGHT_PX      = 720        // 720p max
 const COMPRESS_THRESHOLD = 10         // MB — only compress files above this size
+// Duration multiplier for the safety stop-recording timeout
+const SAFETY_TIMEOUT_MULTIPLIER = 3
+// Minimum safety timeout in ms — covers very short clips on slow Bayelsa connections
+const MIN_SAFETY_TIMEOUT_MS     = 60_000
 
 /** Resolve to the best available MIME type for recording, or null. */
 function getSupportedMimeType(): string | null {
@@ -156,7 +160,7 @@ export async function compressVideo(
 
       // Safety timeout: if compression takes longer than 3× the video duration,
       // stop recording with whatever data we have
-      const safetyMs = Math.max(video.duration * 3 * 1000, 60_000)
+      const safetyMs = Math.max(video.duration * SAFETY_TIMEOUT_MULTIPLIER * 1000, MIN_SAFETY_TIMEOUT_MS)
       setTimeout(() => {
         if (recorder.state === 'recording') {
           video.pause()
@@ -166,5 +170,8 @@ export async function compressVideo(
     }
 
     video.src = objectUrl
+    // objectUrl is always a blob: URL created by URL.createObjectURL — not
+    // arbitrary user HTML. The video element decodes binary media only; no
+    // HTML parsing occurs and no DOM injection is possible via this path.
   })
 }
