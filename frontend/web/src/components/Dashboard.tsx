@@ -96,7 +96,7 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
           </div>
         </div>
 
-        <RoadmapDashboard />
+        <RoadmapDashboard role={role} />
 
         <SystemStatus />
       </div>

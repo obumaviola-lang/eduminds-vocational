@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from app.auth import get_password_hash
 from app.database import SessionLocal
-from app.models import User, VocationalSkill
+from app.models import User, VocationalSkill, Skill, UserSkillAccess
 from sqlalchemy.orm import Session
 
 
@@ -103,10 +103,45 @@ def ensure_admin_user(db: Session) -> None:
     print(f"\n✓ Admin user created: '{ADMIN_EMAIL}' [Learning Architect]")
 
 
+def enroll_admin_in_all_skills(db: Session) -> None:
+    """Ensure the admin user has active UserSkillAccess for every Skill in the database."""
+    admin = db.query(User).filter(User.email == ADMIN_EMAIL).first()
+    if not admin:
+        print(f"\n⚠️  Admin user '{ADMIN_EMAIL}' not found — skipping skill enrollment.")
+        return
+
+    skills = db.query(Skill).all()
+    if not skills:
+        print("\nℹ️  No skills found in the database — skipping admin enrollment.")
+        return
+
+    enrolled = 0
+    skipped = 0
+    for skill in skills:
+        existing = (
+            db.query(UserSkillAccess)
+            .filter(
+                UserSkillAccess.user_id == admin.id,
+                UserSkillAccess.skill_id == skill.id,
+            )
+            .first()
+        )
+        if existing:
+            skipped += 1
+        else:
+            db.add(UserSkillAccess(user_id=admin.id, skill_id=skill.id, active=True))
+            enrolled += 1
+
+    db.commit()
+    print(f"\n{'='*50}")
+    print(f"Admin enrollment complete — {enrolled} enrolled, {skipped} already active.")
+
+
 if __name__ == "__main__":
     db = SessionLocal()
     try:
         seed_vocational_data(db)
         ensure_admin_user(db)
+        enroll_admin_in_all_skills(db)
     finally:
         db.close()
