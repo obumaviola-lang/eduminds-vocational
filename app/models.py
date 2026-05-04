@@ -319,6 +319,32 @@ class SolarCalculation(Base):
     user = relationship("User")
 
 
+class MentorReview(Base):
+    """Stores a Master Mentor's text/voice-note review alongside an AI grade.
+
+    Uses a polymorphic (no FK constraint) design: ``submission_id`` holds the
+    primary key from whichever table ``submission_type`` identifies:
+      - barbing   → barbing_submissions.id
+      - catering  → catering_submissions.id
+      - tailoring → tailoring_submissions.id
+      - video     → user_skill_access.id
+    """
+
+    __tablename__ = "mentor_reviews"
+
+    id = Column(Integer, primary_key=True, index=True)
+    # Polymorphic submission reference — no FK constraint by design
+    submission_id = Column(Integer, nullable=False, index=True)
+    # Which track this review belongs to: barbing | catering | tailoring | video
+    submission_type = Column(String(20), nullable=False)
+    reviewer_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    comment = Column(Text, nullable=False)
+    voice_note_url = Column(String(500), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    reviewer = relationship("User", foreign_keys=[reviewer_id])
+
+
 class MessageQueue(Base):
     """Stores outgoing messages that could not be delivered to the database
     immediately (e.g. due to high latency on Bayelsa network connections).
