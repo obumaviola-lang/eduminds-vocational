@@ -494,6 +494,7 @@ class VideoChapterOut(BaseModel):
     title: str
     week_number: Optional[int] = None
     video_url: Optional[str] = None
+    reading_material: Optional[str] = None
     start_time: float
     order_index: int
     checklist_items: List[ChecklistItemOut] = []
@@ -504,6 +505,7 @@ class VideoChapterCreate(BaseModel):
     title: str
     week_number: Optional[int] = None
     video_url: Optional[str] = None
+    reading_material: Optional[str] = None
     start_time: float = 0.0
     order_index: int = 0
     checklist_items: List[ChecklistItemCreate] = []
@@ -512,6 +514,7 @@ class VideoChapterUpdate(BaseModel):
     title: Optional[str] = None
     week_number: Optional[int] = None
     video_url: Optional[str] = None
+    reading_material: Optional[str] = None
     start_time: Optional[float] = None
     order_index: Optional[int] = None
 

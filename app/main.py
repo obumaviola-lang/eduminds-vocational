@@ -1766,10 +1766,15 @@ def get_12week_roadmap(
 @app.get("/api/v1/handbook/{skill_id}/pdf")
 def generate_handbook_pdf(
     skill_id: int,
+    week: Optional[int] = None,
     current_user: models.User = Depends(auth.get_current_user),
     db: Session = Depends(database.get_db),
 ):
-    """Generate a downloadable PDF handbook for a 12-week vocational track."""
+    """Generate a downloadable PDF handbook for a 12-week vocational track.
+
+    Pass an optional ``week`` query parameter (1-12) to generate a single-week
+    lesson PDF for offline study of that specific week.
+    """
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.lib.units import cm
@@ -1800,38 +1805,74 @@ def generate_handbook_pdf(
     insight_style = ParagraphStyle("insight", parent=styles["Normal"], fontSize=10, leading=14, textColor=colors.HexColor("#276749"), leftIndent=10)
     bullet_style = ParagraphStyle("bullet", parent=styles["Normal"], fontSize=10, leading=14, leftIndent=15, bulletIndent=5)
 
+    # Filter to a single week if requested
+    weeks_to_render = data["weeks"]
+    if week is not None:
+        weeks_to_render = [w for w in data["weeks"] if w["week"] == week]
+        if not weeks_to_render:
+            raise HTTPException(status_code=404, detail=f"Week {week} not found in this roadmap")
+
+    # Build a lookup of DB reading_material by week_number for enrichment
+    db_chapters = (
+        db.query(models.VideoChapter)
+        .filter(models.VideoChapter.vocational_skill_id == skill_id)
+        .all()
+    )
+    db_reading_by_week: dict = {
+        ch.week_number: ch.reading_material
+        for ch in db_chapters
+        if ch.week_number is not None and ch.reading_material
+    }
+
     story = []
-    story.append(Paragraph(f"{skill.title}", title_style))
-    story.append(Paragraph("12-Week Mastery Roadmap — EduMinds Vocational Platform", sub_style))
+    if week is not None:
+        story.append(Paragraph(f"{skill.title}", title_style))
+        story.append(Paragraph(f"Week {week} Lesson — EduMinds Vocational Platform", sub_style))
+    else:
+        story.append(Paragraph(f"{skill.title}", title_style))
+        story.append(Paragraph("12-Week Mastery Roadmap — EduMinds Vocational Platform", sub_style))
     story.append(Paragraph(f"Category: {skill.category} | Bayelsa-focused vocational training", sub_style))
     story.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor("#e2e8f0")))
     story.append(Spacer(1, 0.3 * cm))
 
-    for week in data["weeks"]:
-        story.append(Paragraph(f"Week {week['week']}: {week['title']}", h2_style))
+    for wk in weeks_to_render:
+        story.append(Paragraph(f"Week {wk['week']}: {wk['title']}", h2_style))
         story.append(Paragraph("<b>Objectives:</b>", body_style))
-        for obj in week["objectives"]:
+        for obj in wk["objectives"]:
             story.append(Paragraph(f"• {obj}", bullet_style))
         story.append(Paragraph("<b>Activities:</b>", body_style))
-        for act in week["activities"]:
+        for act in wk["activities"]:
             story.append(Paragraph(f"• {act}", bullet_style))
-        story.append(Paragraph(f"<b>Resource:</b> {week['resource']}", body_style))
-        if week.get("bayelsa_insight"):
-            story.append(Paragraph(f"<b>Bayelsa Insight:</b> {week['bayelsa_insight']}", insight_style))
+        story.append(Paragraph(f"<b>Resource:</b> {wk['resource']}", body_style))
+        if wk.get("bayelsa_insight"):
+            story.append(Paragraph(f"<b>Bayelsa Insight:</b> {wk['bayelsa_insight']}", insight_style))
+        # Include DB reading material if available for this week
+        rm = db_reading_by_week.get(wk["week"])
+        if rm:
+            story.append(Spacer(1, 0.15 * cm))
+            story.append(Paragraph("<b>Reading Material:</b>", body_style))
+            for line in rm.split("\n"):
+                stripped = line.strip()
+                if stripped:
+                    story.append(Paragraph(stripped, body_style))
         story.append(Spacer(1, 0.2 * cm))
 
-    story.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor("#e2e8f0")))
-    story.append(Spacer(1, 0.3 * cm))
-    story.append(Paragraph("Bayelsa Industry Insights", h2_style))
-    for insight in data["bayelsa_insights"]:
-        story.append(Paragraph(f"• {insight}", bullet_style))
+    if week is None:
+        story.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor("#e2e8f0")))
+        story.append(Spacer(1, 0.3 * cm))
+        story.append(Paragraph("Bayelsa Industry Insights", h2_style))
+        for insight in data["bayelsa_insights"]:
+            story.append(Paragraph(f"• {insight}", bullet_style))
 
     doc.build(story)
     buffer.seek(0)
 
     import re as _re
     safe_title = _re.sub(r'[^A-Za-z0-9_\-]', '_', skill.title)[:80]
-    filename = f"{safe_title}_12week_handbook.pdf"
+    if week is not None:
+        filename = f"{safe_title}_Week{week}_Lesson.pdf"
+    else:
+        filename = f"{safe_title}_12week_handbook.pdf"
     return StreamingResponse(
         buffer,
         media_type="application/pdf",
@@ -1839,7 +1880,369 @@ def generate_handbook_pdf(
     )
 
 
-class MentorSessionRequest(BaseModel):
+# ─── Admin Classroom Content Seed ──────────────────────────────────────────
+
+_CLASSROOM_SEED: list = [
+    {
+        "track_keywords": ["welding"],
+        "weeks": [
+            {
+                "week": 1,
+                "title": "Welding Safety & PPE",
+                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
+                "reading_material": (
+                    "## Week 1: Welding Safety & PPE\n\n"
+                    "### Core Concepts\n"
+                    "Welding produces intense UV/IR radiation, toxic fumes, and electrical hazards. "
+                    "Correct PPE is non-negotiable before you strike your first arc.\n\n"
+                    "### Required PPE Checklist\n"
+                    "- Auto-darkening welding helmet (shade 9–13 for SMAW)\n"
+                    "- Flame-resistant leather gloves\n"
+                    "- Leather apron or FR coverall\n"
+                    "- Steel-toed safety boots\n"
+                    "- Ear protection (85 dB+)\n\n"
+                    "### Bayelsa Industry Insight 🇳🇬\n"
+                    "Yenagoa Industrial Market stocks Lincoln Electric PPE at competitive prices. "
+                    "Compare prices at Tombia Junction before buying — 6 established workshops "
+                    "offer bulk PPE at lower cost for apprentices."
+                ),
+                "checklist_items": [
+                    {"text": "Helmet shade level confirmed (9–13)", "order_index": 0},
+                    {"text": "Leather gloves worn — no synthetic fibres", "order_index": 1},
+                    {"text": "FR apron or coverall fitted", "order_index": 2},
+                    {"text": "Steel-toed boots checked", "order_index": 3},
+                    {"text": "Ventilation area confirmed (min 10 ACH)", "order_index": 4},
+                ],
+            },
+            {
+                "week": 2,
+                "title": "Arc Welding (SMAW) Basics",
+                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
+                "reading_material": (
+                    "## Week 2: Arc Welding (SMAW) Basics\n\n"
+                    "### What is SMAW?\n"
+                    "Shielded Metal Arc Welding (SMAW), also called 'stick welding', uses a consumable "
+                    "electrode coated in flux. The arc melts both the electrode and the base metal, "
+                    "forming a weld pool protected by the flux shielding gas.\n\n"
+                    "### Machine Setup Steps\n"
+                    "1. Set amperage to match electrode diameter (rule of thumb: 1 mm → ~40 A)\n"
+                    "2. Attach earth clamp as close to the weld zone as possible\n"
+                    "3. Select E6013 electrode for mild steel practice plates\n"
+                    "4. Strike arc with a scratching or tapping motion\n\n"
+                    "### Bayelsa Industry Insight 🇳🇬\n"
+                    "Tombia Junction, Yenagoa has 6 established welding workshops where you can "
+                    "apprentice. Arrive early — slots fill by 7 AM."
+                ),
+                "checklist_items": [
+                    {"text": "Amperage set correctly for chosen electrode", "order_index": 0},
+                    {"text": "Earth clamp secured near weld zone", "order_index": 1},
+                    {"text": "Arc length maintained at ~electrode diameter", "order_index": 2},
+                    {"text": "Travel speed consistent across bead", "order_index": 3},
+                ],
+            },
+            {
+                "week": 3,
+                "title": "Weld Joint Design",
+                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
+                "reading_material": (
+                    "## Week 3: Weld Joint Design\n\n"
+                    "### The Five Basic Joint Types\n"
+                    "| Joint | Use Case |\n"
+                    "|-------|----------|\n"
+                    "| Butt  | Joining plates edge-to-edge (structural frames) |\n"
+                    "| Fillet | T-joints, corner joints (most common in fabrication) |\n"
+                    "| Lap   | Overlapping thin sheets |\n"
+                    "| Edge  | Sheet-metal flanges |\n"
+                    "| Corner | Box sections, frames |\n\n"
+                    "### Joint Preparation\n"
+                    "For plates thicker than 6 mm, bevel the edges to 60°–70° V-groove to ensure "
+                    "full penetration on single-pass butt welds.\n\n"
+                    "### Bayelsa Industry Insight 🇳🇬\n"
+                    "Boat builders along the Nun River use extensive fillet welding for hull "
+                    "construction. A certified fillet welder can earn ₦15,000–₦25,000 per hull job."
+                ),
+                "checklist_items": [
+                    {"text": "Joint type identified from drawing", "order_index": 0},
+                    {"text": "Base metal cleaned — no rust, paint, or oil", "order_index": 1},
+                    {"text": "Correct bevel angle ground (if required)", "order_index": 2},
+                    {"text": "Fit-up gap within tolerance (0–3 mm)", "order_index": 3},
+                ],
+            },
+        ],
+    },
+    {
+        "track_keywords": ["marine", "engine"],
+        "weeks": [
+            {
+                "week": 1,
+                "title": "Introduction to Marine Engines",
+                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
+                "reading_material": (
+                    "## Week 1: Introduction to Marine Engines\n\n"
+                    "### Outboard vs Inboard Engines\n"
+                    "**Outboard engines** are self-contained units mounted outside the hull — "
+                    "common on fishing boats in Bayelsa's creeks and rivers. "
+                    "**Inboard engines** are installed within the hull and connected via drive shaft — "
+                    "found on larger vessels and ferries.\n\n"
+                    "### Safety Protocols Before Any Work\n"
+                    "1. Disconnect battery negative terminal first\n"
+                    "2. Drain fuel system or ensure no open flames nearby\n"
+                    "3. Use non-sparking tools near fuel lines\n"
+                    "4. Wear nitrile gloves when handling engine oil\n\n"
+                    "### Bayelsa Industry Insight 🇳🇬\n"
+                    "Visit Brass LGA waterfront for live engine demos. Brass LGA has the highest "
+                    "density of fishing boats in Bayelsa — your primary market as a marine mechanic."
+                ),
+                "checklist_items": [
+                    {"text": "Battery disconnected before inspection", "order_index": 0},
+                    {"text": "Fuel shut-off valve closed", "order_index": 1},
+                    {"text": "Engine type (outboard/inboard) identified", "order_index": 2},
+                    {"text": "Serial number and model logged", "order_index": 3},
+                    {"text": "Oil level checked with dipstick", "order_index": 4},
+                ],
+            },
+            {
+                "week": 2,
+                "title": "Engine Disassembly Basics",
+                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
+                "reading_material": (
+                    "## Week 2: Engine Disassembly Basics\n\n"
+                    "### Guided Disassembly Sequence\n"
+                    "Follow this sequence to avoid damaging components:\n"
+                    "1. Remove engine cowling/cover\n"
+                    "2. Disconnect spark plug leads\n"
+                    "3. Drain engine oil and coolant\n"
+                    "4. Remove carburetor/fuel injection assembly\n"
+                    "5. Photograph all wire/pipe connections before removal\n"
+                    "6. Label and bag all fasteners by location\n\n"
+                    "### Identifying Wear Patterns\n"
+                    "- **Cylinder scoring** → insufficient lubrication or overheating\n"
+                    "- **Piston ring wear** → blue smoke on startup, oil consumption\n"
+                    "- **Bearing discolouration** → running without oil, replace immediately\n\n"
+                    "### Bayelsa Industry Insight 🇳🇬\n"
+                    "Okrika Marine spare-parts market (Rivers State, ~2h from Yenagoa) stocks "
+                    "OEM and aftermarket parts. Call ahead to confirm availability."
+                ),
+                "checklist_items": [
+                    {"text": "Workspace clean and organised before starting", "order_index": 0},
+                    {"text": "All components photographed before removal", "order_index": 1},
+                    {"text": "Fasteners labelled and bagged by position", "order_index": 2},
+                    {"text": "Wear patterns documented in service log", "order_index": 3},
+                ],
+            },
+            {
+                "week": 3,
+                "title": "Fuel Systems",
+                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
+                "reading_material": (
+                    "## Week 3: Fuel Systems\n\n"
+                    "### Carburettor Operation\n"
+                    "The carburettor mixes air and fuel in the correct ratio (~14.7:1 stoichiometric) "
+                    "for combustion. Key components: float bowl, needle valve, main jet, pilot jet, "
+                    "and throttle slide.\n\n"
+                    "### Carburettor Cleaning Procedure\n"
+                    "1. Remove carb from engine (note all linkages)\n"
+                    "2. Disassemble float chamber and jets\n"
+                    "3. Soak in carb cleaner for 20 minutes\n"
+                    "4. Blow compressed air through all passages\n"
+                    "5. Replace needle valve and gaskets on reassembly\n\n"
+                    "### Diagnosing Fuel Flow Issues\n"
+                    "- Engine won't start → check fuel primer bulb, fuel filter\n"
+                    "- Rich running (black smoke) → blocked air filter or stuck float needle\n"
+                    "- Lean running (popping) → blocked main jet or air leak at intake\n\n"
+                    "### Bayelsa Industry Insight 🇳🇬\n"
+                    "Otuoke community boats use 40HP Yamaha outboards — practise on them with "
+                    "permission. Yamaha carb rebuild kits are available at Amarata Market."
+                ),
+                "checklist_items": [
+                    {"text": "Fuel filter inspected and replaced if blocked", "order_index": 0},
+                    {"text": "Float level measured and adjusted", "order_index": 1},
+                    {"text": "All jet passages cleared with compressed air", "order_index": 2},
+                    {"text": "Intake manifold gasket checked for leaks", "order_index": 3},
+                ],
+            },
+        ],
+    },
+    {
+        "track_keywords": ["aquaculture", "fish"],
+        "weeks": [
+            {
+                "week": 1,
+                "title": "Introduction to Aquaculture",
+                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
+                "reading_material": (
+                    "## Week 1: Introduction to Aquaculture\n\n"
+                    "### Pond vs Cage Farming\n"
+                    "**Earthen Pond Farming** is the most common method in Bayelsa. Ponds are dug "
+                    "1–1.5 m deep, stocked with 5–10 fingerlings per m², and require regular "
+                    "feeding and water quality monitoring.\n\n"
+                    "**Cage Farming** uses floating net cages suspended in rivers or reservoirs. "
+                    "Higher stocking densities (50–100/m²) are possible with continuous water flow.\n\n"
+                    "### Key Fish Species in Bayelsa\n"
+                    "- **African Catfish** (*Clarias gariepinus*) — hardiest, most profitable\n"
+                    "- **Tilapia** (*Oreochromis niloticus*) — fast growing, good market price\n"
+                    "- **Mudfish** (*Channa obscura*) — native to Bayelsa creeks\n\n"
+                    "### Bayelsa Industry Insight 🇳🇬\n"
+                    "Ogbia LGA hosts the largest freshwater fish farms in Bayelsa. Visit the "
+                    "Okolobiri Fish Farm (Ogbia LGA) for a hands-on orientation — they welcome "
+                    "student observers every Saturday at 8 AM."
+                ),
+                "checklist_items": [
+                    {"text": "Fish species identified correctly", "order_index": 0},
+                    {"text": "Pond vs cage system explained to trainer", "order_index": 1},
+                    {"text": "Bayelsa market price for catfish noted (₦/kg)", "order_index": 2},
+                    {"text": "Site visit to local farm completed", "order_index": 3},
+                ],
+            },
+            {
+                "week": 2,
+                "title": "Water Quality Management",
+                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
+                "reading_material": (
+                    "## Week 2: Water Quality Management\n\n"
+                    "### Critical Water Quality Parameters\n"
+                    "| Parameter | Optimal Range for Catfish |\n"
+                    "|-----------|---------------------------|\n"
+                    "| Temperature | 25–30 °C |\n"
+                    "| pH | 6.5–8.0 |\n"
+                    "| Dissolved Oxygen | > 5 mg/L |\n"
+                    "| Ammonia (NH₃) | < 0.02 mg/L |\n"
+                    "| Turbidity | < 30 NTU |\n\n"
+                    "### Testing Procedure\n"
+                    "1. Collect water sample 30 cm below surface at 8 AM\n"
+                    "2. Test pH with digital meter or test strips\n"
+                    "3. Test DO with DO meter or Winkler titration\n"
+                    "4. Test ammonia with aquarium test kit\n"
+                    "5. Record all values in farm log book\n\n"
+                    "### Bayelsa Industry Insight 🇳🇬\n"
+                    "Creek water in Yenagoa averages pH 6.8 — slight liming with agricultural "
+                    "limestone (1–2 kg per 100 m² pond) may be needed to raise pH."
+                ),
+                "checklist_items": [
+                    {"text": "Water pH tested and recorded", "order_index": 0},
+                    {"text": "Dissolved oxygen > 5 mg/L confirmed", "order_index": 1},
+                    {"text": "Ammonia level within safe range", "order_index": 2},
+                    {"text": "Results entered in farm log book", "order_index": 3},
+                ],
+            },
+            {
+                "week": 3,
+                "title": "Fish Nutrition & Feed Management",
+                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
+                "reading_material": (
+                    "## Week 3: Fish Nutrition & Feed Management\n\n"
+                    "### Feed Conversion Ratio (FCR)\n"
+                    "FCR = Total Feed Given (kg) ÷ Weight Gain of Fish (kg)\n\n"
+                    "A good FCR for catfish is 1.2–1.5. This means for every 1.5 kg of feed, "
+                    "the fish gain 1 kg of body weight.\n\n"
+                    "### Designing a Daily Feeding Schedule\n"
+                    "- Feed 2–3 times daily at fixed intervals (e.g. 8 AM, 1 PM, 5 PM)\n"
+                    "- Amount per feeding: 3–5% of total fish biomass per day\n"
+                    "- Reduce feeding in cold weather (below 24 °C) — fish metabolism slows\n"
+                    "- Never overfeed — uneaten feed decays and degrades water quality\n\n"
+                    "### Feed Types\n"
+                    "- **Floating pellets** — easy to monitor, no wastage\n"
+                    "- **Sinking pellets** — better for bottom feeders\n"
+                    "- **Locally formulated feed** — maize + soy + fishmeal blend\n\n"
+                    "### Bayelsa Industry Insight 🇳🇬\n"
+                    "Coppens fish feed (Netherlands) is sold at Agric Supply stores in "
+                    "Swali Market, Yenagoa. Buy in 15 kg bags for best unit price."
+                ),
+                "checklist_items": [
+                    {"text": "FCR calculated from last week's data", "order_index": 0},
+                    {"text": "Feeding schedule posted at pond side", "order_index": 1},
+                    {"text": "Feed storage dry and pest-free", "order_index": 2},
+                    {"text": "Uneaten feed removed within 30 mins of feeding", "order_index": 3},
+                ],
+            },
+        ],
+    },
+]
+
+
+@app.post(
+    "/api/v1/admin/seed-classroom",
+    tags=["Admin"],
+    summary="Seed first 3 weeks of classroom content for Welding, Marine Engine Repair, and Aquaculture",
+)
+def seed_classroom_content(
+    admin: models.User = Depends(auth.admin_required),
+    db: Session = Depends(database.get_db),
+):
+    """Admin-only endpoint: seeds VideoChapter records (Weeks 1–3) with video URLs,
+    Markdown reading material, and safety checklists for the three featured tracks.
+    Uses upsert logic — safe to call multiple times."""
+    results = []
+
+    for track_seed in _CLASSROOM_SEED:
+        keywords = track_seed["track_keywords"]
+        # Find matching VocationalSkill
+        skill = None
+        for kw in keywords:
+            skill = (
+                db.query(models.VocationalSkill)
+                .filter(models.VocationalSkill.title.ilike(f"%{kw}%"))
+                .first()
+            )
+            if skill:
+                break
+
+        if not skill:
+            results.append({"track": keywords[0], "status": "skipped — no matching VocationalSkill found"})
+            continue
+
+        for week_data in track_seed["weeks"]:
+            week_num = week_data["week"]
+            existing = (
+                db.query(models.VideoChapter)
+                .filter(
+                    models.VideoChapter.vocational_skill_id == skill.id,
+                    models.VideoChapter.week_number == week_num,
+                )
+                .first()
+            )
+
+            if existing:
+                # Update reading_material and video_url if not yet set
+                if not existing.reading_material:
+                    existing.reading_material = week_data["reading_material"]
+                if not existing.video_url:
+                    existing.video_url = week_data["video_url"]
+                db.flush()
+                # Seed checklist items if chapter has none
+                if not existing.checklist_items:
+                    for ci in week_data["checklist_items"]:
+                        db.add(models.ChecklistItem(
+                            chapter_id=existing.id,
+                            text=ci["text"],
+                            order_index=ci["order_index"],
+                        ))
+                results.append({"track": skill.title, "week": week_num, "status": "updated"})
+            else:
+                chapter = models.VideoChapter(
+                    vocational_skill_id=skill.id,
+                    title=week_data["title"],
+                    week_number=week_num,
+                    video_url=week_data["video_url"],
+                    reading_material=week_data["reading_material"],
+                    start_time=0.0,
+                    order_index=week_num - 1,
+                )
+                db.add(chapter)
+                db.flush()
+                for ci in week_data["checklist_items"]:
+                    db.add(models.ChecklistItem(
+                        chapter_id=chapter.id,
+                        text=ci["text"],
+                        order_index=ci["order_index"],
+                    ))
+                results.append({"track": skill.title, "week": week_num, "status": "created"})
+
+    db.commit()
+    return {"seeded": results}
+
+
+
     mentor_id: int
     user_email: Optional[str] = Field(default=None, description="Learner email for Paystack receipt")
 

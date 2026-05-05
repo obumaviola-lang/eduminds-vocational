@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { LogOut, Wrench, Upload, TrendingUp, Award, MessageSquare, Library, Video, Plus } from 'lucide-react'
+import { LogOut, Wrench, Upload, TrendingUp, Award, MessageSquare, Library, Video, Plus, PlayCircle } from 'lucide-react'
 import axios from 'axios'
 import RoadmapDashboard from './RoadmapDashboard'
 
@@ -118,6 +118,7 @@ interface ChapterBasic {
   title: string
   start_time: number
   video_url: string | null
+  reading_material: string | null
   week_number: number | null
 }
 
@@ -127,11 +128,14 @@ function AdminVideoPanel() {
   const [chapters, setChapters] = useState<ChapterBasic[]>([])
   const [editingChapter, setEditingChapter] = useState<ChapterBasic | null>(null)
   const [videoUrl, setVideoUrl] = useState('')
+  const [readingMaterial, setReadingMaterial] = useState('')
   const [newChapterTitle, setNewChapterTitle] = useState('')
   const [newChapterStart, setNewChapterStart] = useState('')
   const [newChapterWeek, setNewChapterWeek] = useState('')
+  const [newReadingMaterial, setNewReadingMaterial] = useState('')
   const [saving, setSaving] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [seeding, setSeeding] = useState(false)
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [loading, setLoading] = useState(false)
   const [chaptersLoading, setChaptersLoading] = useState(false)
@@ -170,13 +174,18 @@ function AdminVideoPanel() {
     try {
       await axios.put(
         `${BACKEND_URL}/api/v1/chapters/${chapterId}`,
-        { video_url: videoUrl || null },
+        { video_url: videoUrl || null, reading_material: readingMaterial || null },
         { headers: token ? { Authorization: `Bearer ${token}` } : {}, timeout: 10000 },
       )
-      setChapters((prev) => prev.map((ch) => ch.id === chapterId ? { ...ch, video_url: videoUrl || null } : ch))
+      setChapters((prev) => prev.map((ch) =>
+        ch.id === chapterId
+          ? { ...ch, video_url: videoUrl || null, reading_material: readingMaterial || null }
+          : ch
+      ))
       setEditingChapter(null)
       setVideoUrl('')
-      setMessage({ type: 'ok', text: 'Video URL saved.' })
+      setReadingMaterial('')
+      setMessage({ type: 'ok', text: 'Chapter saved.' })
     } catch {
       setMessage({ type: 'err', text: 'Failed to save. Check your connection.' })
     } finally {
@@ -198,6 +207,7 @@ function AdminVideoPanel() {
           start_time: parseFloat(newChapterStart) || 0,
           week_number: newChapterWeek ? parseInt(newChapterWeek) : null,
           video_url: videoUrl || null,
+          reading_material: newReadingMaterial || null,
           order_index: chapters.length,
           checklist_items: [],
         },
@@ -208,11 +218,42 @@ function AdminVideoPanel() {
       setNewChapterStart('')
       setNewChapterWeek('')
       setVideoUrl('')
+      setNewReadingMaterial('')
       setMessage({ type: 'ok', text: 'Chapter created.' })
     } catch {
       setMessage({ type: 'err', text: 'Failed to create chapter.' })
     } finally {
       setCreating(false)
+    }
+  }
+
+  async function handleSeedClassroom() {
+    setSeeding(true)
+    setMessage(null)
+    const token = localStorage.getItem('access_token')
+    try {
+      await axios.post(
+        `${BACKEND_URL}/api/v1/admin/seed-classroom`,
+        {},
+        { headers: token ? { Authorization: `Bearer ${token}` } : {}, timeout: 30000 },
+      )
+      setMessage({ type: 'ok', text: 'Classroom content seeded for Weeks 1–3 of Welding, Marine Engine Repair, and Aquaculture.' })
+      // Refresh chapters if a skill is selected
+      if (selectedSkillId) {
+        setChaptersLoading(true)
+        axios
+          .get<ChapterBasic[]>(`${BACKEND_URL}/api/v1/chapters/${selectedSkillId}`, {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+            timeout: 10000,
+          })
+          .then((res) => setChapters(res.data ?? []))
+          .catch(() => { /* silently skip */ })
+          .finally(() => setChaptersLoading(false))
+      }
+    } catch {
+      setMessage({ type: 'err', text: 'Seed failed. Check server logs.' })
+    } finally {
+      setSeeding(false)
     }
   }
 
@@ -273,10 +314,10 @@ function AdminVideoPanel() {
                   {ch.week_number && <span style={{ marginLeft: '6px', fontSize: '0.72rem', color: 'rgba(244,239,228,0.4)' }}>Wk {ch.week_number}</span>}
                 </div>
                 <button
-                  onClick={() => { setEditingChapter(ch); setVideoUrl(ch.video_url ?? '') }}
+                  onClick={() => { setEditingChapter(ch); setVideoUrl(ch.video_url ?? ''); setReadingMaterial(ch.reading_material ?? '') }}
                   style={{ padding: '3px 8px', borderRadius: '6px', border: '1px solid rgba(242,137,37,0.3)', background: 'rgba(242,137,37,0.06)', color: '#f28925', fontSize: '0.72rem', cursor: 'pointer' }}
                 >
-                  Edit URL
+                  Edit
                 </button>
               </div>
               {ch.video_url && (
@@ -293,11 +334,21 @@ function AdminVideoPanel() {
                     placeholder="https://example.com/video.mp4 or .m3u8"
                     style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid rgba(244,239,228,0.15)', background: 'rgba(244,239,228,0.06)', color: '#f4efe4', fontSize: '0.82rem', outline: 'none', width: '100%' }}
                   />
+                  <label style={{ fontSize: '0.72rem', color: 'rgba(244,239,228,0.45)', marginBottom: '2px' }}>
+                    Reading Material (Markdown supported)
+                  </label>
+                  <textarea
+                    value={readingMaterial}
+                    onChange={(e) => setReadingMaterial(e.target.value)}
+                    placeholder={'## Week Title\n\nEnter reading material in Markdown...'}
+                    rows={6}
+                    style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid rgba(244,239,228,0.15)', background: 'rgba(244,239,228,0.06)', color: '#f4efe4', fontSize: '0.82rem', outline: 'none', width: '100%', resize: 'vertical', fontFamily: 'monospace' }}
+                  />
                   <div style={{ display: 'flex', gap: '6px' }}>
                     <button onClick={() => handleSaveVideoUrl(ch.id)} disabled={saving} style={{ flex: 1, padding: '6px', borderRadius: '8px', border: '1px solid rgba(34,211,238,0.3)', background: 'rgba(34,211,238,0.08)', color: '#22d3ee', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>
                       {saving ? 'Saving…' : 'Save'}
                     </button>
-                    <button onClick={() => { setEditingChapter(null); setVideoUrl('') }} style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid rgba(244,239,228,0.1)', background: 'transparent', color: 'rgba(244,239,228,0.5)', fontSize: '0.8rem', cursor: 'pointer' }}>
+                    <button onClick={() => { setEditingChapter(null); setVideoUrl(''); setReadingMaterial('') }} style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid rgba(244,239,228,0.1)', background: 'transparent', color: 'rgba(244,239,228,0.5)', fontSize: '0.8rem', cursor: 'pointer' }}>
                       Cancel
                     </button>
                   </div>
@@ -347,6 +398,16 @@ function AdminVideoPanel() {
             placeholder="Video URL (optional)"
             style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid rgba(244,239,228,0.15)', background: 'rgba(244,239,228,0.06)', color: '#f4efe4', fontSize: '0.82rem', outline: 'none' }}
           />
+          <label style={{ fontSize: '0.72rem', color: 'rgba(244,239,228,0.45)', marginBottom: '2px' }}>
+            Reading Material (Markdown supported)
+          </label>
+          <textarea
+            value={newReadingMaterial}
+            onChange={(e) => setNewReadingMaterial(e.target.value)}
+            placeholder={'## Week Title\n\nEnter reading material in Markdown...'}
+            rows={4}
+            style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid rgba(244,239,228,0.15)', background: 'rgba(244,239,228,0.06)', color: '#f4efe4', fontSize: '0.82rem', outline: 'none', resize: 'vertical', fontFamily: 'monospace' }}
+          />
           <button
             onClick={handleCreateChapter}
             disabled={creating || !newChapterTitle.trim()}
@@ -356,6 +417,30 @@ function AdminVideoPanel() {
           </button>
         </div>
       )}
+
+      {/* Seed classroom content button */}
+      <div style={{ borderTop: '1px solid rgba(244,239,228,0.08)', paddingTop: '14px' }}>
+        <button
+          onClick={handleSeedClassroom}
+          disabled={seeding}
+          style={{
+            width: '100%',
+            padding: '9px',
+            borderRadius: '10px',
+            border: '1px solid rgba(134,239,172,0.3)',
+            background: 'rgba(134,239,172,0.06)',
+            color: '#86efac',
+            fontSize: '0.82rem',
+            fontWeight: 600,
+            cursor: seeding ? 'wait' : 'pointer',
+          }}
+        >
+          {seeding ? 'Seeding…' : '🌱 Seed Weeks 1–3 (Welding · Marine · Aquaculture)'}
+        </button>
+        <p style={{ margin: '4px 0 0', fontSize: '0.72rem', color: 'rgba(244,239,228,0.35)' }}>
+          Adds placeholder videos, reading material, and safety checklists for the first 3 weeks of the three featured tracks. Safe to run multiple times.
+        </p>
+      </div>
 
       {message && (
         <p style={{ margin: 0, fontSize: '0.82rem', color: message.type === 'ok' ? '#86efac' : '#fca5a5' }}>
@@ -427,6 +512,14 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
             <p className="eyebrow">Session Established</p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <Link
+              to="/classroom"
+              className="ghost-button"
+              style={{ display: 'inline-flex', textDecoration: 'none' }}
+            >
+              <PlayCircle size={16} />
+              <span>Watch</span>
+            </Link>
             <Link
               to="/upload-practical"
               className="ghost-button"

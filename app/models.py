@@ -379,6 +379,7 @@ class VideoChapter(Base):
     title = Column(String(150), nullable=False)
     week_number = Column(Integer, nullable=True)
     video_url = Column(String(1000), nullable=True)
+    reading_material = Column(Text, nullable=True)
     start_time = Column(Float, default=0.0, nullable=False)
     order_index = Column(Integer, default=0, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
