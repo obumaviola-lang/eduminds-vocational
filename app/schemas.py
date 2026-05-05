@@ -474,3 +474,62 @@ class PortfolioResponse(BaseModel):
     username: str
     entries: List[PortfolioEntry]
     mastery_level: str  # Beginner | Developing | Proficient | Master
+
+# ── Video Chapters & Checklist ────────────────────────────────────────────────
+
+class ChecklistItemOut(BaseModel):
+    id: int
+    chapter_id: int
+    text: str
+    order_index: int
+    model_config = ConfigDict(from_attributes=True)
+
+class ChecklistItemCreate(BaseModel):
+    text: str
+    order_index: int = 0
+
+class VideoChapterOut(BaseModel):
+    id: int
+    vocational_skill_id: int
+    title: str
+    week_number: Optional[int] = None
+    video_url: Optional[str] = None
+    start_time: float
+    order_index: int
+    checklist_items: List[ChecklistItemOut] = []
+    model_config = ConfigDict(from_attributes=True)
+
+class VideoChapterCreate(BaseModel):
+    vocational_skill_id: int
+    title: str
+    week_number: Optional[int] = None
+    video_url: Optional[str] = None
+    start_time: float = 0.0
+    order_index: int = 0
+    checklist_items: List[ChecklistItemCreate] = []
+
+class VideoChapterUpdate(BaseModel):
+    title: Optional[str] = None
+    week_number: Optional[int] = None
+    video_url: Optional[str] = None
+    start_time: Optional[float] = None
+    order_index: Optional[int] = None
+
+
+# ── 12-Week Roadmap ───────────────────────────────────────────────────────────
+
+class RoadmapWeek(BaseModel):
+    week: int
+    title: str
+    objectives: List[str]
+    activities: List[str]
+    resource: str
+    bayelsa_insight: Optional[str] = None
+
+class RoadmapResponse(BaseModel):
+    skill_id: int
+    skill_title: str
+    category: str
+    total_weeks: int
+    weeks: List[RoadmapWeek]
+    bayelsa_insights: List[str] = []

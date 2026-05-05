@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { LogOut, Wrench, Upload, TrendingUp, Award, MessageSquare } from 'lucide-react'
+import { LogOut, Wrench, Upload, TrendingUp, Award, MessageSquare, Library, Video, Plus } from 'lucide-react'
 import axios from 'axios'
 import RoadmapDashboard from './RoadmapDashboard'
 
@@ -105,6 +105,267 @@ function AdminMentorPanel() {
   )
 }
 
+// ── Admin: Video URL Assignment Panel ──────────────────────────────────────
+
+interface VocationalSkillBasic {
+  id: number
+  title: string
+  category: string
+}
+
+interface ChapterBasic {
+  id: number
+  title: string
+  start_time: number
+  video_url: string | null
+  week_number: number | null
+}
+
+function AdminVideoPanel() {
+  const [skills, setSkills] = useState<VocationalSkillBasic[]>([])
+  const [selectedSkillId, setSelectedSkillId] = useState<number | null>(null)
+  const [chapters, setChapters] = useState<ChapterBasic[]>([])
+  const [editingChapter, setEditingChapter] = useState<ChapterBasic | null>(null)
+  const [videoUrl, setVideoUrl] = useState('')
+  const [newChapterTitle, setNewChapterTitle] = useState('')
+  const [newChapterStart, setNewChapterStart] = useState('')
+  const [newChapterWeek, setNewChapterWeek] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [creating, setCreating] = useState(false)
+  const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [chaptersLoading, setChaptersLoading] = useState(false)
+
+  useEffect(() => {
+    const token = localStorage.getItem('access_token')
+    setLoading(true)
+    axios
+      .get<VocationalSkillBasic[]>(`${BACKEND_URL}/api/v1/skills`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        timeout: 10000,
+      })
+      .then((res) => setSkills(res.data ?? []))
+      .catch((err) => { console.error('Failed to load skills:', err) })
+      .finally(() => setLoading(false))
+  }, [])
+
+  useEffect(() => {
+    if (!selectedSkillId) { setChapters([]); return }
+    const token = localStorage.getItem('access_token')
+    setChaptersLoading(true)
+    axios
+      .get<ChapterBasic[]>(`${BACKEND_URL}/api/v1/chapters/${selectedSkillId}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        timeout: 10000,
+      })
+      .then((res) => setChapters(res.data ?? []))
+      .catch(() => setChapters([]))
+      .finally(() => setChaptersLoading(false))
+  }, [selectedSkillId])
+
+  async function handleSaveVideoUrl(chapterId: number) {
+    setSaving(true)
+    setMessage(null)
+    const token = localStorage.getItem('access_token')
+    try {
+      await axios.put(
+        `${BACKEND_URL}/api/v1/chapters/${chapterId}`,
+        { video_url: videoUrl || null },
+        { headers: token ? { Authorization: `Bearer ${token}` } : {}, timeout: 10000 },
+      )
+      setChapters((prev) => prev.map((ch) => ch.id === chapterId ? { ...ch, video_url: videoUrl || null } : ch))
+      setEditingChapter(null)
+      setVideoUrl('')
+      setMessage({ type: 'ok', text: 'Video URL saved.' })
+    } catch {
+      setMessage({ type: 'err', text: 'Failed to save. Check your connection.' })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleCreateChapter() {
+    if (!selectedSkillId || !newChapterTitle.trim()) return
+    setCreating(true)
+    setMessage(null)
+    const token = localStorage.getItem('access_token')
+    try {
+      const res = await axios.post<ChapterBasic>(
+        `${BACKEND_URL}/api/v1/chapters/`,
+        {
+          vocational_skill_id: selectedSkillId,
+          title: newChapterTitle.trim(),
+          start_time: parseFloat(newChapterStart) || 0,
+          week_number: newChapterWeek ? parseInt(newChapterWeek) : null,
+          video_url: videoUrl || null,
+          order_index: chapters.length,
+          checklist_items: [],
+        },
+        { headers: token ? { Authorization: `Bearer ${token}` } : {}, timeout: 10000 },
+      )
+      setChapters((prev) => [...prev, res.data])
+      setNewChapterTitle('')
+      setNewChapterStart('')
+      setNewChapterWeek('')
+      setVideoUrl('')
+      setMessage({ type: 'ok', text: 'Chapter created.' })
+    } catch {
+      setMessage({ type: 'err', text: 'Failed to create chapter.' })
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  return (
+    <div
+      style={{
+        padding: '20px',
+        borderRadius: '20px',
+        border: '1px solid rgba(242,137,37,0.2)',
+        background: 'rgba(242,137,37,0.04)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '16px',
+        marginTop: '16px',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <Video size={16} style={{ color: '#f28925' }} />
+        <p style={{ margin: 0, fontSize: '0.78rem', fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: '#f28925' }}>
+          Video Assignment — Chapters
+        </p>
+      </div>
+
+      <div>
+        <label style={{ display: 'block', fontSize: '0.78rem', color: 'rgba(244,239,228,0.55)', marginBottom: '4px' }}>
+          Select Track
+        </label>
+        <select
+          value={selectedSkillId ?? ''}
+          onChange={(e) => setSelectedSkillId(e.target.value ? Number(e.target.value) : null)}
+          disabled={loading}
+          style={{
+            width: '100%',
+            padding: '8px 12px',
+            borderRadius: '10px',
+            border: '1px solid rgba(244,239,228,0.15)',
+            background: 'rgba(244,239,228,0.06)',
+            color: '#f4efe4',
+            fontSize: '0.875rem',
+            outline: 'none',
+          }}
+        >
+          <option value="">{loading ? 'Loading…' : 'Choose a track…'}</option>
+          {skills.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
+        </select>
+      </div>
+
+      {selectedSkillId && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <p style={{ margin: 0, fontSize: '0.78rem', color: 'rgba(244,239,228,0.45)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            Chapters {chaptersLoading ? '(loading…)' : `(${chapters.length})`}
+          </p>
+          {chapters.map((ch) => (
+            <div key={ch.id} style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid rgba(244,239,228,0.08)', background: 'rgba(244,239,228,0.03)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                <div>
+                  <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#f4efe4' }}>{ch.title}</span>
+                  {ch.week_number && <span style={{ marginLeft: '6px', fontSize: '0.72rem', color: 'rgba(244,239,228,0.4)' }}>Wk {ch.week_number}</span>}
+                </div>
+                <button
+                  onClick={() => { setEditingChapter(ch); setVideoUrl(ch.video_url ?? '') }}
+                  style={{ padding: '3px 8px', borderRadius: '6px', border: '1px solid rgba(242,137,37,0.3)', background: 'rgba(242,137,37,0.06)', color: '#f28925', fontSize: '0.72rem', cursor: 'pointer' }}
+                >
+                  Edit URL
+                </button>
+              </div>
+              {ch.video_url && (
+                <p style={{ margin: 0, fontSize: '0.72rem', color: 'rgba(34,211,238,0.7)', wordBreak: 'break-all' }}>
+                  {ch.video_url.length > 60 ? ch.video_url.slice(0, 60) + '…' : ch.video_url}
+                </p>
+              )}
+              {editingChapter?.id === ch.id && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '4px' }}>
+                  <input
+                    type="url"
+                    value={videoUrl}
+                    onChange={(e) => setVideoUrl(e.target.value)}
+                    placeholder="https://example.com/video.mp4 or .m3u8"
+                    style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid rgba(244,239,228,0.15)', background: 'rgba(244,239,228,0.06)', color: '#f4efe4', fontSize: '0.82rem', outline: 'none', width: '100%' }}
+                  />
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    <button onClick={() => handleSaveVideoUrl(ch.id)} disabled={saving} style={{ flex: 1, padding: '6px', borderRadius: '8px', border: '1px solid rgba(34,211,238,0.3)', background: 'rgba(34,211,238,0.08)', color: '#22d3ee', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>
+                      {saving ? 'Saving…' : 'Save'}
+                    </button>
+                    <button onClick={() => { setEditingChapter(null); setVideoUrl('') }} style={{ padding: '6px 10px', borderRadius: '8px', border: '1px solid rgba(244,239,228,0.1)', background: 'transparent', color: 'rgba(244,239,228,0.5)', fontSize: '0.8rem', cursor: 'pointer' }}>
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {selectedSkillId && (
+        <div style={{ borderTop: '1px solid rgba(244,239,228,0.08)', paddingTop: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Plus size={13} style={{ color: '#f28925' }} />
+            <p style={{ margin: 0, fontSize: '0.78rem', fontWeight: 700, color: '#f28925', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Add Chapter</p>
+          </div>
+          <input
+            type="text"
+            value={newChapterTitle}
+            onChange={(e) => setNewChapterTitle(e.target.value)}
+            placeholder="Chapter title"
+            style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid rgba(244,239,228,0.15)', background: 'rgba(244,239,228,0.06)', color: '#f4efe4', fontSize: '0.82rem', outline: 'none' }}
+          />
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <input
+              type="number"
+              min={0}
+              value={newChapterStart}
+              onChange={(e) => setNewChapterStart(e.target.value)}
+              placeholder="Start time (s)"
+              style={{ flex: 1, padding: '7px 10px', borderRadius: '8px', border: '1px solid rgba(244,239,228,0.15)', background: 'rgba(244,239,228,0.06)', color: '#f4efe4', fontSize: '0.82rem', outline: 'none' }}
+            />
+            <input
+              type="number"
+              min={1}
+              max={12}
+              value={newChapterWeek}
+              onChange={(e) => setNewChapterWeek(e.target.value)}
+              placeholder="Week #"
+              style={{ flex: 1, padding: '7px 10px', borderRadius: '8px', border: '1px solid rgba(244,239,228,0.15)', background: 'rgba(244,239,228,0.06)', color: '#f4efe4', fontSize: '0.82rem', outline: 'none' }}
+            />
+          </div>
+          <input
+            type="url"
+            value={videoUrl}
+            onChange={(e) => setVideoUrl(e.target.value)}
+            placeholder="Video URL (optional)"
+            style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid rgba(244,239,228,0.15)', background: 'rgba(244,239,228,0.06)', color: '#f4efe4', fontSize: '0.82rem', outline: 'none' }}
+          />
+          <button
+            onClick={handleCreateChapter}
+            disabled={creating || !newChapterTitle.trim()}
+            style={{ padding: '8px', borderRadius: '10px', border: '1px solid rgba(242,137,37,0.4)', background: 'rgba(242,137,37,0.08)', color: '#f28925', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer' }}
+          >
+            {creating ? 'Creating…' : '+ Create Chapter'}
+          </button>
+        </div>
+      )}
+
+      {message && (
+        <p style={{ margin: 0, fontSize: '0.82rem', color: message.type === 'ok' ? '#86efac' : '#fca5a5' }}>
+          {message.text}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function SystemStatus() {
   const [apiStatus, setApiStatus] = useState<ApiStatus>('checking')
 
@@ -190,6 +451,14 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
               <Award size={16} />
               <span>My Portfolio</span>
             </Link>
+            <Link
+              to="/resource-hub"
+              className="ghost-button"
+              style={{ display: 'inline-flex', textDecoration: 'none' }}
+            >
+              <Library size={16} />
+              <span>Resource Hub</span>
+            </Link>
             <button className="ghost-button" type="button" onClick={onLogout}>
               <LogOut size={18} />
               <span>Log out</span>
@@ -210,6 +479,7 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
         <RoadmapDashboard role={role} />
 
         {isAdmin && <AdminMentorPanel />}
+        {isAdmin && <AdminVideoPanel />}
 
         <SystemStatus />
       </div>

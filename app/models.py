@@ -189,6 +189,8 @@ class VocationalSkill(Base):
     category = Column(String(100), nullable=False, index=True)
     bayelsa_focus = Column(Boolean, default=False, server_default="false", nullable=False)
 
+    chapters = relationship("VideoChapter", back_populates="skill", cascade="all, delete-orphan")
+
 
 class Message(Base):
     __tablename__ = "messages"
@@ -367,3 +369,31 @@ class MessageQueue(Base):
 
     sender = relationship("User", foreign_keys=[sender_id])
     receiver = relationship("User", foreign_keys=[receiver_id])
+
+class VideoChapter(Base):
+    """A chapter marker for a vocational skill's video content."""
+    __tablename__ = "video_chapters"
+
+    id = Column(Integer, primary_key=True, index=True)
+    vocational_skill_id = Column(Integer, ForeignKey("vocational_skills.id"), nullable=False)
+    title = Column(String(150), nullable=False)
+    week_number = Column(Integer, nullable=True)
+    video_url = Column(String(1000), nullable=True)
+    start_time = Column(Float, default=0.0, nullable=False)
+    order_index = Column(Integer, default=0, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    skill = relationship("VocationalSkill", back_populates="chapters")
+    checklist_items = relationship("ChecklistItem", back_populates="chapter", cascade="all, delete-orphan")
+
+
+class ChecklistItem(Base):
+    """A single checklist item associated with a video chapter."""
+    __tablename__ = "checklist_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    chapter_id = Column(Integer, ForeignKey("video_chapters.id"), nullable=False)
+    text = Column(String(300), nullable=False)
+    order_index = Column(Integer, default=0, nullable=False)
+
+    chapter = relationship("VideoChapter", back_populates="checklist_items")
