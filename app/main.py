@@ -1889,7 +1889,7 @@ _CLASSROOM_SEED: list = [
             {
                 "week": 1,
                 "title": "Welding Safety & PPE",
-                "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
                 "reading_material": (
                     "## Week 1: Welding Safety & PPE\n\n"
                     "### Core Concepts\n"
@@ -1917,7 +1917,7 @@ _CLASSROOM_SEED: list = [
             {
                 "week": 2,
                 "title": "Arc Welding (SMAW) Basics",
-                "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
                 "reading_material": (
                     "## Week 2: Arc Welding (SMAW) Basics\n\n"
                     "### What is SMAW?\n"
@@ -1943,7 +1943,7 @@ _CLASSROOM_SEED: list = [
             {
                 "week": 3,
                 "title": "Weld Joint Design",
-                "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
                 "reading_material": (
                     "## Week 3: Weld Joint Design\n\n"
                     "### The Five Basic Joint Types\n"
@@ -1976,7 +1976,7 @@ _CLASSROOM_SEED: list = [
             {
                 "week": 1,
                 "title": "Introduction to Marine Engines",
-                "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
                 "reading_material": (
                     "## Week 1: Introduction to Marine Engines\n\n"
                     "### Outboard vs Inboard Engines\n"
@@ -2004,7 +2004,7 @@ _CLASSROOM_SEED: list = [
             {
                 "week": 2,
                 "title": "Engine Disassembly Basics",
-                "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
                 "reading_material": (
                     "## Week 2: Engine Disassembly Basics\n\n"
                     "### Guided Disassembly Sequence\n"
@@ -2033,7 +2033,7 @@ _CLASSROOM_SEED: list = [
             {
                 "week": 3,
                 "title": "Fuel Systems",
-                "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
                 "reading_material": (
                     "## Week 3: Fuel Systems\n\n"
                     "### Carburettor Operation\n"
@@ -2069,7 +2069,7 @@ _CLASSROOM_SEED: list = [
             {
                 "week": 1,
                 "title": "Introduction to Aquaculture",
-                "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
                 "reading_material": (
                     "## Week 1: Introduction to Aquaculture\n\n"
                     "### Pond vs Cage Farming\n"
@@ -2097,7 +2097,7 @@ _CLASSROOM_SEED: list = [
             {
                 "week": 2,
                 "title": "Water Quality Management",
-                "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
                 "reading_material": (
                     "## Week 2: Water Quality Management\n\n"
                     "### Critical Water Quality Parameters\n"
@@ -2128,7 +2128,7 @@ _CLASSROOM_SEED: list = [
             {
                 "week": 3,
                 "title": "Fish Nutrition & Feed Management",
-                "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
                 "reading_material": (
                     "## Week 3: Fish Nutrition & Feed Management\n\n"
                     "### Feed Conversion Ratio (FCR)\n"
