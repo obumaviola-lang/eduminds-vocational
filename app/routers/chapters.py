@@ -44,6 +44,7 @@ def create_chapter(
         title=payload.title,
         week_number=payload.week_number,
         video_url=payload.video_url,
+        reading_material=payload.reading_material,
         start_time=payload.start_time,
         order_index=payload.order_index,
     )
@@ -79,6 +80,8 @@ def update_chapter(
         chapter.week_number = payload.week_number
     if payload.video_url is not None:
         chapter.video_url = payload.video_url
+    if payload.reading_material is not None:
+        chapter.reading_material = payload.reading_material
     if payload.start_time is not None:
         chapter.start_time = payload.start_time
     if payload.order_index is not None:

@@ -12,6 +12,7 @@ import SolarCalculator from './components/SolarCalculator'
 import StudentProgress from './components/StudentProgress'
 import ProfessionalPortfolio from './components/ProfessionalPortfolio'
 import ResourceHub from './components/ResourceHub'
+import Classroom from './components/Classroom'
 import { clearStoredToken, decodeRoleFromToken, getStoredToken } from './lib/auth'
 
 function AuthShell() {
@@ -88,6 +89,8 @@ function App() {
         <Route path="/portfolio/me" element={<ProfessionalPortfolio />} />
         <Route path="/portfolio/:userId" element={<ProfessionalPortfolio />} />
         <Route path="/resource-hub" element={<ResourceHub />} />
+        <Route path="/classroom/:skillId" element={<Classroom />} />
+        <Route path="/classroom" element={<Classroom />} />
         <Route path="/" element={<AuthShell />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
