@@ -16,7 +16,7 @@
  *  │  • Download Lesson PDF button   │
  *  └─────────────────────────────────┘
  */
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, type ReactElement } from 'react'
 import { useParams, useSearchParams, Link } from 'react-router-dom'
 import axios from 'axios'
 import {
@@ -30,7 +30,8 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react'
-import VideoPlayer, { ChapterData } from './VideoPlayer'
+import VideoPlayer from './VideoPlayer'
+import type { ChapterData } from './VideoPlayer'
 import { getStoredToken } from '../lib/auth'
 
 const BACKEND_URL =
@@ -69,9 +70,9 @@ interface RoadmapData {
 // headings (##, ###), bold (**), bullet lists (- ), numbered lists, tables,
 // and paragraph breaks. Optimised for reading on low-power mobile devices.
 
-function renderMarkdown(md: string): JSX.Element[] {
+function renderMarkdown(md: string): ReactElement[] {
   const lines = md.split('\n')
-  const elements: JSX.Element[] = []
+  const elements: ReactElement[] = []
   let key = 0
   let i = 0
 
@@ -245,7 +246,7 @@ function renderMarkdown(md: string): JSX.Element[] {
 }
 
 /** Render inline bold (**text**) and code (`code`) patterns */
-function formatInline(text: string): JSX.Element {
+function formatInline(text: string): ReactElement {
   const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g)
   return (
     <>
