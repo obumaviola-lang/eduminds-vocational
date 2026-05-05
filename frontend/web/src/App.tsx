@@ -11,6 +11,7 @@ import TailorStitch from './components/TailorStitch'
 import SolarCalculator from './components/SolarCalculator'
 import StudentProgress from './components/StudentProgress'
 import ProfessionalPortfolio from './components/ProfessionalPortfolio'
+import ResourceHub from './components/ResourceHub'
 import { clearStoredToken, decodeRoleFromToken, getStoredToken } from './lib/auth'
 
 function AuthShell() {
@@ -86,6 +87,7 @@ function App() {
         <Route path="/progress" element={<StudentProgress />} />
         <Route path="/portfolio/me" element={<ProfessionalPortfolio />} />
         <Route path="/portfolio/:userId" element={<ProfessionalPortfolio />} />
+        <Route path="/resource-hub" element={<ResourceHub />} />
         <Route path="/" element={<AuthShell />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
