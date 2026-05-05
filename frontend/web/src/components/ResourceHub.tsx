@@ -140,7 +140,9 @@ export default function ResourceHub() {
       window.URL.revokeObjectURL(url)
 
       setDownloadStates((s) => ({ ...s, [key]: 'done' }))
-    } catch {
+    } catch (err) {
+      // Log download failures for debugging while still surfacing the error state to the user
+      console.error('[ResourceHub] PDF download failed:', err)
       setDownloadStates((s) => ({ ...s, [key]: 'error' }))
     }
   }

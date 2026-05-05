@@ -48,7 +48,10 @@ def create_chapter(
         order_index=payload.order_index,
     )
     db.add(chapter)
-    db.flush()  # obtain chapter.id before adding children
+    # db.flush() writes the chapter INSERT to the database transaction without
+    # committing, which populates chapter.id so it can be used as a FK when
+    # creating the child ChecklistItem rows in the same transaction.
+    db.flush()
 
     for item in payload.checklist_items:
         db.add(models.ChecklistItem(chapter_id=chapter.id, text=item.text, order_index=item.order_index))

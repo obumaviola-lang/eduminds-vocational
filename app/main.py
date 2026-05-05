@@ -1829,7 +1829,8 @@ def generate_handbook_pdf(
     doc.build(story)
     buffer.seek(0)
 
-    safe_title = skill.title.replace(" ", "_").replace("/", "-")
+    import re as _re
+    safe_title = _re.sub(r'[^A-Za-z0-9_\-]', '_', skill.title)[:80]
     filename = f"{safe_title}_12week_handbook.pdf"
     return StreamingResponse(
         buffer,

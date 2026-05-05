@@ -145,7 +145,7 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
   function seekToChapter(chapter: ChapterData) {
     if (videoRef.current) {
       videoRef.current.currentTime = chapter.start_time
-      videoRef.current.play().catch((err) => { console.debug('Autoplay blocked — user interaction required:', err) })
+      videoRef.current.play().catch(() => { /* autoplay blocked by browser policy — user can press play */ })
     }
     setShowChapterList(false)
   }
