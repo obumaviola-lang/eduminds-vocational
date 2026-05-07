@@ -1,6 +1,8 @@
 import multiprocessing
+import os
 
-bind = "0.0.0.0:8000"   # Azure requires this
+_port = os.environ.get("PORT", "8080")
+bind = f"0.0.0.0:{_port}"
 wsgi_app = "app.main:app"
 workers = min(multiprocessing.cpu_count() + 1, 4)
 worker_class = "uvicorn.workers.UvicornWorker"

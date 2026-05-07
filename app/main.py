@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import hmac
 import json
@@ -42,18 +43,27 @@ from app.weather_service import fetch_bayelsa_weather
 load_dotenv()
 
 
+async def _init_database_background() -> None:
+    """Initialize DB schema in a thread pool so the event loop is never blocked."""
+    loop = asyncio.get_event_loop()
+    try:
+        await loop.run_in_executor(
+            None, lambda: database.Base.metadata.create_all(bind=database.engine)
+        )
+        logger.info("[STARTUP-BG] Database schema ensured via create_all")
+        print("[STARTUP-BG] Database initialization complete")
+    except Exception as e:  # pragma: no cover
+        print(f"[STARTUP-BG-WARNING] Failed to initialize database: {e}")
+        logger.warning("Background DB init failed: %s", e)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     print("[STARTUP] FastAPI lifespan startup beginning...")
-    try:
-        print("[STARTUP] Initializing database schema...")
-        database.Base.metadata.create_all(bind=database.engine)
-        logger.info("Database schema ensured via create_all at startup")
-        print("[STARTUP] Database initialization complete")
-    except Exception as e:
-        error_msg = f"Failed to initialize database at startup: {str(e)}"
-        print(f"[STARTUP-DB-WARNING]: {error_msg}")
-        logger.warning(error_msg)
+    # Defer heavy DB work so the app starts accepting requests immediately.
+    # The health probe must respond before create_all finishes on a cold DB.
+    asyncio.create_task(_init_database_background())
+    print("[STARTUP] App ready — DB schema init running in background")
     try:
         yield
     finally:
@@ -146,7 +156,16 @@ app.include_router(chapters_router.router)
 @app.get("/health")
 def health_check():
     """
-    System health probe.
+    Fast startup probe — returns immediately without touching the database.
+    Azure App Service uses this route to determine whether the container is healthy.
+    """
+    return {"status": "online"}
+
+
+@app.get("/health/details")
+def health_check_details():
+    """
+    Detailed health probe.
 
     Checks:
     - api:      The application process is running and accepting requests.
