@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 from dotenv import load_dotenv
 import shutil
 from fastapi import FastAPI, Depends, HTTPException, status, BackgroundTasks, Request, Header, Form, UploadFile, File
-from fastapi.responses import HTMLResponse, StreamingResponse, FileResponse
+from fastapi.responses import HTMLResponse, StreamingResponse, FileResponse, PlainTextResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import jwt
@@ -45,6 +45,17 @@ load_dotenv()
 
 # Tracks whether the background DB schema init has completed successfully.
 _db_ready: bool = False
+_ROADMAP_SEED_DELAY_SECONDS: int = max(
+    0,
+    int(os.getenv("ROADMAP_SEED_DELAY_SECONDS", "120")),
+)
+_DELAYED_12WEEK_TRACKS = [
+    {"title": "Marine Engine Repair", "category": "Technical"},
+    {"title": "Sustainable Aquaculture & Fish Farming", "category": "Agriculture"},
+    {"title": "Welding & Industrial Fabrications", "category": "Technical"},
+    {"title": "Plumbing & Irrigation Systems", "category": "Technical"},
+    {"title": "Fashion Design & Garment Production", "category": "Creative"},
+]
 
 
 async def _init_database_background() -> None:
@@ -73,12 +84,54 @@ async def _init_database_background() -> None:
         )
 
 
+def _seed_12week_tracks_sync() -> None:
+    """Upsert VocationalSkill tracks used by the static 12-week roadmaps."""
+    db = database.SessionLocal()
+    try:
+        created = 0
+        for track in _DELAYED_12WEEK_TRACKS:
+            existing = (
+                db.query(models.VocationalSkill)
+                .filter(models.VocationalSkill.title == track["title"])
+                .first()
+            )
+            if existing:
+                continue
+            db.add(
+                models.VocationalSkill(
+                    title=track["title"],
+                    category=track["category"],
+                    bayelsa_focus=True,
+                )
+            )
+            created += 1
+        db.commit()
+        logger.info("[STARTUP-BG] Delayed 12-week track seeding complete (created=%s)", created)
+    except SQLAlchemyError:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+async def _seed_twelve_week_tracks_after_delay(delay_seconds: int = _ROADMAP_SEED_DELAY_SECONDS) -> None:
+    """Wait for app liveness, then seed 12-week track rows in the background."""
+    try:
+        await asyncio.sleep(delay_seconds)
+        loop = asyncio.get_event_loop()
+        await loop.run_in_executor(None, _seed_12week_tracks_sync)
+    except SQLAlchemyError:  # pragma: no cover
+        logger.exception("Delayed 12-week track seeding failed")
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     print("[STARTUP] FastAPI lifespan startup beginning...")
     # Defer heavy DB work so the app starts accepting requests immediately.
     # The health probe must respond before create_all finishes on a cold DB.
     asyncio.create_task(_init_database_background())
+    # Delay 12-week track seed so startup remains fast on constrained Azure plans.
+    asyncio.create_task(_seed_twelve_week_tracks_after_delay())
     print("[STARTUP] App ready — DB schema init running in background")
     try:
         yield
@@ -175,7 +228,7 @@ def health_check():
     Liveness probe — returns immediately without touching the database.
     Azure App Service uses this route to determine whether the container is alive.
     """
-    return {"status": "online"}
+    return PlainTextResponse("OK")
 
 
 @app.get("/ready")

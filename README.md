@@ -156,7 +156,7 @@ python seed_freemium.py      # Set up freemium tiers
 ### Backend (FastAPI)
 ```bash
 # Development
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8080
 
 # Production
 gunicorn -c backend/gunicorn.conf.py app.main:app
@@ -176,8 +176,8 @@ flutter pub get
 flutter run
 ```
 
-The API will be available at `http://localhost:8000`  
-Documentation at `http://localhost:8000/docs`
+The API will be available at `http://localhost:8080`  
+Documentation at `http://localhost:8080/docs`
 
 ---  
 
