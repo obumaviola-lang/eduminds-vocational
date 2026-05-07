@@ -45,7 +45,10 @@ load_dotenv()
 
 # Tracks whether the background DB schema init has completed successfully.
 _db_ready: bool = False
-_ROADMAP_SEED_DELAY_SECONDS: int = 120
+_ROADMAP_SEED_DELAY_SECONDS: int = max(
+    0,
+    int(os.getenv("ROADMAP_SEED_DELAY_SECONDS", "120")),
+)
 _DELAYED_12WEEK_TRACKS = [
     {"title": "Marine Engine Repair", "category": "Technical"},
     {"title": "Sustainable Aquaculture & Fish Farming", "category": "Agriculture"},
@@ -111,14 +114,14 @@ def _seed_12week_tracks_sync() -> None:
         db.close()
 
 
-async def _seed_12week_tracks_after_delay(delay_seconds: int = _ROADMAP_SEED_DELAY_SECONDS) -> None:
+async def _seed_twelve_week_tracks_after_delay(delay_seconds: int = _ROADMAP_SEED_DELAY_SECONDS) -> None:
     """Wait for app liveness, then seed 12-week track rows in the background."""
     try:
         await asyncio.sleep(delay_seconds)
         loop = asyncio.get_event_loop()
         await loop.run_in_executor(None, _seed_12week_tracks_sync)
-    except Exception as e:  # pragma: no cover
-        logger.warning("Delayed 12-week track seeding failed: %s", e)
+    except Exception:  # pragma: no cover
+        logger.exception("Delayed 12-week track seeding failed")
 
 
 @asynccontextmanager
@@ -128,7 +131,7 @@ async def lifespan(_: FastAPI):
     # The health probe must respond before create_all finishes on a cold DB.
     asyncio.create_task(_init_database_background())
     # Delay 12-week track seed so startup remains fast on constrained Azure plans.
-    asyncio.create_task(_seed_12week_tracks_after_delay())
+    asyncio.create_task(_seed_twelve_week_tracks_after_delay())
     print("[STARTUP] App ready — DB schema init running in background")
     try:
         yield
