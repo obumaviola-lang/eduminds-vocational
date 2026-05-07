@@ -107,7 +107,7 @@ def _seed_12week_tracks_sync() -> None:
             created += 1
         db.commit()
         logger.info("[STARTUP-BG] Delayed 12-week track seeding complete (created=%s)", created)
-    except Exception:
+    except SQLAlchemyError:
         db.rollback()
         raise
     finally:
@@ -120,7 +120,7 @@ async def _seed_twelve_week_tracks_after_delay(delay_seconds: int = _ROADMAP_SEE
         await asyncio.sleep(delay_seconds)
         loop = asyncio.get_event_loop()
         await loop.run_in_executor(None, _seed_12week_tracks_sync)
-    except Exception:  # pragma: no cover
+    except SQLAlchemyError:  # pragma: no cover
         logger.exception("Delayed 12-week track seeding failed")
 
 
