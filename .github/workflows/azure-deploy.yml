@@ -60,7 +60,7 @@ jobs:
               { "name": "SCM_DO_BUILD_DURING_DEPLOYMENT", "value": "true", "slotSetting": false },
               { "name": "WEBSITE_RUN_FROM_PACKAGE", "value": "0", "slotSetting": false },
               { "name": "WEBSITES_CONTAINER_START_TIME_LIMIT", "value": "1800", "slotSetting": false },
-              { "name": "WEBSITES_PORT", "value": "8000", "slotSetting": false }
+              { "name": "WEBSITES_PORT", "value": "8080", "slotSetting": false }
             ]
 
       - name: Set up Python
@@ -99,4 +99,4 @@ jobs:
           app-name: eduminds-backend-b3emb3dsd5defebz
           slot-name: production
           package: release.zip
-          startup-command: 'python3 -m uvicorn app.main:app --host 0.0.0.0 --port 8000'
+          startup-command: 'python3 -m uvicorn app.main:app --host 0.0.0.0 --port 8080'
