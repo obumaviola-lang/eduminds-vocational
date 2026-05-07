@@ -43,18 +43,34 @@ from app.weather_service import fetch_bayelsa_weather
 load_dotenv()
 
 
+# Tracks whether the background DB schema init has completed successfully.
+_db_ready: bool = False
+
+
 async def _init_database_background() -> None:
-    """Initialize DB schema in a thread pool so the event loop is never blocked."""
+    """Initialize DB schema in a thread pool so the event loop is never blocked.
+
+    Sets the module-level ``_db_ready`` flag to ``True`` on success so that the
+    ``/ready`` readiness probe can report accurate status.
+    """
+    global _db_ready
     loop = asyncio.get_event_loop()
     try:
         await loop.run_in_executor(
             None, lambda: database.Base.metadata.create_all(bind=database.engine)
         )
+        _db_ready = True
         logger.info("[STARTUP-BG] Database schema ensured via create_all")
         print("[STARTUP-BG] Database initialization complete")
     except Exception as e:  # pragma: no cover
-        print(f"[STARTUP-BG-WARNING] Failed to initialize database: {e}")
-        logger.warning("Background DB init failed: %s", e)
+        print(
+            f"[STARTUP-BG-WARNING] Database initialization failed: {e}. "
+            "The application is running but DB-dependent endpoints will return errors "
+            "until the database is reachable. Check DATABASE_URL and network connectivity."
+        )
+        logger.warning(
+            "Background DB init failed — app is live but DB-dependent routes will error: %s", e
+        )
 
 
 @asynccontextmanager
@@ -156,10 +172,26 @@ app.include_router(chapters_router.router)
 @app.get("/health")
 def health_check():
     """
-    Fast startup probe — returns immediately without touching the database.
-    Azure App Service uses this route to determine whether the container is healthy.
+    Liveness probe — returns immediately without touching the database.
+    Azure App Service uses this route to determine whether the container is alive.
     """
     return {"status": "online"}
+
+
+@app.get("/ready")
+def readiness_check():
+    """
+    Readiness probe — reports whether background DB initialisation has completed.
+
+    Returns HTTP 200 with ``{"ready": true}`` once the database schema is set up,
+    or HTTP 503 with ``{"ready": false}`` while initialisation is still in progress.
+    Use this endpoint in monitoring dashboards to confirm the app is fully
+    operational before sending production traffic.
+    """
+    if _db_ready:
+        return {"ready": True}
+    from fastapi.responses import JSONResponse
+    return JSONResponse(status_code=503, content={"ready": False, "detail": "Database initialization in progress"})
 
 
 @app.get("/health/details")
