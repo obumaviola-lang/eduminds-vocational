@@ -42,8 +42,18 @@ def _create_engine(db_url: str):
     return engine_instance
 
 
-engine = _create_engine(DATABASE_URL)
-logger.info("Database path initialized: %s", _describe_database_target(DATABASE_URL))
+try:
+    engine = _create_engine(DATABASE_URL)
+    logger.info("Database path initialized: %s", _describe_database_target(DATABASE_URL))
+except Exception as _engine_exc:  # pragma: no cover
+    logger.warning(
+        "Database engine creation failed — container will start without a DB connection. "
+        "DB-dependent routes will error until connectivity is restored. Error: %s",
+        _engine_exc,
+    )
+    # Create a minimal engine so imports succeed; actual connections will fail at request time.
+    from sqlalchemy import create_engine as _ce
+    engine = _ce(DATABASE_URL, pool_pre_ping=True)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
