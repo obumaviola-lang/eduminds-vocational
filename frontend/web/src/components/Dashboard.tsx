@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { LogOut, Wrench, Upload, TrendingUp, Award, MessageSquare, Library, Video, Plus, PlayCircle } from 'lucide-react'
 import axios from 'axios'
 import RoadmapDashboard from './RoadmapDashboard'
+import { BASE_URL } from '../api/config'
 
 type DashboardProps = {
   role: string
@@ -233,11 +234,11 @@ function AdminVideoPanel() {
     const token = localStorage.getItem('access_token')
     try {
       await axios.post(
-        `${BACKEND_URL}/api/v1/admin/seed-classroom`,
+        `${BASE_URL}/internal/seed`,
         {},
         { headers: token ? { Authorization: `Bearer ${token}` } : {}, timeout: 30000 },
       )
-      setMessage({ type: 'ok', text: 'Classroom content seeded for Weeks 1–3 of Welding, Marine Engine Repair, and Aquaculture.' })
+      setMessage({ type: 'ok', text: 'Vocational skill tracks seeded: Marine Engine Repair, Welding, Aquaculture, and more.' })
       // Refresh chapters if a skill is selected
       if (selectedSkillId) {
         setChaptersLoading(true)

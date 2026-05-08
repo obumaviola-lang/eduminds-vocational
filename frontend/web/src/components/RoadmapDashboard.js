@@ -8,8 +8,7 @@ import RoadmapView from './RoadmapView'
 import { BASE_URL } from '../api/config'
 
 const WEATHER_API = `${BASE_URL}/weather/bayelsa`
-// TEMP DEBUG: intentionally hardcoded for endpoint path verification.
-const SKILLS_API = 'https://eduminds-backend-b3emb3dsd5defebz.canadacentral-01.azurewebsites.net/api/v1/skills'
+const SKILLS_API = `${BASE_URL}/skills`
 const MENTORS_API = `${BASE_URL}/mentors`
 
 const SOLAR_IMAGE_URL =
