@@ -5,11 +5,12 @@ import { CloudSun, Search, Loader2, MapPin, AlertCircle, Wrench, Star, ChevronRi
 import CurriculumPanel from './CurriculumPanel'
 import MentorCard from './MentorCard'
 import RoadmapView from './RoadmapView'
+import { BASE_URL } from '../api/config'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://eduminds-backend-b3emb3dsd5defebz.canadacentral-01.azurewebsites.net'
-const WEATHER_API = `${API_BASE_URL}/api/v1/weather/bayelsa`
-const SKILLS_API = `${API_BASE_URL}/api/v1/skills`
-const MENTORS_API = `${API_BASE_URL}/api/v1/mentors`
+const WEATHER_API = `${BASE_URL}/weather/bayelsa`
+// TEMP DEBUG: intentionally hardcoded for endpoint path verification.
+const SKILLS_API = 'https://eduminds-backend-b3emb3dsd5defebz.canadacentral-01.azurewebsites.net/api/v1/skills'
+const MENTORS_API = `${BASE_URL}/mentors`
 
 const SOLAR_IMAGE_URL =
   'https://images.unsplash.com/photo-1508514177221-188b1cf16e9d?auto=format&fit=crop&q=80&w=800'
@@ -112,7 +113,7 @@ export default function RoadmapDashboard({ role }) {
     setLastSearchedSkill(trimmed)
 
     axios
-      .post(`${API_BASE_URL}/api/v1/architect/generate`, { skill_name: trimmed })
+      .post(`${BASE_URL}/architect/generate`, { skill_name: trimmed })
       .then((res) => {
         setRoadmapResult(res.data)
         // Fetch recommended mentors filtered by the searched skill

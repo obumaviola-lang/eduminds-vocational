@@ -12,6 +12,7 @@ import shutil
 from fastapi import FastAPI, Depends, HTTPException, status, BackgroundTasks, Request, Header, Form, UploadFile, File
 from fastapi.responses import HTMLResponse, StreamingResponse, FileResponse, PlainTextResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.routing import APIRoute
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import jwt
 from pydantic import BaseModel, Field
@@ -124,9 +125,22 @@ async def _seed_twelve_week_tracks_after_delay(delay_seconds: int = _ROADMAP_SEE
         logger.exception("Delayed 12-week track seeding failed")
 
 
+def _print_registered_routes(app_instance: FastAPI) -> None:
+    """Print every registered route at startup for deployment debugging."""
+    print("[STARTUP] Registered routes:")
+    logger.info("[STARTUP] Registered routes:")
+    for route in sorted(app_instance.routes, key=lambda r: r.path):
+        methods = sorted(route.methods) if isinstance(route, APIRoute) and route.methods else []
+        methods_text = ",".join(methods) if methods else "N/A"
+        route_line = f"[ROUTE] {methods_text} {route.path} -> {route.name}"
+        print(route_line)
+        logger.info(route_line)
+
+
 @asynccontextmanager
-async def lifespan(_: FastAPI):
+async def lifespan(app_instance: FastAPI):
     print("[STARTUP] FastAPI lifespan startup beginning...")
+    _print_registered_routes(app_instance)
     # Defer heavy DB work so the app starts accepting requests immediately.
     # The health probe must respond before create_all finishes on a cold DB.
     asyncio.create_task(_init_database_background())
