@@ -410,6 +410,27 @@ def bootstrap_promote_admin(
     }
 
 
+@app.post(
+    "/api/v1/internal/seed",
+    tags=["Internal"],
+    summary="Seed vocational skill tracks",
+    description="Admin-only endpoint: triggers on-demand seeding of the 12-week vocational skill tracks (Marine Engine Repair, Welding, Aquaculture, etc.).",
+)
+def seed_vocational_tracks(
+    admin_user: models.User = Depends(auth.admin_required),
+):
+    """Seed VocationalSkill rows for 12-week tracks on demand."""
+    try:
+        _seed_12week_tracks_sync()
+    except SQLAlchemyError as exc:
+        logger.exception("On-demand vocational track seeding failed")
+        raise HTTPException(status_code=500, detail="Seeding failed — check server logs.") from exc
+    return {
+        "message": "Vocational skill tracks seeded successfully.",
+        "tracks": [t["title"] for t in _DELAYED_12WEEK_TRACKS],
+    }
+
+
 @app.post("/api/v1/login", response_model=schemas.Token)
 def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(database.get_db)):
     if not form_data.username or not form_data.username.strip():
