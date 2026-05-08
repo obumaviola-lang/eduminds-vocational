@@ -99,4 +99,4 @@ jobs:
           app-name: eduminds-backend-b3emb3dsd5defebz
           slot-name: production
           package: release.zip
-          startup-command: 'gunicorn -c backend/gunicorn.conf.py'
+          startup-command: 'python -m gunicorn -c backend/gunicorn.conf.py app.main:app'

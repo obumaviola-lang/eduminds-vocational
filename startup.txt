@@ -1,1 +1,1 @@
-gunicorn -c backend/gunicorn.conf.py app.main:app
+python -m gunicorn -c backend/gunicorn.conf.py app.main:app
