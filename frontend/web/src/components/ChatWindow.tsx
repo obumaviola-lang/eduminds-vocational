@@ -19,7 +19,7 @@ import type { MessageStatus } from './MessageBubble'
 
 const API_BASE =
   import.meta.env.VITE_API_BASE_URL ||
-  'https://eduminds-backend-b3emb3dsd5defebz.azurewebsites.net'
+  'https://eduminds-backend-b3emb3dsd5defebz.canadacentral-01.azurewebsites.net'
 
 /** Current user's numeric id, decoded from the JWT sub claim. */
 function _decodeUserId(token: string): number | null {

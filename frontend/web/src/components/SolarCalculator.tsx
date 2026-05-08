@@ -17,7 +17,7 @@ import { ArrowLeft, BatteryCharging, Loader2, Sun, Zap } from 'lucide-react'
 
 const BACKEND_URL =
   import.meta.env.VITE_API_BASE_URL ||
-  'https://eduminds-backend-b3emb3dsd5defebz.azurewebsites.net'
+  'https://eduminds-backend-b3emb3dsd5defebz.canadacentral-01.azurewebsites.net'
 
 interface SolarResult {
   id: number
