@@ -31,11 +31,11 @@ export default function Signup() {
     setIsSubmitting(true)
 
     try {
-      await axios.post(`${BACKEND_URL}/register`, { username, email, password })
+      await axios.post(`${BACKEND_URL}/api/v1/register`, { username, email, password })
 
       // Auto-login after successful registration
       const loginBody = new URLSearchParams({ username: email, password })
-      const loginResponse = await axios.post(`${BACKEND_URL}/login`, loginBody, {
+      const loginResponse = await axios.post(`${BACKEND_URL}/api/v1/login`, loginBody, {
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       })
       const token = loginResponse.data?.access_token

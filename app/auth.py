@@ -20,7 +20,7 @@ ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 480
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login") # Set to 'login' for Swagger integration
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/v1/login") # Set to 'login' for Swagger integration
 
 def get_password_hash(password: str):
     return pwd_context.hash(password)
