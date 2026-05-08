@@ -6,7 +6,7 @@ import CurriculumPanel from './CurriculumPanel'
 import MentorCard from './MentorCard'
 import RoadmapView from './RoadmapView'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://eduminds-backend-b3emb3dsd5defebz.azurewebsites.net'
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://eduminds-backend-b3emb3dsd5defebz.canadacentral-01.azurewebsites.net'
 const WEATHER_API = `${API_BASE_URL}/api/v1/weather/bayelsa`
 const SKILLS_API = `${API_BASE_URL}/api/v1/skills`
 const MENTORS_API = `${API_BASE_URL}/api/v1/mentors`

@@ -32,7 +32,7 @@ jobs:
         working-directory: frontend/web
         run: npm run build
         env:
-          VITE_API_BASE_URL: https://eduminds-backend-b3emb3dsd5defebz.azurewebsites.net
+          VITE_API_BASE_URL: https://eduminds-backend-b3emb3dsd5defebz.canadacentral-01.azurewebsites.net
 
       - name: Copy staticwebapp.config.json to dist
         run: cp frontend/web/staticwebapp.config.json frontend/web/dist/staticwebapp.config.json

@@ -17,7 +17,7 @@ import { getStoredToken } from '../lib/auth'
 
 const BACKEND_URL =
   import.meta.env.VITE_API_BASE_URL ||
-  'https://eduminds-backend-b3emb3dsd5defebz.azurewebsites.net'
+  'https://eduminds-backend-b3emb3dsd5defebz.canadacentral-01.azurewebsites.net'
 
 interface PortfolioEntry {
   skill_id: number
