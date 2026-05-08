@@ -2607,3 +2607,5 @@ def verify_certificate(
         "completion_date": user_skill_access.graded_at,
         "certificate_id": certificate_display_id
     })
+
+logger.debug("Reached end of main.py")

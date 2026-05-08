@@ -13,9 +13,13 @@ from app.database import get_db
 load_dotenv()
 
 # --- CONFIGURATION (Pulled from .env) ---
-SECRET_KEY = os.getenv("SECRET_KEY")
+SECRET_KEY = os.getenv("SECRET_KEY", "")
 if not SECRET_KEY:
-    raise ValueError("SECRET_KEY environment variable must be set")
+    import logging as _logging
+    _logging.getLogger(__name__).critical(
+        "SECRET_KEY environment variable is not set — JWT signing will fail. "
+        "Set this variable before serving production traffic."
+    )
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 480
 
