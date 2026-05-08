@@ -93,7 +93,7 @@ export default function UploadPractical() {
 
     try {
       const token = localStorage.getItem('access_token')
-      await axios.post(`${BACKEND_URL}/api/upload-video`, formData, {
+      await axios.post(`${BACKEND_URL}/api/v1/upload-video`, formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),

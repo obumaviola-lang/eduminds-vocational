@@ -145,7 +145,7 @@ logger = logging.getLogger(__name__)
 
 templates = Jinja2Templates(directory="templates")
 
-oauth2_scheme_optional = OAuth2PasswordBearer(tokenUrl="token", auto_error=False)
+oauth2_scheme_optional = OAuth2PasswordBearer(tokenUrl="api/v1/token", auto_error=False)
 
 BOOTSTRAP_ADMIN_USERNAME = "obumaniebisu"
 
@@ -317,7 +317,7 @@ def _evaluate_video_submission_background(submission_id: int, video_url: str, us
         db.close()
 
 
-@app.post("/register", response_model=schemas.UserOut)
+@app.post("/api/v1/register", response_model=schemas.UserOut)
 def register_user(user: schemas.UserCreate, db: Session = Depends(database.get_db)):
     try:
         hashed_pwd = auth.get_password_hash(user.password)
@@ -345,7 +345,7 @@ def register_user(user: schemas.UserCreate, db: Session = Depends(database.get_d
     return new_user
 
 
-@app.post("/internal/bootstrap/promote-admin")
+@app.post("/api/v1/internal/bootstrap/promote-admin")
 def bootstrap_promote_admin(
     user_id: Optional[int] = None,
     x_bootstrap_key: Optional[str] = Header(None, alias="X-Bootstrap-Key"),
@@ -396,7 +396,7 @@ def bootstrap_promote_admin(
     }
 
 
-@app.post("/login", response_model=schemas.Token)
+@app.post("/api/v1/login", response_model=schemas.Token)
 def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(database.get_db)):
     if not form_data.username or not form_data.username.strip():
         raise HTTPException(status_code=401, detail="Invalid credentials")
@@ -425,7 +425,7 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
     return {"access_token": token, "token_type": "bearer"}
 
 
-@app.post("/token", response_model=schemas.Token)
+@app.post("/api/v1/token", response_model=schemas.Token)
 def token_login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(database.get_db)):
     return login(form_data=form_data, db=db)
 
@@ -442,7 +442,7 @@ def _broadcast_to_dict(broadcast: models.InstructorBroadcast, is_read: bool = Fa
     }
 
 
-@app.post("/admin/broadcast")
+@app.post("/api/v1/admin/broadcast")
 def create_broadcast(
     skill_id: int = Form(...),
     title: str = Form(...),
@@ -467,7 +467,7 @@ def create_broadcast(
     return _broadcast_to_dict(broadcast)
 
 
-@app.post("/admin/broadcast/{broadcast_id}/edit")
+@app.post("/api/v1/admin/broadcast/{broadcast_id}/edit")
 def edit_broadcast(
     broadcast_id: int,
     skill_id: int = Form(...),
@@ -494,7 +494,7 @@ def edit_broadcast(
     return _broadcast_to_dict(broadcast)
 
 
-@app.post("/admin/broadcast/{broadcast_id}/delete")
+@app.post("/api/v1/admin/broadcast/{broadcast_id}/delete")
 def delete_broadcast(
     broadcast_id: int,
     _: models.User = Depends(auth.admin_required),
@@ -509,7 +509,7 @@ def delete_broadcast(
     return {"status": "deleted", "id": broadcast_id}
 
 
-@app.post("/api/broadcast/{broadcast_id}/read")
+@app.post("/api/v1/broadcast/{broadcast_id}/read")
 def mark_broadcast_read(
     broadcast_id: int,
     current_user: models.User = Depends(auth.get_current_user),
@@ -540,7 +540,7 @@ def mark_broadcast_read(
     return {"status": "read"}
 
 
-@app.get("/api/broadcasts")
+@app.get("/api/v1/broadcasts")
 def list_broadcasts(
     page: int = 1,
     limit: int = 10,
@@ -587,7 +587,7 @@ def list_broadcasts(
     return {"broadcasts": paged, "page": page, "limit": limit, "total": len(payload)}
 
 
-@app.get("/api/broadcast/{broadcast_id}/analytics")
+@app.get("/api/v1/broadcast/{broadcast_id}/analytics")
 def broadcast_analytics(
     broadcast_id: int,
     _: models.User = Depends(auth.admin_required),
@@ -622,7 +622,7 @@ def broadcast_analytics(
     }
 
 
-@app.post("/courses", status_code=201)
+@app.post("/api/v1/courses", status_code=201)
 def create_course(
     payload: CourseCreateRequest,
     admin_user: models.User = Depends(auth.admin_required),
@@ -655,7 +655,7 @@ def create_course(
     }
 
 
-@app.put("/admin/courses/{course_id}/pricing")
+@app.put("/api/v1/admin/courses/{course_id}/pricing")
 def update_course_pricing(
     course_id: int,
     price_ngn: float,
@@ -669,7 +669,7 @@ def update_course_pricing(
     }
 
 
-@app.post("/courses/{course_id}/enroll")
+@app.post("/api/v1/courses/{course_id}/enroll")
 def enroll_in_course(
     course_id: int,
     current_user: models.User = Depends(auth.get_current_user),
@@ -709,7 +709,7 @@ def enroll_in_course(
     }
 
 
-@app.put("/courses/{course_id}/progress")
+@app.put("/api/v1/courses/{course_id}/progress")
 def update_course_progress(
     course_id: int,
     payload: EnrollmentProgressUpdateRequest,
@@ -737,7 +737,7 @@ def update_course_progress(
     }
 
 
-@app.get("/my-certificates")
+@app.get("/api/v1/my-certificates")
 def get_my_certificates(
     current_user: models.User = Depends(auth.get_current_user),
     db: Session = Depends(database.get_db),
@@ -759,7 +759,7 @@ def get_my_certificates(
         for row in earned
     ]
 
-@app.post("/uploads/generate-url", response_model=schemas.UploadURLResponse)
+@app.post("/api/v1/uploads/generate-url", response_model=schemas.UploadURLResponse)
 def generate_upload_url(
     payload: schemas.UploadURLRequest,
     current_user: models.User = Depends(auth.get_current_user),
@@ -868,7 +868,7 @@ def analyze_practical_video(video_path: str, track: str) -> dict:
     return {"score": score, "feedback": feedback, "status": status}
 
 
-@app.post("/api/upload-video")
+@app.post("/api/v1/upload-video")
 async def upload_video(
     file: UploadFile = File(...),
     track: str = Form(default="general"),
@@ -925,11 +925,11 @@ async def upload_video(
     }
 
 
-@app.get("/users/me", response_model=schemas.UserOut)
+@app.get("/api/v1/users/me", response_model=schemas.UserOut)
 def get_my_profile(current_user: models.User = Depends(auth.get_current_user)):
     return current_user
 
-@app.put("/users/me", response_model=schemas.UserOut)
+@app.put("/api/v1/users/me", response_model=schemas.UserOut)
 def update_profile(update_data: schemas.UserUpdate, current_user: models.User = Depends(auth.get_current_user), db: Session = Depends(database.get_db)):
     if update_data.password:
         current_user.hashed_password = auth.get_password_hash(update_data.password)
@@ -941,7 +941,7 @@ def update_profile(update_data: schemas.UserUpdate, current_user: models.User = 
     db.refresh(current_user)
     return current_user
 
-@app.post("/video-submissions", response_model=schemas.VideoSubmissionOut)
+@app.post("/api/v1/video-submissions", response_model=schemas.VideoSubmissionOut)
 def create_video_submission(
     submission: schemas.VideoSubmissionCreate,
     background_tasks: BackgroundTasks,
@@ -979,7 +979,7 @@ def create_video_submission(
 
     return video_submission
 
-@app.get("/video-submissions", response_model=List[schemas.VideoSubmissionOut])
+@app.get("/api/v1/video-submissions", response_model=List[schemas.VideoSubmissionOut])
 def list_video_submissions(
     current_user: models.User = Depends(auth.get_current_user),
     db: Session = Depends(database.get_db)
@@ -987,7 +987,7 @@ def list_video_submissions(
     return db.query(models.VideoSubmission).filter(models.VideoSubmission.user_id == current_user.id).all()
 
 
-@app.get("/video-submissions/{submission_id}/stream")
+@app.get("/api/v1/video-submissions/{submission_id}/stream")
 def stream_video_submission(
     submission_id: int,
     range_header: Optional[str] = Header(None, alias="Range"),
@@ -1036,7 +1036,7 @@ def stream_video_submission(
     return StreamingResponse(stream, status_code=200, headers=headers, media_type="video/mp4")
 
 
-@app.post("/payments/initialize", response_model=schemas.PaymentInitializeResponse, summary="Initialize payment and return checkout_url")
+@app.post("/api/v1/payments/initialize", response_model=schemas.PaymentInitializeResponse, summary="Initialize payment and return checkout_url")
 def initialize_payment_route(
     payload: schemas.TransactionCreate,
     current_user: models.User = Depends(auth.get_current_user),
@@ -1081,7 +1081,7 @@ def initialize_payment_route(
     }
 
 
-@app.post("/payments/webhook")
+@app.post("/api/v1/payments/webhook")
 def payments_webhook(
     payload: dict,
     db: Session = Depends(database.get_db),
@@ -1125,7 +1125,7 @@ def payments_webhook(
     return {"status": transaction.status, "verified": verified}
 
 
-@app.put("/admin/video-submissions/{submission_id}/status", response_model=schemas.VideoSubmissionOut)
+@app.put("/api/v1/admin/video-submissions/{submission_id}/status", response_model=schemas.VideoSubmissionOut)
 def update_video_submission_status(
     submission_id: int,
     payload: schemas.VideoSubmissionStatusUpdate,
@@ -1169,7 +1169,7 @@ def update_video_submission_status(
     return submission
 
 
-@app.get("/skills/{skill_id}/progress", response_model=schemas.SkillProgress)
+@app.get("/api/v1/skills/{skill_id}/progress", response_model=schemas.SkillProgress)
 def get_skill_progress(skill_id: int, admin_user: models.User = Depends(auth.admin_required), db: Session = Depends(database.get_db)):
     skill = db.query(models.Skill).filter(models.Skill.id == skill_id).first()
     if not skill:
@@ -1197,7 +1197,7 @@ def get_skill_progress(skill_id: int, admin_user: models.User = Depends(auth.adm
     return schemas.SkillProgress(skill_id=skill.id, skill_name=skill.name, lessons=progress_items)
 
 
-@app.get("/users/me/progress", response_model=List[schemas.LessonProgress])
+@app.get("/api/v1/users/me/progress", response_model=List[schemas.LessonProgress])
 def get_user_progress(current_user: models.User = Depends(auth.get_current_user), db: Session = Depends(database.get_db)):
     submissions = db.query(models.VideoSubmission).filter(models.VideoSubmission.user_id == current_user.id).all()
     lessons_by_id = {lesson.id: lesson for lesson in db.query(models.Lesson).all()}
@@ -1296,7 +1296,7 @@ def skill_detail(skill_id: int, request: Request, db: Session = Depends(database
     })
 
 
-@app.get("/skills/{skill_id}/enroll")
+@app.get("/api/v1/skills/{skill_id}/enroll")
 def enroll_skill(skill_id: int, request: Request, current_user: models.User = Depends(auth.get_current_user), db: Session = Depends(database.get_db)):
     skill = db.query(models.Skill).filter(models.Skill.id == skill_id).first()
     if not skill:
@@ -1336,7 +1336,7 @@ def enroll_skill(skill_id: int, request: Request, current_user: models.User = De
         })
 
 
-@app.get("/api/courses")
+@app.get("/api/v1/courses")
 def api_courses(db: Session = Depends(database.get_db)):
     skills = db.query(models.Skill).order_by(models.Skill.is_featured.desc(), models.Skill.name.asc()).all()
     return [
@@ -1353,7 +1353,7 @@ def api_courses(db: Session = Depends(database.get_db)):
     ]
 
 
-@app.get("/api/my-assignments")
+@app.get("/api/v1/my-assignments")
 def get_my_assignments(current_user: models.User = Depends(auth.get_current_user), db: Session = Depends(database.get_db)):
     """Get all assignments for the current user with their status and feedback."""
     # Get all user's skill accesses (enrolled courses)
@@ -1380,7 +1380,7 @@ def get_my_assignments(current_user: models.User = Depends(auth.get_current_user
 
 
 
-@app.get("/api/certificates/download/{user_skill_id}")
+@app.get("/api/v1/certificates/download/{user_skill_id}")
 def download_certificate(
     user_skill_id: int,
     current_user: models.User = Depends(auth.get_current_user),
@@ -1447,7 +1447,7 @@ def download_certificate(
 
 
 
-@app.post("/payments/paystack/initialize")
+@app.post("/api/v1/payments/paystack/initialize")
 def initialize_paystack_payment(payload: dict, current_user: models.User = Depends(auth.get_current_user)):
     from app.payments import paystack_initialize_payment
     email = current_user.email
@@ -1458,13 +1458,13 @@ def initialize_paystack_payment(payload: dict, current_user: models.User = Depen
     return paystack_initialize_payment(email=email, amount_ngn=int(amount), reference=reference)
 
 
-@app.get("/payments/paystack/verify/{reference}")
+@app.get("/api/v1/payments/paystack/verify/{reference}")
 def verify_paystack(reference: str, current_user: models.User = Depends(auth.get_current_user)):
     from app.payments import paystack_verify_transaction
     return paystack_verify_transaction(reference=reference)
 
 
-@app.post("/payments/stripe/checkout")
+@app.post("/api/v1/payments/stripe/checkout")
 def stripe_checkout(payload: dict, current_user: models.User = Depends(auth.get_current_user)):
     from app.payments import stripe_create_checkout_session
     return stripe_create_checkout_session(
@@ -1475,7 +1475,7 @@ def stripe_checkout(payload: dict, current_user: models.User = Depends(auth.get_
     )
 
 
-@app.get("/admin/dashboard")
+@app.get("/api/v1/admin/dashboard")
 def admin_only_route(admin: models.User = Depends(auth.admin_required)):
     return {"message": f"Welcome, Manager {admin.username}. You have full access."}
 
@@ -1547,7 +1547,7 @@ BASE_ROADMAP_TEMPLATE = [
 
 
 @app.post(
-    "/generate-roadmap",
+    "/api/v1/generate-roadmap",
     response_model=schemas.SkillRoadmapResponse,
     tags=["AI Roadmap"],
     summary="Generate a 5-step vocational skill roadmap",

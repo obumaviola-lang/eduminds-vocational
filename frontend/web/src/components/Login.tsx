@@ -43,7 +43,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
         password: submittedPassword,
       })
 
-      const response = await axios.post(`${BACKEND_URL}/login`, body, {
+      const response = await axios.post(`${BACKEND_URL}/api/v1/login`, body, {
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
         },
