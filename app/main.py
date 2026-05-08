@@ -128,10 +128,13 @@ async def _seed_twelve_week_tracks_after_delay(delay_seconds: int = _ROADMAP_SEE
 def _print_registered_routes(app_instance: FastAPI) -> None:
     """Print every registered route at startup for deployment debugging."""
     print("[STARTUP] Registered routes:")
+    logger.info("[STARTUP] Registered routes:")
     for route in sorted(app_instance.routes, key=lambda r: r.path):
         methods = sorted(route.methods) if isinstance(route, APIRoute) and route.methods else []
         methods_text = ",".join(methods) if methods else "N/A"
-        print(f"[ROUTE] {methods_text} {route.path} -> {route.name}")
+        route_line = f"[ROUTE] {methods_text} {route.path} -> {route.name}"
+        print(route_line)
+        logger.info(route_line)
 
 
 @asynccontextmanager
