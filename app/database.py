@@ -9,11 +9,8 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 azure_environment = "WEBSITE_HOSTNAME" in os.environ
-DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
-if not DATABASE_URL:
-    raise RuntimeError("DATABASE_URL environment variable must be set. SQLite fallback is disabled.")
-if azure_environment and DATABASE_URL.startswith("sqlite"):
-    raise RuntimeError("Azure runtime requires DATABASE_URL to point to Azure SQL. SQLite URLs are not allowed.")
+_DEFAULT_FALLBACK_DB_URL = "sqlite:///./eduminds_fallback.db"
+DATABASE_URL = os.environ.get("DATABASE_URL", _DEFAULT_FALLBACK_DB_URL).strip() or _DEFAULT_FALLBACK_DB_URL
 
 
 def _describe_database_target(db_url: str) -> str:
@@ -47,13 +44,16 @@ try:
     logger.info("Database path initialized: %s", _describe_database_target(DATABASE_URL))
 except Exception as _engine_exc:  # pragma: no cover
     logger.warning(
-        "Database engine creation failed — container will start without a DB connection. "
-        "DB-dependent routes will error until connectivity is restored. Error: %s",
+        "Primary database engine creation failed for %s. Falling back to local SQLite so container startup can continue. Error: %s",
+        _describe_database_target(DATABASE_URL),
         _engine_exc,
     )
-    # Create a minimal engine so imports succeed; actual connections will fail at request time.
-    from sqlalchemy import create_engine as _ce
-    engine = _ce(DATABASE_URL, pool_pre_ping=True)
+    try:
+        engine = _create_engine(_DEFAULT_FALLBACK_DB_URL)
+        logger.warning("Using fallback database engine at %s", _describe_database_target(_DEFAULT_FALLBACK_DB_URL))
+    except Exception as _fallback_exc:  # pragma: no cover
+        logger.error("Fallback SQLite engine creation failed: %s", _fallback_exc)
+        raise
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()

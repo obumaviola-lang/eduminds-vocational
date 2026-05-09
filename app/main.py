@@ -48,7 +48,7 @@ load_dotenv()
 _db_ready: bool = False
 _ROADMAP_SEED_DELAY_SECONDS: int = max(
     0,
-    int(os.getenv("ROADMAP_SEED_DELAY_SECONDS", "120")),
+    int(os.environ.get("ROADMAP_SEED_DELAY_SECONDS", "120")),
 )
 _DELAYED_12WEEK_TRACKS = [
     {"title": "Marine Engine Repair", "category": "Technical"},
@@ -365,7 +365,7 @@ def bootstrap_promote_admin(
     x_bootstrap_key: Optional[str] = Header(None, alias="X-Bootstrap-Key"),
     db: Session = Depends(database.get_db),
 ):
-    bootstrap_enabled = os.getenv("BOOTSTRAP_ADMIN_ENABLED", "false").strip().lower() in {
+    bootstrap_enabled = os.environ.get("BOOTSTRAP_ADMIN_ENABLED", "false").strip().lower() in {
         "1",
         "true",
         "yes",
@@ -374,7 +374,7 @@ def bootstrap_promote_admin(
     if not bootstrap_enabled:
         raise HTTPException(status_code=404, detail="Not Found")
 
-    expected_key = os.getenv("BOOTSTRAP_ADMIN_KEY")
+    expected_key = os.environ.get("BOOTSTRAP_ADMIN_KEY", "")
     if not expected_key:
         raise HTTPException(status_code=503, detail="Bootstrap admin key is not configured")
     if not x_bootstrap_key or not hmac.compare_digest(x_bootstrap_key, expected_key):
@@ -819,7 +819,7 @@ def generate_upload_url(
 
 
 UPLOADS_DIR = os.path.abspath(
-    os.getenv("EDUMINDS_UPLOADS_DIR", os.path.join(os.path.dirname(__file__), "..", "uploads"))
+    os.environ.get("EDUMINDS_UPLOADS_DIR", os.path.join(os.path.dirname(__file__), "..", "uploads"))
 )
 os.makedirs(UPLOADS_DIR, exist_ok=True)
 
@@ -2442,7 +2442,7 @@ def request_mentor_session(
     email = payload.user_email or current_user.email
     reference = f"MENTOR-{mentor_id}-{current_user.id}-{uuid4().hex[:8]}"
 
-    paystack_key = os.getenv("PAYSTACK_SECRET_KEY")
+    paystack_key = os.environ.get("PAYSTACK_SECRET_KEY", "")
     if not paystack_key:
         logger.info(
             "PAYSTACK_SECRET_KEY not set; returning placeholder for mentor session request "
@@ -2608,4 +2608,4 @@ def verify_certificate(
         "certificate_id": certificate_display_id
     })
 
-logger.debug("Reached end of main.py")
+logger.debug("[DEBUG] Reached end of main.py")
