@@ -52,15 +52,21 @@ try:
     engine = _create_engine(DATABASE_URL)
     logger.info("Database path initialized: %s", _describe_database_target(DATABASE_URL))
 except Exception as _engine_exc:  # pragma: no cover
-    logger.warning(
-        "Primary database engine creation failed for %s. Falling back to local SQLite; database-dependent routes may fail until the primary connection is restored. Error: %s",
-        _describe_database_target(DATABASE_URL),
-        _engine_exc,
-    )
     if azure_environment:
-        logger.error("Engine creation failed in Azure for %s; refusing SQLite fallback.", _describe_database_target(DATABASE_URL))
+        logger.error(
+            "Primary database engine creation failed in Azure for %s; refusing SQLite fallback. "
+            "Check DATABASE_URL configuration and Azure PostgreSQL connectivity. Error: %s",
+            _describe_database_target(DATABASE_URL),
+            _engine_exc,
+        )
         raise
     try:
+        logger.warning(
+            "Primary database engine creation failed for %s. Falling back to local SQLite; "
+            "database-dependent routes may fail until the primary connection is restored. Error: %s",
+            _describe_database_target(DATABASE_URL),
+            _engine_exc,
+        )
         engine = _create_engine(_DEFAULT_FALLBACK_DB_URL)
         logger.warning("Using fallback database engine at %s", _describe_database_target(_DEFAULT_FALLBACK_DB_URL))
     except Exception as _fallback_exc:  # pragma: no cover
