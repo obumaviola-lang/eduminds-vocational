@@ -9,7 +9,10 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 azure_environment = "WEBSITE_HOSTNAME" in os.environ
-_DEFAULT_FALLBACK_DB_URL = "sqlite:///./eduminds_fallback.db"
+_DEFAULT_FALLBACK_DB_PATH = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "eduminds_fallback.db")
+)
+_DEFAULT_FALLBACK_DB_URL = f"sqlite:///{_DEFAULT_FALLBACK_DB_PATH}"
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 
 if not DATABASE_URL:

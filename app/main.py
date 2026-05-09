@@ -2442,7 +2442,7 @@ def request_mentor_session(
     email = payload.user_email or current_user.email
     reference = f"MENTOR-{mentor_id}-{current_user.id}-{uuid4().hex[:8]}"
 
-    paystack_key = os.environ.get("PAYSTACK_SECRET_KEY", "")
+    paystack_key = os.environ.get("PAYSTACK_SECRET_KEY", None)
     if not paystack_key:
         logger.info(
             "PAYSTACK_SECRET_KEY not set; returning placeholder for mentor session request "
