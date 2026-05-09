@@ -10,7 +10,16 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 azure_environment = "WEBSITE_HOSTNAME" in os.environ
 _DEFAULT_FALLBACK_DB_URL = "sqlite:///./eduminds_fallback.db"
-DATABASE_URL = os.environ.get("DATABASE_URL", _DEFAULT_FALLBACK_DB_URL).strip() or _DEFAULT_FALLBACK_DB_URL
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+
+if not DATABASE_URL:
+    if azure_environment:
+        raise RuntimeError("DATABASE_URL environment variable must be set in Azure.")
+    logger.warning("DATABASE_URL not set; falling back to local SQLite database.")
+    DATABASE_URL = _DEFAULT_FALLBACK_DB_URL
+
+if azure_environment and DATABASE_URL.startswith("sqlite"):
+    raise RuntimeError("Azure runtime requires DATABASE_URL to target PostgreSQL; SQLite is not allowed.")
 
 
 def _describe_database_target(db_url: str) -> str:
@@ -44,10 +53,13 @@ try:
     logger.info("Database path initialized: %s", _describe_database_target(DATABASE_URL))
 except Exception as _engine_exc:  # pragma: no cover
     logger.warning(
-        "Primary database engine creation failed for %s. Falling back to local SQLite so container startup can continue. Error: %s",
+        "Primary database engine creation failed for %s. Falling back to local SQLite; database-dependent routes may fail until the primary connection is restored. Error: %s",
         _describe_database_target(DATABASE_URL),
         _engine_exc,
     )
+    if azure_environment:
+        logger.error("Engine creation failed in Azure for %s; refusing SQLite fallback.", _describe_database_target(DATABASE_URL))
+        raise
     try:
         engine = _create_engine(_DEFAULT_FALLBACK_DB_URL)
         logger.warning("Using fallback database engine at %s", _describe_database_target(_DEFAULT_FALLBACK_DB_URL))

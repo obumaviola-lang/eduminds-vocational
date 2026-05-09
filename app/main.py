@@ -374,7 +374,7 @@ def bootstrap_promote_admin(
     if not bootstrap_enabled:
         raise HTTPException(status_code=404, detail="Not Found")
 
-    expected_key = os.environ.get("BOOTSTRAP_ADMIN_KEY", "")
+    expected_key = os.environ.get("BOOTSTRAP_ADMIN_KEY", None)
     if not expected_key:
         raise HTTPException(status_code=503, detail="Bootstrap admin key is not configured")
     if not x_bootstrap_key or not hmac.compare_digest(x_bootstrap_key, expected_key):
