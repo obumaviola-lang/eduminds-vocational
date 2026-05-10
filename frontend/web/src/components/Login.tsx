@@ -8,7 +8,7 @@ type LoginProps = {
   onLoginSuccess: (token: string) => void
 }
 
-const BACKEND_URL = import.meta.env.VITE_API_BASE_URL || 'https://eduminds-backend-b3emb3dsd5defebz.canadacentral-01.azurewebsites.net'
+const BACKEND_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'
 
 export default function Login({ onLoginSuccess }: LoginProps) {
   const [email, setEmail] = useState('')

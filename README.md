@@ -79,6 +79,18 @@ eduminds-app/
 
 ---
 
+## 📦 Self-Contained Migration Assets
+
+The repository now includes the static assets needed to bootstrap a fresh deployment without relying on the current Azure environment:
+
+- `deployment_assets/database/current_schema.postgresql.sql` — current PostgreSQL schema snapshot generated from the SQLAlchemy models
+- `app/data/twelve_week_roadmaps.json` — static 12-week curricula for Marine, Aquaculture, Welding, and the other bundled vocational tracks
+- `.env.example` — provider-neutral environment template for backend, frontend, admin bootstrap, email, payments, AI, and storage integrations
+
+Use the schema snapshot for first-time database provisioning, then manage future changes with Alembic migrations.
+
+---
+
 ## 📋 Prerequisites
 
 - **Python:** 3.9+
@@ -115,25 +127,32 @@ Create a `.env` file in the root directory with the required variables. The tabl
 | Variable | Required | Description |
 |---|---|---|
 | `DATABASE_URL` | ✅ | PostgreSQL connection string — e.g. `postgresql://user:password@host:5432/eduminds` |
-| `JWT_SECRET_KEY` | ✅ | Secret used to sign JWT access tokens |
+| `SECRET_KEY` | ✅ | Secret used to sign JWT access tokens |
 | `GEMINI_API_KEY` | Recommended | Google Gemini API key — enables AI roadmap generation and weather vocational advice. Get one from [Google AI Studio](https://aistudio.google.com/). When absent the app falls back to built-in simulated responses. |
 | `AZURE_STORAGE_CONNECTION_STRING` | Optional | Azure Blob Storage connection string for video uploads |
+| `CONTAINER_NAME` | Optional | Blob container name for practical submissions |
 | `AZURE_VISION_ENDPOINT` | Optional | Azure Computer Vision endpoint for video assessment |
 | `AZURE_VISION_KEY` | Optional | Azure Computer Vision API key |
-| `STRIPE_SECRET_KEY` | Optional | Stripe secret key for USD payments |
+| `PAYSTACK_SECRET_KEY` | Optional | Paystack secret key for NGN payments |
 | `OPENWEATHER_API_KEY` | Optional | OpenWeatherMap API key — enables live weather data for the Bayelsa weather endpoint. When absent a realistic mock reading for Yenagoa is used. Get a free key at [openweathermap.org](https://openweathermap.org/api). |
-| `MAIL_USERNAME` | Optional | SMTP username for transactional emails |
-| `MAIL_PASSWORD` | Optional | SMTP password |
-| `MAIL_FROM` | Optional | Sender email address |
-| `MAIL_PORT` | Optional | SMTP port (default 587) |
-| `MAIL_SERVER` | Optional | SMTP server hostname |
+| `SMTP_HOST` | Optional | SMTP server hostname |
+| `SMTP_PORT` | Optional | SMTP port (default 587) |
+| `SMTP_USER` | Optional | SMTP username |
+| `SMTP_PASSWORD` | Optional | SMTP password |
+| `EMAIL_FROM` | Optional | Sender email address |
 | `BOOTSTRAP_ADMIN_ENABLED` | Optional | Set to `true` to enable the one-time admin bootstrap endpoint |
 | `BOOTSTRAP_ADMIN_KEY` | Optional | Secret key required by the bootstrap endpoint |
+| `APP_BASE_URL` | Optional | Base URL used by admin automation helpers |
+| `VITE_API_BASE_URL` | Optional | Frontend API base URL; defaults to `http://localhost:8080` when unset |
+| `CLEVA_API_KEY` | Optional | Cleva API key for USD checkout flows |
+| `CLEVA_PUBLIC_KEY` | Optional | Cleva public key paired with the API key |
+| `EDUMINDS_UPLOADS_DIR` | Optional | Local uploads directory for non-cloud deployments |
 
 A minimal `.env` for local development:
 ```bash
-DATABASE_URL=postgresql://user:password@localhost/eduminds
-JWT_SECRET_KEY=change-me-to-a-long-random-string
+DATABASE_URL=postgresql://eduminds:change-me@localhost:5432/eduminds
+SECRET_KEY=change-me-to-a-long-random-string
+VITE_API_BASE_URL=http://localhost:8080
 GEMINI_API_KEY=your_google_gemini_api_key
 ```
 

@@ -1768,118 +1768,34 @@ def get_curriculum(
 # ─── 12-Week Mastery Roadmap ──────────────────────────────────────────────────
 
 # Static 12-week roadmaps for the 5 featured vocational tracks
-_TWELVE_WEEK_ROADMAPS: dict = {
-    "marine": {
-        "weeks": [
-            {"week": 1, "title": "Introduction to Marine Engines", "objectives": ["Identify outboard vs inboard engines", "Learn safety protocols"], "activities": ["Engine identification walk-around", "Safety briefing quiz"], "resource": "Marine Engine Manual Vol.1", "bayelsa_insight": "Visit Brass LGA waterfront for live engine demos"},
-            {"week": 2, "title": "Engine Disassembly Basics", "objectives": ["Remove and catalogue engine components", "Identify wear patterns"], "activities": ["Guided disassembly of a practice engine", "Parts cataloguing exercise"], "resource": "Disassembly Guide PDF", "bayelsa_insight": "Okrika Marine spare-parts market, Rivers State — 2h drive from Yenagoa"},
-            {"week": 3, "title": "Fuel Systems", "objectives": ["Understand carburettor operation", "Diagnose fuel flow issues"], "activities": ["Carburettor cleaning lab", "Fuel-flow pressure test"], "resource": "Fuel System Diagnostics Handbook", "bayelsa_insight": "Otuoke community boats use 40HP Yamaha outboards — practise on them"},
-            {"week": 4, "title": "Ignition & Electrical Systems", "objectives": ["Test spark plugs and coils", "Read wiring diagrams"], "activities": ["Spark-plug gap measurement", "Continuity tests with multimeter"], "resource": "Marine Electrical Wiring Guide", "bayelsa_insight": "Local part suppliers in Amarata Market, Yenagoa stock NGK spark plugs"},
-            {"week": 5, "title": "Cooling Systems & Saltwater Corrosion Control", "objectives": ["Describe freshwater vs saltwater cooling", "Flush cooling passages and apply anti-corrosion protection"], "activities": ["Impeller replacement lab", "Thermostat testing", "Anode inspection and anti-corrosion spray practice"], "resource": "Cooling System Maintenance & Corrosion Control Guide", "bayelsa_insight": "Saltwater corrosion is common on Ijaw canoe motors — weekly flushing and sacrificial anode checks are essential"},
-            {"week": 6, "title": "Propeller & Drive Systems", "objectives": ["Match propeller pitch to engine rating", "Diagnose cavitation"], "activities": ["Propeller pitch measurement", "Lower-unit gear oil change"], "resource": "Propeller Selection Chart", "bayelsa_insight": "Okpoama and Twon-Brass fishermen need propeller repairs weekly — a big opportunity"},
-            {"week": 7, "title": "Diagnostics & Fault Tracing", "objectives": ["Use diagnostic tools", "Follow fault-tree analysis"], "activities": ["Simulated engine fault diagnosis", "Error code lookup workshop"], "resource": "Marine Diagnostics Manual", "bayelsa_insight": "NIMASA-certified workshops in Port Harcourt accept interns from Bayelsa"},
-            {"week": 8, "title": "Engine Reassembly & Torque Specs", "objectives": ["Reassemble engine to spec", "Apply correct torque values"], "activities": ["Timed reassembly exercise", "Torque-wrench calibration lab"], "resource": "Engine Reassembly Checklist", "bayelsa_insight": "Agip/ENI oilfield support vessels dock at Brass Terminal — job placements available"},
-            {"week": 9, "title": "Engine Tuning & Performance", "objectives": ["Adjust idle speed and timing", "Optimise fuel mixture"], "activities": ["Idle-speed tuning session", "Performance road-test on the creek"], "resource": "Performance Tuning Guide", "bayelsa_insight": "Ijaw Youth Council sponsors quarterly boat-racing events — tune for competition"},
-            {"week": 10, "title": "Preventive Maintenance Schedules", "objectives": ["Create a maintenance log", "Advise clients on service intervals"], "activities": ["Develop a 6-month service plan", "Client advisory roleplay"], "resource": "Maintenance Schedule Template", "bayelsa_insight": "Fishermen in Ogbia LGA lose 30% income to preventable engine failures — you can help"},
-            {"week": 11, "title": "Business Skills for Marine Mechanics", "objectives": ["Price a repair job", "Manage a repair shop workflow"], "activities": ["Costing exercise", "Simulated customer intake form"], "resource": "Small Business Basics for Artisans", "bayelsa_insight": "Bayelsa State Technical College runs a cooperative for marine mechanics — join it"},
-            {"week": 12, "title": "Final Assessment & Certification Prep", "objectives": ["Pass a full engine servicing assessment", "Demonstrate fault diagnosis"], "activities": ["Timed practical exam", "Portfolio review"], "resource": "NIMASA Competency Standards", "bayelsa_insight": "NIMASA Yenagoa office awards Grade D Engineer certificates for competent mechanics"},
-        ],
-        "bayelsa_insights": [
-            "Brass LGA has the highest density of fishing boats in Bayelsa — your primary market.",
-            "Amarata Market, Yenagoa is the main hub for marine spare parts.",
-            "NIMASA offers certification that unlocks oilfield support-vessel contracts.",
-            "Ogbia LGA fish-farming clusters need reliable engine maintenance partnerships.",
-        ],
-    },
-    "aquaculture": {
-        "weeks": [
-            {"week": 1, "title": "Introduction to Aquaculture", "objectives": ["Describe pond vs cage farming", "Identify common fish species in Bayelsa"], "activities": ["Site visit to Okolobiri Fish Farm", "Species identification quiz"], "resource": "Aquaculture Starter Guide", "bayelsa_insight": "Ogbia LGA hosts the largest freshwater fish farms in Bayelsa"},
-            {"week": 2, "title": "Water Quality Management", "objectives": ["Test pH, DO, and temperature", "Interpret water-quality results"], "activities": ["Water sampling lab", "pH adjustment exercise"], "resource": "Water Quality Testing Manual", "bayelsa_insight": "Creek water in Yenagoa averages pH 6.8 — slight liming may be needed"},
-            {"week": 3, "title": "Fish Nutrition & Feed Management", "objectives": ["Calculate feed conversion ratio", "Design a daily feeding schedule"], "activities": ["Feed formulation workshop", "FCR calculation exercise"], "resource": "Catfish Nutrition Handbook", "bayelsa_insight": "Coppens fish feed is sold at Agric Supply stores in Swali Market, Yenagoa"},
-            {"week": 4, "title": "Flood-Resilient Pond Construction & Site Selection", "objectives": ["Select a flood-safe farm site", "Supervise flood-resilient pond construction with reinforced embankments"], "activities": ["Flood-risk site assessment field trip", "Spillway and embankment earthwork calculation exercise"], "resource": "Flood-Resilient Pond Construction Manual", "bayelsa_insight": "Bayelsa flood cycles demand raised dykes, overflow channels, and pond lining to reduce washout losses"},
-            {"week": 5, "title": "Fingerling Procurement & Stocking", "objectives": ["Source healthy fingerlings", "Calculate stocking density"], "activities": ["Fingerling quality assessment", "Stocking density calculation"], "resource": "Fingerling Sourcing Directory", "bayelsa_insight": "NASC-certified hatchery in Agenebode, Edo State is 3h from Yenagoa by road"},
-            {"week": 6, "title": "Disease Prevention & Biosecurity", "objectives": ["Identify common catfish diseases", "Implement biosecurity protocols"], "activities": ["Disease symptom identification lab", "Biosecurity checklist audit"], "resource": "Fish Disease Management Guide", "bayelsa_insight": "Columnaris outbreaks are common in Ogbia creeks after heavy rain — act quickly"},
-            {"week": 7, "title": "Cage & Tank Aquaculture", "objectives": ["Set up a floating cage", "Compare cage vs pond economics"], "activities": ["Cage assembly practical", "Cost-benefit analysis exercise"], "resource": "Cage Aquaculture Setup Guide", "bayelsa_insight": "Kaiama LGA river system supports cage farming — Ijaw community groups welcome partners"},
-            {"week": 8, "title": "Harvest & Post-Harvest Handling", "objectives": ["Plan a harvest operation", "Apply correct post-harvest handling"], "activities": ["Mock harvest exercise", "Ice-and-transport logistics plan"], "resource": "Harvest Management Guide", "bayelsa_insight": "Swali Fish Market in Yenagoa processes over 2 tonnes of catfish per day"},
-            {"week": 9, "title": "Smoking & Preservation Techniques", "objectives": ["Operate a traditional kiln smoker", "Extend shelf life to 3+ weeks"], "activities": ["Smoking technique demo", "Shelf-life testing experiment"], "resource": "Traditional Fish Smoking Manual", "bayelsa_insight": "Women's cooperatives in Okpoama smoke-process fish for export to Lagos markets"},
-            {"week": 10, "title": "Marketing, Value Chain & Flood-Season Continuity", "objectives": ["Map the Bayelsa fish value chain", "Build a flood-season sales and logistics continuity plan"], "activities": ["Value-chain mapping workshop", "Roleplay market negotiation", "Flood-season cold-chain contingency drill"], "resource": "Agricultural Marketing & Climate Continuity Basics", "bayelsa_insight": "Use elevated storage, staged harvest windows, and route planning during flood peaks to protect margins"},
-            {"week": 11, "title": "Record Keeping & Farm Finance", "objectives": ["Maintain a farm ledger", "Calculate profit per cycle"], "activities": ["Spreadsheet farm records exercise", "Profitability analysis workshop"], "resource": "Farm Finance Template", "bayelsa_insight": "Bank of Agriculture Yenagoa branch offers loans for registered aquaculture cooperatives"},
-            {"week": 12, "title": "Final Practical & Certification", "objectives": ["Complete a full production cycle assessment", "Present a farm business plan"], "activities": ["End-of-cycle farm audit", "Business plan presentation"], "resource": "FIIRO Aquaculture Certification Standards", "bayelsa_insight": "Bayelsa State Ministry of Agriculture issues aquaculture practitioner certificates"},
-        ],
-        "bayelsa_insights": [
-            "Ogbia LGA fish farm clusters produce 40% of Bayelsa's freshwater fish supply, but flood-resilient pond design is now critical for consistent harvests.",
-            "Swali Market in Yenagoa is the central hub for fish trading in the region.",
-            "Bank of Agriculture Yenagoa offers targeted loans for aquaculture startups.",
-            "Surrounding creeks and rivers provide natural advantages unavailable to landlocked states.",
-        ],
-    },
-    "welding": {
-        "weeks": [
-            {"week": 1, "title": "Welding Safety & PPE", "objectives": ["Identify all welding hazards", "Select and fit correct PPE"], "activities": ["PPE fitting exercise", "Hazard identification walkthrough"], "resource": "AWS Safety Standards Handbook", "bayelsa_insight": "Yenagoa Industrial Market stocks Lincoln Electric PPE at competitive prices"},
-            {"week": 2, "title": "Arc Welding (SMAW) Basics", "objectives": ["Set up a SMAW machine", "Strike and maintain a stable arc"], "activities": ["Machine setup and bead running on flat plate", "Electrode selection exercise"], "resource": "SMAW Beginner's Manual", "bayelsa_insight": "Tombia Junction, Yenagoa has 6 established welding workshops where you can apprentice"},
-            {"week": 3, "title": "Weld Joint Design", "objectives": ["Identify butt, fillet, and lap joints", "Select the correct joint for a given application"], "activities": ["Joint identification quiz", "Joint preparation exercise"], "resource": "Weld Joint Design Guide", "bayelsa_insight": "Boat builders along the Nun River use extensive fillet welding for hull construction"},
-            {"week": 4, "title": "Positional Welding", "objectives": ["Weld in flat, horizontal, and vertical positions", "Adjust parameters for each position"], "activities": ["3-position welding competition", "Parameter log exercise"], "resource": "Positional Welding Techniques", "bayelsa_insight": "Offshore fabrication yards at Ologbo require welders certified in 3G and 4G positions"},
-            {"week": 5, "title": "MIG/MAG Welding (GMAW)", "objectives": ["Set wire feed rate and voltage", "Weld thin-gauge mild steel"], "activities": ["MIG machine setup lab", "Thin-sheet metal practice"], "resource": "GMAW Operating Manual", "bayelsa_insight": "Auto-body repair shops in Yenagoa are upgrading from SMAW to MIG — get ahead of the curve"},
-            {"week": 6, "title": "TIG Welding (GTAW) Introduction", "objectives": ["Set up TIG torch and gas flow", "Complete a root pass on pipe"], "activities": ["TIG torch and filler selection", "Root-pass pipe welding"], "resource": "GTAW Fundamentals Guide", "bayelsa_insight": "Stainless-steel TIG welders earn N25,000-N40,000 per job in Bayelsa oil fabrication"},
-            {"week": 7, "title": "Reading Welding Symbols & Drawings", "objectives": ["Interpret welding symbols on engineering drawings", "Communicate weld requirements"], "activities": ["Drawing interpretation exercises", "Weld symbol quiz"], "resource": "AWS A2.4 Welding Symbols Chart", "bayelsa_insight": "NDDC infrastructure contracts require welders who can read engineering drawings"},
-            {"week": 8, "title": "Cutting Techniques", "objectives": ["Operate oxy-fuel and plasma cutting equipment", "Achieve clean, straight cuts"], "activities": ["Plasma cutting lab", "Oxy-fuel cutting practice"], "resource": "Thermal Cutting Methods Guide", "bayelsa_insight": "Plasma cutters are increasingly affordable — Yenagoa workshops now rent them hourly"},
-            {"week": 9, "title": "Weld Inspection & Quality Control", "objectives": ["Perform visual weld inspection", "Identify common defects"], "activities": ["Visual inspection lab", "Defect classification exercise"], "resource": "AWS D1.1 Visual Inspection Guide", "bayelsa_insight": "COREN-certified weld inspectors are in short supply in Bayelsa — a premium specialisation"},
-            {"week": 10, "title": "Structural Welding & Fabrication Fit-Up", "objectives": ["Weld structural steel frames", "Apply correct pre-heat for thick sections", "Prepare fit-up for fabrication spools"], "activities": ["Structural frame welding project", "Pre-heat calculation workshop", "Pipe spool fit-up and tack sequence drill"], "resource": "Structural Welding Code (AWS D1.1)", "bayelsa_insight": "Bayelsa fabrication teams value welders who can switch between structural frames and spool fit-up in one shift"},
-            {"week": 11, "title": "Pipeline Fabrication & Pressure Vessel Welding", "objectives": ["Describe ASME B31.3 process piping standards", "Complete a pipe coupon in 2G position", "Execute root-hot-fill-cap sequence for pipeline joints"], "activities": ["Pipe coupon welding assessment", "Standards reading exercise", "Pipeline joint sequence simulation"], "resource": "ASME B31.3 Pipeline Fabrication Overview", "bayelsa_insight": "Oil & gas pipeline maintenance in Ogbia and Nembe LGAs creates constant demand for pipeline fabrication welders"},
-            {"week": 12, "title": "Certification & Career Development", "objectives": ["Prepare a welder qualification record (WQR)", "Pass a 3G fillet weld test"], "activities": ["Mock welder qualification test", "Portfolio and CV preparation"], "resource": "AWS QC1 Certification Guide", "bayelsa_insight": "SON and COREN offices in Yenagoa manage welder certification — book your test early"},
-        ],
-        "bayelsa_insights": [
-            "Tombia Junction, Yenagoa is the welding hub — over 6 established workshops.",
-            "Oil & gas fabrication yards at Ologbo and offshore platforms create steady demand.",
-            "Structural welding for NDDC infrastructure contracts is a reliable income source.",
-            "Pipeline fabrication skills and COREN-aligned certification command premium rates on Bayelsa oil and gas contracts.",
-        ],
-    },
-    "plumbing": {
-        "weeks": [
-            {"week": 1, "title": "Introduction to Plumbing Systems", "objectives": ["Identify supply and drainage systems", "Read a basic plumbing schematic"], "activities": ["Building plumbing tour", "Schematic reading exercise"], "resource": "Plumbing Systems Overview Manual", "bayelsa_insight": "Yenagoa rapid urban expansion means hundreds of new plumbing installations monthly"},
-            {"week": 2, "title": "Pipe Materials & Fittings", "objectives": ["Compare PVC, CPVC, GI, and copper pipes", "Select the correct pipe for each application"], "activities": ["Pipe materials identification lab", "Fitting compatibility exercise"], "resource": "Pipe Materials Selection Guide", "bayelsa_insight": "Swali Hardware Market stocks all major pipe brands — buy local for lower freight costs"},
-            {"week": 3, "title": "Pipe Cutting, Threading & Jointing", "objectives": ["Cut and thread GI pipe to tolerance", "Solder a copper joint"], "activities": ["Threading machine operation lab", "Copper soldering practical"], "resource": "Pipe Fabrication Techniques Manual", "bayelsa_insight": "GI pipe threading machines are available for rent at Tombia Junction workshop hub"},
-            {"week": 4, "title": "Water Supply System Installation", "objectives": ["Install a domestic cold-water supply system", "Pressure test the installation"], "activities": ["Supply system installation project", "Pressure test with gauge"], "resource": "Water Supply Installation Code", "bayelsa_insight": "Bayelsa government's BSIWS supply gaps mean most homes need private borehole systems"},
-            {"week": 5, "title": "Sanitary Fixture Installation", "objectives": ["Install a WC, basin, and shower"], "activities": ["Mock bathroom fitting installation", "Leak-test on completed installation"], "resource": "Sanitary Ware Installation Manual", "bayelsa_insight": "Building contractors in GRA Yenagoa typically pay N15,000 per bathroom fit-out"},
-            {"week": 6, "title": "Drainage & Waste Systems", "objectives": ["Design a gravity drainage layout", "Install a soil-and-vent stack"], "activities": ["Drainage layout design exercise", "Mock soil-stack installation"], "resource": "Drainage Design Guide", "bayelsa_insight": "Flood-prone Yenagoa LGA requires elevated floor drainage — a specialist skill in demand"},
-            {"week": 7, "title": "Hot Water Systems", "objectives": ["Commission a solar water heater", "Connect an electric geyser safely"], "activities": ["Solar heater installation lab", "Geyser wiring and commissioning"], "resource": "Hot Water Systems Manual", "bayelsa_insight": "Solar water heaters are gaining traction in new builds in Onopa estate, Yenagoa"},
-            {"week": 8, "title": "Pump Installation & Maintenance", "objectives": ["Install a submersible borehole pump", "Diagnose common pump faults"], "activities": ["Pump installation exercise", "Fault-finding on a faulty pump"], "resource": "Pump Installation & Service Guide", "bayelsa_insight": "Every borehole owner in Bayelsa needs annual pump servicing — guaranteed repeat income"},
-            {"week": 9, "title": "Irrigation Systems", "objectives": ["Design a drip irrigation layout for a small farm", "Commission a simple irrigation system"], "activities": ["Drip system design workshop", "System installation and commissioning"], "resource": "Irrigation Design Manual", "bayelsa_insight": "Aquaculture and vegetable farms in Southern Ijaw LGA need simple irrigation setups"},
-            {"week": 10, "title": "Fault Finding & Emergency Repairs", "objectives": ["Diagnose burst pipes, leaking valves, and blocked drains", "Carry out emergency repairs to code"], "activities": ["Simulated fault scenarios", "Timed emergency repair exercise"], "resource": "Emergency Plumbing Procedures", "bayelsa_insight": "24-hour plumbing services are virtually non-existent in Yenagoa — fill the gap"},
-            {"week": 11, "title": "Estimating & Costing", "objectives": ["Prepare a bill of quantities for a plumbing project", "Calculate labour and materials cost"], "activities": ["BOQ preparation exercise", "Site visit and costing competition"], "resource": "Plumbing Cost Estimating Guide", "bayelsa_insight": "COREN-registered plumbers can tender for government contracts worth N500k+"},
-            {"week": 12, "title": "Final Practical & Trade Test", "objectives": ["Complete a full bathroom installation within time", "Pass a theory exam on regulations"], "activities": ["Timed bathroom installation assessment", "Theory and schematic reading exam"], "resource": "NiMechE Trade Test Standards", "bayelsa_insight": "COREN and NiMechE affiliate offices in Yenagoa administer the national trade test"},
-        ],
-        "bayelsa_insights": [
-            "Yenagoa's building boom means 200+ plumbing jobs per month in the GRA alone.",
-            "Swali Hardware Market is the central supply hub for all pipe and fitting needs.",
-            "Borehole pump servicing provides reliable repeat income from every homeowner.",
-            "COREN registration unlocks government infrastructure contracts worth millions.",
-        ],
-    },
-    "carpentry": {
-        "weeks": [
-            {"week": 1, "title": "Carpentry Safety & Workshop Setup", "objectives": ["Identify and use PPE correctly", "Organise a safe workshop"], "activities": ["Workshop safety audit", "PPE selection exercise"], "resource": "Carpentry Safety Manual", "bayelsa_insight": "Tombia carpentry workshops run apprenticeships — apply in week 1 for hands-on access"},
-            {"week": 2, "title": "Timber Species & Properties", "objectives": ["Identify Iroko, Sapele, and Pine", "Match species to application"], "activities": ["Timber identification lab", "Species comparison chart"], "resource": "West African Timber Species Guide", "bayelsa_insight": "Iroko and Sapele are locally sourced from Ondo State sawmills via Warri — cost-effective"},
-            {"week": 3, "title": "Measuring, Marking & Cutting", "objectives": ["Set out joints accurately to +-1mm", "Use hand and power saws safely"], "activities": ["Precision marking exercise", "Guided rip-saw and cross-cut practice"], "resource": "Workshop Practice Manual", "bayelsa_insight": "Yenagoa craftsmen prefer Sapele for furniture due to its natural termite resistance"},
-            {"week": 4, "title": "Joinery Fundamentals", "objectives": ["Cut and fit mortise-and-tenon and dovetail joints", "Assess joint strength"], "activities": ["Hand-cut mortise-and-tenon workshop", "Dovetail joint practice"], "resource": "Joinery Techniques Manual", "bayelsa_insight": "Bespoke joinery for government office furniture is a lucrative contract source in Yenagoa"},
-            {"week": 5, "title": "Door & Window Frame Construction", "objectives": ["Frame a standard door opening", "Fit and hang a door"], "activities": ["Door frame construction project", "Door hanging and adjustment"], "resource": "Door & Window Installation Guide", "bayelsa_insight": "Housing projects in Onopa and Okaka estates require hundreds of door frames each"},
-            {"week": 6, "title": "Furniture Construction — Chairs & Tables", "objectives": ["Construct a dining chair using dowel and glue joints", "Apply correct finishing"], "activities": ["Chair construction project", "Sanding and finishing lab"], "resource": "Furniture Design & Construction Manual", "bayelsa_insight": "Restaurants and offices in GRA Yenagoa pay N30,000-N80,000 per bespoke furniture piece"},
-            {"week": 7, "title": "Cabinet Making", "objectives": ["Construct a kitchen wall cabinet", "Install hinges and handles accurately"], "activities": ["Cabinet carcass construction", "Hardware fitting exercise"], "resource": "Cabinet Making Guide", "bayelsa_insight": "New kitchen cabinet installations are in high demand as Yenagoa middle class expands"},
-            {"week": 8, "title": "Wood Finishing Techniques", "objectives": ["Apply stain, sanding sealer, and lacquer", "Match colour to client spec"], "activities": ["Sample board finishing lab", "Colour-matching exercise"], "resource": "Wood Finishing Manual", "bayelsa_insight": "High-quality finishing is a rare skill in Bayelsa — premium pricing is justified"},
-            {"week": 9, "title": "Roofing Carpentry", "objectives": ["Set out and cut common rafter profiles", "Erect a simple roof structure"], "activities": ["Rafter calculation and cutting", "Roof erection team project"], "resource": "Roof Carpentry Manual", "bayelsa_insight": "Corrugated roofing is being replaced by tile and metal sheet — framing skills are critical"},
-            {"week": 10, "title": "Flooring Installation", "objectives": ["Lay engineered wood and parquet flooring", "Prepare concrete subfloor"], "activities": ["Subfloor preparation exercise", "Flooring installation project"], "resource": "Flooring Installation Guide", "bayelsa_insight": "Engineered wood flooring is a status symbol in Yenagoa GRA — high-value market"},
-            {"week": 11, "title": "Business Skills & Estimating", "objectives": ["Prepare a BOQ for a furniture job", "Market carpentry services online"], "activities": ["Costing competition", "Social media marketing workshop"], "resource": "Small Business Guide for Artisans", "bayelsa_insight": "WhatsApp Business and Instagram are driving carpentry leads in Yenagoa — use them"},
-            {"week": 12, "title": "Final Project & Portfolio Review", "objectives": ["Complete a commissioned furniture piece", "Compile a portfolio of work"], "activities": ["Final furniture project", "Portfolio photography and review"], "resource": "NABTEB Carpentry Competency Standards", "bayelsa_insight": "NABTEB Yenagoa exam centre tests woodworking competency for national certification"},
-        ],
-        "bayelsa_insights": [
-            "Tombia carpentry cluster has 10+ established workshops offering apprenticeship slots.",
-            "New housing estates in Onopa, Okaka, and GRA Yenagoa provide a constant pipeline of work.",
-            "Iroko and Sapele timber from Ondo/Edo sawmills is the most cost-effective local option.",
-            "NABTEB certification opens doors to government furniture contracts.",
-        ],
-    },
-}
+
+_TWELVE_WEEK_ROADMAPS_PATH = os.path.join(
+    os.path.dirname(__file__),
+    "data",
+    "twelve_week_roadmaps.json",
+)
+
+
+def _load_twelve_week_roadmaps() -> dict:
+    try:
+        with open(_TWELVE_WEEK_ROADMAPS_PATH, "r", encoding="utf-8") as roadmap_file:
+            roadmaps = json.load(roadmap_file)
+    except FileNotFoundError as exc:  # pragma: no cover
+        raise RuntimeError(
+            f"Missing 12-week roadmap data file at {_TWELVE_WEEK_ROADMAPS_PATH}"
+        ) from exc
+    except json.JSONDecodeError as exc:  # pragma: no cover
+        raise RuntimeError(
+            f"Invalid 12-week roadmap JSON in {_TWELVE_WEEK_ROADMAPS_PATH}: {exc}"
+        ) from exc
+
+    if not isinstance(roadmaps, dict):
+        raise RuntimeError("12-week roadmap data file must contain a JSON object")
+
+    return roadmaps
+
+
+_TWELVE_WEEK_ROADMAPS: dict = _load_twelve_week_roadmaps()
 
 
 def _match_roadmap_key(title: str) -> Optional[str]:

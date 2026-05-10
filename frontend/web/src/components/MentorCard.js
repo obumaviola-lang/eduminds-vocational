@@ -5,7 +5,7 @@ import ChatWindow from './ChatWindow'
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ||
-  'https://eduminds-backend-b3emb3dsd5defebz.canadacentral-01.azurewebsites.net'
+  'http://localhost:8080'
 
 // Show "Retrying connection..." after this many milliseconds without a response
 const RETRY_INDICATOR_MS = 5000
