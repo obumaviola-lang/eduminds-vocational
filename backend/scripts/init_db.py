@@ -61,6 +61,7 @@ def seed_admin_user() -> None:
         )
         return
 
+    get_engine()
     db = SessionLocal()
     try:
         existing = (
