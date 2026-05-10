@@ -54,8 +54,6 @@ _DELAYED_12WEEK_TRACKS = [
     {"title": "Marine Engine Repair", "category": "Technical"},
     {"title": "Aquaculture", "category": "Agriculture"},
     {"title": "Welding", "category": "Technical"},
-    {"title": "Sustainable Aquaculture & Fish Farming", "category": "Agriculture"},
-    {"title": "Welding & Industrial Fabrications", "category": "Technical"},
     {"title": "Plumbing & Irrigation Systems", "category": "Technical"},
     {"title": "Fashion Design & Garment Production", "category": "Creative"},
 ]
