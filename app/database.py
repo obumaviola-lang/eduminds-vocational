@@ -73,7 +73,6 @@ def get_engine():
         try:
             _engine = _create_engine(database_url)
             SessionLocal.configure(bind=_engine)
-            logger.debug("SessionLocal bound to primary engine target: %s", _describe_database_target(database_url))
             logger.info("Database path initialized: %s", _describe_database_target(database_url))
             return _engine
         except Exception as _engine_exc:  # pragma: no cover
@@ -94,10 +93,6 @@ def get_engine():
                 )
                 _engine = _create_engine(_DEFAULT_FALLBACK_DB_URL)
                 SessionLocal.configure(bind=_engine)
-                logger.debug(
-                    "SessionLocal bound to fallback engine target: %s",
-                    _describe_database_target(_DEFAULT_FALLBACK_DB_URL),
-                )
                 logger.warning("Using fallback database engine at %s", _describe_database_target(_DEFAULT_FALLBACK_DB_URL))
                 return _engine
             except Exception as _fallback_exc:  # pragma: no cover
