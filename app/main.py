@@ -1783,12 +1783,14 @@ def _load_twelve_week_roadmaps() -> dict:
     except FileNotFoundError as exc:  # pragma: no cover
         raise RuntimeError(
             f"Missing 12-week roadmap data file at {_TWELVE_WEEK_ROADMAPS_PATH}. "
-            "Ensure the file exists or regenerate the migration bundle export."
+            "Ensure the file exists and refer to the deployment guide if the "
+            "migration bundle needs to be regenerated."
         ) from exc
     except json.JSONDecodeError as exc:  # pragma: no cover
         raise RuntimeError(
             f"Invalid 12-week roadmap JSON in {_TWELVE_WEEK_ROADMAPS_PATH}: {exc}. "
-            "Ensure the file contains valid JSON or regenerate the migration bundle export."
+            "Ensure the file contains valid JSON and refer to the deployment "
+            "guide if the migration bundle needs to be regenerated."
         ) from exc
 
     if not isinstance(roadmaps, dict):
@@ -2325,7 +2327,10 @@ def request_mentor_session(
     if payload.mentor_id is not None and payload.mentor_id != mentor_id:
         raise HTTPException(
             status_code=400,
-            detail=f"Mentor ID mismatch: path={mentor_id}, payload={payload.mentor_id}",
+            detail=(
+                f"Mentor ID in request body ({payload.mentor_id}) does not match "
+                f"the path parameter ({mentor_id})."
+            ),
         )
 
     mentor = db.query(models.Mentor).filter(models.Mentor.id == mentor_id).first()
