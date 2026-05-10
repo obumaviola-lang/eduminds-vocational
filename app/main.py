@@ -3,7 +3,6 @@ import hashlib
 import hmac
 import json
 import os
-import io
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
@@ -40,6 +39,7 @@ from app.ai_service import evaluate_submission, generate_skill_roadmap, generate
 from app.certificates import email_certificate, generate_skill_certificate, generate_student_certificate
 from app.payments import initialize_payment, paystack_verify_transaction, cleva_verify_transaction
 from app.weather_service import fetch_bayelsa_weather
+from app.handbook_service import build_practical_handbook_pdf
 
 load_dotenv()
 
@@ -52,7 +52,7 @@ _ROADMAP_SEED_DELAY_SECONDS: int = max(
 )
 _DELAYED_12WEEK_TRACKS = [
     {"title": "Marine Engine Repair", "category": "Technical"},
-    {"title": "Aquaculture", "category": "Agriculture"},
+    {"title": "Sustainable Aquaculture", "category": "Agriculture"},
     {"title": "Welding", "category": "Technical"},
     {"title": "Plumbing & Irrigation Systems", "category": "Technical"},
     {"title": "Fashion Design & Garment Production", "category": "Creative"},
@@ -89,7 +89,8 @@ def _seed_12week_tracks_sync() -> None:
     """Upsert VocationalSkill tracks used by the static 12-week roadmaps."""
     db = database.get_session()
     try:
-        created = 0
+        created_titles: List[str] = []
+        existing_titles: List[str] = []
         for track in _DELAYED_12WEEK_TRACKS:
             existing = (
                 db.query(models.VocationalSkill)
@@ -97,17 +98,27 @@ def _seed_12week_tracks_sync() -> None:
                 .first()
             )
             if existing:
+                existing_titles.append(track["title"])
                 continue
-            db.add(
-                models.VocationalSkill(
-                    title=track["title"],
-                    category=track["category"],
-                    bayelsa_focus=True,
+            try:
+                db.add(
+                    models.VocationalSkill(
+                        title=track["title"],
+                        category=track["category"],
+                        bayelsa_focus=True,
+                    )
                 )
-            )
-            created += 1
-        db.commit()
-        logger.info("[STARTUP-BG] Delayed 12-week track seeding complete (created=%s)", created)
+                db.commit()
+                created_titles.append(track["title"])
+            except SQLAlchemyError:
+                db.rollback()
+                logger.exception("Track seed failed for '%s'", track["title"])
+                raise
+        logger.info(
+            "[STARTUP-BG] Delayed 12-week track seeding complete (created=%s, existing=%s)",
+            len(created_titles),
+            len(existing_titles),
+        )
     except SQLAlchemyError:
         db.rollback()
         raise
@@ -1748,7 +1759,7 @@ _TWELVE_WEEK_ROADMAPS: dict = {
             {"week": 2, "title": "Engine Disassembly Basics", "objectives": ["Remove and catalogue engine components", "Identify wear patterns"], "activities": ["Guided disassembly of a practice engine", "Parts cataloguing exercise"], "resource": "Disassembly Guide PDF", "bayelsa_insight": "Okrika Marine spare-parts market, Rivers State — 2h drive from Yenagoa"},
             {"week": 3, "title": "Fuel Systems", "objectives": ["Understand carburettor operation", "Diagnose fuel flow issues"], "activities": ["Carburettor cleaning lab", "Fuel-flow pressure test"], "resource": "Fuel System Diagnostics Handbook", "bayelsa_insight": "Otuoke community boats use 40HP Yamaha outboards — practise on them"},
             {"week": 4, "title": "Ignition & Electrical Systems", "objectives": ["Test spark plugs and coils", "Read wiring diagrams"], "activities": ["Spark-plug gap measurement", "Continuity tests with multimeter"], "resource": "Marine Electrical Wiring Guide", "bayelsa_insight": "Local part suppliers in Amarata Market, Yenagoa stock NGK spark plugs"},
-            {"week": 5, "title": "Cooling Systems", "objectives": ["Describe freshwater vs saltwater cooling", "Flush cooling passages"], "activities": ["Impeller replacement lab", "Thermostat testing"], "resource": "Cooling System Maintenance Guide", "bayelsa_insight": "Saltwater corrosion is common on Ijaw canoe motors — weekly flushing is essential"},
+            {"week": 5, "title": "Cooling Systems & Saltwater Corrosion Control", "objectives": ["Describe freshwater vs saltwater cooling", "Flush cooling passages and apply anti-corrosion protection"], "activities": ["Impeller replacement lab", "Thermostat testing", "Anode inspection and anti-corrosion spray practice"], "resource": "Cooling System Maintenance & Corrosion Control Guide", "bayelsa_insight": "Saltwater corrosion is common on Ijaw canoe motors — weekly flushing and sacrificial anode checks are essential"},
             {"week": 6, "title": "Propeller & Drive Systems", "objectives": ["Match propeller pitch to engine rating", "Diagnose cavitation"], "activities": ["Propeller pitch measurement", "Lower-unit gear oil change"], "resource": "Propeller Selection Chart", "bayelsa_insight": "Okpoama and Twon-Brass fishermen need propeller repairs weekly — a big opportunity"},
             {"week": 7, "title": "Diagnostics & Fault Tracing", "objectives": ["Use diagnostic tools", "Follow fault-tree analysis"], "activities": ["Simulated engine fault diagnosis", "Error code lookup workshop"], "resource": "Marine Diagnostics Manual", "bayelsa_insight": "NIMASA-certified workshops in Port Harcourt accept interns from Bayelsa"},
             {"week": 8, "title": "Engine Reassembly & Torque Specs", "objectives": ["Reassemble engine to spec", "Apply correct torque values"], "activities": ["Timed reassembly exercise", "Torque-wrench calibration lab"], "resource": "Engine Reassembly Checklist", "bayelsa_insight": "Agip/ENI oilfield support vessels dock at Brass Terminal — job placements available"},
@@ -1769,18 +1780,18 @@ _TWELVE_WEEK_ROADMAPS: dict = {
             {"week": 1, "title": "Introduction to Aquaculture", "objectives": ["Describe pond vs cage farming", "Identify common fish species in Bayelsa"], "activities": ["Site visit to Okolobiri Fish Farm", "Species identification quiz"], "resource": "Aquaculture Starter Guide", "bayelsa_insight": "Ogbia LGA hosts the largest freshwater fish farms in Bayelsa"},
             {"week": 2, "title": "Water Quality Management", "objectives": ["Test pH, DO, and temperature", "Interpret water-quality results"], "activities": ["Water sampling lab", "pH adjustment exercise"], "resource": "Water Quality Testing Manual", "bayelsa_insight": "Creek water in Yenagoa averages pH 6.8 — slight liming may be needed"},
             {"week": 3, "title": "Fish Nutrition & Feed Management", "objectives": ["Calculate feed conversion ratio", "Design a daily feeding schedule"], "activities": ["Feed formulation workshop", "FCR calculation exercise"], "resource": "Catfish Nutrition Handbook", "bayelsa_insight": "Coppens fish feed is sold at Agric Supply stores in Swali Market, Yenagoa"},
-            {"week": 4, "title": "Pond Construction & Site Selection", "objectives": ["Select a good farm site", "Supervise basic pond construction"], "activities": ["Site assessment field trip", "Earthwork calculation exercise"], "resource": "Pond Construction Manual", "bayelsa_insight": "Bayelsa State ATASC office provides subsidised land for aquaculture projects"},
+            {"week": 4, "title": "Flood-Resilient Pond Construction & Site Selection", "objectives": ["Select a flood-safe farm site", "Supervise flood-resilient pond construction with reinforced embankments"], "activities": ["Flood-risk site assessment field trip", "Spillway and embankment earthwork calculation exercise"], "resource": "Flood-Resilient Pond Construction Manual", "bayelsa_insight": "Bayelsa flood cycles demand raised dykes, overflow channels, and pond lining to reduce washout losses"},
             {"week": 5, "title": "Fingerling Procurement & Stocking", "objectives": ["Source healthy fingerlings", "Calculate stocking density"], "activities": ["Fingerling quality assessment", "Stocking density calculation"], "resource": "Fingerling Sourcing Directory", "bayelsa_insight": "NASC-certified hatchery in Agenebode, Edo State is 3h from Yenagoa by road"},
             {"week": 6, "title": "Disease Prevention & Biosecurity", "objectives": ["Identify common catfish diseases", "Implement biosecurity protocols"], "activities": ["Disease symptom identification lab", "Biosecurity checklist audit"], "resource": "Fish Disease Management Guide", "bayelsa_insight": "Columnaris outbreaks are common in Ogbia creeks after heavy rain — act quickly"},
             {"week": 7, "title": "Cage & Tank Aquaculture", "objectives": ["Set up a floating cage", "Compare cage vs pond economics"], "activities": ["Cage assembly practical", "Cost-benefit analysis exercise"], "resource": "Cage Aquaculture Setup Guide", "bayelsa_insight": "Kaiama LGA river system supports cage farming — Ijaw community groups welcome partners"},
             {"week": 8, "title": "Harvest & Post-Harvest Handling", "objectives": ["Plan a harvest operation", "Apply correct post-harvest handling"], "activities": ["Mock harvest exercise", "Ice-and-transport logistics plan"], "resource": "Harvest Management Guide", "bayelsa_insight": "Swali Fish Market in Yenagoa processes over 2 tonnes of catfish per day"},
             {"week": 9, "title": "Smoking & Preservation Techniques", "objectives": ["Operate a traditional kiln smoker", "Extend shelf life to 3+ weeks"], "activities": ["Smoking technique demo", "Shelf-life testing experiment"], "resource": "Traditional Fish Smoking Manual", "bayelsa_insight": "Women's cooperatives in Okpoama smoke-process fish for export to Lagos markets"},
-            {"week": 10, "title": "Marketing & Value Chain", "objectives": ["Map the Bayelsa fish value chain", "Negotiate fair prices at market"], "activities": ["Value-chain mapping workshop", "Roleplay market negotiation"], "resource": "Agricultural Marketing Basics", "bayelsa_insight": "Online platforms like TradeDepot connect Bayelsa farmers directly to buyers in Lagos"},
+            {"week": 10, "title": "Marketing, Value Chain & Flood-Season Continuity", "objectives": ["Map the Bayelsa fish value chain", "Build a flood-season sales and logistics continuity plan"], "activities": ["Value-chain mapping workshop", "Roleplay market negotiation", "Flood-season cold-chain contingency drill"], "resource": "Agricultural Marketing & Climate Continuity Basics", "bayelsa_insight": "Use elevated storage, staged harvest windows, and route planning during flood peaks to protect margins"},
             {"week": 11, "title": "Record Keeping & Farm Finance", "objectives": ["Maintain a farm ledger", "Calculate profit per cycle"], "activities": ["Spreadsheet farm records exercise", "Profitability analysis workshop"], "resource": "Farm Finance Template", "bayelsa_insight": "Bank of Agriculture Yenagoa branch offers loans for registered aquaculture cooperatives"},
             {"week": 12, "title": "Final Practical & Certification", "objectives": ["Complete a full production cycle assessment", "Present a farm business plan"], "activities": ["End-of-cycle farm audit", "Business plan presentation"], "resource": "FIIRO Aquaculture Certification Standards", "bayelsa_insight": "Bayelsa State Ministry of Agriculture issues aquaculture practitioner certificates"},
         ],
         "bayelsa_insights": [
-            "Ogbia LGA fish farm clusters produce 40% of Bayelsa's freshwater fish supply.",
+            "Ogbia LGA fish farm clusters produce 40% of Bayelsa's freshwater fish supply, but flood-resilient pond design is now critical for consistent harvests.",
             "Swali Market in Yenagoa is the central hub for fish trading in the region.",
             "Bank of Agriculture Yenagoa offers targeted loans for aquaculture startups.",
             "Surrounding creeks and rivers provide natural advantages unavailable to landlocked states.",
@@ -1797,15 +1808,15 @@ _TWELVE_WEEK_ROADMAPS: dict = {
             {"week": 7, "title": "Reading Welding Symbols & Drawings", "objectives": ["Interpret welding symbols on engineering drawings", "Communicate weld requirements"], "activities": ["Drawing interpretation exercises", "Weld symbol quiz"], "resource": "AWS A2.4 Welding Symbols Chart", "bayelsa_insight": "NDDC infrastructure contracts require welders who can read engineering drawings"},
             {"week": 8, "title": "Cutting Techniques", "objectives": ["Operate oxy-fuel and plasma cutting equipment", "Achieve clean, straight cuts"], "activities": ["Plasma cutting lab", "Oxy-fuel cutting practice"], "resource": "Thermal Cutting Methods Guide", "bayelsa_insight": "Plasma cutters are increasingly affordable — Yenagoa workshops now rent them hourly"},
             {"week": 9, "title": "Weld Inspection & Quality Control", "objectives": ["Perform visual weld inspection", "Identify common defects"], "activities": ["Visual inspection lab", "Defect classification exercise"], "resource": "AWS D1.1 Visual Inspection Guide", "bayelsa_insight": "COREN-certified weld inspectors are in short supply in Bayelsa — a premium specialisation"},
-            {"week": 10, "title": "Structural Welding Applications", "objectives": ["Weld structural steel frames", "Apply correct pre-heat for thick sections"], "activities": ["Structural frame welding project", "Pre-heat calculation workshop"], "resource": "Structural Welding Code (AWS D1.1)", "bayelsa_insight": "Bayelsa State Housing Authority has an ongoing construction programme needing welders"},
-            {"week": 11, "title": "Pipeline & Pressure Vessel Welding", "objectives": ["Describe ASME B31.3 process piping standards", "Complete a pipe coupon in 2G position"], "activities": ["Pipe coupon welding assessment", "Standards reading exercise"], "resource": "ASME B31.3 Process Piping Overview", "bayelsa_insight": "Oil & gas pipeline maintenance in Ogbia and Nembe LGAs creates constant welder demand"},
+            {"week": 10, "title": "Structural Welding & Fabrication Fit-Up", "objectives": ["Weld structural steel frames", "Apply correct pre-heat for thick sections", "Prepare fit-up for fabrication spools"], "activities": ["Structural frame welding project", "Pre-heat calculation workshop", "Pipe spool fit-up and tack sequence drill"], "resource": "Structural Welding Code (AWS D1.1)", "bayelsa_insight": "Bayelsa fabrication teams value welders who can switch between structural frames and spool fit-up in one shift"},
+            {"week": 11, "title": "Pipeline Fabrication & Pressure Vessel Welding", "objectives": ["Describe ASME B31.3 process piping standards", "Complete a pipe coupon in 2G position", "Execute root-hot-fill-cap sequence for pipeline joints"], "activities": ["Pipe coupon welding assessment", "Standards reading exercise", "Pipeline joint sequence simulation"], "resource": "ASME B31.3 Pipeline Fabrication Overview", "bayelsa_insight": "Oil & gas pipeline maintenance in Ogbia and Nembe LGAs creates constant demand for pipeline fabrication welders"},
             {"week": 12, "title": "Certification & Career Development", "objectives": ["Prepare a welder qualification record (WQR)", "Pass a 3G fillet weld test"], "activities": ["Mock welder qualification test", "Portfolio and CV preparation"], "resource": "AWS QC1 Certification Guide", "bayelsa_insight": "SON and COREN offices in Yenagoa manage welder certification — book your test early"},
         ],
         "bayelsa_insights": [
             "Tombia Junction, Yenagoa is the welding hub — over 6 established workshops.",
             "Oil & gas fabrication yards at Ologbo and offshore platforms create steady demand.",
             "Structural welding for NDDC infrastructure contracts is a reliable income source.",
-            "COREN-certified welders command premium rates on pipeline contracts.",
+            "Pipeline fabrication skills and COREN-aligned certification command premium rates on Bayelsa oil and gas contracts.",
         ],
     },
     "plumbing": {
@@ -1916,12 +1927,6 @@ def generate_handbook_pdf(
     Pass an optional ``week`` query parameter (1-12) to generate a single-week
     lesson PDF for offline study of that specific week.
     """
-    from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-    from reportlab.lib.units import cm
-    from reportlab.lib import colors
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, HRFlowable
-
     skill = db.query(models.VocationalSkill).filter(models.VocationalSkill.id == skill_id).first()
     if not skill:
         raise HTTPException(status_code=404, detail="Vocational skill not found")
@@ -1931,27 +1936,8 @@ def generate_handbook_pdf(
         raise HTTPException(status_code=404, detail="No 12-week roadmap available for this skill")
 
     data = _TWELVE_WEEK_ROADMAPS[key]
-    buffer = io.BytesIO()
-    doc = SimpleDocTemplate(
-        buffer, pagesize=A4,
-        leftMargin=2 * cm, rightMargin=2 * cm,
-        topMargin=2 * cm, bottomMargin=2 * cm,
-    )
-
-    styles = getSampleStyleSheet()
-    title_style = ParagraphStyle("title", parent=styles["Title"], fontSize=20, textColor=colors.HexColor("#1a365d"), spaceAfter=6)
-    sub_style = ParagraphStyle("sub", parent=styles["Normal"], fontSize=12, textColor=colors.HexColor("#4a5568"), spaceAfter=12)
-    h2_style = ParagraphStyle("h2", parent=styles["Heading2"], fontSize=14, textColor=colors.HexColor("#2d3748"), spaceBefore=12, spaceAfter=4)
-    body_style = ParagraphStyle("body", parent=styles["Normal"], fontSize=10, leading=14)
-    insight_style = ParagraphStyle("insight", parent=styles["Normal"], fontSize=10, leading=14, textColor=colors.HexColor("#276749"), leftIndent=10)
-    bullet_style = ParagraphStyle("bullet", parent=styles["Normal"], fontSize=10, leading=14, leftIndent=15, bulletIndent=5)
-
-    # Filter to a single week if requested
-    weeks_to_render = data["weeks"]
-    if week is not None:
-        weeks_to_render = [w for w in data["weeks"] if w["week"] == week]
-        if not weeks_to_render:
-            raise HTTPException(status_code=404, detail=f"Week {week} not found in this roadmap")
+    if week is not None and not any(w["week"] == week for w in data["weeks"]):
+        raise HTTPException(status_code=404, detail=f"Week {week} not found in this roadmap")
 
     # Build a lookup of DB reading_material by week_number for enrichment
     db_chapters = (
@@ -1965,55 +1951,13 @@ def generate_handbook_pdf(
         if ch.week_number is not None and ch.reading_material
     }
 
-    story = []
-    if week is not None:
-        story.append(Paragraph(f"{skill.title}", title_style))
-        story.append(Paragraph(f"Week {week} Lesson — EduMinds Vocational Platform", sub_style))
-    else:
-        story.append(Paragraph(f"{skill.title}", title_style))
-        story.append(Paragraph("12-Week Mastery Roadmap — EduMinds Vocational Platform", sub_style))
-    story.append(Paragraph(f"Category: {skill.category} | Bayelsa-focused vocational training", sub_style))
-    story.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor("#e2e8f0")))
-    story.append(Spacer(1, 0.3 * cm))
-
-    for wk in weeks_to_render:
-        story.append(Paragraph(f"Week {wk['week']}: {wk['title']}", h2_style))
-        story.append(Paragraph("<b>Objectives:</b>", body_style))
-        for obj in wk["objectives"]:
-            story.append(Paragraph(f"• {obj}", bullet_style))
-        story.append(Paragraph("<b>Activities:</b>", body_style))
-        for act in wk["activities"]:
-            story.append(Paragraph(f"• {act}", bullet_style))
-        story.append(Paragraph(f"<b>Resource:</b> {wk['resource']}", body_style))
-        if wk.get("bayelsa_insight"):
-            story.append(Paragraph(f"<b>Bayelsa Insight:</b> {wk['bayelsa_insight']}", insight_style))
-        # Include DB reading material if available for this week
-        rm = db_reading_by_week.get(wk["week"])
-        if rm:
-            story.append(Spacer(1, 0.15 * cm))
-            story.append(Paragraph("<b>Reading Material:</b>", body_style))
-            for line in rm.split("\n"):
-                stripped = line.strip()
-                if stripped:
-                    story.append(Paragraph(stripped, body_style))
-        story.append(Spacer(1, 0.2 * cm))
-
-    if week is None:
-        story.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor("#e2e8f0")))
-        story.append(Spacer(1, 0.3 * cm))
-        story.append(Paragraph("Bayelsa Industry Insights", h2_style))
-        for insight in data["bayelsa_insights"]:
-            story.append(Paragraph(f"• {insight}", bullet_style))
-
-    doc.build(story)
-    buffer.seek(0)
-
-    import re as _re
-    safe_title = _re.sub(r'[^A-Za-z0-9_\-]', '_', skill.title)[:80]
-    if week is not None:
-        filename = f"{safe_title}_Week{week}_Lesson.pdf"
-    else:
-        filename = f"{safe_title}_12week_handbook.pdf"
+    buffer, filename = build_practical_handbook_pdf(
+        skill_title=skill.title,
+        category=skill.category,
+        roadmap_data=data,
+        reading_by_week=db_reading_by_week,
+        week=week,
+    )
     return StreamingResponse(
         buffer,
         media_type="application/pdf",
