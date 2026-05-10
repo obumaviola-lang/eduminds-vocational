@@ -1,6 +1,5 @@
 import os
 import logging
-from typing import Optional
 from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker, declarative_base
@@ -15,7 +14,7 @@ _DEFAULT_FALLBACK_DB_PATH = os.path.abspath(
 )
 _DEFAULT_FALLBACK_DB_URL = f"sqlite:///{_DEFAULT_FALLBACK_DB_PATH}"
 _engine = None
-_session_factory: Optional[sessionmaker] = None
+SessionLocal = sessionmaker(autocommit=False, autoflush=False)
 
 
 def _describe_database_target(db_url: str) -> str:
@@ -94,13 +93,12 @@ def get_engine():
 
 
 def _get_session_factory() -> sessionmaker:
-    global _session_factory
-    if _session_factory is None:
-        _session_factory = sessionmaker(autocommit=False, autoflush=False, bind=get_engine())
-    return _session_factory
+    if SessionLocal.kw.get("bind") is None:
+        SessionLocal.configure(bind=get_engine())
+    return SessionLocal
 
 
-def SessionLocal():
+def get_session():
     return _get_session_factory()()
 
 
@@ -114,7 +112,7 @@ except ImportError:
 
 
 def get_db():
-    db = SessionLocal()
+    db = get_session()
     try:
         yield db
     finally:

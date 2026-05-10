@@ -54,6 +54,8 @@ _DELAYED_12WEEK_TRACKS = [
     {"title": "Marine Engine Repair", "category": "Technical"},
     {"title": "Aquaculture", "category": "Agriculture"},
     {"title": "Welding", "category": "Technical"},
+    {"title": "Sustainable Aquaculture & Fish Farming", "category": "Agriculture"},
+    {"title": "Welding & Industrial Fabrications", "category": "Technical"},
     {"title": "Plumbing & Irrigation Systems", "category": "Technical"},
     {"title": "Fashion Design & Garment Production", "category": "Creative"},
 ]
@@ -87,7 +89,7 @@ async def _init_database_background() -> None:
 
 def _seed_12week_tracks_sync() -> None:
     """Upsert VocationalSkill tracks used by the static 12-week roadmaps."""
-    db = database.SessionLocal()
+    db = database.get_session()
     try:
         created = 0
         for track in _DELAYED_12WEEK_TRACKS:
@@ -310,7 +312,7 @@ def landing_page(request: Request, db: Session = Depends(database.get_db)):
     return templates.TemplateResponse("index.html", {"request": request, "skills": skills})
 
 def _evaluate_video_submission_background(submission_id: int, video_url: str, user_lang: str = "en"):
-    db = database.SessionLocal()
+    db = database.get_session()
     try:
         submission = db.query(models.VideoSubmission).filter(models.VideoSubmission.id == submission_id).first()
         if not submission:
