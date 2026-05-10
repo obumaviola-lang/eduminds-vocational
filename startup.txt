@@ -1,1 +1,1 @@
-python -m gunicorn -w 1 -k uvicorn.workers.UvicornWorker -c backend/gunicorn.conf.py app.main:app
+python -m gunicorn -w 1 -k uvicorn.workers.UvicornWorker app.main:app

@@ -48,12 +48,12 @@ load_dotenv()
 _db_ready: bool = False
 _ROADMAP_SEED_DELAY_SECONDS: int = max(
     0,
-    int(os.environ.get("ROADMAP_SEED_DELAY_SECONDS", "120")),
+    int(os.getenv("ROADMAP_SEED_DELAY_SECONDS", "120")),
 )
 _DELAYED_12WEEK_TRACKS = [
     {"title": "Marine Engine Repair", "category": "Technical"},
-    {"title": "Sustainable Aquaculture & Fish Farming", "category": "Agriculture"},
-    {"title": "Welding & Industrial Fabrications", "category": "Technical"},
+    {"title": "Aquaculture", "category": "Agriculture"},
+    {"title": "Welding", "category": "Technical"},
     {"title": "Plumbing & Irrigation Systems", "category": "Technical"},
     {"title": "Fashion Design & Garment Production", "category": "Creative"},
 ]
@@ -69,7 +69,7 @@ async def _init_database_background() -> None:
     loop = asyncio.get_event_loop()
     try:
         await loop.run_in_executor(
-            None, lambda: database.Base.metadata.create_all(bind=database.engine)
+            None, lambda: database.Base.metadata.create_all(bind=database.get_engine())
         )
         _db_ready = True
         logger.info("[STARTUP-BG] Database schema ensured via create_all")
@@ -87,7 +87,7 @@ async def _init_database_background() -> None:
 
 def _seed_12week_tracks_sync() -> None:
     """Upsert VocationalSkill tracks used by the static 12-week roadmaps."""
-    db = database.SessionLocal()
+    db = database.get_session()
     try:
         created = 0
         for track in _DELAYED_12WEEK_TRACKS:
@@ -156,6 +156,16 @@ async def lifespan(app_instance: FastAPI):
 app = FastAPI(title="EduMinds API", lifespan=lifespan)
 
 logger = logging.getLogger(__name__)
+
+
+@app.get("/health")
+def health_check():
+    """
+    Liveness probe — returns immediately without touching the database.
+    Azure App Service uses this route to determine whether the container is alive.
+    """
+    return PlainTextResponse("OK")
+
 
 templates = Jinja2Templates(directory="templates")
 
@@ -236,15 +246,6 @@ app.include_router(portfolio_router.router)
 app.include_router(chapters_router.router)
 
 
-@app.get("/health")
-def health_check():
-    """
-    Liveness probe — returns immediately without touching the database.
-    Azure App Service uses this route to determine whether the container is alive.
-    """
-    return PlainTextResponse("OK")
-
-
 @app.get("/ready")
 def readiness_check():
     """
@@ -278,11 +279,12 @@ def health_check_details():
     db_error: Optional[str] = None
 
     # Confirm SSL by inspecting the connect_args actually wired to the engine.
-    engine_connect_args = database.engine.dialect.create_connect_args(database.engine.url)[1] if hasattr(database.engine.dialect, "create_connect_args") else {}
+    engine = database.get_engine()
+    engine_connect_args = engine.dialect.create_connect_args(engine.url)[1] if hasattr(engine.dialect, "create_connect_args") else {}
     ssl_active = engine_connect_args.get("sslmode") == "require"
 
     try:
-        with database.engine.connect() as conn:
+        with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
         db_ok = True
     except Exception as exc:
@@ -308,7 +310,7 @@ def landing_page(request: Request, db: Session = Depends(database.get_db)):
     return templates.TemplateResponse("index.html", {"request": request, "skills": skills})
 
 def _evaluate_video_submission_background(submission_id: int, video_url: str, user_lang: str = "en"):
-    db = database.SessionLocal()
+    db = database.get_session()
     try:
         submission = db.query(models.VideoSubmission).filter(models.VideoSubmission.id == submission_id).first()
         if not submission:
@@ -365,7 +367,7 @@ def bootstrap_promote_admin(
     x_bootstrap_key: Optional[str] = Header(None, alias="X-Bootstrap-Key"),
     db: Session = Depends(database.get_db),
 ):
-    bootstrap_enabled = os.environ.get("BOOTSTRAP_ADMIN_ENABLED", "false").strip().lower() in {
+    bootstrap_enabled = os.getenv("BOOTSTRAP_ADMIN_ENABLED", "false").strip().lower() in {
         "1",
         "true",
         "yes",
@@ -374,7 +376,7 @@ def bootstrap_promote_admin(
     if not bootstrap_enabled:
         raise HTTPException(status_code=404, detail="Not Found")
 
-    expected_key = os.environ.get("BOOTSTRAP_ADMIN_KEY", None)
+    expected_key = os.getenv("BOOTSTRAP_ADMIN_KEY", None)
     if not expected_key:
         raise HTTPException(status_code=503, detail="Bootstrap admin key is not configured")
     if not x_bootstrap_key or not hmac.compare_digest(x_bootstrap_key, expected_key):
@@ -819,7 +821,7 @@ def generate_upload_url(
 
 
 UPLOADS_DIR = os.path.abspath(
-    os.environ.get("EDUMINDS_UPLOADS_DIR", os.path.join(os.path.dirname(__file__), "..", "uploads"))
+    os.getenv("EDUMINDS_UPLOADS_DIR", os.path.join(os.path.dirname(__file__), "..", "uploads"))
 )
 os.makedirs(UPLOADS_DIR, exist_ok=True)
 
@@ -2442,7 +2444,7 @@ def request_mentor_session(
     email = payload.user_email or current_user.email
     reference = f"MENTOR-{mentor_id}-{current_user.id}-{uuid4().hex[:8]}"
 
-    paystack_key = os.environ.get("PAYSTACK_SECRET_KEY", None)
+    paystack_key = os.getenv("PAYSTACK_SECRET_KEY", None)
     if not paystack_key:
         logger.info(
             "PAYSTACK_SECRET_KEY not set; returning placeholder for mentor session request "
@@ -2608,4 +2610,4 @@ def verify_certificate(
         "certificate_id": certificate_display_id
     })
 
-logger.debug("[DEBUG] Reached end of main.py")
+logger.info('[DEBUG] app.main loading complete')
