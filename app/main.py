@@ -91,6 +91,7 @@ def _seed_12week_tracks_sync() -> None:
     try:
         created_titles: List[str] = []
         existing_titles: List[str] = []
+        failed_titles: List[str] = []
         for track in _DELAYED_12WEEK_TRACKS:
             existing = (
                 db.query(models.VocationalSkill)
@@ -113,12 +114,16 @@ def _seed_12week_tracks_sync() -> None:
             except SQLAlchemyError:
                 db.rollback()
                 logger.exception("Track seed failed for '%s'", track["title"])
-                raise
+                failed_titles.append(track["title"])
+                continue
         logger.info(
-            "[STARTUP-BG] Delayed 12-week track seeding complete (created=%s, existing=%s)",
+            "[STARTUP-BG] Delayed 12-week track seeding complete (created=%s, existing=%s, failed=%s)",
             len(created_titles),
             len(existing_titles),
+            len(failed_titles),
         )
+        if failed_titles:
+            raise SQLAlchemyError(f"Failed to seed tracks: {', '.join(failed_titles)}")
     except SQLAlchemyError:
         db.rollback()
         raise

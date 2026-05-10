@@ -248,8 +248,12 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
     if (!activeChapter || dismissedOverlayChapterIds.has(activeChapter.id) || activeOverlays.length === 0) {
       return null
     }
-    const matched = [...activeOverlays].reverse().find((overlay) => currentTime >= overlay.timestamp)
-    return matched ?? activeOverlays[0]
+    for (let i = activeOverlays.length - 1; i >= 0; i -= 1) {
+      if (currentTime >= activeOverlays[i].timestamp) {
+        return activeOverlays[i]
+      }
+    }
+    return activeOverlays[0]
   }, [activeChapter, activeOverlays, currentTime, dismissedOverlayChapterIds])
 
   // ── Render ───────────────────────────────────────────────────────────────
