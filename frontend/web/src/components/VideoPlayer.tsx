@@ -95,10 +95,10 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
 
   const isIphoneXR = useMemo(() => {
     if (typeof window === 'undefined') return false
-    const ua = window.navigator.userAgent ?? ''
+    const ua = window.navigator?.userAgent ?? ''
     const isIphone = /iPhone/i.test(ua)
-    const width = window.screen.width
-    const height = window.screen.height
+    const width = window.screen?.width ?? 0
+    const height = window.screen?.height ?? 0
     return isIphone && ((width === 414 && height === 896) || (width === 896 && height === 414))
   }, [])
 

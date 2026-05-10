@@ -110,6 +110,14 @@ function diagramDataUri(track: string, label: string): string {
 }
 
 type DownloadState = { [key: string]: 'idle' | 'loading' | 'done' | 'error' }
+const TRUSTED_RESOURCE_HOSTS = new Set([
+  'nimasa.gov.ng',
+  'ncdmb.gov.ng',
+  'fmard.gov.ng',
+  'www.boanig.com',
+  'coren.gov.ng',
+  'son.gov.ng',
+])
 
 export default function ResourceHub() {
   const [downloadStates, setDownloadStates] = useState<DownloadState>({})
@@ -163,7 +171,13 @@ export default function ResourceHub() {
       return
     }
     if (asset.url) {
-      window.open(asset.url, '_blank', 'noopener,noreferrer')
+      try {
+        const parsed = new URL(asset.url)
+        if (!TRUSTED_RESOURCE_HOSTS.has(parsed.hostname)) return
+        window.open(asset.url, '_blank', 'noopener,noreferrer')
+      } catch {
+        return
+      }
     }
   }
 
@@ -301,8 +315,11 @@ export default function ResourceHub() {
                           border: '1px solid rgba(244,239,228,0.07)',
                           color: 'rgba(244,239,228,0.82)',
                           cursor: asset.type === 'PDF' ? 'default' : 'pointer',
+                          opacity: asset.type === 'PDF' ? 0.72 : 1,
                           textAlign: 'left',
                         }}
+                        aria-disabled={asset.type === 'PDF'}
+                        aria-label={asset.type === 'PDF' ? `${asset.label} is downloaded via the main button below` : asset.label}
                       >
                         <span style={{ color: track.color, flexShrink: 0 }}>{typeIcon(asset.type)}</span>
                         <span style={{ flex: 1, fontSize: '0.8rem' }}>{asset.label}</span>

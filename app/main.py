@@ -127,8 +127,14 @@ def _seed_12week_tracks_sync() -> None:
         if failed_titles:
             first_error = failed_errors[0] if failed_errors else None
             if first_error is not None:
-                raise SQLAlchemyError(f"Failed to seed tracks: {', '.join(failed_titles)}") from first_error
-            raise SQLAlchemyError(f"Failed to seed tracks: {', '.join(failed_titles)}")
+                raise SQLAlchemyError(
+                    f"Startup seeding failed for tracks: {', '.join(failed_titles)}. "
+                    "Check database connectivity and constraint violations in logs."
+                ) from first_error
+            raise SQLAlchemyError(
+                f"Startup seeding failed for tracks: {', '.join(failed_titles)}. "
+                "Check database connectivity and constraint violations in logs."
+            )
     except SQLAlchemyError:
         db.rollback()
         raise
