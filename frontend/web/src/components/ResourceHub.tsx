@@ -5,7 +5,7 @@ import { ArrowLeft, Download, Loader2, FileText, ExternalLink, Image as ImageIco
 
 const BACKEND_URL =
   import.meta.env.VITE_API_BASE_URL ||
-  'https://eduminds-backend-b3emb3dsd5defebz.canadacentral-01.azurewebsites.net'
+  'http://localhost:8080'
 
 type ResourceType = 'PDF' | 'Diagram' | 'Expert Link'
 type FilterType = 'all' | ResourceType

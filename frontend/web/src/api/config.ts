@@ -1,2 +1,3 @@
 export const BASE_URL =
-  'https://eduminds-backend-b3emb3dsd5defebz.canadacentral-01.azurewebsites.net/api/v1'
+  (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080').replace(/\/$/, '') +
+  '/api/v1'

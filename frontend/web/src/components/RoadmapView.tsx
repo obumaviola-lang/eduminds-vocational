@@ -5,7 +5,7 @@ import { getStoredToken } from '../lib/auth'
 
 const API_BASE =
   import.meta.env.VITE_API_BASE_URL ||
-  'https://eduminds-backend-b3emb3dsd5defebz.canadacentral-01.azurewebsites.net'
+  'http://localhost:8080'
 
 type RoadmapStage = {
   step?: number

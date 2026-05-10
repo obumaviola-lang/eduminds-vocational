@@ -27,7 +27,7 @@ from typing import Any, Dict, Optional
 import httpx
 
 
-DEFAULT_BASE_URL = "https://eduminds-backend-b3emb3dsd5defebz.azurewebsites.net"
+DEFAULT_BASE_URL = "http://localhost:8080"
 
 
 def login(client: httpx.Client, base_url: str, username: str, password: str) -> str:
