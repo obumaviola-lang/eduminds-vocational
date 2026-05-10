@@ -2258,6 +2258,10 @@ def seed_classroom_content(
     db.commit()
     return {"seeded": results}
 class MentorSessionRequest(BaseModel):
+    mentor_id: Optional[int] = Field(
+        default=None,
+        description="Optional duplicate of the mentor id from the request path",
+    )
     user_email: Optional[str] = Field(
         default=None,
         description="Learner email for the mentor-session payment receipt",
@@ -2312,6 +2316,9 @@ def request_mentor_session(
     db: Session = Depends(database.get_db),
 ):
     """Initialise a Paystack payment for a mentor session."""
+    if payload.mentor_id is not None and payload.mentor_id != mentor_id:
+        raise HTTPException(status_code=400, detail="Mentor id in path and payload must match.")
+
     mentor = db.query(models.Mentor).filter(models.Mentor.id == mentor_id).first()
     if mentor is None:
         raise HTTPException(status_code=404, detail="Mentor not found.")
