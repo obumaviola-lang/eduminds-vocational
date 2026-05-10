@@ -15,6 +15,7 @@ _DEFAULT_FALLBACK_DB_PATH = os.path.abspath(
 )
 _DEFAULT_FALLBACK_DB_URL = f"sqlite:///{_DEFAULT_FALLBACK_DB_PATH}"
 _engine = None
+engine = None
 _engine_lock = threading.Lock()
 SessionLocal = sessionmaker(autocommit=False, autoflush=False)
 
@@ -61,14 +62,16 @@ def _resolve_database_url() -> str:
 
 
 def get_engine():
-    global _engine
+    global _engine, engine
     with _engine_lock:
         if _engine is not None:
+            engine = _engine
             return _engine
 
         database_url = _resolve_database_url()
         try:
             _engine = _create_engine(database_url)
+            engine = _engine
             SessionLocal.configure(bind=_engine)
             logger.info("Database path initialized: %s", _describe_database_target(database_url))
             return _engine
@@ -89,6 +92,7 @@ def get_engine():
                     _engine_exc,
                 )
                 _engine = _create_engine(_DEFAULT_FALLBACK_DB_URL)
+                engine = _engine
                 SessionLocal.configure(bind=_engine)
                 logger.warning("Using fallback database engine at %s", _describe_database_target(_DEFAULT_FALLBACK_DB_URL))
                 return _engine

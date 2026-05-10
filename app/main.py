@@ -2257,11 +2257,11 @@ def seed_classroom_content(
 
     db.commit()
     return {"seeded": results}
-
-
-
-    mentor_id: int
-    user_email: Optional[str] = Field(default=None, description="Learner email for Paystack receipt")
+class MentorSessionRequest(BaseModel):
+    user_email: Optional[str] = Field(
+        default=None,
+        description="Learner email for the mentor-session payment receipt",
+    )
 
 
 class MentorSessionResponse(BaseModel):
