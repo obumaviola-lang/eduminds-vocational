@@ -21,7 +21,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
 from app.auth import get_password_hash
-from app.database import SessionLocal, engine
+from app.database import SessionLocal, get_engine
 from app import models
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 def create_tables() -> None:
     """Create all SQLAlchemy-managed tables if they do not already exist."""
     logger.info("Creating database tables...")
-    models.Base.metadata.create_all(bind=engine)
+    models.Base.metadata.create_all(bind=get_engine())
     logger.info("Database tables are up to date.")
 
 
