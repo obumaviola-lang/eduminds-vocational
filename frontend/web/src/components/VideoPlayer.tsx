@@ -7,9 +7,9 @@
  *  - Interactive checklist overlay (dismissible, chapter-specific)
  *  - Mobile-friendly responsive layout
  */
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import Hls from 'hls.js'
-import { CheckSquare, Square, X, List, ChevronRight } from 'lucide-react'
+import { CheckSquare, Square, X, List, ChevronRight, AlertTriangle, Image as ImageIcon } from 'lucide-react'
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -25,6 +25,7 @@ export interface ChapterData {
   start_time: number
   week_number?: number | null
   video_url?: string | null
+  technical_segment?: string | null
   checklist_items: ChecklistItemData[]
 }
 
@@ -39,6 +40,14 @@ export interface VideoPlayerProps {
   title?: string
 }
 
+interface OverlayItem {
+  kind: 'warning' | 'diagram'
+  timestamp: number
+  label: string
+  content: string
+  diagramDataUri?: string
+}
+
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 function formatTime(seconds: number): string {
@@ -49,6 +58,25 @@ function formatTime(seconds: number): string {
 
 function isHlsSource(url: string): boolean {
   return url.includes('.m3u8') || url.includes('hls') || url.includes('master')
+}
+
+function buildSegmentLabel(chapter: ChapterData): string {
+  return chapter.technical_segment || chapter.title
+}
+
+function buildDiagramDataUri(segment: string): string {
+  const safe = segment.replace(/"/g, '')
+  const svg = `
+  <svg xmlns="http://www.w3.org/2000/svg" width="260" height="110" viewBox="0 0 260 110">
+    <rect x="1" y="1" width="258" height="108" rx="12" fill="#0b1a24" stroke="#22d3ee" stroke-width="2"/>
+    <text x="14" y="28" fill="#22d3ee" font-size="12" font-family="Arial">Technical Diagram</text>
+    <line x1="14" y1="40" x2="246" y2="40" stroke="#22d3ee" stroke-opacity="0.45"/>
+    <circle cx="45" cy="74" r="12" fill="#1f3f4f"/>
+    <rect x="74" y="63" width="78" height="22" rx="5" fill="#1f3f4f"/>
+    <polygon points="165,74 195,60 195,88" fill="#1f3f4f"/>
+    <text x="14" y="102" fill="#d8efe8" font-size="10" font-family="Arial">${safe}</text>
+  </svg>`
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
@@ -63,6 +91,16 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
   const [showChapterList, setShowChapterList] = useState(false)
   const [checkedItems, setCheckedItems] = useState<Set<number>>(new Set())
   const [showChecklist, setShowChecklist] = useState(false)
+  const [dismissedOverlayChapterIds, setDismissedOverlayChapterIds] = useState<Set<number>>(new Set())
+
+  const isIphoneXR = useMemo(() => {
+    if (typeof window === 'undefined') return false
+    const ua = window.navigator?.userAgent ?? ''
+    const isIphone = /iPhone/i.test(ua)
+    const width = window.screen?.width ?? 0
+    const height = window.screen?.height ?? 0
+    return isIphone && ((width === 414 && height === 896) || (width === 896 && height === 414))
+  }, [])
 
   // ── HLS / source setup ───────────────────────────────────────────────────
 
@@ -162,7 +200,61 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
     })
   }
 
-  const sortedChapters = [...chapters].sort((a, b) => a.start_time - b.start_time)
+  function dismissActiveOverlay() {
+    if (!activeChapter) return
+    setDismissedOverlayChapterIds((prev) => {
+      const next = new Set(prev)
+      next.add(activeChapter.id)
+      return next
+    })
+  }
+
+  function showActiveOverlay() {
+    if (!activeChapter) return
+    setDismissedOverlayChapterIds((prev) => {
+      const next = new Set(prev)
+      next.delete(activeChapter.id)
+      return next
+    })
+  }
+
+  const sortedChapters = useMemo(
+    () => [...chapters].sort((a, b) => a.start_time - b.start_time),
+    [chapters],
+  )
+
+  const activeOverlays: OverlayItem[] = useMemo(() => {
+    if (!activeChapter) return []
+    const segment = buildSegmentLabel(activeChapter)
+    const overlays: OverlayItem[] = [
+      {
+        kind: 'warning',
+        timestamp: activeChapter.start_time + 2,
+        label: 'Safety Warning',
+        content: `Confirm PPE and isolation checks before continuing ${segment.toLowerCase()}.`,
+      },
+      {
+        kind: 'diagram',
+        timestamp: activeChapter.start_time + 7,
+        label: 'Technical Diagram',
+        content: `Reference diagram for ${segment}.`,
+        diagramDataUri: buildDiagramDataUri(segment),
+      },
+    ]
+    return overlays
+  }, [activeChapter])
+
+  const activeOverlay = useMemo(() => {
+    if (!activeChapter || dismissedOverlayChapterIds.has(activeChapter.id) || activeOverlays.length === 0) {
+      return null
+    }
+    for (let i = activeOverlays.length - 1; i >= 0; i -= 1) {
+      if (currentTime >= activeOverlays[i].timestamp) {
+        return activeOverlays[i]
+      }
+    }
+    return null
+  }, [activeChapter, activeOverlays, currentTime, dismissedOverlayChapterIds])
 
   // ── Render ───────────────────────────────────────────────────────────────
 
@@ -171,7 +263,7 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
       style={{
         position: 'relative',
         width: '100%',
-        borderRadius: '16px',
+        borderRadius: isIphoneXR ? '12px' : '16px',
         overflow: 'hidden',
         background: '#000',
         boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
@@ -202,7 +294,7 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
       )}
 
       {/* Video element */}
-      <div style={{ position: 'relative', width: '100%', aspectRatio: '16/9' }}>
+      <div style={{ position: 'relative', width: '100%', aspectRatio: isIphoneXR ? '1.95/1' : '16/9' }}>
         <video
           ref={videoRef}
           poster={poster}
@@ -211,7 +303,16 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
           preload="metadata"
           onTimeUpdate={handleTimeUpdate}
           onLoadedMetadata={handleLoadedMetadata}
-          style={{ width: '100%', height: '100%', display: 'block', background: '#000' }}
+          style={{
+            width: '100%',
+            height: '100%',
+            display: 'block',
+            background: '#000',
+            objectFit: 'contain',
+            transform: 'translateZ(0)',
+            WebkitTransform: 'translateZ(0)',
+            willChange: 'transform',
+          }}
           aria-label={title ?? 'Video player'}
         />
 
@@ -240,13 +341,59 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
                     width: '3px',
                     height: '12px',
                     transform: 'translateX(-50%) translateY(-4px)',
-                    background: '#22d3ee',
+                    background: activeChapter?.id === ch.id ? '#f28925' : '#22d3ee',
                     borderRadius: '2px',
                     opacity: 0.85,
                   }}
+                  title={`${formatTime(ch.start_time)} · ${buildSegmentLabel(ch)}`}
                 />
               )
             })}
+          </div>
+        )}
+
+        {/* Interactive technical overlay */}
+        {activeOverlay && (
+          <div
+            role="dialog"
+            aria-label={activeOverlay.label}
+            style={{
+              position: 'absolute',
+              top: isIphoneXR ? '8px' : '12px',
+              left: '12px',
+              width: isIphoneXR ? 'min(235px, 74%)' : 'min(300px, 80%)',
+              background: 'rgba(8,17,24,0.92)',
+              border: `1px solid ${activeOverlay.kind === 'warning' ? 'rgba(251,146,60,0.45)' : 'rgba(34,211,238,0.35)'}`,
+              borderRadius: '12px',
+              padding: '10px 12px',
+              backdropFilter: 'blur(8px)',
+              zIndex: 9,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px', gap: '8px' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.72rem', fontWeight: 700, color: activeOverlay.kind === 'warning' ? '#fb923c' : '#22d3ee', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+                {activeOverlay.kind === 'warning' ? <AlertTriangle size={12} /> : <ImageIcon size={12} />}
+                {activeOverlay.label}
+              </span>
+              <button
+                onClick={dismissActiveOverlay}
+                aria-label="Dismiss technical overlay"
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(244,239,228,0.55)', padding: 0 }}
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <p style={{ margin: 0, fontSize: '0.77rem', color: 'rgba(244,239,228,0.82)', lineHeight: 1.45 }}>
+              {activeOverlay.content}
+            </p>
+            {activeOverlay.diagramDataUri && (
+              <img
+                src={activeOverlay.diagramDataUri}
+                alt={`Diagram for ${activeChapter ? buildSegmentLabel(activeChapter) : 'technical segment'}`}
+                style={{ marginTop: '8px', width: '100%', borderRadius: '8px', border: '1px solid rgba(34,211,238,0.25)' }}
+                loading="lazy"
+              />
+            )}
           </div>
         )}
 
@@ -257,9 +404,9 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
             aria-label={`Checklist: ${activeChapter.title}`}
             style={{
               position: 'absolute',
-              top: '12px',
+              top: isIphoneXR ? '8px' : '12px',
               right: '12px',
-              width: 'min(280px, 85%)',
+              width: isIphoneXR ? 'min(220px, 70%)' : 'min(280px, 85%)',
               background: 'rgba(8,17,24,0.92)',
               border: '1px solid rgba(34,211,238,0.3)',
               borderRadius: '12px',
@@ -326,7 +473,7 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
       </div>
 
       {/* Bottom controls bar: chapters + re-open checklist */}
-      {(sortedChapters.length > 0 || (activeChapter && activeChapter.checklist_items.length > 0)) && (
+      {(sortedChapters.length > 0 || !!activeChapter) && (
         <div
           style={{
             display: 'flex',
@@ -384,6 +531,29 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
               Checklist
             </button>
           )}
+
+          {activeChapter && dismissedOverlayChapterIds.has(activeChapter.id) && (
+            <button
+              onClick={showActiveOverlay}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '5px 10px',
+                borderRadius: '8px',
+                border: '1px solid rgba(251,146,60,0.35)',
+                background: 'rgba(251,146,60,0.08)',
+                color: '#fb923c',
+                fontSize: '0.78rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+              aria-label="Show technical overlay"
+            >
+              <AlertTriangle size={13} />
+              Overlay
+            </button>
+          )}
         </div>
       )}
 
@@ -428,6 +598,9 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
                 <ChevronRight size={12} style={{ color: isActive ? '#22d3ee' : 'rgba(244,239,228,0.2)', flexShrink: 0 }} />
                 <span style={{ fontSize: '0.85rem', fontWeight: isActive ? 600 : 400, flex: 1 }}>
                   {ch.week_number ? `Wk ${ch.week_number} · ` : ''}{ch.title}
+                </span>
+                <span style={{ fontSize: '0.7rem', color: 'rgba(244,239,228,0.64)', maxWidth: '26%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {buildSegmentLabel(ch)}
                 </span>
                 {ch.checklist_items.length > 0 && (
                   <CheckSquare size={12} style={{ color: 'rgba(134,239,172,0.6)', flexShrink: 0 }} aria-label="Has checklist" />
