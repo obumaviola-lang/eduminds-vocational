@@ -1,5 +1,6 @@
 import os
 import logging
+from typing import Optional
 from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker, declarative_base
@@ -13,16 +14,8 @@ _DEFAULT_FALLBACK_DB_PATH = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "..", "eduminds_fallback.db")
 )
 _DEFAULT_FALLBACK_DB_URL = f"sqlite:///{_DEFAULT_FALLBACK_DB_PATH}"
-DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
-
-if not DATABASE_URL:
-    if azure_environment:
-        raise RuntimeError("DATABASE_URL environment variable must be set in Azure.")
-    logger.warning("DATABASE_URL not set; falling back to local SQLite database.")
-    DATABASE_URL = _DEFAULT_FALLBACK_DB_URL
-
-if azure_environment and DATABASE_URL.startswith("sqlite"):
-    raise RuntimeError("Azure runtime requires DATABASE_URL to target PostgreSQL; SQLite is not allowed.")
+_engine = None
+_session_factory: Optional[sessionmaker] = None
 
 
 def _describe_database_target(db_url: str) -> str:
@@ -51,32 +44,66 @@ def _create_engine(db_url: str):
     return engine_instance
 
 
-try:
-    engine = _create_engine(DATABASE_URL)
-    logger.info("Database path initialized: %s", _describe_database_target(DATABASE_URL))
-except Exception as _engine_exc:  # pragma: no cover
-    if azure_environment:
-        logger.error(
-            "Primary database engine creation failed in Azure for %s; refusing SQLite fallback. "
-            "Check DATABASE_URL configuration and Azure PostgreSQL connectivity. Error: %s",
-            _describe_database_target(DATABASE_URL),
-            _engine_exc,
-        )
-        raise
-    try:
-        logger.warning(
-            "Primary database engine creation failed for %s. Falling back to local SQLite; "
-            "database-dependent routes may fail until the primary connection is restored. Error: %s",
-            _describe_database_target(DATABASE_URL),
-            _engine_exc,
-        )
-        engine = _create_engine(_DEFAULT_FALLBACK_DB_URL)
-        logger.warning("Using fallback database engine at %s", _describe_database_target(_DEFAULT_FALLBACK_DB_URL))
-    except Exception as _fallback_exc:  # pragma: no cover
-        logger.error("Fallback SQLite engine creation failed: %s", _fallback_exc)
-        raise
+def _resolve_database_url() -> str:
+    database_url = os.getenv("DATABASE_URL", "").strip()
 
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    if not database_url:
+        if azure_environment:
+            raise RuntimeError("DATABASE_URL environment variable must be set in Azure.")
+        logger.warning("DATABASE_URL not set; falling back to local SQLite database.")
+        return _DEFAULT_FALLBACK_DB_URL
+
+    if azure_environment and database_url.startswith("sqlite"):
+        raise RuntimeError("Azure runtime requires DATABASE_URL to target PostgreSQL; SQLite is not allowed.")
+
+    return database_url
+
+
+def get_engine():
+    global _engine
+    if _engine is not None:
+        return _engine
+
+    database_url = _resolve_database_url()
+    try:
+        _engine = _create_engine(database_url)
+        logger.info("Database path initialized: %s", _describe_database_target(database_url))
+        return _engine
+    except Exception as _engine_exc:  # pragma: no cover
+        if azure_environment:
+            logger.error(
+                "Primary database engine creation failed in Azure for %s; refusing SQLite fallback. "
+                "Check DATABASE_URL configuration and Azure PostgreSQL connectivity. Error: %s",
+                _describe_database_target(database_url),
+                _engine_exc,
+            )
+            raise
+        try:
+            logger.warning(
+                "Primary database engine creation failed for %s. Falling back to local SQLite; "
+                "database-dependent routes may fail until the primary connection is restored. Error: %s",
+                _describe_database_target(database_url),
+                _engine_exc,
+            )
+            _engine = _create_engine(_DEFAULT_FALLBACK_DB_URL)
+            logger.warning("Using fallback database engine at %s", _describe_database_target(_DEFAULT_FALLBACK_DB_URL))
+            return _engine
+        except Exception as _fallback_exc:  # pragma: no cover
+            logger.error("Fallback SQLite engine creation failed: %s", _fallback_exc)
+            raise
+
+
+def _get_session_factory() -> sessionmaker:
+    global _session_factory
+    if _session_factory is None:
+        _session_factory = sessionmaker(autocommit=False, autoflush=False, bind=get_engine())
+    return _session_factory
+
+
+def SessionLocal():
+    return _get_session_factory()()
+
+
 Base = declarative_base()
 
 # Ensure declarative models are imported so SQLAlchemy registers all table definitions.

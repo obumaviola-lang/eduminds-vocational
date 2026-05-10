@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import { LogOut, Wrench, Upload, TrendingUp, Award, MessageSquare, Library, Video, Plus, PlayCircle } from 'lucide-react'
 import axios from 'axios'
 import RoadmapDashboard from './RoadmapDashboard'
-import { BASE_URL } from '../api/config'
 
 type DashboardProps = {
   role: string
@@ -234,7 +233,7 @@ function AdminVideoPanel() {
     const token = localStorage.getItem('access_token')
     try {
       await axios.post(
-        `${BASE_URL}/internal/seed`,
+        `${BACKEND_URL}/api/v1/internal/seed`,
         {},
         { headers: token ? { Authorization: `Bearer ${token}` } : {}, timeout: 30000 },
       )
