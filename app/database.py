@@ -62,9 +62,6 @@ def _resolve_database_url() -> str:
 
 def get_engine():
     global _engine
-    if _engine is not None:
-        return _engine
-
     with _engine_lock:
         if _engine is not None:
             return _engine
