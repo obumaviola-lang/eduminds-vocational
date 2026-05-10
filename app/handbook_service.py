@@ -27,6 +27,7 @@ def build_practical_handbook_pdf(
         rightMargin=1.4 * cm,
         topMargin=1.3 * cm,
         bottomMargin=1.3 * cm,
+        # Enables PDF stream compression for smaller offline downloads on mobile networks.
         pageCompression=1,
         title=f"{skill_title} Practical Handbook",
         author="EduMinds Vocational",

@@ -253,7 +253,7 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
         return activeOverlays[i]
       }
     }
-    return activeOverlays[0]
+    return null
   }, [activeChapter, activeOverlays, currentTime, dismissedOverlayChapterIds])
 
   // ── Render ───────────────────────────────────────────────────────────────
@@ -473,7 +473,7 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
       </div>
 
       {/* Bottom controls bar: chapters + re-open checklist */}
-      {(sortedChapters.length > 0 || (activeChapter && activeChapter.checklist_items.length > 0) || !!activeChapter) && (
+      {(sortedChapters.length > 0 || !!activeChapter) && (
         <div
           style={{
             display: 'flex',
@@ -599,7 +599,7 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
                 <span style={{ fontSize: '0.85rem', fontWeight: isActive ? 600 : 400, flex: 1 }}>
                   {ch.week_number ? `Wk ${ch.week_number} · ` : ''}{ch.title}
                 </span>
-                <span style={{ fontSize: '0.65rem', color: 'rgba(244,239,228,0.42)', maxWidth: '26%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span style={{ fontSize: '0.7rem', color: 'rgba(244,239,228,0.64)', maxWidth: '26%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {buildSegmentLabel(ch)}
                 </span>
                 {ch.checklist_items.length > 0 && (
