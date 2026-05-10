@@ -61,6 +61,7 @@ def seed_admin_user() -> None:
         )
         return
 
+    # Ensure SessionLocal has an active engine bind before opening a session.
     get_engine()
     db = SessionLocal()
     try:
