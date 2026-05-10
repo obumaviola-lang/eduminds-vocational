@@ -1782,11 +1782,13 @@ def _load_twelve_week_roadmaps() -> dict:
             roadmaps = json.load(roadmap_file)
     except FileNotFoundError as exc:  # pragma: no cover
         raise RuntimeError(
-            f"Missing 12-week roadmap data file at {_TWELVE_WEEK_ROADMAPS_PATH}"
+            f"Missing 12-week roadmap data file at {_TWELVE_WEEK_ROADMAPS_PATH}. "
+            "Ensure the file exists or regenerate the migration bundle export."
         ) from exc
     except json.JSONDecodeError as exc:  # pragma: no cover
         raise RuntimeError(
-            f"Invalid 12-week roadmap JSON in {_TWELVE_WEEK_ROADMAPS_PATH}: {exc}"
+            f"Invalid 12-week roadmap JSON in {_TWELVE_WEEK_ROADMAPS_PATH}: {exc}. "
+            "Ensure the file contains valid JSON or regenerate the migration bundle export."
         ) from exc
 
     if not isinstance(roadmaps, dict):
@@ -2315,7 +2317,11 @@ def request_mentor_session(
     current_user: models.User = Depends(auth.get_current_user),
     db: Session = Depends(database.get_db),
 ):
-    """Initialise a Paystack payment for a mentor session."""
+    """Initialise a Paystack payment for a mentor session.
+
+    ``payload.mentor_id`` is accepted only for backwards compatibility and must
+    match the path parameter when provided.
+    """
     if payload.mentor_id is not None and payload.mentor_id != mentor_id:
         raise HTTPException(
             status_code=400,
