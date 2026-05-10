@@ -17,11 +17,6 @@ _engine = None
 SessionLocal = sessionmaker(autocommit=False, autoflush=False)
 
 
-def _bind_session_local(engine) -> None:
-    if SessionLocal.kw.get("bind") is not engine:
-        SessionLocal.configure(bind=engine)
-
-
 def _describe_database_target(db_url: str) -> str:
     try:
         url = make_url(db_url)
@@ -66,13 +61,12 @@ def _resolve_database_url() -> str:
 def get_engine():
     global _engine
     if _engine is not None:
-        _bind_session_local(_engine)
         return _engine
 
     database_url = _resolve_database_url()
     try:
         _engine = _create_engine(database_url)
-        _bind_session_local(_engine)
+        SessionLocal.configure(bind=_engine)
         logger.info("Database path initialized: %s", _describe_database_target(database_url))
         return _engine
     except Exception as _engine_exc:  # pragma: no cover
@@ -92,7 +86,7 @@ def get_engine():
                 _engine_exc,
             )
             _engine = _create_engine(_DEFAULT_FALLBACK_DB_URL)
-            _bind_session_local(_engine)
+            SessionLocal.configure(bind=_engine)
             logger.warning("Using fallback database engine at %s", _describe_database_target(_DEFAULT_FALLBACK_DB_URL))
             return _engine
         except Exception as _fallback_exc:  # pragma: no cover
