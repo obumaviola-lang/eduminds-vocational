@@ -15,6 +15,7 @@ _DEFAULT_FALLBACK_DB_PATH = os.path.abspath(
 )
 _DEFAULT_FALLBACK_DB_URL = f"sqlite:///{_DEFAULT_FALLBACK_DB_PATH}"
 _engine = None
+# Public alias kept for legacy scripts/tests that still import `engine` directly.
 engine = None
 _engine_lock = threading.Lock()
 SessionLocal = sessionmaker(autocommit=False, autoflush=False)

@@ -22,3 +22,8 @@ def test_roadmap_returns_static_exported_curriculum(client: TestClient, db):
     assert len(payload["weeks"]) == 12
     assert payload["weeks"][0]["title"] == "Introduction to Marine Engines"
     assert "Brass LGA" in payload["bayelsa_insights"][0]
+    for week in payload["weeks"]:
+        assert isinstance(week["objectives"], list) and week["objectives"]
+        assert isinstance(week["activities"], list) and week["activities"]
+        assert week["resource"]
+        assert week["bayelsa_insight"]

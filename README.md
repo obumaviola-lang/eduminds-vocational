@@ -127,7 +127,7 @@ Create a `.env` file in the root directory with the required variables. The tabl
 | Variable | Required | Description |
 |---|---|---|
 | `DATABASE_URL` | ✅ | PostgreSQL connection string — e.g. `postgresql://user:password@host:5432/eduminds` |
-| `SECRET_KEY` | ✅ | Secret used to sign JWT access tokens |
+| `SECRET_KEY` | ✅ | Secret used for JWT signing and other application security flows |
 | `GEMINI_API_KEY` | Recommended | Google Gemini API key — enables AI roadmap generation and weather vocational advice. Get one from [Google AI Studio](https://aistudio.google.com/). When absent the app falls back to built-in simulated responses. |
 | `AZURE_STORAGE_CONNECTION_STRING` | Optional | Azure Blob Storage connection string for video uploads |
 | `CONTAINER_NAME` | Optional | Blob container name for practical submissions |
@@ -144,6 +144,8 @@ Create a `.env` file in the root directory with the required variables. The tabl
 | `BOOTSTRAP_ADMIN_KEY` | Optional | Secret key required by the bootstrap endpoint |
 | `APP_BASE_URL` | Optional | Base URL used by admin automation helpers |
 | `VITE_API_BASE_URL` | Optional | Frontend API base URL; defaults to `http://localhost:8080` when unset |
+| `DEV_USER_PASSWORD` | Optional | Backwards-compatible alias used by the DB init script when `ADMIN_PASSWORD` is unset |
+| `ADMIN_INITIAL_PASSWORD` | Optional | Initial admin password used by the vocational data seeding script |
 | `CLEVA_API_KEY` | Optional | Cleva API key for USD checkout flows |
 | `CLEVA_PUBLIC_KEY` | Optional | Cleva public key paired with the API key |
 | `EDUMINDS_UPLOADS_DIR` | Optional | Local uploads directory for non-cloud deployments |

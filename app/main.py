@@ -2317,7 +2317,10 @@ def request_mentor_session(
 ):
     """Initialise a Paystack payment for a mentor session."""
     if payload.mentor_id is not None and payload.mentor_id != mentor_id:
-        raise HTTPException(status_code=400, detail="Mentor id in path and payload must match.")
+        raise HTTPException(
+            status_code=400,
+            detail=f"Mentor ID mismatch: path={mentor_id}, payload={payload.mentor_id}",
+        )
 
     mentor = db.query(models.Mentor).filter(models.Mentor.id == mentor_id).first()
     if mentor is None:
