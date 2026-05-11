@@ -1768,6 +1768,7 @@ def get_curriculum(
 # ─── 12-Week Mastery Roadmap ──────────────────────────────────────────────────
 
 # Static 12-week roadmaps for the 5 featured vocational tracks
+DEFAULT_ROADMAP_WEEKS = 12
 
 _TWELVE_WEEK_ROADMAPS_PATH = os.path.join(
     os.path.dirname(__file__),
@@ -1857,7 +1858,10 @@ def _build_dashboard_course_progress(enrollment: Enrollment) -> schemas.Dashboar
     course_title = enrollment.course.name if enrollment.course else f"Course {enrollment.course_id}"
     roadmap_key = _match_roadmap_key(course_title)
     roadmap_data = _TWELVE_WEEK_ROADMAPS.get(roadmap_key) if roadmap_key else None
-    total_weeks = len(roadmap_data["weeks"]) if roadmap_data else 12
+    total_weeks = len(roadmap_data["weeks"]) if roadmap_data else DEFAULT_ROADMAP_WEEKS
+    if total_weeks <= 0:
+        logger.warning("Dashboard progress fallback triggered due to invalid total_weeks for course '%s'", course_title)
+        total_weeks = DEFAULT_ROADMAP_WEEKS
 
     raw_completed_weeks = int((max(0, min(enrollment.progress_percentage, 100)) / 100) * total_weeks)
     completed_weeks = total_weeks if enrollment.completed else min(total_weeks, raw_completed_weeks)

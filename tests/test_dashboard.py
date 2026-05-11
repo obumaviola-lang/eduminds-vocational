@@ -1,5 +1,5 @@
 from app import auth, models
-from app.main import Enrollment, app
+from app.main import Enrollment, _TWELVE_WEEK_ROADMAPS, app
 
 
 def test_dashboard_returns_course_progress_with_next_lesson(client, db, student_user):
@@ -38,7 +38,8 @@ def test_dashboard_returns_course_progress_with_next_lesson(client, db, student_
     assert course_progress["course_title"] == "Solar Power Installation Basics"
     assert course_progress["completed_weeks"] == 3
     assert course_progress["progress_percentage"] == 25
-    assert course_progress["next_lesson_title"] == "PV Module Selection and Array Configuration"
+    expected_next_lesson = _TWELVE_WEEK_ROADMAPS["solar"]["weeks"][3]["title"]
+    assert course_progress["next_lesson_title"] == expected_next_lesson
 
 
 def test_dashboard_forbids_access_to_another_users_dashboard(client, student_user, another_student_user):

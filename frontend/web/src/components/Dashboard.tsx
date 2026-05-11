@@ -161,6 +161,7 @@ function LearnerProgressSnapshot() {
         )
         setCourses(dashboard.data.enrolled_courses ?? [])
       } catch {
+        console.error('Failed to load learner dashboard progress')
         setError('Unable to load dashboard progress right now.')
       } finally {
         setLoading(false)
@@ -172,7 +173,8 @@ function LearnerProgressSnapshot() {
 
   if (!token) return null
 
-  const activeCourse = courses[0]
+  // Show the newest enrollment first (backend orders by created_at desc).
+  const latestCourse = courses[0]
 
   return (
     <div
@@ -193,29 +195,29 @@ function LearnerProgressSnapshot() {
 
       {loading && <p style={{ margin: 0, color: 'rgba(244,239,228,0.55)', fontSize: '0.85rem' }}>Loading dashboard…</p>}
       {!loading && error && <p style={{ margin: 0, color: '#fca5a5', fontSize: '0.85rem' }}>{error}</p>}
-      {!loading && !error && !activeCourse && (
+      {!loading && !error && !latestCourse && (
         <p style={{ margin: 0, color: 'rgba(244,239,228,0.45)', fontSize: '0.85rem' }}>
           You are not enrolled in any course yet.
         </p>
       )}
 
-      {!loading && !error && activeCourse && (
+      {!loading && !error && latestCourse && (
         <>
-          <p style={{ margin: 0, fontSize: '0.92rem', color: '#f4efe4', fontWeight: 600 }}>{activeCourse.course_title}</p>
+          <p style={{ margin: 0, fontSize: '0.92rem', color: '#f4efe4', fontWeight: 600 }}>{latestCourse.course_title}</p>
           <div style={{ width: '100%', height: '10px', borderRadius: '999px', background: 'rgba(244,239,228,0.14)', overflow: 'hidden' }}>
             <div
               style={{
-                width: `${Math.max(0, Math.min(activeCourse.progress_percentage, 100))}%`,
+                width: `${Math.max(0, Math.min(latestCourse.progress_percentage, 100))}%`,
                 height: '100%',
                 background: 'linear-gradient(90deg, #22d3ee, #14b8a6)',
               }}
             />
           </div>
           <p style={{ margin: 0, color: 'rgba(244,239,228,0.7)', fontSize: '0.82rem' }}>
-            {activeCourse.progress_percentage}% complete · Week {activeCourse.completed_weeks}/{activeCourse.total_weeks}
+            {latestCourse.progress_percentage}% complete · Week {latestCourse.completed_weeks}/{latestCourse.total_weeks}
           </p>
           <p style={{ margin: 0, color: '#f4efe4', fontSize: '0.85rem' }}>
-            Next Lesson: {activeCourse.next_lesson_title ?? 'Complete your current lesson to unlock the next one.'}
+            Next Lesson: {latestCourse.next_lesson_title ?? 'Complete your current lesson to unlock the next one.'}
           </p>
         </>
       )}
