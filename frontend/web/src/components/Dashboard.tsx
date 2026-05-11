@@ -159,10 +159,10 @@ function LearnerProgressSnapshot() {
             timeout: 10000,
           },
         )
-        setCourses(dashboard.data.enrolled_courses ?? [])
-      } catch {
-        console.error('Failed to load learner dashboard progress')
-        setError('Unable to load dashboard progress right now.')
+        setCourses(dashboard.data.enrolled_courses)
+      } catch (error) {
+        console.error('Failed to load learner dashboard progress', error)
+        setError('Unable to load dashboard progress. Please check your connection and retry.')
       } finally {
         setLoading(false)
       }
@@ -214,7 +214,7 @@ function LearnerProgressSnapshot() {
             />
           </div>
           <p style={{ margin: 0, color: 'rgba(244,239,228,0.7)', fontSize: '0.82rem' }}>
-            {latestCourse.progress_percentage}% complete · Week {latestCourse.completed_weeks}/{latestCourse.total_weeks}
+            {latestCourse.progress_percentage}% complete, Week {latestCourse.completed_weeks}/{latestCourse.total_weeks}
           </p>
           <p style={{ margin: 0, color: '#f4efe4', fontSize: '0.85rem' }}>
             Next Lesson: {latestCourse.next_lesson_title ?? 'Complete your current lesson to unlock the next one.'}

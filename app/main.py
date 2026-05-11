@@ -1863,9 +1863,11 @@ def _build_dashboard_course_progress(enrollment: Enrollment) -> schemas.Dashboar
         logger.warning("Dashboard progress fallback triggered due to invalid total_weeks for course '%s'", course_title)
         total_weeks = DEFAULT_ROADMAP_WEEKS
 
-    raw_completed_weeks = int((max(0, min(enrollment.progress_percentage, 100)) / 100) * total_weeks)
+    progress_percentage = max(0, min(enrollment.progress_percentage, 100))
+    raw_completed_weeks = (progress_percentage * total_weeks) // 100
     completed_weeks = total_weeks if enrollment.completed else min(total_weeks, raw_completed_weeks)
-    progress_percentage = int(round((completed_weeks / total_weeks) * 100)) if total_weeks else 0
+    if enrollment.completed:
+        progress_percentage = 100
 
     next_lesson_title: Optional[str] = None
     if roadmap_data and completed_weeks < total_weeks:
