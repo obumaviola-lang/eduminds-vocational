@@ -916,5 +916,409 @@
       "Iroko and Sapele timber from Ondo/Edo sawmills is the most cost-effective local option.",
       "NABTEB certification opens doors to government furniture contracts."
     ]
+  },
+  "solar": {
+    "weeks": [
+      {
+        "week": 1,
+        "title": "Solar Fundamentals and Electrical Safety",
+        "objectives": [
+          "Explain core solar PV components and system flow",
+          "Identify electrical hazards and PPE requirements",
+          "Apply safe handling for tools, cables, and batteries"
+        ],
+        "activities": [
+          "PV component identification lab",
+          "Safety toolbox talk and PPE drill",
+          "Basic multimeter practice"
+        ],
+        "resource": "Solar Installation Safety Starter Guide",
+        "bayelsa_insight": "Reliable solar systems are increasingly needed in Bayelsa homes and shops facing unstable grid power."
+      },
+      {
+        "week": 2,
+        "title": "Energy Audit and Load Calculation",
+        "objectives": [
+          "List household and business appliances by wattage",
+          "Compute daily energy demand in watt-hours",
+          "Translate demand into system sizing inputs"
+        ],
+        "activities": [
+          "Appliance inventory exercise",
+          "Load calculation worksheet practical",
+          "Client interview simulation"
+        ],
+        "resource": "Practical Load Calculation Workbook",
+        "bayelsa_insight": "Accurate load calculation prevents undersized systems that fail during peak evening usage in Yenagoa."
+      },
+      {
+        "week": 3,
+        "title": "Solar Resource and Site Assessment",
+        "objectives": [
+          "Assess roof orientation, shade, and usable area",
+          "Estimate peak sun hours for planning",
+          "Document site risks and installation constraints"
+        ],
+        "activities": [
+          "Site survey checklist walk-through",
+          "Shading analysis demonstration",
+          "Roof measurement practical"
+        ],
+        "resource": "PV Site Assessment Field Manual",
+        "bayelsa_insight": "Roof shading from nearby trees and zinc-roof heat conditions are common site factors across Bayelsa communities."
+      },
+      {
+        "week": 4,
+        "title": "PV Module Selection and Array Configuration",
+        "objectives": [
+          "Compare panel technologies and ratings",
+          "Configure strings and arrays for target voltage/current",
+          "Estimate array output with system losses"
+        ],
+        "activities": [
+          "Panel datasheet comparison",
+          "Series/parallel wiring exercise",
+          "Array sizing calculations"
+        ],
+        "resource": "PV Module and Array Design Guide",
+        "bayelsa_insight": "Selecting durable modules helps reduce performance losses under Bayelsa's humid coastal climate."
+      },
+      {
+        "week": 5,
+        "title": "Battery Technologies and Battery Management",
+        "objectives": [
+          "Differentiate lead-acid and lithium battery options",
+          "Set depth-of-discharge limits and charging parameters",
+          "Plan battery protection and maintenance routines"
+        ],
+        "activities": [
+          "Battery bank sizing practical",
+          "State-of-charge monitoring drill",
+          "Battery safety and ventilation checklist"
+        ],
+        "resource": "Battery Management for Solar Installers",
+        "bayelsa_insight": "Strong battery management is essential for backup reliability during prolonged outages in riverine settlements."
+      },
+      {
+        "week": 6,
+        "title": "Charge Controllers and Inverter Integration",
+        "objectives": [
+          "Select appropriate MPPT/PWM charge controllers",
+          "Match inverter capacity to peak and surge loads",
+          "Implement safe DC and AC interconnections"
+        ],
+        "activities": [
+          "Controller setting simulation",
+          "Inverter sizing case study",
+          "Wiring and protection layout exercise"
+        ],
+        "resource": "Off-grid Inverter and Controller Setup Manual",
+        "bayelsa_insight": "Correct inverter/controller matching reduces system trips in small businesses and vocational workshops."
+      },
+      {
+        "week": 7,
+        "title": "PV Mounting Structures and Mechanical Installation",
+        "objectives": [
+          "Install roof and ground mounting systems securely",
+          "Apply correct tilt, spacing, and anchoring standards",
+          "Manage cable routing and weatherproofing"
+        ],
+        "activities": [
+          "PV mounting frame assembly",
+          "Roof anchor placement demo",
+          "Cable management practical"
+        ],
+        "resource": "PV Mounting and Racking Handbook",
+        "bayelsa_insight": "Proper PV mounting protects installations from heavy rain and high winds common in the Niger Delta."
+      },
+      {
+        "week": 8,
+        "title": "Wiring, Earthing, and Protection Devices",
+        "objectives": [
+          "Size cables for voltage drop and safety",
+          "Install breakers, fuses, and surge protection correctly",
+          "Implement grounding and bonding best practices"
+        ],
+        "activities": [
+          "Cable sizing calculations",
+          "Protection device selection exercise",
+          "Earthing continuity test"
+        ],
+        "resource": "Solar Electrical Wiring Standards Guide",
+        "bayelsa_insight": "Surge and earthing protection is critical where lightning and unstable utility supply can damage systems."
+      },
+      {
+        "week": 9,
+        "title": "System Commissioning and Functional Testing",
+        "objectives": [
+          "Run pre-energization checks and commissioning sequence",
+          "Measure voltage, current, and performance baseline",
+          "Document defects and handover actions"
+        ],
+        "activities": [
+          "Commissioning checklist practical",
+          "Performance measurement lab",
+          "Client handover rehearsal"
+        ],
+        "resource": "Solar Commissioning Checklist",
+        "bayelsa_insight": "Documented commissioning improves trust and reduces repeat fault calls from local clients."
+      },
+      {
+        "week": 10,
+        "title": "Operations, Maintenance, and Troubleshooting",
+        "objectives": [
+          "Diagnose low-output and battery fault scenarios",
+          "Perform preventive cleaning and inspection routines",
+          "Apply structured troubleshooting workflow"
+        ],
+        "activities": [
+          "Fault-finding simulation",
+          "Maintenance schedule design",
+          "Corrective action report writing"
+        ],
+        "resource": "Solar O&M and Troubleshooting Guide",
+        "bayelsa_insight": "Fast troubleshooting skills are valued by Bayelsa SMEs that depend on solar to keep operations running."
+      },
+      {
+        "week": 11,
+        "title": "Costing, Quotation, and Client Advisory",
+        "objectives": [
+          "Prepare bill of quantities and labour estimates",
+          "Build transparent quotations with warranty scope",
+          "Explain payback and energy-saving expectations"
+        ],
+        "activities": [
+          "Quotation drafting workshop",
+          "BOQ preparation exercise",
+          "Client consultation roleplay"
+        ],
+        "resource": "Solar Business and Quotation Toolkit",
+        "bayelsa_insight": "Clear pricing and after-sales guidance helps installers win repeat referrals in Bayelsa markets."
+      },
+      {
+        "week": 12,
+        "title": "Capstone Installation and Career Pathways",
+        "objectives": [
+          "Complete an end-to-end supervised installation project",
+          "Demonstrate compliance with safety and quality checks",
+          "Present service portfolio for employment or business launch"
+        ],
+        "activities": [
+          "Capstone practical assessment",
+          "Quality assurance review",
+          "Career planning session"
+        ],
+        "resource": "Solar Installer Capstone Assessment Pack",
+        "bayelsa_insight": "A strong practical portfolio improves access to technician roles and subcontract opportunities in Bayelsa."
+      }
+    ],
+    "bayelsa_insights": [
+      "Solar technicians are in growing demand as homes, clinics, and businesses seek stable off-grid power.",
+      "Load calculation, battery management, and robust PV mounting are core competencies for dependable installations.",
+      "Installers with strong safety practices and clear client communication build long-term trust and repeat jobs.",
+      "Capstone-backed portfolios help learners secure apprenticeships and paid installation contracts quickly."
+    ]
+  },
+  "fashion": {
+    "weeks": [
+      {
+        "week": 1,
+        "title": "Introduction to Fashion Design and Tailoring Safety",
+        "objectives": [
+          "Explain tailoring workflow from concept to finished garment",
+          "Identify studio safety, tool handling, and workspace hygiene",
+          "Set personal learning goals for garment production"
+        ],
+        "activities": [
+          "Studio orientation session",
+          "Tool identification drill",
+          "Goal-setting workbook"
+        ],
+        "resource": "Fashion Design & Tailoring Starter Guide",
+        "bayelsa_insight": "Tailoring remains one of the strongest self-employment pathways for youth and women across Bayelsa."
+      },
+      {
+        "week": 2,
+        "title": "Body Measurements and Sizing Standards",
+        "objectives": [
+          "Take accurate body measurements for men and women",
+          "Interpret standard size charts and fitting ease",
+          "Record measurement profiles for repeat clients"
+        ],
+        "activities": [
+          "Measurement pair practice",
+          "Size chart comparison exercise",
+          "Client measurement card setup"
+        ],
+        "resource": "Professional Body Measurement Manual",
+        "bayelsa_insight": "Accurate measurement records increase repeat patronage in local Bayelsa fashion businesses."
+      },
+      {
+        "week": 3,
+        "title": "Pattern Drafting Fundamentals",
+        "objectives": [
+          "Draft basic bodice, skirt, and trouser blocks",
+          "Apply dart placement and seam allowance rules",
+          "Transfer drafted patterns to fabric layout"
+        ],
+        "activities": [
+          "Pattern drafting workshop",
+          "Dart manipulation practical",
+          "Pattern-to-fabric transfer drill"
+        ],
+        "resource": "Pattern Drafting Workbook",
+        "bayelsa_insight": "Pattern drafting skill allows Bayelsa tailors to deliver better fit than copy-only tailoring methods."
+      },
+      {
+        "week": 4,
+        "title": "Fabric Science and Material Selection",
+        "objectives": [
+          "Identify fabric types, grain, and drape behavior",
+          "Select interfacing, lining, and notions for garments",
+          "Match fabrics to climate and use-case"
+        ],
+        "activities": [
+          "Fabric handling lab",
+          "Notion selection exercise",
+          "Material planning for sample garment"
+        ],
+        "resource": "Fabric and Textile Essentials Handbook",
+        "bayelsa_insight": "Breathable, durable fabrics are preferred for Bayelsa's humid weather and active work environments."
+      },
+      {
+        "week": 5,
+        "title": "Sewing Machine Setup and Maintenance",
+        "objectives": [
+          "Thread and calibrate straight and zigzag machines",
+          "Adjust tension, stitch length, and presser settings",
+          "Perform routine cleaning and maintenance"
+        ],
+        "activities": [
+          "Machine setup practical",
+          "Tension troubleshooting drill",
+          "Preventive maintenance checklist"
+        ],
+        "resource": "Industrial and Domestic Machine Maintenance Guide",
+        "bayelsa_insight": "Reliable machine maintenance reduces downtime and protects profit margins for tailoring shops."
+      },
+      {
+        "week": 6,
+        "title": "Garment Construction I: Seams, Darts, and Closures",
+        "objectives": [
+          "Construct core seam types with clean finish",
+          "Assemble darts, pleats, and basic structural elements",
+          "Install zippers and simple fastening systems"
+        ],
+        "activities": [
+          "Seam sampling exercise",
+          "Closure installation practical",
+          "Quality control checklist review"
+        ],
+        "resource": "Garment Construction Techniques Manual",
+        "bayelsa_insight": "Consistent seam quality is a key differentiator in competitive tailoring clusters around Yenagoa."
+      },
+      {
+        "week": 7,
+        "title": "Garment Construction II: Sleeves, Collars, and Waistbands",
+        "objectives": [
+          "Set sleeves correctly with balanced ease",
+          "Construct collars, cuffs, and waistbands accurately",
+          "Handle alignment and matching points during assembly"
+        ],
+        "activities": [
+          "Sleeve setting practice",
+          "Collar construction demo",
+          "Waistband attachment exercise"
+        ],
+        "resource": "Intermediate Garment Assembly Guide",
+        "bayelsa_insight": "Mastering structural components increases readiness for higher-value custom jobs and uniforms."
+      },
+      {
+        "week": 8,
+        "title": "Fitting, Alteration, and Error Correction",
+        "objectives": [
+          "Conduct first-fit assessments and identify defects",
+          "Perform common alterations for better fit",
+          "Correct construction errors without damaging finish"
+        ],
+        "activities": [
+          "Live fitting session",
+          "Alteration case-study practical",
+          "Repair and correction workshop"
+        ],
+        "resource": "Fit and Alteration Handbook",
+        "bayelsa_insight": "Alteration services provide steady income streams for tailoring businesses in Bayelsa neighborhoods."
+      },
+      {
+        "week": 9,
+        "title": "Creative Design and Style Development",
+        "objectives": [
+          "Convert design sketches into production-ready plans",
+          "Incorporate local trends and client preferences",
+          "Build mini-collections with coherent style themes"
+        ],
+        "activities": [
+          "Fashion sketching lab",
+          "Mood-board creation exercise",
+          "Sample style presentation"
+        ],
+        "resource": "Design Development Toolkit for Tailors",
+        "bayelsa_insight": "Blending contemporary trends with cultural styling helps tailors reach wider Bayelsa and diaspora markets."
+      },
+      {
+        "week": 10,
+        "title": "Finishing, Pressing, and Quality Assurance",
+        "objectives": [
+          "Apply neat hemming and finishing techniques",
+          "Use pressing tools for professional garment appearance",
+          "Run final quality checks before delivery"
+        ],
+        "activities": [
+          "Hemming and edge-finishing practical",
+          "Pressing and steaming demonstration",
+          "Final QA inspection drill"
+        ],
+        "resource": "Garment Finishing and Quality Control Guide",
+        "bayelsa_insight": "Strong finishing standards increase referrals during wedding, event, and festive tailoring seasons."
+      },
+      {
+        "week": 11,
+        "title": "Pricing, Production Workflow, and Client Management",
+        "objectives": [
+          "Set pricing for labour, materials, and complexity",
+          "Plan order workflow and delivery timelines",
+          "Manage client communication and fitting schedules"
+        ],
+        "activities": [
+          "Costing and pricing worksheet",
+          "Production calendar planning",
+          "Client briefing roleplay"
+        ],
+        "resource": "Tailoring Business Operations Toolkit",
+        "bayelsa_insight": "Structured workflow planning helps Bayelsa tailors meet deadlines during high-demand periods."
+      },
+      {
+        "week": 12,
+        "title": "Capstone Collection and Career Launch",
+        "objectives": [
+          "Produce a complete garment collection or signature piece",
+          "Present craftsmanship, fit, and finishing standards",
+          "Prepare portfolio and growth plan for employment or entrepreneurship"
+        ],
+        "activities": [
+          "Capstone showcase preparation",
+          "Peer and mentor assessment",
+          "Career and business launch clinic"
+        ],
+        "resource": "Fashion Capstone Assessment and Portfolio Guide",
+        "bayelsa_insight": "A polished portfolio can unlock apprenticeships, boutique placements, and direct client orders in Bayelsa."
+      }
+    ],
+    "bayelsa_insights": [
+      "Fashion design and tailoring remain strong income-generating pathways with low startup barriers in Bayelsa.",
+      "Pattern drafting, garment construction, and finishing quality directly influence client retention and referrals.",
+      "Combining technical skills with fitting discipline improves garment quality and turnaround reliability.",
+      "Capstone portfolios help learners transition quickly into paid apprenticeships or independent tailoring brands."
+    ]
   }
 }

@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 
 from app import models
+from app.main import _TWELVE_WEEK_ROADMAPS
 
 
 def test_roadmap_returns_static_exported_curriculum(client: TestClient, db):
@@ -27,3 +28,23 @@ def test_roadmap_returns_static_exported_curriculum(client: TestClient, db):
         assert isinstance(week["activities"], list) and week["activities"]
         assert week["resource"]
         assert week["bayelsa_insight"]
+
+
+def test_roadmap_data_includes_solar_and_fashion_tracks():
+    assert "solar" in _TWELVE_WEEK_ROADMAPS
+    assert "fashion" in _TWELVE_WEEK_ROADMAPS
+
+    solar = _TWELVE_WEEK_ROADMAPS["solar"]
+    fashion = _TWELVE_WEEK_ROADMAPS["fashion"]
+
+    assert len(solar["weeks"]) == 12
+    assert len(fashion["weeks"]) == 12
+
+    solar_titles = " ".join(w["title"].lower() for w in solar["weeks"])
+    fashion_titles = " ".join(w["title"].lower() for w in fashion["weeks"])
+    assert "load calculation" in solar_titles
+    assert "battery" in solar_titles
+    assert "mounting" in solar_titles
+    assert "pattern drafting" in fashion_titles
+    assert "garment construction" in fashion_titles
+    assert "finishing" in fashion_titles

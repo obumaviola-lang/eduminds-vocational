@@ -536,3 +536,17 @@ class RoadmapResponse(BaseModel):
     total_weeks: int
     weeks: List[RoadmapWeek]
     bayelsa_insights: List[str] = []
+
+
+class DashboardCourseProgress(BaseModel):
+    course_id: int
+    course_title: str
+    completed_weeks: int
+    total_weeks: int
+    progress_percentage: int
+    next_lesson_title: Optional[str] = None
+
+
+class DashboardResponse(BaseModel):
+    user_id: int
+    enrolled_courses: List[DashboardCourseProgress]

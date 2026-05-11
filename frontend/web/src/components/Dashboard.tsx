@@ -122,6 +122,109 @@ interface ChapterBasic {
   week_number: number | null
 }
 
+interface DashboardCourseProgress {
+  course_id: number
+  course_title: string
+  completed_weeks: number
+  total_weeks: number
+  progress_percentage: number
+  next_lesson_title: string | null
+}
+
+interface DashboardResponse {
+  user_id: number
+  enrolled_courses: DashboardCourseProgress[]
+}
+
+function LearnerProgressSnapshot() {
+  const token = localStorage.getItem('access_token')
+  const [loading, setLoading] = useState(Boolean(token))
+  const [error, setError] = useState<string | null>(null)
+  const [courses, setCourses] = useState<DashboardCourseProgress[]>([])
+
+  useEffect(() => {
+    if (!token) return
+
+    async function loadDashboard() {
+      try {
+        const me = await axios.get<{ id: number }>(`${BACKEND_URL}/api/v1/users/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+          timeout: 10000,
+        })
+
+        const dashboard = await axios.get<DashboardResponse>(
+          `${BACKEND_URL}/api/v1/dashboard/${me.data.id}`,
+          {
+            headers: { Authorization: `Bearer ${token}` },
+            timeout: 10000,
+          },
+        )
+        setCourses(dashboard.data.enrolled_courses)
+      } catch (error) {
+        console.error('Failed to load learner dashboard progress', error)
+        setError('Unable to load dashboard progress. Please check your connection and retry.')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    void loadDashboard()
+  }, [token])
+
+  if (!token) return null
+
+  // Show the newest enrollment first (backend orders by created_at desc).
+  const latestCourse = courses[0]
+
+  return (
+    <div
+      style={{
+        marginTop: '16px',
+        padding: '16px',
+        borderRadius: '14px',
+        border: '1px solid rgba(34,211,238,0.2)',
+        background: 'rgba(34,211,238,0.05)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '10px',
+      }}
+    >
+      <p style={{ margin: 0, fontSize: '0.78rem', letterSpacing: '0.05em', textTransform: 'uppercase', color: '#22d3ee', fontWeight: 700 }}>
+        Learning Progress
+      </p>
+
+      {loading && <p style={{ margin: 0, color: 'rgba(244,239,228,0.55)', fontSize: '0.85rem' }}>Loading dashboard…</p>}
+      {!loading && error && <p style={{ margin: 0, color: '#fca5a5', fontSize: '0.85rem' }}>{error}</p>}
+      {!loading && !error && !latestCourse && (
+        <p style={{ margin: 0, color: 'rgba(244,239,228,0.45)', fontSize: '0.85rem' }}>
+          You are not enrolled in any course yet.
+        </p>
+      )}
+
+      {!loading && !error && latestCourse && (
+        <>
+          <p style={{ margin: 0, fontSize: '0.92rem', color: '#f4efe4', fontWeight: 600 }}>{latestCourse.course_title}</p>
+          <div style={{ width: '100%', height: '10px', borderRadius: '999px', background: 'rgba(244,239,228,0.14)', overflow: 'hidden' }}>
+            <div
+              style={{
+                width: `${Math.max(0, Math.min(latestCourse.progress_percentage, 100))}%`,
+                height: '100%',
+                background: 'linear-gradient(90deg, #22d3ee, #14b8a6)',
+              }}
+            />
+          </div>
+          <p style={{ margin: 0, color: 'rgba(244,239,228,0.7)', fontSize: '0.82rem' }}>
+            {latestCourse.progress_percentage}% complete, Week {latestCourse.completed_weeks}/{latestCourse.total_weeks}
+          </p>
+          <p style={{ margin: 0, color: '#f4efe4', fontSize: '0.85rem' }}>
+            Next Lesson: {latestCourse.next_lesson_title ?? 'Complete your current lesson to unlock the next one.'}
+          </p>
+        </>
+      )}
+    </div>
+  )
+}
+
 function AdminVideoPanel() {
   const [skills, setSkills] = useState<VocationalSkillBasic[]>([])
   const [selectedSkillId, setSelectedSkillId] = useState<number | null>(null)
@@ -570,6 +673,7 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
         </div>
 
         <RoadmapDashboard role={role} />
+        <LearnerProgressSnapshot />
 
         {isAdmin && <AdminMentorPanel />}
         {isAdmin && <AdminVideoPanel />}

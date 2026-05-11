@@ -1768,6 +1768,7 @@ def get_curriculum(
 # ─── 12-Week Mastery Roadmap ──────────────────────────────────────────────────
 
 # Static 12-week roadmaps for the 5 featured vocational tracks
+DEFAULT_ROADMAP_WEEKS = 12
 
 _TWELVE_WEEK_ROADMAPS_PATH = os.path.join(
     os.path.dirname(__file__),
@@ -1819,6 +1820,8 @@ def _match_roadmap_key(title: str) -> Optional[str]:
         "carp": "carpentry",
         "furniture": "carpentry",
         "wood": "carpentry",
+        "tailor": "fashion",
+        "garment": "fashion",
     }
     for kw, roadmap_key in mapping.items():
         if kw in lower:
@@ -1848,6 +1851,62 @@ def get_12week_roadmap(
         total_weeks=12,
         weeks=[schemas.RoadmapWeek(**w) for w in data["weeks"]],
         bayelsa_insights=data["bayelsa_insights"],
+    )
+
+
+def _build_dashboard_course_progress(enrollment: Enrollment) -> schemas.DashboardCourseProgress:
+    course_title = enrollment.course.name if enrollment.course else f"Course {enrollment.course_id}"
+    roadmap_key = _match_roadmap_key(course_title)
+    roadmap_data = _TWELVE_WEEK_ROADMAPS.get(roadmap_key) if roadmap_key else None
+    total_weeks = len(roadmap_data["weeks"]) if roadmap_data else DEFAULT_ROADMAP_WEEKS
+    if total_weeks <= 0:
+        logger.warning("Dashboard progress fallback triggered due to invalid total_weeks for course '%s'", course_title)
+        total_weeks = DEFAULT_ROADMAP_WEEKS
+
+    progress_percentage = max(0, min(enrollment.progress_percentage, 100))
+    raw_completed_weeks = (progress_percentage * total_weeks) // 100
+    completed_weeks = total_weeks if enrollment.completed else min(total_weeks, raw_completed_weeks)
+    if enrollment.completed:
+        progress_percentage = 100
+
+    next_lesson_title: Optional[str] = None
+    if roadmap_data and completed_weeks < total_weeks:
+        next_lesson_title = roadmap_data["weeks"][completed_weeks]["title"]
+
+    return schemas.DashboardCourseProgress(
+        course_id=enrollment.course_id,
+        course_title=course_title,
+        completed_weeks=completed_weeks,
+        total_weeks=total_weeks,
+        progress_percentage=progress_percentage,
+        next_lesson_title=next_lesson_title,
+    )
+
+
+@app.get("/api/v1/dashboard/{user_id}", response_model=schemas.DashboardResponse)
+def get_dashboard(
+    user_id: int,
+    current_user: models.User = Depends(auth.get_current_user),
+    db: Session = Depends(database.get_db),
+):
+    if current_user.id != user_id and not current_user.is_admin:
+        raise HTTPException(status_code=403, detail="Not authorized to view this dashboard")
+
+    user = db.query(models.User).filter(models.User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    enrollments = (
+        db.query(Enrollment)
+        .join(models.Skill, Enrollment.course_id == models.Skill.id)
+        .filter(Enrollment.user_id == user_id)
+        .order_by(Enrollment.created_at.desc())
+        .all()
+    )
+
+    return schemas.DashboardResponse(
+        user_id=user_id,
+        enrolled_courses=[_build_dashboard_course_progress(enrollment) for enrollment in enrollments],
     )
 
 
