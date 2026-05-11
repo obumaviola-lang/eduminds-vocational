@@ -3,179 +3,202 @@
     "weeks": [
       {
         "week": 1,
-        "title": "Introduction to Marine Engines",
+        "title": "Introduction to Marine Engineering & Safety at Sea",
         "objectives": [
-          "Identify outboard vs inboard engines",
-          "Learn safety protocols"
+          "Explain the scope of marine engineering and common vessel engine systems",
+          "Identify workshop hazards and core safety-at-sea procedures",
+          "Demonstrate correct use of PPE and emergency response basics"
         ],
         "activities": [
-          "Engine identification walk-around",
-          "Safety briefing quiz"
+          "Marine systems orientation session",
+          "PPE fitting and safety drill",
+          "Lifejacket use and onboard emergency response demonstration"
         ],
-        "resource": "Marine Engine Manual Vol.1",
-        "bayelsa_insight": "Visit Brass LGA waterfront for live engine demos"
+        "resource": "Introduction to Marine Engineering Handbook",
+        "bayelsa_insight": "Brass and Nembe waterways rely heavily on outboard-powered transport boats, making marine safety and engine awareness highly marketable skills."
       },
       {
         "week": 2,
-        "title": "Engine Disassembly Basics",
+        "title": "Marine Engine Types and Major Components",
         "objectives": [
-          "Remove and catalogue engine components",
-          "Identify wear patterns"
+          "Differentiate between outboard, inboard, and diesel marine engines",
+          "Identify engine block, cylinder head, crankshaft, pistons, and valve train components",
+          "Describe how propulsion power is generated and transferred"
         ],
         "activities": [
-          "Guided disassembly of a practice engine",
-          "Parts cataloguing exercise"
+          "Engine identification lab",
+          "Component labeling exercise",
+          "Powertrain walkthrough on a practice engine"
         ],
-        "resource": "Disassembly Guide PDF",
-        "bayelsa_insight": "Okrika Marine spare-parts market, Rivers State — 2h drive from Yenagoa"
+        "resource": "Marine Engine Components Manual",
+        "bayelsa_insight": "Most small commercial boats around Yenagoa and Southern Ijaw use practical, serviceable outboards, so fast component recognition improves field repair speed."
       },
       {
         "week": 3,
-        "title": "Fuel Systems",
+        "title": "Engine Disassembly, Inspection, and Maintenance Basics",
         "objectives": [
-          "Understand carburettor operation",
-          "Diagnose fuel flow issues"
+          "Perform safe engine disassembly procedures",
+          "Inspect internal parts for wear, corrosion, and overheating damage",
+          "Apply preventive maintenance checks before reassembly"
         ],
         "activities": [
-          "Carburettor cleaning lab",
-          "Fuel-flow pressure test"
+          "Guided disassembly of a training engine",
+          "Wear-pattern inspection exercise",
+          "Maintenance checklist documentation practice"
         ],
-        "resource": "Fuel System Diagnostics Handbook",
-        "bayelsa_insight": "Otuoke community boats use 40HP Yamaha outboards — practise on them"
+        "resource": "Marine Engine Disassembly and Inspection Guide",
+        "bayelsa_insight": "Reliable maintenance is essential for fishing operators in Bayelsa because engine downtime directly affects daily income on the waterways."
       },
       {
         "week": 4,
-        "title": "Ignition & Electrical Systems",
+        "title": "Fuel Systems and Lubrication",
         "objectives": [
-          "Test spark plugs and coils",
-          "Read wiring diagrams"
+          "Explain marine fuel delivery systems and common faults",
+          "Service filters, fuel lines, and carburettor or injector pathways",
+          "Describe the role of lubricants in reducing engine wear"
         ],
         "activities": [
-          "Spark-plug gap measurement",
-          "Continuity tests with multimeter"
+          "Fuel system inspection practical",
+          "Carburettor cleaning or injector pathway demo",
+          "Oil grade selection and lubrication routine exercise"
         ],
-        "resource": "Marine Electrical Wiring Guide",
-        "bayelsa_insight": "Local part suppliers in Amarata Market, Yenagoa stock NGK spark plugs"
+        "resource": "Fuel and Lubrication Systems for Marine Engines",
+        "bayelsa_insight": "Poor fuel quality and irregular servicing are common causes of marine engine failures in riverine communities, making diagnostic fuel-system skills especially valuable."
       },
       {
         "week": 5,
-        "title": "Cooling Systems & Saltwater Corrosion Control",
+        "title": "Cooling Systems and Corrosion Control",
         "objectives": [
-          "Describe freshwater vs saltwater cooling",
-          "Flush cooling passages and apply anti-corrosion protection"
+          "Explain raw-water and closed-loop cooling systems",
+          "Inspect impellers, thermostats, hoses, and cooling passages",
+          "Apply corrosion-prevention methods for saltwater and brackish-water operation"
         ],
         "activities": [
-          "Impeller replacement lab",
-          "Thermostat testing",
-          "Anode inspection and anti-corrosion spray practice"
+          "Cooling system inspection lab",
+          "Impeller replacement practical",
+          "Corrosion control and flushing demonstration"
         ],
-        "resource": "Cooling System Maintenance & Corrosion Control Guide",
-        "bayelsa_insight": "Saltwater corrosion is common on Ijaw canoe motors — weekly flushing and sacrificial anode checks are essential"
+        "resource": "Marine Cooling and Corrosion Control Handbook",
+        "bayelsa_insight": "Bayelsa's brackish and coastal operating environments increase corrosion risk, so flushing and anti-corrosion routines are critical service skills."
       },
       {
         "week": 6,
-        "title": "Propeller & Drive Systems",
+        "title": "Electrical, Ignition, and Battery Systems",
         "objectives": [
-          "Match propeller pitch to engine rating",
-          "Diagnose cavitation"
+          "Read basic marine wiring diagrams",
+          "Test batteries, charging systems, spark plugs, and ignition coils",
+          "Diagnose common electrical starting faults"
         ],
         "activities": [
-          "Propeller pitch measurement",
-          "Lower-unit gear oil change"
+          "Battery load-testing session",
+          "Spark and ignition circuit checks",
+          "Multimeter-based continuity and voltage practical"
         ],
-        "resource": "Propeller Selection Chart",
-        "bayelsa_insight": "Okpoama and Twon-Brass fishermen need propeller repairs weekly — a big opportunity"
+        "resource": "Marine Electrical and Ignition Systems Guide",
+        "bayelsa_insight": "Quick electrical troubleshooting is in high demand because many local boat operators need same-day repairs to return vessels to service."
       },
       {
         "week": 7,
-        "title": "Diagnostics & Fault Tracing",
+        "title": "Propulsion, Steering, and Shaft Systems",
         "objectives": [
-          "Use diagnostic tools",
-          "Follow fault-tree analysis"
+          "Explain how propellers, shafts, gearboxes, and steering assemblies work together",
+          "Inspect propeller pitch, shaft alignment, and lower-unit condition",
+          "Identify faults affecting maneuverability and propulsion efficiency"
         ],
         "activities": [
-          "Simulated engine fault diagnosis",
-          "Error code lookup workshop"
+          "Propeller inspection workshop",
+          "Lower-unit gear oil service practical",
+          "Steering linkage and control cable checks"
         ],
-        "resource": "Marine Diagnostics Manual",
-        "bayelsa_insight": "NIMASA-certified workshops in Port Harcourt accept interns from Bayelsa"
+        "resource": "Marine Propulsion and Steering Manual",
+        "bayelsa_insight": "Boat owners in coastal Bayelsa often need propeller and lower-unit repairs after impact damage from submerged debris in creeks and estuaries."
       },
       {
         "week": 8,
-        "title": "Engine Reassembly & Torque Specs",
+        "title": "Engine Diagnostics and Fault Tracing",
         "objectives": [
-          "Reassemble engine to spec",
-          "Apply correct torque values"
+          "Use structured fault-tracing methods for no-start and low-power complaints",
+          "Interpret signs of overheating, poor combustion, and abnormal vibration",
+          "Record findings in a professional service report"
         ],
         "activities": [
-          "Timed reassembly exercise",
-          "Torque-wrench calibration lab"
+          "Simulated marine fault diagnosis lab",
+          "Diagnostic checklist completion exercise",
+          "Service-report writing workshop"
         ],
-        "resource": "Engine Reassembly Checklist",
-        "bayelsa_insight": "Agip/ENI oilfield support vessels dock at Brass Terminal — job placements available"
+        "resource": "Marine Engine Diagnostics Workbook",
+        "bayelsa_insight": "Technicians who can diagnose faults quickly and clearly explain repairs to boat operators gain trust and repeat business in Bayelsa river transport hubs."
       },
       {
         "week": 9,
-        "title": "Engine Tuning & Performance",
+        "title": "Maritime Regulations and Engine-Room Compliance",
         "objectives": [
-          "Adjust idle speed and timing",
-          "Optimise fuel mixture"
+          "Describe key maritime regulations affecting vessel operations and maintenance",
+          "Understand safe record-keeping, inspection readiness, and compliance culture",
+          "Recognize the importance of environmental protection and fuel/oil handling standards"
         ],
         "activities": [
-          "Idle-speed tuning session",
-          "Performance road-test on the creek"
+          "Maritime regulations discussion session",
+          "Compliance checklist review",
+          "Oil spill prevention and reporting scenario exercise"
         ],
-        "resource": "Performance Tuning Guide",
-        "bayelsa_insight": "Ijaw Youth Council sponsors quarterly boat-racing events — tune for competition"
+        "resource": "Introductory Maritime Regulations and Compliance Guide",
+        "bayelsa_insight": "Knowledge of maritime rules strengthens employability with regulated operators and marine service companies working near Bayelsa jetties and terminals."
       },
       {
         "week": 10,
-        "title": "Preventive Maintenance Schedules",
+        "title": "Safety at Sea, Emergency Systems, and Vessel Readiness",
         "objectives": [
-          "Create a maintenance log",
-          "Advise clients on service intervals"
+          "Inspect essential onboard safety equipment",
+          "Apply emergency shutdown and fire-response procedures",
+          "Prepare vessels for safe departure through readiness checks"
         ],
         "activities": [
-          "Develop a 6-month service plan",
-          "Client advisory roleplay"
+          "Pre-departure vessel inspection drill",
+          "Emergency shutdown simulation",
+          "Fire extinguisher and distress procedure practical"
         ],
-        "resource": "Maintenance Schedule Template",
-        "bayelsa_insight": "Fishermen in Ogbia LGA lose 30% income to preventable engine failures — you can help"
+        "resource": "Boat Safety and Emergency Readiness Manual",
+        "bayelsa_insight": "Passenger and fishing vessels in Bayelsa benefit from technicians who combine repair skills with real safety-at-sea knowledge."
       },
       {
         "week": 11,
-        "title": "Business Skills for Marine Mechanics",
+        "title": "Routine Service Planning, Workshop Practice, and Client Support",
         "objectives": [
-          "Price a repair job",
-          "Manage a repair shop workflow"
+          "Develop preventive maintenance schedules for marine engines",
+          "Estimate materials, labour, and service intervals",
+          "Communicate repair findings and maintenance advice to clients"
         ],
         "activities": [
-          "Costing exercise",
-          "Simulated customer intake form"
+          "Service schedule planning workshop",
+          "Repair costing exercise",
+          "Customer advisory roleplay for local boat operators"
         ],
-        "resource": "Small Business Basics for Artisans",
-        "bayelsa_insight": "Bayelsa State Technical College runs a cooperative for marine mechanics — join it"
+        "resource": "Marine Workshop Operations and Service Planning Guide",
+        "bayelsa_insight": "Many Bayelsa marine mechanics build steady income from repeat servicing contracts rather than one-off breakdown jobs."
       },
       {
         "week": 12,
-        "title": "Final Assessment & Certification Prep",
+        "title": "Final Practical Assessment and Career Pathways in Marine Engineering",
         "objectives": [
-          "Pass a full engine servicing assessment",
-          "Demonstrate fault diagnosis"
+          "Complete a supervised end-to-end engine inspection and servicing task",
+          "Demonstrate safe diagnosis, maintenance, and compliance awareness",
+          "Prepare for entry-level employment, apprenticeship, or self-employment in marine engineering"
         ],
         "activities": [
-          "Timed practical exam",
-          "Portfolio review"
+          "Timed practical assessment",
+          "Oral technical interview",
+          "Portfolio and career guidance session"
         ],
-        "resource": "NIMASA Competency Standards",
-        "bayelsa_insight": "NIMASA Yenagoa office awards Grade D Engineer certificates for competent mechanics"
+        "resource": "Marine Engineering Competency and Assessment Checklist",
+        "bayelsa_insight": "A strong practical portfolio can help learners secure apprenticeship opportunities with marine transport operators, repair yards, and waterfront service businesses in Bayelsa."
       }
     ],
     "bayelsa_insights": [
-      "Brass LGA has the highest density of fishing boats in Bayelsa — your primary market.",
-      "Amarata Market, Yenagoa is the main hub for marine spare parts.",
-      "NIMASA offers certification that unlocks oilfield support-vessel contracts.",
-      "Ogbia LGA fish-farming clusters need reliable engine maintenance partnerships."
+      "Bayelsa's riverine economy creates consistent demand for marine engine servicing, safety checks, and field repairs.",
+      "Engine maintenance, corrosion control, and fast diagnostics are high-value skills for fishing and transport operators.",
+      "Safety at sea and maritime regulation awareness improve both employability and service credibility.",
+      "Marine engineering learners who combine technical skill with client communication can build strong recurring service businesses."
     ]
   },
   "aquaculture": {
