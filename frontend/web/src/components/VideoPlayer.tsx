@@ -93,15 +93,6 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
   const [showChecklist, setShowChecklist] = useState(false)
   const [dismissedOverlayChapterIds, setDismissedOverlayChapterIds] = useState<Set<number>>(new Set())
 
-  const isIphoneXR = useMemo(() => {
-    if (typeof window === 'undefined') return false
-    const ua = window.navigator?.userAgent ?? ''
-    const isIphone = /iPhone/i.test(ua)
-    const width = window.screen?.width ?? 0
-    const height = window.screen?.height ?? 0
-    return isIphone && ((width === 414 && height === 896) || (width === 896 && height === 414))
-  }, [])
-
   // ── HLS / source setup ───────────────────────────────────────────────────
 
   useEffect(() => {
@@ -256,37 +247,23 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
     return null
   }, [activeChapter, activeOverlays, currentTime, dismissedOverlayChapterIds])
 
+  const playbackProgressPct = useMemo(() => {
+    if (duration <= 0) return 0
+    return Math.min(100, Math.max(0, (currentTime / duration) * 100))
+  }, [currentTime, duration])
+
   // ── Render ───────────────────────────────────────────────────────────────
 
   return (
-    <div
-      style={{
-        position: 'relative',
-        width: '100%',
-        borderRadius: isIphoneXR ? '12px' : '16px',
-        overflow: 'hidden',
-        background: '#000',
-        boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
-      }}
-    >
+    <div className="relative w-full overflow-hidden rounded-xl bg-black shadow-[0_8px_32px_rgba(0,0,0,0.5)] sm:rounded-2xl">
       {/* Title bar */}
       {title && (
-        <div
-          style={{
-            padding: '10px 14px',
-            background: 'rgba(8,17,24,0.9)',
-            borderBottom: '1px solid rgba(244,239,228,0.1)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '8px',
-          }}
-        >
-          <span style={{ fontSize: '0.875rem', fontWeight: 600, color: '#f4efe4', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <div className="flex items-center justify-between gap-2 border-b border-[rgba(244,239,228,0.1)] bg-[rgba(8,17,24,0.9)] px-3 py-2 sm:px-4 sm:py-2.5">
+          <span className="truncate whitespace-nowrap text-sm font-semibold text-[#f4efe4]">
             {title}
           </span>
           {activeChapter && (
-            <span style={{ fontSize: '0.75rem', color: '#22d3ee', flexShrink: 0 }}>
+            <span className="shrink-0 text-xs text-[#22d3ee]">
               {activeChapter.title}
             </span>
           )}
@@ -294,7 +271,7 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
       )}
 
       {/* Video element */}
-      <div style={{ position: 'relative', width: '100%', aspectRatio: isIphoneXR ? '1.95/1' : '16/9' }}>
+      <div className="relative w-full aspect-[16/10] sm:aspect-video">
         <video
           ref={videoRef}
           poster={poster}
@@ -303,95 +280,43 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
           preload="metadata"
           onTimeUpdate={handleTimeUpdate}
           onLoadedMetadata={handleLoadedMetadata}
-          style={{
-            width: '100%',
-            height: '100%',
-            display: 'block',
-            background: '#000',
-            objectFit: 'contain',
-            transform: 'translateZ(0)',
-            WebkitTransform: 'translateZ(0)',
-            willChange: 'transform',
-          }}
+          className="block h-full w-full bg-black object-contain [transform:translateZ(0)] [will-change:transform]"
           aria-label={title ?? 'Video player'}
         />
-
-        {/* Chapter timeline markers overlay (above controls area) */}
-        {duration > 0 && sortedChapters.length > 0 && (
-          <div
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              bottom: '42px',
-              left: '0',
-              right: '0',
-              height: '4px',
-              pointerEvents: 'none',
-            }}
-          >
-            {sortedChapters.map((ch) => {
-              const pct = (ch.start_time / duration) * 100
-              return (
-                <div
-                  key={ch.id}
-                  style={{
-                    position: 'absolute',
-                    left: `${pct}%`,
-                    top: 0,
-                    width: '3px',
-                    height: '12px',
-                    transform: 'translateX(-50%) translateY(-4px)',
-                    background: activeChapter?.id === ch.id ? '#f28925' : '#22d3ee',
-                    borderRadius: '2px',
-                    opacity: 0.85,
-                  }}
-                  title={`${formatTime(ch.start_time)} · ${buildSegmentLabel(ch)}`}
-                />
-              )
-            })}
-          </div>
-        )}
 
         {/* Interactive technical overlay */}
         {activeOverlay && (
           <div
             role="dialog"
             aria-label={activeOverlay.label}
+            className="absolute left-2 top-2 z-[9] w-[72%] max-w-[300px] rounded-xl border bg-[rgba(8,17,24,0.92)] p-2.5 backdrop-blur-[8px] sm:left-3 sm:top-3 sm:w-[80%] sm:p-3"
             style={{
-              position: 'absolute',
-              top: isIphoneXR ? '8px' : '12px',
-              left: '12px',
-              width: isIphoneXR ? 'min(235px, 74%)' : 'min(300px, 80%)',
-              background: 'rgba(8,17,24,0.92)',
-              border: `1px solid ${activeOverlay.kind === 'warning' ? 'rgba(251,146,60,0.45)' : 'rgba(34,211,238,0.35)'}`,
-              borderRadius: '12px',
-              padding: '10px 12px',
-              backdropFilter: 'blur(8px)',
-              zIndex: 9,
+              borderColor: activeOverlay.kind === 'warning' ? 'rgba(251,146,60,0.45)' : 'rgba(34,211,238,0.35)',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px', gap: '8px' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.72rem', fontWeight: 700, color: activeOverlay.kind === 'warning' ? '#fb923c' : '#22d3ee', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1 text-[0.72rem] font-bold uppercase tracking-[0.05em]" style={{ color: activeOverlay.kind === 'warning' ? '#fb923c' : '#22d3ee' }}>
                 {activeOverlay.kind === 'warning' ? <AlertTriangle size={12} /> : <ImageIcon size={12} />}
                 {activeOverlay.label}
               </span>
               <button
                 onClick={dismissActiveOverlay}
                 aria-label="Dismiss technical overlay"
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(244,239,228,0.55)', padding: 0 }}
+                className="cursor-pointer border-none bg-transparent p-0 text-[rgba(244,239,228,0.55)]"
               >
                 <X size={14} />
               </button>
             </div>
-            <p style={{ margin: 0, fontSize: '0.77rem', color: 'rgba(244,239,228,0.82)', lineHeight: 1.45 }}>
+            <p className="m-0 text-[0.77rem] leading-[1.45] text-[rgba(244,239,228,0.82)]">
               {activeOverlay.content}
             </p>
             {activeOverlay.diagramDataUri && (
               <img
                 src={activeOverlay.diagramDataUri}
                 alt={`Diagram for ${activeChapter ? buildSegmentLabel(activeChapter) : 'technical segment'}`}
-                style={{ marginTop: '8px', width: '100%', borderRadius: '8px', border: '1px solid rgba(34,211,238,0.25)' }}
+                className="mt-2 w-full rounded-lg border border-[rgba(34,211,238,0.25)]"
                 loading="lazy"
+                decoding="async"
               />
             )}
           </div>
@@ -402,66 +327,38 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
           <div
             role="dialog"
             aria-label={`Checklist: ${activeChapter.title}`}
-            style={{
-              position: 'absolute',
-              top: isIphoneXR ? '8px' : '12px',
-              right: '12px',
-              width: isIphoneXR ? 'min(220px, 70%)' : 'min(280px, 85%)',
-              background: 'rgba(8,17,24,0.92)',
-              border: '1px solid rgba(34,211,238,0.3)',
-              borderRadius: '12px',
-              padding: '12px 14px',
-              backdropFilter: 'blur(8px)',
-              zIndex: 10,
-            }}
+            className="absolute right-2 top-2 z-10 w-[68%] max-w-[280px] rounded-xl border border-[rgba(34,211,238,0.3)] bg-[rgba(8,17,24,0.92)] px-3 py-2.5 backdrop-blur-[8px] sm:right-3 sm:top-3 sm:w-[80%] sm:px-3.5 sm:py-3"
           >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-              <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#22d3ee', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-[0.78rem] font-bold uppercase tracking-[0.05em] text-[#22d3ee]">
                 Safety Checklist
               </span>
               <button
                 onClick={() => setShowChecklist(false)}
                 aria-label="Dismiss checklist"
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(244,239,228,0.5)', padding: '2px' }}
+                className="cursor-pointer border-none bg-transparent p-0.5 text-[rgba(244,239,228,0.5)]"
               >
                 <X size={14} />
               </button>
             </div>
-            <p style={{ margin: '0 0 8px', fontSize: '0.72rem', color: 'rgba(244,239,228,0.55)' }}>
+            <p className="mb-2 mt-0 text-[0.72rem] text-[rgba(244,239,228,0.55)]">
               {activeChapter.title}
             </p>
-            <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
               {[...activeChapter.checklist_items]
                 .sort((a, b) => a.order_index - b.order_index)
                 .map((item) => (
                   <li key={item.id}>
                     <button
                       onClick={() => toggleCheckItem(item.id)}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: '8px',
-                        width: '100%',
-                        background: 'none',
-                        border: 'none',
-                        cursor: 'pointer',
-                        padding: 0,
-                        textAlign: 'left',
-                      }}
+                      className="flex w-full cursor-pointer items-start gap-2 border-none bg-transparent p-0 text-left"
                       aria-pressed={checkedItems.has(item.id)}
                     >
                       {checkedItems.has(item.id)
                         ? <CheckSquare size={14} style={{ color: '#86efac', flexShrink: 0, marginTop: 1 }} />
                         : <Square size={14} style={{ color: 'rgba(244,239,228,0.4)', flexShrink: 0, marginTop: 1 }} />
                       }
-                      <span
-                        style={{
-                          fontSize: '0.82rem',
-                          color: checkedItems.has(item.id) ? 'rgba(244,239,228,0.4)' : '#f4efe4',
-                          textDecoration: checkedItems.has(item.id) ? 'line-through' : 'none',
-                          lineHeight: 1.4,
-                        }}
-                      >
+                      <span className="text-[0.82rem] leading-[1.4]" style={{ color: checkedItems.has(item.id) ? 'rgba(244,239,228,0.4)' : '#f4efe4', textDecoration: checkedItems.has(item.id) ? 'line-through' : 'none' }}>
                         {item.text}
                       </span>
                     </button>
@@ -472,38 +369,49 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
         )}
       </div>
 
+      {/* Clickable chapter progress bar mapped from chapter API timestamps */}
+      {duration > 0 && sortedChapters.length > 0 && (
+        <div className="border-t border-[rgba(244,239,228,0.08)] bg-[rgba(8,17,24,0.92)] px-3 py-2 sm:px-4">
+          <div className="relative h-2.5 w-full rounded-full bg-[rgba(244,239,228,0.14)]">
+            <div
+              className="h-full rounded-full bg-[rgba(34,211,238,0.75)]"
+              style={{ width: `${playbackProgressPct}%` }}
+              aria-hidden="true"
+            />
+            {sortedChapters.map((ch) => {
+              const pct = (ch.start_time / duration) * 100
+              const isActive = activeChapter?.id === ch.id
+              return (
+                <button
+                  key={ch.id}
+                  type="button"
+                  onClick={() => seekToChapter(ch)}
+                  className="absolute top-1/2 h-4 w-4 -translate-y-1/2 -translate-x-1/2 rounded-full border-2 transition hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[#22d3ee]"
+                  style={{
+                    left: `${pct}%`,
+                    background: isActive ? '#f28925' : '#22d3ee',
+                    borderColor: 'rgba(8,17,24,0.92)',
+                  }}
+                  title={`${formatTime(ch.start_time)} · ${buildSegmentLabel(ch)}`}
+                  aria-label={`Jump to ${ch.title} at ${formatTime(ch.start_time)}`}
+                />
+              )
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Bottom controls bar: chapters + re-open checklist */}
       {(sortedChapters.length > 0 || !!activeChapter) && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '8px 12px',
-            background: 'rgba(8,17,24,0.9)',
-            borderTop: '1px solid rgba(244,239,228,0.08)',
-            flexWrap: 'wrap',
-          }}
-        >
+        <div className="flex flex-wrap items-center gap-2 border-t border-[rgba(244,239,228,0.08)] bg-[rgba(8,17,24,0.9)] px-3 py-2 sm:px-4">
           {sortedChapters.length > 0 && (
             <button
               onClick={() => setShowChapterList((v) => !v)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '5px',
-                padding: '5px 10px',
-                borderRadius: '8px',
-                border: '1px solid rgba(34,211,238,0.3)',
-                background: showChapterList ? 'rgba(34,211,238,0.12)' : 'rgba(34,211,238,0.06)',
-                color: '#22d3ee',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-              aria-expanded={showChapterList}
-              aria-label="Toggle chapter list"
-            >
+                className="flex cursor-pointer items-center gap-1 rounded-lg border border-[rgba(34,211,238,0.3)] px-2.5 py-1.5 text-[0.78rem] font-semibold text-[#22d3ee]"
+                style={{ background: showChapterList ? 'rgba(34,211,238,0.12)' : 'rgba(34,211,238,0.06)' }}
+                aria-expanded={showChapterList}
+                aria-label="Toggle chapter list"
+              >
               <List size={13} />
               Chapters ({sortedChapters.length})
             </button>
@@ -512,19 +420,7 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
           {activeChapter && activeChapter.checklist_items.length > 0 && !showChecklist && (
             <button
               onClick={() => setShowChecklist(true)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '5px',
-                padding: '5px 10px',
-                borderRadius: '8px',
-                border: '1px solid rgba(134,239,172,0.3)',
-                background: 'rgba(134,239,172,0.06)',
-                color: '#86efac',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
+              className="flex cursor-pointer items-center gap-1 rounded-lg border border-[rgba(134,239,172,0.3)] bg-[rgba(134,239,172,0.06)] px-2.5 py-1.5 text-[0.78rem] font-semibold text-[#86efac]"
               aria-label="Show safety checklist"
             >
               <CheckSquare size={13} />
@@ -535,19 +431,7 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
           {activeChapter && dismissedOverlayChapterIds.has(activeChapter.id) && (
             <button
               onClick={showActiveOverlay}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '5px',
-                padding: '5px 10px',
-                borderRadius: '8px',
-                border: '1px solid rgba(251,146,60,0.35)',
-                background: 'rgba(251,146,60,0.08)',
-                color: '#fb923c',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
+              className="flex cursor-pointer items-center gap-1 rounded-lg border border-[rgba(251,146,60,0.35)] bg-[rgba(251,146,60,0.08)] px-2.5 py-1.5 text-[0.78rem] font-semibold text-[#fb923c]"
               aria-label="Show technical overlay"
             >
               <AlertTriangle size={13} />
@@ -560,12 +444,7 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
       {/* Expandable chapter list */}
       {showChapterList && sortedChapters.length > 0 && (
         <div
-          style={{
-            background: 'rgba(8,17,24,0.95)',
-            borderTop: '1px solid rgba(244,239,228,0.08)',
-            maxHeight: '240px',
-            overflowY: 'auto',
-          }}
+          className="max-h-60 overflow-y-auto border-t border-[rgba(244,239,228,0.08)] bg-[rgba(8,17,24,0.95)]"
           role="list"
           aria-label="Video chapters"
         >
@@ -576,20 +455,8 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
                 key={ch.id}
                 role="listitem"
                 onClick={() => seekToChapter(ch)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '10px',
-                  width: '100%',
-                  padding: '9px 14px',
-                  background: isActive ? 'rgba(34,211,238,0.08)' : 'transparent',
-                  border: 'none',
-                  borderBottom: '1px solid rgba(244,239,228,0.05)',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  color: isActive ? '#22d3ee' : '#f4efe4',
-                  transition: 'background 0.15s',
-                }}
+                className="flex w-full cursor-pointer items-center gap-2.5 border-none border-b border-b-[rgba(244,239,228,0.05)] px-3 py-2.5 text-left transition-colors sm:gap-3 sm:px-3.5"
+                style={{ background: isActive ? 'rgba(34,211,238,0.08)' : 'transparent', color: isActive ? '#22d3ee' : '#f4efe4' }}
                 aria-current={isActive ? 'true' : undefined}
               >
                 <span style={{ fontSize: '0.72rem', color: 'rgba(244,239,228,0.4)', minWidth: '30px', fontVariantNumeric: 'tabular-nums' }}>

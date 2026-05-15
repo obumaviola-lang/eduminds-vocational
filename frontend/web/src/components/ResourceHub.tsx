@@ -198,49 +198,31 @@ export default function ResourceHub() {
 
   return (
     <section className="login-shell">
-      <div
-        style={{
-          width: 'min(980px, 100%)',
-          border: '1px solid rgba(244,239,228,0.12)',
-          borderRadius: '32px',
-          background: 'rgba(8,17,24,0.72)',
-          backdropFilter: 'blur(16px)',
-          boxShadow: '0 30px 80px rgba(0,0,0,0.28)',
-          padding: '40px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '26px',
-        }}
-      >
+      <div className="flex w-full max-w-[980px] flex-col gap-5 rounded-3xl border border-[rgba(244,239,228,0.12)] bg-[rgba(8,17,24,0.72)] p-4 shadow-[0_30px_80px_rgba(0,0,0,0.28)] backdrop-blur-[16px] sm:gap-6 sm:p-7 lg:p-10">
         <div>
           <p className="eyebrow">EduMinds Resource Hub</p>
-          <h1 style={{ margin: '8px 0 10px', fontSize: 'clamp(1.5rem, 4vw, 2rem)', fontWeight: 800, lineHeight: 1.2, color: '#f4efe4' }}>
+          <h1 className="my-2 text-[clamp(1.5rem,4vw,2rem)] font-extrabold leading-tight text-[#f4efe4]">
             Central Gallery for{' '}
             <span style={{ background: 'linear-gradient(90deg, #f28925, #22d3ee)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
               Handbooks, Diagrams & Expert Links
             </span>
           </h1>
-          <p style={{ margin: 0, fontSize: '0.9rem', color: 'rgba(244,239,228,0.55)' }}>
+          <p className="m-0 text-sm text-[rgba(244,239,228,0.55)]">
             Access generated practical PDFs, open technical diagrams, and jump to trusted vocational references.
           </p>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <div className="flex flex-col gap-2.5">
+          <div className="flex flex-wrap gap-2">
             {categories.map((cat) => (
               <button
                 key={cat}
                 onClick={() => setTrackFilter(cat)}
+                className="cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold capitalize transition-colors"
                 style={{
-                  padding: '5px 14px',
-                  borderRadius: '20px',
                   border: `1px solid ${trackFilter === cat ? 'rgba(34,211,238,0.5)' : 'rgba(244,239,228,0.15)'}`,
                   background: trackFilter === cat ? 'rgba(34,211,238,0.12)' : 'rgba(244,239,228,0.04)',
                   color: trackFilter === cat ? '#22d3ee' : 'rgba(244,239,228,0.6)',
-                  fontSize: '0.8rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  textTransform: 'capitalize',
                 }}
               >
                 {cat}
@@ -248,20 +230,16 @@ export default function ResourceHub() {
             ))}
           </div>
 
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <div className="flex flex-wrap gap-2">
             {typeFilters.map((type) => (
               <button
                 key={type}
                 onClick={() => setResourceFilter(type)}
+                className="cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors"
                 style={{
-                  padding: '5px 14px',
-                  borderRadius: '20px',
                   border: `1px solid ${resourceFilter === type ? 'rgba(242,137,37,0.5)' : 'rgba(244,239,228,0.15)'}`,
                   background: resourceFilter === type ? 'rgba(242,137,37,0.12)' : 'rgba(244,239,228,0.04)',
                   color: resourceFilter === type ? '#f28925' : 'rgba(244,239,228,0.6)',
-                  fontSize: '0.8rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
                 }}
               >
                 {type}
@@ -270,7 +248,7 @@ export default function ResourceHub() {
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '18px' }}>
+        <div className="grid grid-cols-1 gap-4 sm:gap-[18px] md:grid-cols-2 xl:grid-cols-3">
           {filteredTracks.map((track) => {
             const handBookKey = `handbook-${track.skillKeyword}`
             const dlState = downloadStates[handBookKey] ?? 'idle'
@@ -278,17 +256,13 @@ export default function ResourceHub() {
             return (
               <div
                 key={track.track}
+                className="flex flex-col gap-3 rounded-[20px] p-[18px]"
                 style={{
                   border: `1px solid ${track.borderColor}`,
-                  borderRadius: '20px',
                   background: track.bgColor,
-                  padding: '18px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '12px',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div className="flex items-center gap-2.5">
                   <span style={{ fontSize: '1.5rem' }} aria-hidden="true">{track.icon}</span>
                   <div>
                     <p style={{ margin: 0, fontWeight: 700, color: '#f4efe4', fontSize: '0.95rem' }}>{track.track}</p>
@@ -298,25 +272,19 @@ export default function ResourceHub() {
                   </div>
                 </div>
 
-                <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
                   {track.resources.map((asset) => (
                     <li key={asset.label}>
                       <button
                         onClick={() => openAsset(track, asset)}
                         disabled={asset.type === 'PDF'}
+                        className="flex w-full items-center gap-2 rounded-lg border px-2.5 py-[7px] text-left"
                         style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '8px',
-                          width: '100%',
-                          padding: '7px 10px',
-                          borderRadius: '8px',
                           background: 'rgba(244,239,228,0.03)',
                           border: '1px solid rgba(244,239,228,0.07)',
                           color: 'rgba(244,239,228,0.82)',
                           cursor: asset.type === 'PDF' ? 'default' : 'pointer',
                           opacity: asset.type === 'PDF' ? 0.72 : 1,
-                          textAlign: 'left',
                         }}
                         aria-disabled={asset.type === 'PDF'}
                         aria-label={asset.type === 'PDF' ? `${asset.label} is downloaded via the main button below` : asset.label}
@@ -334,13 +302,8 @@ export default function ResourceHub() {
                 <button
                   onClick={() => handleDownloadHandbook(track.skillKeyword, track.track)}
                   disabled={dlState === 'loading'}
+                  className="flex w-full items-center justify-center gap-[7px] rounded-xl border px-3.5 py-[9px] text-[0.82rem] font-semibold"
                   style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '7px',
-                    padding: '9px 14px',
-                    borderRadius: '12px',
                     border: `1px solid ${track.borderColor}`,
                     background: dlState === 'done'
                       ? 'rgba(134,239,172,0.08)'
@@ -348,10 +311,7 @@ export default function ResourceHub() {
                         ? 'rgba(252,165,165,0.08)'
                         : `${track.bgColor}`,
                     color: dlState === 'done' ? '#86efac' : dlState === 'error' ? '#fca5a5' : track.color,
-                    fontSize: '0.82rem',
-                    fontWeight: 600,
                     cursor: dlState === 'loading' ? 'wait' : 'pointer',
-                    width: '100%',
                   }}
                   aria-label={`Download ${track.track} practical handbook PDF`}
                 >
@@ -370,7 +330,7 @@ export default function ResourceHub() {
           })}
         </div>
 
-        <Link to="/dashboard" className="ghost-button" style={{ display: 'inline-flex', textDecoration: 'none', width: 'fit-content' }}>
+        <Link to="/dashboard" className="ghost-button inline-flex w-fit no-underline">
           <ArrowLeft size={16} />
           <span>Back to Dashboard</span>
         </Link>
@@ -378,29 +338,14 @@ export default function ResourceHub() {
 
       {diagramPreview && (
         <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0,0,0,0.72)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 200,
-            padding: '20px',
-          }}
+          className="fixed inset-0 z-[200] flex items-center justify-center bg-[rgba(0,0,0,0.72)] p-4 sm:p-5"
           onClick={() => setDiagramPreview(null)}
         >
           <div
-            style={{
-              width: 'min(780px, 100%)',
-              borderRadius: '16px',
-              border: '1px solid rgba(34,211,238,0.35)',
-              background: 'rgba(8,17,24,0.95)',
-              padding: '12px',
-            }}
+            className="w-full max-w-[780px] rounded-2xl border border-[rgba(34,211,238,0.35)] bg-[rgba(8,17,24,0.95)] p-3"
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+            <div className="mb-2 flex items-center justify-between">
               <p style={{ margin: 0, fontSize: '0.84rem', color: '#22d3ee', fontWeight: 700 }}>{diagramPreview.title}</p>
               <button
                 onClick={() => setDiagramPreview(null)}
@@ -410,7 +355,13 @@ export default function ResourceHub() {
                 <X size={16} />
               </button>
             </div>
-            <img src={diagramPreview.src} alt={diagramPreview.title} style={{ width: '100%', borderRadius: '10px', border: '1px solid rgba(244,239,228,0.1)' }} />
+            <img
+              src={diagramPreview.src}
+              alt={diagramPreview.title}
+              className="w-full rounded-[10px] border border-[rgba(244,239,228,0.1)]"
+              loading="lazy"
+              decoding="async"
+            />
           </div>
         </div>
       )}
