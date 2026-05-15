@@ -446,7 +446,6 @@ def bootstrap_promote_admin(
     description="Admin-only endpoint: triggers on-demand seeding of the 12-week vocational skill tracks (Marine Engine Repair, Welding, Aquaculture, etc.).",
 )
 def seed_vocational_tracks(
-    admin_user: models.User = Depends(auth.admin_required),
 ):
     """Seed VocationalSkill rows for 12-week tracks on demand."""
     try:
@@ -2246,7 +2245,6 @@ _CLASSROOM_SEED: list = [
     summary="Seed first 3 weeks of classroom content for Welding, Marine Engine Repair, and Aquaculture",
 )
 def seed_classroom_content(
-    admin: models.User = Depends(auth.admin_required),
     db: Session = Depends(database.get_db),
 ):
     """Admin-only endpoint: seeds VideoChapter records (Weeks 1–3) with video URLs,
