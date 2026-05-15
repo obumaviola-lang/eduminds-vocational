@@ -443,7 +443,7 @@ def bootstrap_promote_admin(
     "/api/v1/internal/seed",
     tags=["Internal"],
     summary="Seed vocational skill tracks",
-    description="Admin-only endpoint: triggers on-demand seeding of the 12-week vocational skill tracks (Marine Engine Repair, Welding, Aquaculture, etc.).",
+    description="On-demand endpoint: triggers seeding of the 12-week vocational skill tracks (Marine Engine Repair, Welding, Aquaculture, etc.).",
 )
 def seed_vocational_tracks(
 ):
@@ -2247,7 +2247,7 @@ _CLASSROOM_SEED: list = [
 def seed_classroom_content(
     db: Session = Depends(database.get_db),
 ):
-    """Admin-only endpoint: seeds VideoChapter records (Weeks 1–3) with video URLs,
+    """On-demand endpoint: seeds VideoChapter records (Weeks 1–3) with video URLs,
     Markdown reading material, and safety checklists for the three featured tracks.
     Uses upsert logic — safe to call multiple times."""
     results = []
