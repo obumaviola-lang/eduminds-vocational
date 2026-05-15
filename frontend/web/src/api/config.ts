@@ -1,3 +1,4 @@
-export const BASE_URL =
-  (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080').replace(/\/$/, '') +
-  '/api/v1'
+export const API_ORIGIN =
+  (import.meta.env.VITE_API_BASE_URL ?? 'https://eduminds-app.onrender.com').replace(/\/$/, '')
+
+export const BASE_URL = `${API_ORIGIN}/api/v1`

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { LogOut, Wrench, Upload, TrendingUp, Award, MessageSquare, Library, Video, Plus, PlayCircle } from 'lucide-react'
 import axios from 'axios'
 import RoadmapDashboard from './RoadmapDashboard'
+import { API_ORIGIN, BASE_URL } from '../api/config'
 
 type DashboardProps = {
   role: string
@@ -10,8 +11,6 @@ type DashboardProps = {
 }
 
 type ApiStatus = 'checking' | 'online' | 'offline'
-
-const BACKEND_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'
 
 // ── Admin: Mentor Interactions Panel ────────────────────────────────────────
 
@@ -34,7 +33,7 @@ function AdminMentorPanel() {
     if (!token) { setLoading(false); return }
 
     axios
-      .get<MentorReview[]>(`${BACKEND_URL}/api/v1/mentor-reviews/admin/all`, {
+      .get<MentorReview[]>(`${BASE_URL}/mentor-reviews/admin/all`, {
         headers: { Authorization: `Bearer ${token}` },
         timeout: 10_000,
       })
@@ -147,13 +146,13 @@ function LearnerProgressSnapshot() {
 
     async function loadDashboard() {
       try {
-        const me = await axios.get<{ id: number }>(`${BACKEND_URL}/api/v1/users/me`, {
+        const me = await axios.get<{ id: number }>(`${BASE_URL}/users/me`, {
           headers: { Authorization: `Bearer ${token}` },
           timeout: 10000,
         })
 
         const dashboard = await axios.get<DashboardResponse>(
-          `${BACKEND_URL}/api/v1/dashboard/${me.data.id}`,
+          `${BASE_URL}/dashboard/${me.data.id}`,
           {
             headers: { Authorization: `Bearer ${token}` },
             timeout: 10000,
@@ -247,7 +246,7 @@ function AdminVideoPanel() {
     const token = localStorage.getItem('access_token')
     setLoading(true)
     axios
-      .get<VocationalSkillBasic[]>(`${BACKEND_URL}/api/v1/skills`, {
+      .get<VocationalSkillBasic[]>(`${BASE_URL}/skills`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         timeout: 10000,
       })
@@ -261,7 +260,7 @@ function AdminVideoPanel() {
     const token = localStorage.getItem('access_token')
     setChaptersLoading(true)
     axios
-      .get<ChapterBasic[]>(`${BACKEND_URL}/api/v1/chapters/${selectedSkillId}`, {
+      .get<ChapterBasic[]>(`${BASE_URL}/chapters/${selectedSkillId}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         timeout: 10000,
       })
@@ -276,7 +275,7 @@ function AdminVideoPanel() {
     const token = localStorage.getItem('access_token')
     try {
       await axios.put(
-        `${BACKEND_URL}/api/v1/chapters/${chapterId}`,
+        `${BASE_URL}/chapters/${chapterId}`,
         { video_url: videoUrl || null, reading_material: readingMaterial || null },
         { headers: token ? { Authorization: `Bearer ${token}` } : {}, timeout: 10000 },
       )
@@ -303,7 +302,7 @@ function AdminVideoPanel() {
     const token = localStorage.getItem('access_token')
     try {
       const res = await axios.post<ChapterBasic>(
-        `${BACKEND_URL}/api/v1/chapters/`,
+        `${BASE_URL}/chapters/`,
         {
           vocational_skill_id: selectedSkillId,
           title: newChapterTitle.trim(),
@@ -336,7 +335,7 @@ function AdminVideoPanel() {
     const token = localStorage.getItem('access_token')
     try {
       await axios.post(
-        `${BACKEND_URL}/api/v1/internal/seed`,
+        `${BASE_URL}/internal/seed`,
         {},
         { headers: token ? { Authorization: `Bearer ${token}` } : {}, timeout: 30000 },
       )
@@ -345,7 +344,7 @@ function AdminVideoPanel() {
       if (selectedSkillId) {
         setChaptersLoading(true)
         axios
-          .get<ChapterBasic[]>(`${BACKEND_URL}/api/v1/chapters/${selectedSkillId}`, {
+          .get<ChapterBasic[]>(`${BASE_URL}/chapters/${selectedSkillId}`, {
             headers: token ? { Authorization: `Bearer ${token}` } : {},
             timeout: 10000,
           })
@@ -565,7 +564,7 @@ function SystemStatus() {
         return
       }
       try {
-        const res = await fetch(`${BACKEND_URL}/health`, { method: 'GET' })
+        const res = await fetch(`${API_ORIGIN}/health`, { method: 'GET' })
         if (!cancelled) {
           setApiStatus(res.ok ? 'online' : 'offline')
         }
