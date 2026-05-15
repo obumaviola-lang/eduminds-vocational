@@ -271,7 +271,7 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
       )}
 
       {/* Video element */}
-      <div className="relative w-full aspect-[16/10] sm:aspect-video">
+      <div className="relative w-full aspect-video">
         <video
           ref={videoRef}
           poster={poster}
@@ -386,15 +386,21 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
                   key={ch.id}
                   type="button"
                   onClick={() => seekToChapter(ch)}
-                  className="absolute top-1/2 h-4 w-4 -translate-y-1/2 -translate-x-1/2 rounded-full border-2 transition hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[#22d3ee]"
+                  className="absolute top-1/2 h-11 w-11 -translate-y-1/2 -translate-x-1/2 rounded-full border-none bg-transparent transition hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[#22d3ee]"
                   style={{
                     left: `${pct}%`,
-                    background: isActive ? '#f28925' : '#22d3ee',
-                    borderColor: 'rgba(8,17,24,0.92)',
                   }}
                   title={`${formatTime(ch.start_time)} · ${buildSegmentLabel(ch)}`}
                   aria-label={`Jump to ${ch.title} at ${formatTime(ch.start_time)}`}
-                />
+                >
+                  <span
+                    className="absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2"
+                    style={{
+                      background: isActive ? '#f28925' : '#22d3ee',
+                      borderColor: 'rgba(8,17,24,0.92)',
+                    }}
+                  />
+                </button>
               )
             })}
           </div>
