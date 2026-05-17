@@ -1,6 +1,6 @@
 # 📚 EDUMINDS APP
 
-EDUMINDS is a practical skill-learning platform designed for students, youths, and anyone who wants to learn real skills from anywhere — even with low internet.
+EDUMINDS VOCATIONAL is a practical skill-learning platform designed for students, youths, and anyone who wants to learn real skills from anywhere — even with low internet.
 
 Learners can access video lessons, text guides, assignments, and AI-powered practical assessment. The app supports offline learning to help people in areas with unstable network.
 
