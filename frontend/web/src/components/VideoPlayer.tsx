@@ -41,6 +41,7 @@ export interface VideoPlayerProps {
 }
 
 interface OverlayItem {
+  id: string
   kind: 'warning' | 'diagram'
   timestamp: number
   label: string
@@ -79,6 +80,27 @@ function buildDiagramDataUri(segment: string): string {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
 }
 
+function buildChapterOverlays(chapter: ChapterData): OverlayItem[] {
+  const segment = buildSegmentLabel(chapter)
+  return [
+    {
+      id: `${chapter.id}-warning`,
+      kind: 'warning',
+      timestamp: chapter.start_time + 2,
+      label: 'Safety Warning',
+      content: `Confirm PPE and isolation checks before continuing ${segment.toLowerCase()}.`,
+    },
+    {
+      id: `${chapter.id}-diagram`,
+      kind: 'diagram',
+      timestamp: chapter.start_time + 7,
+      label: 'Technical Diagram',
+      content: `Reference diagram for ${segment}.`,
+      diagramDataUri: buildDiagramDataUri(segment),
+    },
+  ]
+}
+
 // ── Component ────────────────────────────────────────────────────────────────
 
 export default function VideoPlayer({ src, poster, chapters = [], title }: VideoPlayerProps) {
@@ -92,12 +114,20 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
   const [checkedItems, setCheckedItems] = useState<Set<number>>(new Set())
   const [showChecklist, setShowChecklist] = useState(false)
   const [dismissedOverlayChapterIds, setDismissedOverlayChapterIds] = useState<Set<number>>(new Set())
+  const [activeOverlay, setActiveOverlay] = useState<OverlayItem | null>(null)
+  const activeChapterRef = useRef<ChapterData | null>(null)
+  const activeOverlayRef = useRef<OverlayItem | null>(null)
+  const dismissedOverlayChapterIdsRef = useRef<Set<number>>(new Set())
+  const triggeredOverlayIdsRef = useRef<Set<string>>(new Set())
 
   // ── HLS / source setup ───────────────────────────────────────────────────
 
   useEffect(() => {
     const video = videoRef.current
     if (!video || !src) return
+    triggeredOverlayIdsRef.current.clear()
+    setDismissedOverlayChapterIds(new Set())
+    setActiveOverlay(null)
 
     // Destroy any previous HLS instance
     if (hlsRef.current) {
@@ -164,7 +194,27 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
   // ── Event handlers ───────────────────────────────────────────────────────
 
   const handleTimeUpdate = useCallback(() => {
-    setCurrentTime(videoRef.current?.currentTime ?? 0)
+    const video = videoRef.current
+    if (!video) return
+
+    const time = video.currentTime ?? 0
+    setCurrentTime(time)
+
+    const chapter = activeChapterRef.current
+    if (!chapter) return
+    if (dismissedOverlayChapterIdsRef.current.has(chapter.id)) return
+    if (activeOverlayRef.current) return
+
+    const overlay = buildChapterOverlays(chapter).find(
+      (item) =>
+        time >= item.timestamp &&
+        time <= item.timestamp + 2 &&
+        !triggeredOverlayIdsRef.current.has(item.id),
+    )
+    if (!overlay) return
+
+    triggeredOverlayIdsRef.current.add(overlay.id)
+    setActiveOverlay(overlay)
   }, [])
 
   const handleLoadedMetadata = useCallback(() => {
@@ -198,6 +248,7 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
       next.add(activeChapter.id)
       return next
     })
+    setActiveOverlay(null)
   }
 
   function showActiveOverlay() {
@@ -207,6 +258,11 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
       next.delete(activeChapter.id)
       return next
     })
+    const overlays = buildChapterOverlays(activeChapter)
+    const elapsedOverlay = overlays
+      .filter((item) => currentTime >= item.timestamp)
+      .sort((a, b) => b.timestamp - a.timestamp)[0]
+    setActiveOverlay(elapsedOverlay ?? overlays[0] ?? null)
   }
 
   const sortedChapters = useMemo(
@@ -214,38 +270,24 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
     [chapters],
   )
 
-  const activeOverlays: OverlayItem[] = useMemo(() => {
-    if (!activeChapter) return []
-    const segment = buildSegmentLabel(activeChapter)
-    const overlays: OverlayItem[] = [
-      {
-        kind: 'warning',
-        timestamp: activeChapter.start_time + 2,
-        label: 'Safety Warning',
-        content: `Confirm PPE and isolation checks before continuing ${segment.toLowerCase()}.`,
-      },
-      {
-        kind: 'diagram',
-        timestamp: activeChapter.start_time + 7,
-        label: 'Technical Diagram',
-        content: `Reference diagram for ${segment}.`,
-        diagramDataUri: buildDiagramDataUri(segment),
-      },
-    ]
-    return overlays
+  useEffect(() => {
+    activeChapterRef.current = activeChapter
   }, [activeChapter])
 
-  const activeOverlay = useMemo(() => {
-    if (!activeChapter || dismissedOverlayChapterIds.has(activeChapter.id) || activeOverlays.length === 0) {
-      return null
+  useEffect(() => {
+    activeOverlayRef.current = activeOverlay
+  }, [activeOverlay])
+
+  useEffect(() => {
+    dismissedOverlayChapterIdsRef.current = dismissedOverlayChapterIds
+  }, [dismissedOverlayChapterIds])
+
+  useEffect(() => {
+    if (!activeChapter || !activeOverlay) return
+    if (!activeOverlay.id.startsWith(`${activeChapter.id}-`)) {
+      setActiveOverlay(null)
     }
-    for (let i = activeOverlays.length - 1; i >= 0; i -= 1) {
-      if (currentTime >= activeOverlays[i].timestamp) {
-        return activeOverlays[i]
-      }
-    }
-    return null
-  }, [activeChapter, activeOverlays, currentTime, dismissedOverlayChapterIds])
+  }, [activeChapter, activeOverlay])
 
   const playbackProgressPct = useMemo(() => {
     if (duration <= 0) return 0
