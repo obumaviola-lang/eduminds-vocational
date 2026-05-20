@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import axios from 'axios'
 import { ArrowLeft, Upload, Video, CheckCircle, Loader2 } from 'lucide-react'
 import { compressVideo } from '../lib/videoCompressor'
+import { API_ORIGIN, getSkillTitle } from '../api/config'
 
 const BYTES_PER_MB = 1024 * 1024
 const MAX_FILE_SIZE_MB = 200
@@ -11,10 +12,6 @@ const COMPRESS_THRESHOLD_MB = 10
 
 const SOLAR_TIP =
   'Tip: Ensure your video clearly shows the multimeter readings and the safety connection of the battery bank for AI grading.'
-
-const BACKEND_URL =
-  import.meta.env.VITE_API_BASE_URL ||
-  'http://localhost:8080'
 
 export default function UploadPractical() {
   const [course, setCourse] = useState('')
@@ -32,9 +29,9 @@ export default function UploadPractical() {
 
   useEffect(() => {
     axios
-      .get<{ title: string }[]>(`${BACKEND_URL}/api/v1/skills`, { timeout: 10000 })
+      .get<Array<{ title?: string; name?: string }>>(`${API_ORIGIN}/api/v1/skills`, { timeout: 10000 })
       .then((res) => {
-        const titles = (res.data ?? []).map((s) => s.title).filter(Boolean)
+        const titles = (res.data ?? []).map(getSkillTitle).filter(Boolean)
         setCourses(titles.length > 0 ? titles : [])
       })
       .catch(() => {
@@ -93,7 +90,7 @@ export default function UploadPractical() {
 
     try {
       const token = localStorage.getItem('access_token')
-      await axios.post(`${BACKEND_URL}/api/v1/upload-video`, formData, {
+      await axios.post(`${API_ORIGIN}/api/v1/upload-video`, formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),

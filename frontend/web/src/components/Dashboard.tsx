@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { LogOut, Wrench, Upload, TrendingUp, Award, MessageSquare, Library, Video, Plus, PlayCircle } from 'lucide-react'
 import axios from 'axios'
 import RoadmapDashboard from './RoadmapDashboard'
-import { API_ORIGIN, BASE_URL } from '../api/config'
+import { API_ORIGIN, BASE_URL, normalizeSkillOption } from '../api/config'
 
 type DashboardProps = {
   role: string
@@ -250,7 +250,7 @@ function AdminVideoPanel() {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         timeout: 10000,
       })
-      .then((res) => setSkills(res.data ?? []))
+      .then((res) => setSkills((res.data ?? []).map(normalizeSkillOption).filter((skill) => skill.title)))
       .catch((err) => { console.error('Failed to load skills:', err) })
       .finally(() => setLoading(false))
   }, [])

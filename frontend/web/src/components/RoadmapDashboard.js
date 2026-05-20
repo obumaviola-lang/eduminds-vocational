@@ -5,7 +5,7 @@ import { CloudSun, Search, Loader2, MapPin, AlertCircle, Wrench, Star, ChevronRi
 import CurriculumPanel from './CurriculumPanel'
 import MentorCard from './MentorCard'
 import RoadmapView from './RoadmapView'
-import { BASE_URL } from '../api/config'
+import { BASE_URL, normalizeSkillOption } from '../api/config'
 
 const WEATHER_API = `${BASE_URL}/weather/bayelsa`
 const SKILLS_API = `${BASE_URL}/skills`
@@ -90,7 +90,7 @@ export default function RoadmapDashboard({ role }) {
 
     axios
       .get(SKILLS_API, { timeout: 15000 })
-      .then((res) => setTracks((res.data ?? []).slice(0, 10)))
+      .then((res) => setTracks((res.data ?? []).map(normalizeSkillOption).filter((track) => track.title).slice(0, 10)))
       .catch((err) => {
         const msg = err.code === 'ECONNABORTED'
           ? 'Request timed out — please check your connection and try again.'

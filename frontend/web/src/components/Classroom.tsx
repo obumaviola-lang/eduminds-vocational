@@ -33,10 +33,7 @@ import {
 import VideoPlayer from './VideoPlayer'
 import type { ChapterData } from './VideoPlayer'
 import { getStoredToken } from '../lib/auth'
-
-const BACKEND_URL =
-  import.meta.env.VITE_API_BASE_URL ||
-  'http://localhost:8080'
+import { API_ORIGIN, normalizeSkillOption } from '../api/config'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -307,12 +304,12 @@ export default function Classroom() {
   useEffect(() => {
     const token = getStoredToken()
     axios
-      .get<VocationalSkill[]>(`${BACKEND_URL}/api/v1/skills`, {
+      .get<VocationalSkill[]>(`${API_ORIGIN}/api/v1/skills`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         timeout: 15000,
       })
       .then((res) => {
-        const list = res.data ?? []
+        const list = (res.data ?? []).map(normalizeSkillOption).filter((skill) => skill.title)
         setSkills(list)
         if (!selectedSkillId && list.length > 0) {
           setSelectedSkillId(list[0].id)
@@ -328,7 +325,7 @@ export default function Classroom() {
     setChaptersLoading(true)
     const token = getStoredToken()
     axios
-      .get<ChapterData[]>(`${BACKEND_URL}/api/v1/chapters/${selectedSkillId}`, {
+      .get<ChapterData[]>(`${API_ORIGIN}/api/v1/chapters/${selectedSkillId}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         timeout: 10000,
       })
@@ -340,7 +337,7 @@ export default function Classroom() {
 
     // Load 12-week roadmap for the skill (provides objectives + bayelsa insight)
     axios
-      .get<RoadmapData>(`${BACKEND_URL}/api/v1/roadmap/${selectedSkillId}`, {
+      .get<RoadmapData>(`${API_ORIGIN}/api/v1/roadmap/${selectedSkillId}`, {
         timeout: 10000,
       })
       .then((res) => setRoadmap(res.data))
@@ -396,7 +393,7 @@ export default function Classroom() {
     try {
       const token = getStoredToken()
       const res = await axios.get(
-        `${BACKEND_URL}/api/v1/handbook/${selectedSkillId}/pdf?week=${selectedWeek}`,
+        `${API_ORIGIN}/api/v1/handbook/${selectedSkillId}/pdf?week=${selectedWeek}`,
         {
           responseType: 'blob',
           headers: token ? { Authorization: `Bearer ${token}` } : {},
