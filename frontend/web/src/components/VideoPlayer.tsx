@@ -126,8 +126,8 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
     const video = videoRef.current
     if (!video || !src) return
     triggeredOverlayIdsRef.current.clear()
-    setDismissedOverlayChapterIds(new Set())
-    setActiveOverlay(null)
+    dismissedOverlayChapterIdsRef.current = new Set()
+    activeOverlayRef.current = null
 
     // Destroy any previous HLS instance
     if (hlsRef.current) {
@@ -282,11 +282,9 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
     dismissedOverlayChapterIdsRef.current = dismissedOverlayChapterIds
   }, [dismissedOverlayChapterIds])
 
-  useEffect(() => {
-    if (!activeChapter || !activeOverlay) return
-    if (!activeOverlay.id.startsWith(`${activeChapter.id}-`)) {
-      setActiveOverlay(null)
-    }
+  const visibleOverlay = useMemo(() => {
+    if (!activeChapter || !activeOverlay) return null
+    return activeOverlay.id.startsWith(`${activeChapter.id}-`) ? activeOverlay : null
   }, [activeChapter, activeOverlay])
 
   const playbackProgressPct = useMemo(() => {
@@ -327,19 +325,19 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
         />
 
         {/* Interactive technical overlay */}
-        {activeOverlay && (
+        {visibleOverlay && (
           <div
             role="dialog"
-            aria-label={activeOverlay.label}
+            aria-label={visibleOverlay.label}
             className="absolute left-2 top-2 z-[9] w-[72%] max-w-[300px] rounded-xl border bg-[rgba(8,17,24,0.92)] p-2.5 backdrop-blur-[8px] sm:left-3 sm:top-3 sm:w-[80%] sm:p-3"
             style={{
-              borderColor: activeOverlay.kind === 'warning' ? 'rgba(251,146,60,0.45)' : 'rgba(34,211,238,0.35)',
+              borderColor: visibleOverlay.kind === 'warning' ? 'rgba(251,146,60,0.45)' : 'rgba(34,211,238,0.35)',
             }}
           >
             <div className="mb-1.5 flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1 text-[0.72rem] font-bold uppercase tracking-[0.05em]" style={{ color: activeOverlay.kind === 'warning' ? '#fb923c' : '#22d3ee' }}>
-                {activeOverlay.kind === 'warning' ? <AlertTriangle size={12} /> : <ImageIcon size={12} />}
-                {activeOverlay.label}
+              <span className="inline-flex items-center gap-1 text-[0.72rem] font-bold uppercase tracking-[0.05em]" style={{ color: visibleOverlay.kind === 'warning' ? '#fb923c' : '#22d3ee' }}>
+                {visibleOverlay.kind === 'warning' ? <AlertTriangle size={12} /> : <ImageIcon size={12} />}
+                {visibleOverlay.label}
               </span>
               <button
                 onClick={dismissActiveOverlay}
@@ -350,11 +348,11 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
               </button>
             </div>
             <p className="m-0 text-[0.77rem] leading-[1.45] text-[rgba(244,239,228,0.82)]">
-              {activeOverlay.content}
+              {visibleOverlay.content}
             </p>
-            {activeOverlay.diagramDataUri && (
+            {visibleOverlay.diagramDataUri && (
               <img
-                src={activeOverlay.diagramDataUri}
+                src={visibleOverlay.diagramDataUri}
                 alt={`Diagram for ${activeChapter ? buildSegmentLabel(activeChapter) : 'technical segment'}`}
                 className="mt-2 w-full rounded-lg border border-[rgba(34,211,238,0.25)]"
                 loading="lazy"
