@@ -13,10 +13,7 @@ import { useState } from 'react'
 import axios from 'axios'
 import { CheckCircle2, Loader2, AlertCircle, User } from 'lucide-react'
 import { getStoredToken } from '../lib/auth'
-
-const API_BASE =
-  import.meta.env.VITE_API_BASE_URL ||
-  'http://localhost:8080'
+import { API_ORIGIN as API_BASE } from '../api/config'
 
 type SaveState = 'idle' | 'saving' | 'success' | 'error'
 

@@ -2,10 +2,7 @@ import { useRef, useState } from 'react'
 import axios from 'axios'
 import { AlertCircle, CheckCircle2, Loader2, MapPin, MessageSquare, RefreshCw, User } from 'lucide-react'
 import ChatWindow from './ChatWindow'
-
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ||
-  'http://localhost:8080'
+import { API_ORIGIN as API_BASE_URL } from '../api/config'
 
 // Show "Retrying connection..." after this many milliseconds without a response
 const RETRY_INDICATOR_MS = 5000

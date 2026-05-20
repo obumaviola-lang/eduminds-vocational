@@ -18,13 +18,10 @@ import { Link } from 'react-router-dom'
 import axios from 'axios'
 import { ArrowLeft, Camera, CheckCircle, Loader2, Scissors, Star } from 'lucide-react'
 import MentorReviewPanel from './MentorReviewPanel'
+import { API_ORIGIN as BACKEND_URL } from '../api/config'
 
 const BYTES_PER_MB = 1024 * 1024
 const MAX_IMAGE_MB = 5
-
-const BACKEND_URL =
-  import.meta.env.VITE_API_BASE_URL ||
-  'http://localhost:8080'
 
 interface BarberFeedback {
   id: number

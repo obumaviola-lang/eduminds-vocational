@@ -17,10 +17,7 @@ import type { FormEvent } from 'react'
 import axios from 'axios'
 import { Loader2, MessageSquare, Send, Mic } from 'lucide-react'
 import { getStoredToken, decodeRoleFromToken } from '../lib/auth'
-
-const BACKEND_URL =
-  import.meta.env.VITE_API_BASE_URL ||
-  'http://localhost:8080'
+import { API_ORIGIN as BACKEND_URL } from '../api/config'
 
 interface MentorReview {
   id: number

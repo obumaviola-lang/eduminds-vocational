@@ -2,10 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import axios from 'axios'
 import { ArrowLeft, Download, Loader2, FileText, ExternalLink, Image as ImageIcon, X } from 'lucide-react'
-
-const BACKEND_URL =
-  import.meta.env.VITE_API_BASE_URL ||
-  'http://localhost:8080'
+import { API_ORIGIN as BACKEND_URL } from '../api/config'
 
 type ResourceType = 'PDF' | 'Diagram' | 'Expert Link'
 type FilterType = 'all' | ResourceType

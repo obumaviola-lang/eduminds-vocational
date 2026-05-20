@@ -14,10 +14,7 @@ import type { ChangeEvent, FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import axios from 'axios'
 import { ArrowLeft, BatteryCharging, Loader2, Sun, Zap } from 'lucide-react'
-
-const BACKEND_URL =
-  import.meta.env.VITE_API_BASE_URL ||
-  'http://localhost:8080'
+import { API_ORIGIN as BACKEND_URL } from '../api/config'
 
 interface SolarResult {
   id: number

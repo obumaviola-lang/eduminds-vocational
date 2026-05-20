@@ -3,12 +3,11 @@ import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import axios from 'axios'
 import { ArrowRight, KeyRound, ShieldCheck } from 'lucide-react'
+import { API_ORIGIN as BACKEND_URL } from '../api/config'
 
 type LoginProps = {
   onLoginSuccess: (token: string) => void
 }
-
-const BACKEND_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'
 
 export default function Login({ onLoginSuccess }: LoginProps) {
   const [email, setEmail] = useState('')

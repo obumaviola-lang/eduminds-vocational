@@ -3,10 +3,7 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { ArrowLeft, ArrowRight, UserPlus } from 'lucide-react'
-
-const BACKEND_URL =
-  import.meta.env.VITE_API_BASE_URL ||
-  'http://localhost:8080'
+import { API_ORIGIN as BACKEND_URL } from '../api/config'
 
 export default function Signup() {
   const navigate = useNavigate()

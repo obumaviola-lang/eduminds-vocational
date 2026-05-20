@@ -17,9 +17,7 @@ import {
   VideoOff,
 } from 'lucide-react'
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ||
-  'http://localhost:8080'
+import { API_ORIGIN as API_BASE_URL } from '../api/config'
 
 /**
  * CurriculumPanel

@@ -16,10 +16,7 @@ import { getStoredToken } from '../lib/auth'
 import { enqueueMessage } from '../lib/messageQueue'
 import MessageBubble from './MessageBubble'
 import type { MessageStatus } from './MessageBubble'
-
-const API_BASE =
-  import.meta.env.VITE_API_BASE_URL ||
-  'http://localhost:8080'
+import { API_ORIGIN as API_BASE } from '../api/config'
 
 /** Current user's numeric id, decoded from the JWT sub claim. */
 function _decodeUserId(token: string): number | null {
