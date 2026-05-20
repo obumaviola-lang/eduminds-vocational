@@ -52,6 +52,10 @@ interface OverlayItem {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
+const WARNING_OVERLAY_DELAY_SECONDS = 2
+const DIAGRAM_OVERLAY_DELAY_SECONDS = 7
+const OVERLAY_TRIGGER_WINDOW_SECONDS = 2
+
 function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60)
   const s = Math.floor(seconds % 60)
@@ -93,7 +97,7 @@ function buildChapterOverlays(chapter: ChapterData): OverlayItem[] {
       id: `${prefix}warning`,
       chapterId: chapter.id,
       kind: 'warning',
-      timestamp: chapter.start_time + 2,
+      timestamp: chapter.start_time + WARNING_OVERLAY_DELAY_SECONDS,
       label: 'Safety Warning',
       content: `Confirm PPE and isolation checks before continuing ${segment.toLowerCase()}.`,
     },
@@ -101,7 +105,7 @@ function buildChapterOverlays(chapter: ChapterData): OverlayItem[] {
       id: `${prefix}diagram`,
       chapterId: chapter.id,
       kind: 'diagram',
-      timestamp: chapter.start_time + 7,
+      timestamp: chapter.start_time + DIAGRAM_OVERLAY_DELAY_SECONDS,
       label: 'Technical Diagram',
       content: `Reference diagram for ${segment}.`,
       diagramDataUri: buildDiagramDataUri(segment),
@@ -134,6 +138,7 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
   useEffect(() => {
     const video = videoRef.current
     if (!video || !src) return
+    // New source starts a new watch session, so clear one-shot overlay tracking state.
     triggeredOverlayIdsRef.current.clear()
     dismissedOverlayChapterIdsRef.current = new Set()
     activeOverlayRef.current = null
@@ -217,7 +222,7 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
     const overlay = activeChapterOverlaysRef.current.find(
       (item) =>
         time >= item.timestamp &&
-        time <= item.timestamp + 2 &&
+        time <= item.timestamp + OVERLAY_TRIGGER_WINDOW_SECONDS &&
         !triggeredOverlayIdsRef.current.has(item.id),
     )
     if (!overlay) return
