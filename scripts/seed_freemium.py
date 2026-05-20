@@ -5,14 +5,23 @@ This script demonstrates the freemium pricing model.
 """
 
 import sys
+import logging
 from pathlib import Path
+from dotenv import load_dotenv
+
+# Load environment variables first
+load_dotenv()
 
 # Add parent directory to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from app.database import SessionLocal
-from app.models import Skill
+from app.database import get_engine
+from sqlalchemy.orm import sessionmaker
+from app.models import Skill, Base
 from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
+logging.basicConfig(level=logging.INFO)
 
 def seed_freemium_skills(db: Session):
     """Seed the database with freemium skills"""
@@ -104,8 +113,24 @@ def seed_freemium_skills(db: Session):
     print(f"  • Featured Skills: {featured_count}")
 
 if __name__ == "__main__":
-    db = SessionLocal()
     try:
-        seed_freemium_skills(db)
-    finally:
-        db.close()
+        engine = get_engine()
+        logger.info("Database connection established")
+        
+        # Ensure schema is created
+        Base.metadata.create_all(bind=engine)
+        logger.info("Database schema ensured")
+        
+        # Create session
+        SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False)
+        db = SessionLocal()
+        
+        try:
+            seed_freemium_skills(db)
+            print("\n✅ Freemium database seeding completed successfully!")
+        finally:
+            db.close()
+    except Exception as e:
+        logger.error(f"❌ Freemium seeding failed: {e}")
+        print(f"\n❌ Freemium seeding failed: {e}")
+        raise
