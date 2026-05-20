@@ -42,6 +42,7 @@ export interface VideoPlayerProps {
 
 interface OverlayItem {
   id: string
+  chapterId: number
   kind: 'warning' | 'diagram'
   timestamp: number
   label: string
@@ -90,6 +91,7 @@ function buildChapterOverlays(chapter: ChapterData): OverlayItem[] {
   return [
     {
       id: `${prefix}warning`,
+      chapterId: chapter.id,
       kind: 'warning',
       timestamp: chapter.start_time + 2,
       label: 'Safety Warning',
@@ -97,6 +99,7 @@ function buildChapterOverlays(chapter: ChapterData): OverlayItem[] {
     },
     {
       id: `${prefix}diagram`,
+      chapterId: chapter.id,
       kind: 'diagram',
       timestamp: chapter.start_time + 7,
       label: 'Technical Diagram',
@@ -122,6 +125,7 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
   const [activeOverlay, setActiveOverlay] = useState<OverlayItem | null>(null)
   const activeChapterRef = useRef<ChapterData | null>(null)
   const activeOverlayRef = useRef<OverlayItem | null>(null)
+  const activeChapterOverlaysRef = useRef<OverlayItem[]>([])
   const dismissedOverlayChapterIdsRef = useRef<Set<number>>(new Set())
   const triggeredOverlayIdsRef = useRef<Set<string>>(new Set())
 
@@ -210,7 +214,7 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
     if (dismissedOverlayChapterIdsRef.current.has(chapter.id)) return
     if (activeOverlayRef.current) return
 
-    const overlay = buildChapterOverlays(chapter).find(
+    const overlay = activeChapterOverlaysRef.current.find(
       (item) =>
         time >= item.timestamp &&
         time <= item.timestamp + 2 &&
@@ -263,7 +267,7 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
       next.delete(activeChapter.id)
       return next
     })
-    const overlays = buildChapterOverlays(activeChapter)
+    const overlays = activeChapterOverlaysRef.current
     const elapsedOverlay = overlays
       .filter((item) => currentTime >= item.timestamp)
       .sort((a, b) => b.timestamp - a.timestamp)[0]
@@ -277,6 +281,7 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
 
   useEffect(() => {
     activeChapterRef.current = activeChapter
+    activeChapterOverlaysRef.current = activeChapter ? buildChapterOverlays(activeChapter) : []
   }, [activeChapter])
 
   useEffect(() => {
@@ -289,7 +294,7 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
 
   const visibleOverlay = useMemo(() => {
     if (!activeChapter || !activeOverlay) return null
-    return activeOverlay.id.startsWith(overlayIdPrefix(activeChapter.id)) ? activeOverlay : null
+    return activeOverlay.chapterId === activeChapter.id ? activeOverlay : null
   }, [activeChapter, activeOverlay])
 
   const playbackProgressPct = useMemo(() => {
