@@ -1,7 +1,4 @@
-export const PRODUCTION_API_ORIGIN = 'https://eduminds-app-1.onrender.com'
-
-export const API_ORIGIN =
-  (import.meta.env.VITE_API_BASE_URL ?? PRODUCTION_API_ORIGIN).replace(/\/$/, '')
+export const API_ORIGIN = 'https://eduminds-app-1.onrender.com'
 
 export const BASE_URL = `${API_ORIGIN}/api/v1`
 
