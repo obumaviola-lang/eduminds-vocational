@@ -41,6 +41,8 @@ export interface VideoPlayerProps {
 }
 
 interface OverlayItem {
+  id: string
+  chapterId: number
   kind: 'warning' | 'diagram'
   timestamp: number
   label: string
@@ -49,6 +51,10 @@ interface OverlayItem {
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
+
+const WARNING_OVERLAY_DELAY_SECONDS = 2
+const DIAGRAM_OVERLAY_DELAY_SECONDS = 7
+const OVERLAY_TRIGGER_WINDOW_SECONDS = 2
 
 function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60)
@@ -79,6 +85,34 @@ function buildDiagramDataUri(segment: string): string {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
 }
 
+function overlayIdPrefix(chapterId: number): string {
+  return `${chapterId}-`
+}
+
+function buildChapterOverlays(chapter: ChapterData): OverlayItem[] {
+  const prefix = overlayIdPrefix(chapter.id)
+  const segment = buildSegmentLabel(chapter)
+  return [
+    {
+      id: `${prefix}warning`,
+      chapterId: chapter.id,
+      kind: 'warning',
+      timestamp: chapter.start_time + WARNING_OVERLAY_DELAY_SECONDS,
+      label: 'Safety Warning',
+      content: `Confirm PPE and isolation checks before continuing ${segment.toLowerCase()}.`,
+    },
+    {
+      id: `${prefix}diagram`,
+      chapterId: chapter.id,
+      kind: 'diagram',
+      timestamp: chapter.start_time + DIAGRAM_OVERLAY_DELAY_SECONDS,
+      label: 'Technical Diagram',
+      content: `Reference diagram for ${segment}.`,
+      diagramDataUri: buildDiagramDataUri(segment),
+    },
+  ]
+}
+
 // ── Component ────────────────────────────────────────────────────────────────
 
 export default function VideoPlayer({ src, poster, chapters = [], title }: VideoPlayerProps) {
@@ -92,12 +126,22 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
   const [checkedItems, setCheckedItems] = useState<Set<number>>(new Set())
   const [showChecklist, setShowChecklist] = useState(false)
   const [dismissedOverlayChapterIds, setDismissedOverlayChapterIds] = useState<Set<number>>(new Set())
+  const [activeOverlay, setActiveOverlay] = useState<OverlayItem | null>(null)
+  const activeChapterRef = useRef<ChapterData | null>(null)
+  const activeOverlayRef = useRef<OverlayItem | null>(null)
+  const activeChapterOverlaysRef = useRef<OverlayItem[]>([])
+  const dismissedOverlayChapterIdsRef = useRef<Set<number>>(new Set())
+  const triggeredOverlayIdsRef = useRef<Set<string>>(new Set())
 
   // ── HLS / source setup ───────────────────────────────────────────────────
 
   useEffect(() => {
     const video = videoRef.current
     if (!video || !src) return
+    // New source starts a new watch session, so clear one-shot overlay tracking state.
+    triggeredOverlayIdsRef.current.clear()
+    dismissedOverlayChapterIdsRef.current = new Set()
+    activeOverlayRef.current = null
 
     // Destroy any previous HLS instance
     if (hlsRef.current) {
@@ -164,7 +208,27 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
   // ── Event handlers ───────────────────────────────────────────────────────
 
   const handleTimeUpdate = useCallback(() => {
-    setCurrentTime(videoRef.current?.currentTime ?? 0)
+    const video = videoRef.current
+    if (!video) return
+
+    const time = video.currentTime
+    setCurrentTime(time)
+
+    const chapter = activeChapterRef.current
+    if (!chapter) return
+    if (dismissedOverlayChapterIdsRef.current.has(chapter.id)) return
+    if (activeOverlayRef.current) return
+
+    const overlay = activeChapterOverlaysRef.current.find(
+      (item) =>
+        time >= item.timestamp &&
+        time <= item.timestamp + OVERLAY_TRIGGER_WINDOW_SECONDS &&
+        !triggeredOverlayIdsRef.current.has(item.id),
+    )
+    if (!overlay) return
+
+    triggeredOverlayIdsRef.current.add(overlay.id)
+    setActiveOverlay(overlay)
   }, [])
 
   const handleLoadedMetadata = useCallback(() => {
@@ -198,6 +262,7 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
       next.add(activeChapter.id)
       return next
     })
+    setActiveOverlay(null)
   }
 
   function showActiveOverlay() {
@@ -207,6 +272,11 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
       next.delete(activeChapter.id)
       return next
     })
+    const overlays = activeChapterOverlaysRef.current
+    const elapsedOverlay = overlays
+      .filter((item) => currentTime >= item.timestamp)
+      .sort((a, b) => b.timestamp - a.timestamp)[0]
+    setActiveOverlay(elapsedOverlay ?? overlays[0] ?? null)
   }
 
   const sortedChapters = useMemo(
@@ -214,38 +284,23 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
     [chapters],
   )
 
-  const activeOverlays: OverlayItem[] = useMemo(() => {
-    if (!activeChapter) return []
-    const segment = buildSegmentLabel(activeChapter)
-    const overlays: OverlayItem[] = [
-      {
-        kind: 'warning',
-        timestamp: activeChapter.start_time + 2,
-        label: 'Safety Warning',
-        content: `Confirm PPE and isolation checks before continuing ${segment.toLowerCase()}.`,
-      },
-      {
-        kind: 'diagram',
-        timestamp: activeChapter.start_time + 7,
-        label: 'Technical Diagram',
-        content: `Reference diagram for ${segment}.`,
-        diagramDataUri: buildDiagramDataUri(segment),
-      },
-    ]
-    return overlays
+  useEffect(() => {
+    activeChapterRef.current = activeChapter
+    activeChapterOverlaysRef.current = activeChapter ? buildChapterOverlays(activeChapter) : []
   }, [activeChapter])
 
-  const activeOverlay = useMemo(() => {
-    if (!activeChapter || dismissedOverlayChapterIds.has(activeChapter.id) || activeOverlays.length === 0) {
-      return null
-    }
-    for (let i = activeOverlays.length - 1; i >= 0; i -= 1) {
-      if (currentTime >= activeOverlays[i].timestamp) {
-        return activeOverlays[i]
-      }
-    }
-    return null
-  }, [activeChapter, activeOverlays, currentTime, dismissedOverlayChapterIds])
+  useEffect(() => {
+    activeOverlayRef.current = activeOverlay
+  }, [activeOverlay])
+
+  useEffect(() => {
+    dismissedOverlayChapterIdsRef.current = dismissedOverlayChapterIds
+  }, [dismissedOverlayChapterIds])
+
+  const visibleOverlay = useMemo(() => {
+    if (!activeChapter || !activeOverlay) return null
+    return activeOverlay.chapterId === activeChapter.id ? activeOverlay : null
+  }, [activeChapter, activeOverlay])
 
   const playbackProgressPct = useMemo(() => {
     if (duration <= 0) return 0
@@ -285,19 +340,19 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
         />
 
         {/* Interactive technical overlay */}
-        {activeOverlay && (
+        {visibleOverlay && (
           <div
             role="dialog"
-            aria-label={activeOverlay.label}
+            aria-label={visibleOverlay.label}
             className="absolute left-2 top-2 z-[9] w-[72%] max-w-[300px] rounded-xl border bg-[rgba(8,17,24,0.92)] p-2.5 backdrop-blur-[8px] sm:left-3 sm:top-3 sm:w-[80%] sm:p-3"
             style={{
-              borderColor: activeOverlay.kind === 'warning' ? 'rgba(251,146,60,0.45)' : 'rgba(34,211,238,0.35)',
+              borderColor: visibleOverlay.kind === 'warning' ? 'rgba(251,146,60,0.45)' : 'rgba(34,211,238,0.35)',
             }}
           >
             <div className="mb-1.5 flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1 text-[0.72rem] font-bold uppercase tracking-[0.05em]" style={{ color: activeOverlay.kind === 'warning' ? '#fb923c' : '#22d3ee' }}>
-                {activeOverlay.kind === 'warning' ? <AlertTriangle size={12} /> : <ImageIcon size={12} />}
-                {activeOverlay.label}
+              <span className="inline-flex items-center gap-1 text-[0.72rem] font-bold uppercase tracking-[0.05em]" style={{ color: visibleOverlay.kind === 'warning' ? '#fb923c' : '#22d3ee' }}>
+                {visibleOverlay.kind === 'warning' ? <AlertTriangle size={12} /> : <ImageIcon size={12} />}
+                {visibleOverlay.label}
               </span>
               <button
                 onClick={dismissActiveOverlay}
@@ -308,11 +363,11 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
               </button>
             </div>
             <p className="m-0 text-[0.77rem] leading-[1.45] text-[rgba(244,239,228,0.82)]">
-              {activeOverlay.content}
+              {visibleOverlay.content}
             </p>
-            {activeOverlay.diagramDataUri && (
+            {visibleOverlay.diagramDataUri && (
               <img
-                src={activeOverlay.diagramDataUri}
+                src={visibleOverlay.diagramDataUri}
                 alt={`Diagram for ${activeChapter ? buildSegmentLabel(activeChapter) : 'technical segment'}`}
                 className="mt-2 w-full rounded-lg border border-[rgba(34,211,238,0.25)]"
                 loading="lazy"
