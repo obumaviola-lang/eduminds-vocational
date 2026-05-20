@@ -80,18 +80,23 @@ function buildDiagramDataUri(segment: string): string {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
 }
 
+function overlayIdPrefix(chapterId: number): string {
+  return `${chapterId}-`
+}
+
 function buildChapterOverlays(chapter: ChapterData): OverlayItem[] {
+  const prefix = overlayIdPrefix(chapter.id)
   const segment = buildSegmentLabel(chapter)
   return [
     {
-      id: `${chapter.id}-warning`,
+      id: `${prefix}warning`,
       kind: 'warning',
       timestamp: chapter.start_time + 2,
       label: 'Safety Warning',
       content: `Confirm PPE and isolation checks before continuing ${segment.toLowerCase()}.`,
     },
     {
-      id: `${chapter.id}-diagram`,
+      id: `${prefix}diagram`,
       kind: 'diagram',
       timestamp: chapter.start_time + 7,
       label: 'Technical Diagram',
@@ -197,7 +202,7 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
     const video = videoRef.current
     if (!video) return
 
-    const time = video.currentTime ?? 0
+    const time = video.currentTime
     setCurrentTime(time)
 
     const chapter = activeChapterRef.current
@@ -284,7 +289,7 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
 
   const visibleOverlay = useMemo(() => {
     if (!activeChapter || !activeOverlay) return null
-    return activeOverlay.id.startsWith(`${activeChapter.id}-`) ? activeOverlay : null
+    return activeOverlay.id.startsWith(overlayIdPrefix(activeChapter.id)) ? activeOverlay : null
   }, [activeChapter, activeOverlay])
 
   const playbackProgressPct = useMemo(() => {
