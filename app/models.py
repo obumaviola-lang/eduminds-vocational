@@ -181,6 +181,58 @@ class SkillRoadmap(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
+class CurriculumMatrix(Base):
+    __tablename__ = "curriculum_matrices"
+
+    id = Column(Integer, primary_key=True, index=True)
+    vocational_skill_id = Column(Integer, ForeignKey("vocational_skills.id"), nullable=False, index=True)
+    roadmap_key = Column(String(50), nullable=False, index=True)
+    track_title = Column(String(160), nullable=False)
+    total_weeks = Column(Integer, nullable=False, default=12, server_default="12")
+    localized_region = Column(String(120), nullable=False, default="Bayelsa", server_default="Bayelsa")
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    skill = relationship("VocationalSkill", back_populates="curriculum_matrices")
+    weeks = relationship("CurriculumMatrixWeek", back_populates="matrix", cascade="all, delete-orphan")
+    insights = relationship("CurriculumInsight", back_populates="matrix", cascade="all, delete-orphan")
+
+
+class CurriculumMatrixWeek(Base):
+    __tablename__ = "curriculum_matrix_weeks"
+    __table_args__ = (
+        UniqueConstraint("matrix_id", "week_number", name="uq_curriculum_matrix_week"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    matrix_id = Column(Integer, ForeignKey("curriculum_matrices.id"), nullable=False, index=True)
+    week_number = Column(Integer, nullable=False)
+    title = Column(String(220), nullable=False)
+    objectives_json = Column(Text, nullable=False)
+    activities_json = Column(Text, nullable=False)
+    resource = Column(String(255), nullable=False)
+    bayelsa_insight = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    matrix = relationship("CurriculumMatrix", back_populates="weeks")
+
+
+class CurriculumInsight(Base):
+    __tablename__ = "curriculum_insights"
+    __table_args__ = (
+        UniqueConstraint("matrix_id", "order_index", name="uq_curriculum_insight_order"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    matrix_id = Column(Integer, ForeignKey("curriculum_matrices.id"), nullable=False, index=True)
+    order_index = Column(Integer, nullable=False, default=0)
+    insight = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    matrix = relationship("CurriculumMatrix", back_populates="insights")
+
+
 class VocationalSkill(Base):
     __tablename__ = "vocational_skills"
 
@@ -190,6 +242,7 @@ class VocationalSkill(Base):
     bayelsa_focus = Column(Boolean, default=False, server_default="false", nullable=False)
 
     chapters = relationship("VideoChapter", back_populates="skill", cascade="all, delete-orphan")
+    curriculum_matrices = relationship("CurriculumMatrix", back_populates="skill", cascade="all, delete-orphan")
 
 
 class Message(Base):

@@ -2,151 +2,151 @@
 """
 seed_12week_tracks.py
 
-Ensure featured vocational tracks exist and inject full static 12-week roadmap
-datasets (including Bayelsa insights) for flagship tracks.
+Seeds core vocational tracks and injects their 12-week curriculum matrices into
+DB-backed tables with localized Bayelsa insights.
 
 Usage:
     python scripts/seed_12week_tracks.py
 """
-import sys
+
 import json
+import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from app.database import SessionLocal
-from app.models import VocationalSkill, SkillRoadmap
+from app.models import (  # noqa: E402
+    CurriculumInsight,
+    CurriculumMatrix,
+    CurriculumMatrixWeek,
+    VocationalSkill,
+)
 
-FEATURED_TRACKS = [
-    {"title": "Marine Engine Repair", "category": "Technical"},
-    {"title": "Sustainable Aquaculture & Fish Farming", "category": "Agriculture"},
-    {"title": "Welding & Industrial Fabrications", "category": "Technical"},
-    {"title": "Plumbing & Irrigation Systems", "category": "Technical"},
-    {"title": "Modern Carpentry & Furniture Joinery", "category": "Vocational"},
-]
+ROADMAP_PATH = Path(__file__).parent.parent / 'app' / 'data' / 'twelve_week_roadmaps.json'
 
-ROADMAP_DATASET_TARGETS = [
-    {
-        "slug": "marine",
-        "skill_name": "Marine Engine Repair",
-        "category": "Technical",
-        "title_contains": ["marine", "engine"],
-    },
-    {
-        "slug": "aquaculture",
-        "skill_name": "Sustainable Aquaculture",
-        "category": "Agriculture",
-        "title_contains": ["aquaculture"],
-    },
-    {
-        "slug": "welding",
-        "skill_name": "Welding",
-        "category": "Technical",
-        "title_contains": ["welding"],
-    },
-]
+FEATURED_ROADMAPS = {
+    'marine': {'title': 'Marine Engine Repair', 'category': 'Technical', 'keywords': ['marine', 'engine']},
+    'aquaculture': {'title': 'Sustainable Aquaculture', 'category': 'Agriculture', 'keywords': ['aquaculture', 'fish']},
+    'welding': {'title': 'Welding', 'category': 'Technical', 'keywords': ['weld']},
+}
 
 
-def _load_twelve_week_data() -> dict:
-    data_path = Path(__file__).parent.parent / "app" / "data" / "twelve_week_roadmaps.json"
-    if not data_path.exists():
-        raise FileNotFoundError(f"12-week dataset not found at {data_path}")
-    with data_path.open("r", encoding="utf-8") as f:
-        return json.load(f)
+def load_roadmaps() -> dict:
+    with open(ROADMAP_PATH, 'r', encoding='utf-8') as roadmap_file:
+        payload = json.load(roadmap_file)
+    if not isinstance(payload, dict):
+        raise RuntimeError('Expected twelve_week_roadmaps.json to contain a JSON object')
+    return payload
 
 
-def _find_existing_skill(db, title_contains: list[str]):
-    for skill in db.query(VocationalSkill).all():
-        lowered = (skill.title or "").lower()
-        if all(part in lowered for part in title_contains):
-            return skill
-    return None
+def resolve_skill(db, roadmap_key: str, config: dict) -> VocationalSkill:
+    exact = db.query(VocationalSkill).filter(VocationalSkill.title == config['title']).first()
+    if exact:
+        exact.category = config['category']
+        exact.bayelsa_focus = True
+        return exact
+
+    for keyword in config['keywords']:
+        partial = (
+            db.query(VocationalSkill)
+            .filter(VocationalSkill.title.ilike(f'%{keyword}%'))
+            .first()
+        )
+        if partial:
+            partial.category = config['category']
+            partial.bayelsa_focus = True
+            return partial
+
+    created = VocationalSkill(
+        title=config['title'],
+        category=config['category'],
+        bayelsa_focus=True,
+    )
+    db.add(created)
+    db.flush()
+    print(f"+ Created track for '{roadmap_key}': {created.title}")
+    return created
 
 
-def _upsert_roadmap_payload(db, *, skill_name: str, category: str, roadmap_data: dict):
-    payload = {
-        "skill_name": skill_name,
-        "category": category,
-        "total_weeks": len(roadmap_data.get("weeks", [])),
-        "weeks": roadmap_data.get("weeks", []),
-        "bayelsa_insights": roadmap_data.get("bayelsa_insights", []),
-        "source": "static_12week_dataset",
-    }
-
-    existing = (
-        db.query(SkillRoadmap)
-        .filter(SkillRoadmap.skill_name == skill_name)
-        .order_by(SkillRoadmap.id.desc())
+def upsert_matrix(db, skill: VocationalSkill, roadmap_key: str, roadmap_data: dict) -> None:
+    matrix = (
+        db.query(CurriculumMatrix)
+        .filter(
+            CurriculumMatrix.vocational_skill_id == skill.id,
+            CurriculumMatrix.roadmap_key == roadmap_key,
+        )
         .first()
     )
-    if existing:
-        existing.roadmap = json.dumps(payload)
-        return "updated"
 
-    db.add(SkillRoadmap(skill_name=skill_name, roadmap=json.dumps(payload)))
-    return "created"
+    if not matrix:
+        matrix = CurriculumMatrix(
+            vocational_skill_id=skill.id,
+            roadmap_key=roadmap_key,
+            track_title=skill.title,
+            total_weeks=len(roadmap_data.get('weeks', [])) or 12,
+            localized_region='Bayelsa',
+        )
+        db.add(matrix)
+        db.flush()
+        print(f"+ Created curriculum matrix: {skill.title} ({roadmap_key})")
+    else:
+        matrix.track_title = skill.title
+        matrix.total_weeks = len(roadmap_data.get('weeks', [])) or 12
 
-def seed():
-    roadmap_source = _load_twelve_week_data()
+    existing_weeks = {week.week_number: week for week in matrix.weeks}
+    created_weeks = 0
+    updated_weeks = 0
+
+    for week_payload in roadmap_data.get('weeks', []):
+        week_number = int(week_payload['week'])
+        row = existing_weeks.get(week_number)
+        if not row:
+            row = CurriculumMatrixWeek(matrix_id=matrix.id, week_number=week_number)
+            db.add(row)
+            created_weeks += 1
+        else:
+            updated_weeks += 1
+
+        row.title = str(week_payload.get('title', f'Week {week_number}'))
+        row.objectives_json = json.dumps(week_payload.get('objectives', []), ensure_ascii=True)
+        row.activities_json = json.dumps(week_payload.get('activities', []), ensure_ascii=True)
+        row.resource = str(week_payload.get('resource', ''))
+        row.bayelsa_insight = week_payload.get('bayelsa_insight')
+
+    matrix.insights.clear()
+    db.flush()
+    for index, insight in enumerate(roadmap_data.get('bayelsa_insights', [])):
+        matrix.insights.append(CurriculumInsight(order_index=index, insight=str(insight)))
+
+    print(
+        f"  - Weeks seeded for '{skill.title}': created={created_weeks}, updated={updated_weeks}, "
+        f"insights={len(roadmap_data.get('bayelsa_insights', []))}"
+    )
+
+
+def seed() -> None:
+    roadmaps = load_roadmaps()
     db = SessionLocal()
-    try:
-        created = 0
-        skipped = 0
-        roadmap_created = 0
-        roadmap_updated = 0
-        for track in FEATURED_TRACKS:
-            existing = db.query(VocationalSkill).filter(
-                VocationalSkill.title == track["title"]
-            ).first()
-            if existing:
-                print(f"⚠️  Already exists: '{track['title']}'")
-                skipped += 1
-            else:
-                skill = VocationalSkill(
-                    title=track["title"],
-                    category=track["category"],
-                    bayelsa_focus=True,
-                )
-                db.add(skill)
-                print(f"✓ Created: '{track['title']}'")
-                created += 1
 
-        for target in ROADMAP_DATASET_TARGETS:
-            dataset = roadmap_source.get(target["slug"])
-            if not dataset:
-                print(f"⚠️  Missing dataset slug: '{target['slug']}'")
+    try:
+        for roadmap_key, config in FEATURED_ROADMAPS.items():
+            roadmap_data = roadmaps.get(roadmap_key)
+            if not roadmap_data:
+                print(f"! Skipping '{roadmap_key}' (not found in JSON)")
                 continue
 
-            skill = _find_existing_skill(db, target["title_contains"])
-            if not skill:
-                skill = VocationalSkill(
-                    title=target["skill_name"],
-                    category=target["category"],
-                    bayelsa_focus=True,
-                )
-                db.add(skill)
-                created += 1
-                print(f"✓ Created fallback skill for roadmap: '{target['skill_name']}'")
-
-            action = _upsert_roadmap_payload(
-                db,
-                skill_name=skill.title,
-                category=skill.category,
-                roadmap_data=dataset,
-            )
-            if action == "created":
-                roadmap_created += 1
-                print(f"✓ Roadmap created: '{skill.title}' ({len(dataset.get('weeks', []))} weeks)")
-            else:
-                roadmap_updated += 1
-                print(f"↻ Roadmap updated: '{skill.title}' ({len(dataset.get('weeks', []))} weeks)")
+            skill = resolve_skill(db, roadmap_key, config)
+            upsert_matrix(db, skill, roadmap_key, roadmap_data)
 
         db.commit()
-        print(
-            f"\nDone — tracks: {created} created, {skipped} skipped | "
-            f"roadmaps: {roadmap_created} created, {roadmap_updated} updated."
-        )
+        print('\nDone: featured 12-week curriculum matrices fully injected.')
+    except Exception:
+        db.rollback()
+        raise
     finally:
         db.close()
 
-if __name__ == "__main__":
+
+if __name__ == '__main__':
     seed()
