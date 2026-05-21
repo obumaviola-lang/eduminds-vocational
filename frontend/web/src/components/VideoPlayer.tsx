@@ -43,17 +43,21 @@ export interface VideoPlayerProps {
 interface OverlayItem {
   id: string
   chapterId: number
-  kind: 'warning' | 'diagram'
+  kind: 'quiz' | 'tip' | 'diagram'
   timestamp: number
   label: string
   content: string
+  quizOptions?: string[]
+  correctOptionIndex?: number
+  successMessage?: string
   diagramDataUri?: string
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-const WARNING_OVERLAY_DELAY_SECONDS = 2
-const DIAGRAM_OVERLAY_DELAY_SECONDS = 7
+const QUIZ_OVERLAY_DELAY_SECONDS = 3
+const TIP_OVERLAY_DELAY_SECONDS = 8
+const DIAGRAM_OVERLAY_DELAY_SECONDS = 12
 const OVERLAY_TRIGGER_WINDOW_SECONDS = 2
 
 function formatTime(seconds: number): string {
@@ -92,14 +96,30 @@ function overlayIdPrefix(chapterId: number): string {
 function buildChapterOverlays(chapter: ChapterData): OverlayItem[] {
   const prefix = overlayIdPrefix(chapter.id)
   const segment = buildSegmentLabel(chapter)
+  const quizSource = chapter.checklist_items[0]?.text || `${segment} pre-check`
   return [
     {
-      id: `${prefix}warning`,
+      id: `${prefix}quiz`,
       chapterId: chapter.id,
-      kind: 'warning',
-      timestamp: chapter.start_time + WARNING_OVERLAY_DELAY_SECONDS,
-      label: 'Safety Warning',
-      content: `Confirm PPE and isolation checks before continuing ${segment.toLowerCase()}.`,
+      kind: 'quiz',
+      timestamp: chapter.start_time + QUIZ_OVERLAY_DELAY_SECONDS,
+      label: 'Quick Quiz',
+      content: `Before continuing ${segment.toLowerCase()}, what should be confirmed first?`,
+      quizOptions: [
+        quizSource,
+        'Skip checks to save time',
+        'Increase engine load immediately',
+      ],
+      correctOptionIndex: 0,
+      successMessage: 'Correct. Safety and readiness checks prevent rework and accidents.',
+    },
+    {
+      id: `${prefix}tip`,
+      chapterId: chapter.id,
+      kind: 'tip',
+      timestamp: chapter.start_time + TIP_OVERLAY_DELAY_SECONDS,
+      label: 'Field Tip',
+      content: `Bayelsa field tip: document each ${segment.toLowerCase()} step with short notes so you can diagnose faster during wet-season callouts.`,
     },
     {
       id: `${prefix}diagram`,
@@ -127,6 +147,8 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
   const [showChecklist, setShowChecklist] = useState(false)
   const [dismissedOverlayChapterIds, setDismissedOverlayChapterIds] = useState<Set<number>>(new Set())
   const [activeOverlay, setActiveOverlay] = useState<OverlayItem | null>(null)
+  const [quizSelection, setQuizSelection] = useState<number | null>(null)
+  const [quizSubmitted, setQuizSubmitted] = useState(false)
   const activeChapterRef = useRef<ChapterData | null>(null)
   const activeOverlayRef = useRef<OverlayItem | null>(null)
   const activeChapterOverlaysRef = useRef<OverlayItem[]>([])
@@ -150,6 +172,10 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
     }
 
     const hls = isHlsSource(src)
+
+    // Force iOS Safari inline playback behavior.
+    video.setAttribute('playsinline', 'true')
+    video.setAttribute('webkit-playsinline', 'true')
 
     if (hls) {
       if (video.canPlayType('application/vnd.apple.mpegurl')) {
@@ -263,6 +289,8 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
       return next
     })
     setActiveOverlay(null)
+    setQuizSelection(null)
+    setQuizSubmitted(false)
   }
 
   function showActiveOverlay() {
@@ -292,6 +320,11 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
   useEffect(() => {
     activeOverlayRef.current = activeOverlay
   }, [activeOverlay])
+
+  useEffect(() => {
+    setQuizSelection(null)
+    setQuizSubmitted(false)
+  }, [activeOverlay?.id])
 
   useEffect(() => {
     dismissedOverlayChapterIdsRef.current = dismissedOverlayChapterIds
@@ -346,12 +379,16 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
             aria-label={visibleOverlay.label}
             className="absolute left-2 top-2 z-[9] w-[72%] max-w-[300px] rounded-xl border bg-[rgba(8,17,24,0.92)] p-2.5 backdrop-blur-[8px] sm:left-3 sm:top-3 sm:w-[80%] sm:p-3"
             style={{
-              borderColor: visibleOverlay.kind === 'warning' ? 'rgba(251,146,60,0.45)' : 'rgba(34,211,238,0.35)',
+              borderColor: visibleOverlay.kind === 'quiz'
+                ? 'rgba(250,204,21,0.45)'
+                : visibleOverlay.kind === 'tip'
+                  ? 'rgba(134,239,172,0.4)'
+                  : 'rgba(34,211,238,0.35)',
             }}
           >
             <div className="mb-1.5 flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1 text-[0.72rem] font-bold uppercase tracking-[0.05em]" style={{ color: visibleOverlay.kind === 'warning' ? '#fb923c' : '#22d3ee' }}>
-                {visibleOverlay.kind === 'warning' ? <AlertTriangle size={12} /> : <ImageIcon size={12} />}
+              <span className="inline-flex items-center gap-1 text-[0.72rem] font-bold uppercase tracking-[0.05em]" style={{ color: visibleOverlay.kind === 'quiz' ? '#facc15' : visibleOverlay.kind === 'tip' ? '#86efac' : '#22d3ee' }}>
+                {visibleOverlay.kind === 'quiz' ? <AlertTriangle size={12} /> : visibleOverlay.kind === 'tip' ? <CheckSquare size={12} /> : <ImageIcon size={12} />}
                 {visibleOverlay.label}
               </span>
               <button
@@ -365,6 +402,48 @@ export default function VideoPlayer({ src, poster, chapters = [], title }: Video
             <p className="m-0 text-[0.77rem] leading-[1.45] text-[rgba(244,239,228,0.82)]">
               {visibleOverlay.content}
             </p>
+            {visibleOverlay.kind === 'quiz' && visibleOverlay.quizOptions && (
+              <div className="mt-2.5 flex flex-col gap-1.5">
+                {visibleOverlay.quizOptions.map((option, idx) => {
+                  const isSelected = quizSelection === idx
+                  const isCorrect = idx === visibleOverlay.correctOptionIndex
+                  return (
+                    <button
+                      key={option}
+                      onClick={() => setQuizSelection(idx)}
+                      className="cursor-pointer rounded-lg border px-2 py-1.5 text-left text-[0.74rem]"
+                      style={{
+                        borderColor: isSelected ? 'rgba(250,204,21,0.55)' : 'rgba(244,239,228,0.16)',
+                        background: quizSubmitted && isCorrect
+                          ? 'rgba(134,239,172,0.14)'
+                          : isSelected
+                            ? 'rgba(250,204,21,0.14)'
+                            : 'rgba(244,239,228,0.04)',
+                        color: 'rgba(244,239,228,0.9)',
+                      }}
+                    >
+                      {option}
+                    </button>
+                  )
+                })}
+                <div className="mt-1 flex items-center gap-2">
+                  <button
+                    onClick={() => setQuizSubmitted(true)}
+                    disabled={quizSelection === null}
+                    className="cursor-pointer rounded-md border border-[rgba(250,204,21,0.45)] bg-[rgba(250,204,21,0.14)] px-2 py-1 text-[0.68rem] font-semibold text-[#facc15] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Submit
+                  </button>
+                  {quizSubmitted && quizSelection !== null && (
+                    <span className="text-[0.68rem]" style={{ color: quizSelection === visibleOverlay.correctOptionIndex ? '#86efac' : '#fca5a5' }}>
+                      {quizSelection === visibleOverlay.correctOptionIndex
+                        ? (visibleOverlay.successMessage || 'Correct answer.')
+                        : 'Review the checklist and retry this chapter section.'}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
             {visibleOverlay.diagramDataUri && (
               <img
                 src={visibleOverlay.diagramDataUri}

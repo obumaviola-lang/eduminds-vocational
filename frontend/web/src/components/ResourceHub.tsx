@@ -122,6 +122,17 @@ export default function ResourceHub() {
   const [resourceFilter, setResourceFilter] = useState<FilterType>('all')
   const [diagramPreview, setDiagramPreview] = useState<{ title: string; src: string } | null>(null)
 
+  function saveBlob(blob: Blob, filename: string) {
+    const url = window.URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    window.URL.revokeObjectURL(url)
+  }
+
   async function handleDownloadHandbook(skillKeyword: string, trackName: string) {
     const key = `handbook-${skillKeyword}`
     setDownloadStates((s) => ({ ...s, [key]: 'loading' }))
@@ -143,18 +154,35 @@ export default function ResourceHub() {
         timeout: 30000,
       })
 
-      const url = window.URL.createObjectURL(new Blob([pdfRes.data], { type: 'application/pdf' }))
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `${trackName.replace(/\s+/g, '_')}_Practical_Handbook.pdf`
-      document.body.appendChild(a)
-      a.click()
-      document.body.removeChild(a)
-      window.URL.revokeObjectURL(url)
+      saveBlob(new Blob([pdfRes.data], { type: 'application/pdf' }), `${trackName.replace(/\s+/g, '_')}_Practical_Handbook.pdf`)
 
       setDownloadStates((s) => ({ ...s, [key]: 'done' }))
     } catch (err) {
       console.error('[ResourceHub] PDF download failed:', err)
+      setDownloadStates((s) => ({ ...s, [key]: 'error' }))
+    }
+  }
+
+  async function handleDownloadAsset(track: TrackResource, asset: ResourceAsset) {
+    const key = `${track.skillKeyword}-${asset.type}-${asset.label}`
+    setDownloadStates((s) => ({ ...s, [key]: 'loading' }))
+    try {
+      if (asset.type === 'Diagram') {
+        const svgUri = diagramDataUri(track.track, asset.label)
+        const res = await fetch(svgUri)
+        const blob = await res.blob()
+        saveBlob(blob, `${track.track.replace(/\s+/g, '_')}_${asset.label.replace(/\s+/g, '_')}.svg`)
+      } else if (asset.type === 'Expert Link' && asset.url) {
+        const parsed = new URL(asset.url)
+        if (!TRUSTED_RESOURCE_HOSTS.has(parsed.hostname)) {
+          throw new Error('Untrusted host')
+        }
+        const shortcut = `[InternetShortcut]\r\nURL=${asset.url}\r\n`
+        saveBlob(new Blob([shortcut], { type: 'text/plain;charset=utf-8' }), `${track.track.replace(/\s+/g, '_')}_${asset.label.replace(/\s+/g, '_')}.url`)
+      }
+      setDownloadStates((s) => ({ ...s, [key]: 'done' }))
+    } catch (err) {
+      console.error('[ResourceHub] Asset download failed:', err)
       setDownloadStates((s) => ({ ...s, [key]: 'error' }))
     }
   }
@@ -272,26 +300,30 @@ export default function ResourceHub() {
                 <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
                   {track.resources.map((asset) => (
                     <li key={asset.label}>
-                      <button
-                        onClick={() => openAsset(track, asset)}
-                        disabled={asset.type === 'PDF'}
-                        className="flex w-full items-center gap-2 rounded-lg border px-2.5 py-[7px] text-left"
-                        style={{
-                          background: 'rgba(244,239,228,0.03)',
-                          border: '1px solid rgba(244,239,228,0.07)',
-                          color: 'rgba(244,239,228,0.82)',
-                          cursor: asset.type === 'PDF' ? 'default' : 'pointer',
-                          opacity: asset.type === 'PDF' ? 0.72 : 1,
-                        }}
-                        aria-disabled={asset.type === 'PDF'}
-                        aria-label={asset.type === 'PDF' ? `${asset.label} is downloaded via the main button below` : asset.label}
-                      >
-                        <span style={{ color: track.color, flexShrink: 0 }}>{typeIcon(asset.type)}</span>
-                        <span style={{ flex: 1, fontSize: '0.8rem' }}>{asset.label}</span>
-                        <span style={{ fontSize: '0.66rem', color: 'rgba(244,239,228,0.35)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                          {asset.type}
-                        </span>
-                      </button>
+                      <div className="flex items-center gap-2 rounded-lg border px-2.5 py-[7px]" style={{ background: 'rgba(244,239,228,0.03)', border: '1px solid rgba(244,239,228,0.07)' }}>
+                        <button
+                          onClick={() => openAsset(track, asset)}
+                          className="flex min-w-0 flex-1 items-center gap-2 border-none bg-transparent p-0 text-left"
+                          style={{ color: 'rgba(244,239,228,0.82)', cursor: asset.type === 'PDF' ? 'default' : 'pointer' }}
+                          aria-label={asset.type === 'PDF' ? `${asset.label} is downloaded via the main button below` : asset.label}
+                        >
+                          <span style={{ color: track.color, flexShrink: 0 }}>{typeIcon(asset.type)}</span>
+                          <span style={{ flex: 1, fontSize: '0.8rem' }}>{asset.label}</span>
+                          <span style={{ fontSize: '0.66rem', color: 'rgba(244,239,228,0.35)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                            {asset.type}
+                          </span>
+                        </button>
+                        {asset.type !== 'PDF' && (
+                          <button
+                            onClick={() => handleDownloadAsset(track, asset)}
+                            className="flex shrink-0 items-center gap-1 rounded-md border border-[rgba(244,239,228,0.2)] bg-[rgba(244,239,228,0.06)] px-2 py-1 text-[0.66rem] font-semibold text-[rgba(244,239,228,0.78)]"
+                            aria-label={`Download offline copy for ${asset.label}`}
+                          >
+                            <Download size={12} />
+                            Save
+                          </button>
+                        )}
+                      </div>
                     </li>
                   ))}
                 </ul>
