@@ -1,15 +1,8 @@
-"""Analytics router — student progress time-series.
-
-GET /api/v1/analytics/progress
-  Returns a chronological list of AI-scored events for the current user drawn
-  from all grading sources: UserSkillAccess (video assignments), BarbingSubmission,
-  CateringSubmission, and TailoringSubmission.
-"""
-
 import logging
 from typing import List
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import and_, func
 from sqlalchemy.orm import Session
 
 from app import models, schemas
@@ -19,6 +12,107 @@ from app.database import get_db
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/analytics", tags=["Analytics"])
+
+
+@router.post(
+    "/track-event",
+    response_model=schemas.StudentAnalyticsOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Log a student analytics event",
+)
+def track_event(
+    payload: schemas.StudentAnalyticsCreate,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    track = db.query(models.Skill).filter(models.Skill.id == payload.track_id).first()
+    if not track:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Track not found")
+
+    row = models.StudentAnalytics(
+        user_id=current_user.id,
+        track_id=payload.track_id,
+        week_number=payload.week_number,
+        event_type=payload.event_type,
+        metric_value=payload.metric_value,
+        metadata_json=payload.metadata_json,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+@router.get(
+    "/overview",
+    response_model=schemas.AnalyticsOverviewOut,
+    summary="Get analytics overview for authenticated user",
+)
+def analytics_overview(
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    uid = current_user.id
+
+    total_video_events = (
+        db.query(func.count(models.StudentAnalytics.id))
+        .filter(
+            and_(
+                models.StudentAnalytics.user_id == uid,
+                models.StudentAnalytics.event_type == models.StudentEventType.VIDEO_CHAPTER,
+            )
+        )
+        .scalar()
+    ) or 0
+
+    completed_video_events = (
+        db.query(func.count(models.StudentAnalytics.id))
+        .filter(
+            and_(
+                models.StudentAnalytics.user_id == uid,
+                models.StudentAnalytics.event_type == models.StudentEventType.VIDEO_CHAPTER,
+                models.StudentAnalytics.metric_value.isnot(None),
+                models.StudentAnalytics.metric_value > 0,
+            )
+        )
+        .scalar()
+    ) or 0
+
+    total_quizzes_passed = (
+        db.query(func.count(models.StudentAnalytics.id))
+        .filter(
+            and_(
+                models.StudentAnalytics.user_id == uid,
+                models.StudentAnalytics.event_type == models.StudentEventType.QUIZ_COMPLETION,
+                models.StudentAnalytics.metric_value.isnot(None),
+                models.StudentAnalytics.metric_value >= 70,
+            )
+        )
+        .scalar()
+    ) or 0
+
+    handbook_download_tally = (
+        db.query(func.count(models.StudentAnalytics.id))
+        .filter(
+            and_(
+                models.StudentAnalytics.user_id == uid,
+                models.StudentAnalytics.event_type == models.StudentEventType.HANDBOOK_DOWNLOAD,
+            )
+        )
+        .scalar()
+    ) or 0
+
+    completion_percentage = (
+        round((completed_video_events / total_video_events) * 100, 2)
+        if total_video_events > 0
+        else 0.0
+    )
+
+    return schemas.AnalyticsOverviewOut(
+        completion_percentage=completion_percentage,
+        total_quizzes_passed=total_quizzes_passed,
+        handbook_download_tally=handbook_download_tally,
+    )
 
 
 @router.get(

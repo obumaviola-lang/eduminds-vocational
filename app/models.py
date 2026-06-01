@@ -1,4 +1,6 @@
-from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Text, DateTime, Float, UniqueConstraint
+import enum
+
+from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Text, DateTime, Float, UniqueConstraint, Enum, JSON
 from sqlalchemy.sql import expression, func
 from sqlalchemy.orm import relationship
 from app.database import Base
@@ -22,6 +24,7 @@ class User(Base):
     transactions = relationship("Transaction", back_populates="user", cascade="all, delete-orphan")
     skill_accesses = relationship("UserSkillAccess", back_populates="user", cascade="all, delete-orphan")
     broadcast_read_statuses = relationship("BroadcastReadStatus", back_populates="user", cascade="all, delete-orphan")
+    analytics_events = relationship("StudentAnalytics", back_populates="user", cascade="all, delete-orphan")
 
 class Skill(Base):
     __tablename__ = "skills"
@@ -291,6 +294,29 @@ class UserProgress(Base):
 
     user = relationship("User")
     roadmap = relationship("SkillRoadmap")
+
+
+class StudentEventType(str, enum.Enum):
+    VIDEO_CHAPTER = "video_chapter"
+    QUIZ_COMPLETION = "quiz_completion"
+    HANDBOOK_DOWNLOAD = "handbook_download"
+
+
+class StudentAnalytics(Base):
+    __tablename__ = "student_analytics"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    # The existing schema stores learning tracks in the `skills` table.
+    track_id = Column(Integer, ForeignKey("skills.id"), nullable=False, index=True)
+    week_number = Column(Integer, nullable=False)
+    event_type = Column(Enum(StudentEventType, name="student_event_type"), nullable=False)
+    metric_value = Column(Float, nullable=True)
+    metadata_json = Column(JSON, nullable=True)
+    timestamp = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+
+    user = relationship("User", back_populates="analytics_events")
+    track = relationship("Skill")
 
 
 class CateringSubmission(Base):

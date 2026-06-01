@@ -50,6 +50,8 @@ def _create_engine(db_url: str):
 
 def _resolve_database_url() -> str:
     database_url = os.getenv("DATABASE_URL", "").strip()
+    if not database_url:
+        database_url = os.getenv("AIVEN_DATABASE_URL", "").strip()
 
     if not database_url:
         if azure_environment:

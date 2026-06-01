@@ -1,6 +1,7 @@
 from pydantic import BaseModel, EmailStr, ConfigDict
 from typing import Optional, List
 from datetime import datetime
+from app.models import StudentEventType
 
 class UserCreate(BaseModel):
     username: str
@@ -454,6 +455,33 @@ class ProgressResponse(BaseModel):
     """Full progress history for the current user."""
 
     data: List[ProgressDataPoint]
+
+
+class StudentAnalyticsCreate(BaseModel):
+    track_id: int
+    week_number: int
+    event_type: StudentEventType
+    metric_value: Optional[float] = None
+    metadata_json: Optional[dict] = None
+
+
+class StudentAnalyticsOut(BaseModel):
+    id: int
+    user_id: int
+    track_id: int
+    week_number: int
+    event_type: StudentEventType
+    metric_value: Optional[float] = None
+    metadata_json: Optional[dict] = None
+    timestamp: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AnalyticsOverviewOut(BaseModel):
+    completion_percentage: float
+    total_quizzes_passed: int
+    handbook_download_tally: int
 
 
 # ── Portfolio schemas ────────────────────────────────────────────────────────
