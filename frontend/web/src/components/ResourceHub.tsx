@@ -1,249 +1,304 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import axios from 'axios'
-import { ArrowLeft, Download, ExternalLink, FileText, Globe, Loader2 } from 'lucide-react'
+import { ArrowLeft, Download, Loader2, FileText, ExternalLink, Image as ImageIcon, X } from 'lucide-react'
+import { API_ORIGIN as BACKEND_URL } from '../api/config'
 
-const BACKEND_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'
-
-type TrackKey = 'marine' | 'aquaculture' | 'welding'
-type AssetType = 'pdf' | 'diagram' | 'expert'
+type ResourceType = 'PDF' | 'Diagram' | 'Expert Link'
+type FilterType = 'all' | ResourceType
 
 interface ResourceAsset {
-  id: string
   label: string
-  type: AssetType
-  description: string
+  type: ResourceType
   url?: string
 }
 
 interface TrackResource {
-  key: TrackKey
-  title: string
-  subtitle: string
-  keyword: string
+  track: string
+  category: string
+  skillKeyword: string
+  /** Numeric skill ID from the API — present when loaded dynamically. */
+  skillId?: number
+  icon: string
   color: string
-  assets: ResourceAsset[]
+  borderColor: string
+  bgColor: string
+  resources: ResourceAsset[]
 }
 
-const VERIFIED_HOSTS = new Set([
-  'nimasa.gov.ng',
-  'ncdmb.gov.ng',
-  'fmard.gov.ng',
-  'fisheries.gov.ng',
-  'coren.gov.ng',
-  'son.gov.ng',
-])
+interface ApiSkill {
+  id: number
+  title: string
+  category: string
+  bayelsa_focus: boolean
+}
 
-const RESOURCE_LIBRARY: TrackResource[] = [
+// ── Category visual styles ────────────────────────────────────────────────────
+const CATEGORY_STYLE: Record<string, { color: string; icon: string; borderColor: string; bgColor: string }> = {
+  Technical:   { color: '#22d3ee', icon: '⚙️', borderColor: 'rgba(34,211,238,0.2)',   bgColor: 'rgba(34,211,238,0.05)' },
+  Agriculture: { color: '#86efac', icon: '🌿', borderColor: 'rgba(134,239,172,0.2)', bgColor: 'rgba(134,239,172,0.05)' },
+  Creative:    { color: '#f9a8d4', icon: '🎨', borderColor: 'rgba(249,168,212,0.2)', bgColor: 'rgba(249,168,212,0.05)' },
+  Business:    { color: '#fde68a', icon: '💼', borderColor: 'rgba(253,230,138,0.2)', bgColor: 'rgba(253,230,138,0.05)' },
+  Health:      { color: '#a78bfa', icon: '🩺', borderColor: 'rgba(167,139,250,0.2)', bgColor: 'rgba(167,139,250,0.05)' },
+  default:     { color: '#f28925', icon: '📚', borderColor: 'rgba(242,137,37,0.2)',  bgColor: 'rgba(242,137,37,0.05)' },
+}
+
+// ── Per-track expert links (keyword → links) ──────────────────────────────────
+const TRACK_EXPERT_LINKS: [keyword: string, links: ResourceAsset[]][] = [
+  ['marine',     [{ label: 'NIMASA Marine Safety Resources', type: 'Expert Link', url: 'https://nimasa.gov.ng/' },
+                  { label: 'NCDMB Local Content Opportunities', type: 'Expert Link', url: 'https://ncdmb.gov.ng/' }]],
+  ['aquaculture',[{ label: 'Federal Ministry of Agriculture Portal', type: 'Expert Link', url: 'https://fmard.gov.ng/' },
+                  { label: 'BOA Support for Agri Ventures', type: 'Expert Link', url: 'https://www.boanig.com/' }]],
+  ['welding',    [{ label: 'COREN Certification Resources', type: 'Expert Link', url: 'https://coren.gov.ng/' },
+                  { label: 'SON Standards Portal', type: 'Expert Link', url: 'https://son.gov.ng/' }]],
+  ['plumbing',   [{ label: 'COREN Certification Resources', type: 'Expert Link', url: 'https://coren.gov.ng/' }]],
+  ['fashion',    [{ label: 'SON Standards Portal', type: 'Expert Link', url: 'https://son.gov.ng/' }]],
+  ['barbing',    [{ label: 'SON Standards Portal', type: 'Expert Link', url: 'https://son.gov.ng/' }]],
+  ['catering',   [{ label: 'NAFDAC Food Safety Portal', type: 'Expert Link', url: 'https://www.nafdac.gov.ng/' }]],
+  ['solar',      [{ label: 'NERC Regulatory Resources', type: 'Expert Link', url: 'https://nerc.gov.ng/' }]],
+]
+
+function expertLinksForTrack(title: string): ResourceAsset[] {
+  const lower = title.toLowerCase()
+  for (const [keyword, links] of TRACK_EXPERT_LINKS) {
+    if (lower.includes(keyword)) return links
+  }
+  return []
+}
+
+function apiSkillToTrackResource(skill: ApiSkill): TrackResource {
+  const style = CATEGORY_STYLE[skill.category] ?? CATEGORY_STYLE.default
+  const keyword = skill.title.toLowerCase().split(/\s+/)[0]
+  const expertLinks = expertLinksForTrack(skill.title)
+  return {
+    track: skill.title,
+    category: skill.category ?? 'Vocational',
+    skillKeyword: keyword,
+    skillId: skill.id,
+    icon: style.icon,
+    color: style.color,
+    borderColor: style.borderColor,
+    bgColor: style.bgColor,
+    resources: [
+      { label: `${skill.title} Practical Handbook (Generated PDF)`, type: 'PDF' },
+      { label: `${skill.title} Step-by-Step Process Diagram`, type: 'Diagram' },
+      { label: `${skill.title} Skills Decision Flowchart`, type: 'Diagram' },
+      ...expertLinks,
+    ],
+  }
+}
+
+const RESOURCE_CATALOGUE: TrackResource[] = [
   {
-    key: 'marine',
-    title: 'Marine Engine Repair',
-    subtitle: 'Bayelsa river transport systems and coastal mechanics',
-    keyword: 'marine',
+    track: 'Marine Engine Repair',
+    category: 'Technical',
+    skillKeyword: 'marine',
+    icon: '⚙️',
     color: '#22d3ee',
-    assets: [
-      {
-        id: 'marine-handbook',
-        type: 'pdf',
-        label: '12-Week Marine Engine Handbook',
-        description: 'Complete PDF handbook generated from the Bayelsa-localized matrix.',
-      },
-      {
-        id: 'marine-diagram-fuel',
-        type: 'diagram',
-        label: 'Fuel Flow & Lubrication Diagram',
-        description: 'Quick-reference maintenance sequence for outboard diagnostics.',
-      },
-      {
-        id: 'marine-diagram-cooling',
-        type: 'diagram',
-        label: 'Cooling and Corrosion Control Diagram',
-        description: 'Visual checklist for brackish-water corrosion prevention.',
-      },
-      {
-        id: 'marine-link-nimasa',
-        type: 'expert',
-        label: 'NIMASA Maritime Safety Resources',
-        description: 'National maritime safety procedures and standards.',
-        url: 'https://nimasa.gov.ng/',
-      },
-      {
-        id: 'marine-link-ncdmb',
-        type: 'expert',
-        label: 'NCDMB Local Content Portal',
-        description: 'Industry updates and local-content opportunities.',
-        url: 'https://ncdmb.gov.ng/',
-      },
+    borderColor: 'rgba(34,211,238,0.2)',
+    bgColor: 'rgba(34,211,238,0.05)',
+    resources: [
+      { label: 'Practical Marine Handbook (Generated PDF)', type: 'PDF' },
+      { label: 'Saltwater Corrosion Mitigation Diagram', type: 'Diagram' },
+      { label: 'Outboard Fuel Flow Schematic', type: 'Diagram' },
+      { label: 'NIMASA Marine Safety Resources', type: 'Expert Link', url: 'https://nimasa.gov.ng/' },
+      { label: 'NCDMB Local Content Opportunities', type: 'Expert Link', url: 'https://ncdmb.gov.ng/' },
     ],
   },
   {
-    key: 'aquaculture',
-    title: 'Sustainable Aquaculture',
-    subtitle: 'Flood-resilient fish farming, post-harvest, and value chain readiness',
-    keyword: 'aquaculture',
+    track: 'Sustainable Aquaculture',
+    category: 'Agriculture',
+    skillKeyword: 'aquaculture',
+    icon: '🐟',
     color: '#86efac',
-    assets: [
-      {
-        id: 'aquaculture-handbook',
-        type: 'pdf',
-        label: '12-Week Aquaculture Handbook',
-        description: 'Localized fish-farming handbook including flood-season continuity planning.',
-      },
-      {
-        id: 'aquaculture-diagram-pond',
-        type: 'diagram',
-        label: 'Flood-Resilient Pond Layout Diagram',
-        description: 'Raised embankment and overflow design reference.',
-      },
-      {
-        id: 'aquaculture-diagram-water',
-        type: 'diagram',
-        label: 'Water Quality Decision Flowchart',
-        description: 'Action map for pH, dissolved oxygen, and ammonia control.',
-      },
-      {
-        id: 'aquaculture-link-fmard',
-        type: 'expert',
-        label: 'Federal Ministry of Agriculture',
-        description: 'Agriculture policy and support information.',
-        url: 'https://fmard.gov.ng/',
-      },
-      {
-        id: 'aquaculture-link-fisheries',
-        type: 'expert',
-        label: 'Federal Department of Fisheries',
-        description: 'Aquaculture guidance and fisheries programmes.',
-        url: 'https://fisheries.gov.ng/',
-      },
+    borderColor: 'rgba(134,239,172,0.2)',
+    bgColor: 'rgba(134,239,172,0.05)',
+    resources: [
+      { label: 'Practical Aquaculture Handbook (Generated PDF)', type: 'PDF' },
+      { label: 'Flood-Resilient Pond Design Diagram', type: 'Diagram' },
+      { label: 'Water Quality Decision Flowchart', type: 'Diagram' },
+      { label: 'Federal Ministry of Agriculture Portal', type: 'Expert Link', url: 'https://fmard.gov.ng/' },
+      { label: 'BOA Support for Agri Ventures', type: 'Expert Link', url: 'https://www.boanig.com/' },
     ],
   },
   {
-    key: 'welding',
-    title: 'Welding',
-    subtitle: 'Structural welding, pipeline fabrication, and inspection quality control',
-    keyword: 'welding',
+    track: 'Welding & Pipeline Fabrication',
+    category: 'Technical',
+    skillKeyword: 'welding',
+    icon: '🔥',
     color: '#f97316',
-    assets: [
-      {
-        id: 'welding-handbook',
-        type: 'pdf',
-        label: '12-Week Welding Handbook',
-        description: 'Course guide spanning SMAW, MIG, TIG, and pipeline fabrication.',
-      },
-      {
-        id: 'welding-diagram-joint',
-        type: 'diagram',
-        label: 'Joint Preparation Sequence Diagram',
-        description: 'Practical weld-joint preparation and fit-up references.',
-      },
-      {
-        id: 'welding-diagram-pipeline',
-        type: 'diagram',
-        label: 'Pipeline Root-Hot-Fill-Cap Flow',
-        description: 'Process sequence for high-quality pipeline joints.',
-      },
-      {
-        id: 'welding-link-coren',
-        type: 'expert',
-        label: 'COREN Certification Resources',
-        description: 'Professional engineering and certification pathways.',
-        url: 'https://coren.gov.ng/',
-      },
-      {
-        id: 'welding-link-son',
-        type: 'expert',
-        label: 'SON Standards Catalogue',
-        description: 'Nigerian standards relevant to fabrication quality checks.',
-        url: 'https://son.gov.ng/',
-      },
+    borderColor: 'rgba(249,115,22,0.2)',
+    bgColor: 'rgba(249,115,22,0.05)',
+    resources: [
+      { label: 'Practical Welding Handbook (Generated PDF)', type: 'PDF' },
+      { label: 'Pipeline Joint Sequence Diagram', type: 'Diagram' },
+      { label: 'WPS + PQR Documentation Diagram', type: 'Diagram' },
+      { label: 'COREN Certification Resources', type: 'Expert Link', url: 'https://coren.gov.ng/' },
+      { label: 'SON Standards Portal', type: 'Expert Link', url: 'https://son.gov.ng/' },
     ],
   },
 ]
 
-type DownloadState = Record<string, 'idle' | 'loading' | 'done' | 'error'>
-
-function typePill(type: AssetType): string {
-  if (type === 'pdf') return 'PDF'
-  if (type === 'diagram') return 'Diagram'
-  return 'Verified Link'
+function typeIcon(type: ResourceType) {
+  switch (type) {
+    case 'PDF': return <FileText size={13} />
+    case 'Diagram': return <ImageIcon size={13} />
+    case 'Expert Link': return <ExternalLink size={13} />
+    default: return <FileText size={13} />
+  }
 }
 
-function buildDiagramDataUri(track: string, label: string): string {
+function diagramDataUri(track: string, label: string): string {
   const safeTrack = track.replace(/"/g, '')
   const safeLabel = label.replace(/"/g, '')
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540"><rect width="960" height="540" fill="#091017"/><rect x="24" y="24" width="912" height="492" rx="20" fill="#0f1f2a" stroke="#22d3ee" stroke-width="2"/><text x="56" y="86" fill="#22d3ee" font-size="34" font-family="Arial">EduMinds Verified Diagram</text><text x="56" y="130" fill="#f4efe4" font-size="24" font-family="Arial">${safeTrack}</text><text x="56" y="170" fill="#cbd5e1" font-size="20" font-family="Arial">${safeLabel}</text><rect x="56" y="220" width="240" height="90" rx="12" fill="#173348"/><rect x="350" y="220" width="240" height="90" rx="12" fill="#173348"/><rect x="644" y="220" width="240" height="90" rx="12" fill="#173348"/><line x1="296" y1="265" x2="350" y2="265" stroke="#22d3ee" stroke-width="4"/><line x1="590" y1="265" x2="644" y2="265" stroke="#22d3ee" stroke-width="4"/><text x="132" y="274" fill="#d9f0e8" font-size="24" font-family="Arial">Step 1</text><text x="426" y="274" fill="#d9f0e8" font-size="24" font-family="Arial">Step 2</text><text x="720" y="274" fill="#d9f0e8" font-size="24" font-family="Arial">Step 3</text><text x="56" y="470" fill="#f28925" font-size="18" font-family="Arial">Designed for low-bandwidth viewing and offline screenshots.</text></svg>`
+  const svg = `
+  <svg xmlns="http://www.w3.org/2000/svg" width="680" height="360" viewBox="0 0 680 360">
+    <rect x="1" y="1" width="678" height="358" rx="18" fill="#0b1620" stroke="#22d3ee" stroke-width="2"/>
+    <text x="24" y="44" fill="#22d3ee" font-size="28" font-family="Arial">EduMinds Technical Diagram</text>
+    <text x="24" y="80" fill="#f4efe4" font-size="19" font-family="Arial">${safeTrack}</text>
+    <text x="24" y="112" fill="#94a3b8" font-size="16" font-family="Arial">${safeLabel}</text>
+    <rect x="24" y="142" width="190" height="60" rx="10" fill="#13293a" stroke="#22d3ee"/>
+    <rect x="258" y="142" width="190" height="60" rx="10" fill="#13293a" stroke="#22d3ee"/>
+    <rect x="492" y="142" width="160" height="60" rx="10" fill="#13293a" stroke="#22d3ee"/>
+    <line x1="214" y1="172" x2="258" y2="172" stroke="#22d3ee" stroke-width="3"/>
+    <line x1="448" y1="172" x2="492" y2="172" stroke="#22d3ee" stroke-width="3"/>
+    <text x="45" y="177" fill="#d9f0e8" font-size="16" font-family="Arial">Step 1</text>
+    <text x="280" y="177" fill="#d9f0e8" font-size="16" font-family="Arial">Step 2</text>
+    <text x="535" y="177" fill="#d9f0e8" font-size="16" font-family="Arial">Step 3</text>
+    <text x="24" y="325" fill="#f28925" font-size="14" font-family="Arial">Designed for low-bandwidth mobile access in Bayelsa</text>
+  </svg>`
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
 }
 
+type DownloadState = { [key: string]: 'idle' | 'loading' | 'done' | 'error' }
+const TRUSTED_RESOURCE_HOSTS = new Set([
+  'nimasa.gov.ng',
+  'ncdmb.gov.ng',
+  'fmard.gov.ng',
+  'www.boanig.com',
+  'coren.gov.ng',
+  'son.gov.ng',
+])
+
 export default function ResourceHub() {
-  const [trackFilter, setTrackFilter] = useState<TrackKey | 'all'>('all')
-  const [assetFilter, setAssetFilter] = useState<AssetType | 'all'>('all')
   const [downloadStates, setDownloadStates] = useState<DownloadState>({})
-  const [preview, setPreview] = useState<{ title: string; src: string } | null>(null)
+  const [trackFilter, setTrackFilter] = useState<string>('all')
+  const [resourceFilter, setResourceFilter] = useState<FilterType>('all')
+  const [diagramPreview, setDiagramPreview] = useState<{ title: string; src: string } | null>(null)
 
-  const filteredTracks = useMemo(() => {
-    const byTrack = trackFilter === 'all' ? RESOURCE_LIBRARY : RESOURCE_LIBRARY.filter((track) => track.key === trackFilter)
-    return byTrack
-      .map((track) => ({
-        ...track,
-        assets: assetFilter === 'all' ? track.assets : track.assets.filter((asset) => asset.type === assetFilter),
-      }))
-      .filter((track) => track.assets.length > 0)
-  }, [assetFilter, trackFilter])
+  // Dynamic tracks fetched from API; falls back to RESOURCE_CATALOGUE on error
+  const [apiTracks, setApiTracks] = useState<TrackResource[]>([])
+  const [tracksLoading, setTracksLoading] = useState(true)
+  const [tracksError, setTracksError] = useState(false)
 
-  async function downloadTrackHandbook(track: TrackResource) {
-    const stateKey = `pdf-${track.key}`
-    setDownloadStates((prev) => ({ ...prev, [stateKey]: 'loading' }))
+  useEffect(() => {
+    const token = localStorage.getItem('access_token')
+    axios
+      .get<ApiSkill[]>(`${BACKEND_URL}/api/v1/skills`, {
+        timeout: 12000,
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+      .then((res) => {
+        const skills = (res.data ?? []).filter((s) => s.id && s.title)
+        if (skills.length > 0) {
+          setApiTracks(skills.map(apiSkillToTrackResource))
+        } else {
+          setTracksError(true)
+        }
+      })
+      .catch(() => setTracksError(true))
+      .finally(() => setTracksLoading(false))
+  }, [])
+
+  function saveBlob(blob: Blob, filename: string) {
+    const url = window.URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    window.URL.revokeObjectURL(url)
+  }
+
+  /**
+   * Download the practical handbook PDF.
+   * Accepts either a numeric skill ID (from the API) or a keyword string (static fallback).
+   */
+  async function handleDownloadHandbook(skillIdOrKeyword: number | string, trackName: string) {
+    const key = `handbook-${skillIdOrKeyword}`
+    setDownloadStates((s) => ({ ...s, [key]: 'loading' }))
 
     try {
       const token = localStorage.getItem('access_token')
-      const skills = await axios.get<{ id: number; title: string }[]>(`${BACKEND_URL}/api/v1/skills`, {
-        timeout: 10000,
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      })
+      let skillId: number
 
-      const matchedSkill = skills.data.find((skill) => skill.title.toLowerCase().includes(track.keyword))
-      if (!matchedSkill) {
-        throw new Error('Track not found')
+      if (typeof skillIdOrKeyword === 'number') {
+        skillId = skillIdOrKeyword
+      } else {
+        // Keyword-based lookup for static fallback tracks
+        const skillsRes = await axios.get<{ id: number; title: string }[]>(
+          `${BACKEND_URL}/api/v1/skills`,
+          { timeout: 10000, headers: token ? { Authorization: `Bearer ${token}` } : {} },
+        )
+        const match = skillsRes.data?.find((s) =>
+          s.title.toLowerCase().includes(skillIdOrKeyword),
+        )
+        if (!match) throw new Error('Track not found')
+        skillId = match.id
       }
 
-      const response = await axios.get(`${BACKEND_URL}/api/v1/handbook/${matchedSkill.id}/pdf`, {
+      const pdfRes = await axios.get(`${BACKEND_URL}/api/v1/handbook/${skillId}/pdf`, {
         responseType: 'blob',
-        timeout: 30000,
         headers: token ? { Authorization: `Bearer ${token}` } : {},
+        timeout: 30000,
       })
 
-      const blobUrl = window.URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }))
-      const anchor = document.createElement('a')
-      anchor.href = blobUrl
-      anchor.download = `${track.title.replace(/\s+/g, '_')}_12Week_Handbook.pdf`
-      document.body.appendChild(anchor)
-      anchor.click()
-      document.body.removeChild(anchor)
-      window.URL.revokeObjectURL(blobUrl)
+      saveBlob(new Blob([pdfRes.data], { type: 'application/pdf' }), `${trackName.replace(/\s+/g, '_')}_Practical_Handbook.pdf`)
 
-      setDownloadStates((prev) => ({ ...prev, [stateKey]: 'done' }))
-    } catch (error) {
-      console.error('[ResourceHub] Download failed:', error)
-      setDownloadStates((prev) => ({ ...prev, [stateKey]: 'error' }))
+      setDownloadStates((s) => ({ ...s, [key]: 'done' }))
+    } catch (err) {
+      console.error('[ResourceHub] PDF download failed:', err)
+      setDownloadStates((s) => ({ ...s, [key]: 'error' }))
+    }
+  }
+
+  async function handleDownloadAsset(track: TrackResource, asset: ResourceAsset) {
+    const key = `${track.skillKeyword}-${asset.type}-${asset.label}`
+    setDownloadStates((s) => ({ ...s, [key]: 'loading' }))
+    try {
+      if (asset.type === 'Diagram') {
+        const svgUri = diagramDataUri(track.track, asset.label)
+        const res = await fetch(svgUri)
+        const blob = await res.blob()
+        saveBlob(blob, `${track.track.replace(/\s+/g, '_')}_${asset.label.replace(/\s+/g, '_')}.svg`)
+      } else if (asset.type === 'Expert Link' && asset.url) {
+        const parsed = new URL(asset.url)
+        if (!TRUSTED_RESOURCE_HOSTS.has(parsed.hostname)) {
+          throw new Error('Untrusted host')
+        }
+        const shortcut = `[InternetShortcut]\r\nURL=${asset.url}\r\n`
+        saveBlob(new Blob([shortcut], { type: 'text/plain;charset=utf-8' }), `${track.track.replace(/\s+/g, '_')}_${asset.label.replace(/\s+/g, '_')}.url`)
+      }
+      setDownloadStates((s) => ({ ...s, [key]: 'done' }))
+    } catch (err) {
+      console.error('[ResourceHub] Asset download failed:', err)
+      setDownloadStates((s) => ({ ...s, [key]: 'error' }))
     }
   }
 
   function openAsset(track: TrackResource, asset: ResourceAsset) {
-    if (asset.type === 'pdf') {
-      void downloadTrackHandbook(track)
+    if (asset.type === 'Diagram') {
+      setDiagramPreview({
+        title: `${track.track} — ${asset.label}`,
+        src: diagramDataUri(track.track, asset.label),
+      })
       return
     }
-
-    if (asset.type === 'diagram') {
-      setPreview({ title: `${track.title} - ${asset.label}`, src: buildDiagramDataUri(track.title, asset.label) })
-      return
-    }
-
     if (asset.url) {
       try {
-        const host = new URL(asset.url).hostname
-        if (!VERIFIED_HOSTS.has(host)) return
+        const parsed = new URL(asset.url)
+        if (!TRUSTED_RESOURCE_HOSTS.has(parsed.hostname)) return
         window.open(asset.url, '_blank', 'noopener,noreferrer')
       } catch {
         return
@@ -251,106 +306,173 @@ export default function ResourceHub() {
     }
   }
 
+  // Active catalogue: use live API data when available, otherwise static fallback
+  const activeCatalogue = apiTracks.length > 0 ? apiTracks : RESOURCE_CATALOGUE
+
+  const categories = useMemo(
+    () => ['all', ...Array.from(new Set(activeCatalogue.map((r) => r.category)))],
+    [activeCatalogue],
+  )
+  const typeFilters: FilterType[] = ['all', 'PDF', 'Diagram', 'Expert Link']
+
+  const filteredTracks = useMemo(() => {
+    const byCategory = trackFilter === 'all'
+      ? activeCatalogue
+      : activeCatalogue.filter((r) => r.category === trackFilter)
+    return byCategory.map((track) => ({
+      ...track,
+      resources: resourceFilter === 'all'
+        ? track.resources
+        : track.resources.filter((res) => res.type === resourceFilter),
+    })).filter((track) => track.resources.length > 0 || resourceFilter === 'all')
+  }, [trackFilter, resourceFilter, activeCatalogue])
+
   return (
     <section className="login-shell">
-      <div className="flex w-full max-w-[1050px] flex-col gap-6 rounded-3xl border border-[rgba(244,239,228,0.12)] bg-[rgba(8,17,24,0.72)] p-4 shadow-[0_30px_80px_rgba(0,0,0,0.28)] backdrop-blur-[16px] sm:p-7 lg:p-10">
+      <div className="flex w-full max-w-[980px] flex-col gap-5 rounded-3xl border border-[rgba(244,239,228,0.12)] bg-[rgba(8,17,24,0.72)] p-4 shadow-[0_30px_80px_rgba(0,0,0,0.28)] backdrop-blur-[16px] sm:gap-6 sm:p-7 lg:p-10">
         <div>
-          <p className="eyebrow">EduMinds Content Studio</p>
+          <p className="eyebrow">EduMinds Resource Hub</p>
           <h1 className="my-2 text-[clamp(1.5rem,4vw,2rem)] font-extrabold leading-tight text-[#f4efe4]">
-            Resource Hub for Marine, Aquaculture, and Welding
+            Central Gallery for{' '}
+            <span style={{ background: 'linear-gradient(90deg, #f28925, #22d3ee)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+              Handbooks, Diagrams & Expert Links
+            </span>
           </h1>
-          <p className="m-0 text-sm text-[rgba(244,239,228,0.6)]">
-            Filter by track and open verified resources built for Bayelsa-focused vocational execution.
+          <p className="m-0 text-sm text-[rgba(244,239,228,0.55)]">
+            Access generated practical PDFs, open technical diagrams, and jump to trusted vocational references.
           </p>
         </div>
 
         <div className="flex flex-col gap-2.5">
           <div className="flex flex-wrap gap-2">
-            {(['all', 'marine', 'aquaculture', 'welding'] as const).map((key) => (
+            {categories.map((cat) => (
               <button
-                key={key}
-                onClick={() => setTrackFilter(key)}
-                className="cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold capitalize"
+                key={cat}
+                onClick={() => setTrackFilter(cat)}
+                className="cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold capitalize transition-colors"
                 style={{
-                  borderColor: trackFilter === key ? 'rgba(34,211,238,0.55)' : 'rgba(244,239,228,0.18)',
-                  background: trackFilter === key ? 'rgba(34,211,238,0.12)' : 'rgba(244,239,228,0.04)',
-                  color: trackFilter === key ? '#22d3ee' : 'rgba(244,239,228,0.68)',
+                  border: `1px solid ${trackFilter === cat ? 'rgba(34,211,238,0.5)' : 'rgba(244,239,228,0.15)'}`,
+                  background: trackFilter === cat ? 'rgba(34,211,238,0.12)' : 'rgba(244,239,228,0.04)',
+                  color: trackFilter === cat ? '#22d3ee' : 'rgba(244,239,228,0.6)',
                 }}
               >
-                {key === 'all' ? 'All Tracks' : key}
+                {cat}
               </button>
             ))}
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {(['all', 'pdf', 'diagram', 'expert'] as const).map((kind) => (
+            {typeFilters.map((type) => (
               <button
-                key={kind}
-                onClick={() => setAssetFilter(kind)}
-                className="cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold uppercase"
+                key={type}
+                onClick={() => setResourceFilter(type)}
+                className="cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors"
                 style={{
-                  borderColor: assetFilter === kind ? 'rgba(242,137,37,0.55)' : 'rgba(244,239,228,0.18)',
-                  background: assetFilter === kind ? 'rgba(242,137,37,0.12)' : 'rgba(244,239,228,0.04)',
-                  color: assetFilter === kind ? '#f28925' : 'rgba(244,239,228,0.68)',
+                  border: `1px solid ${resourceFilter === type ? 'rgba(242,137,37,0.5)' : 'rgba(244,239,228,0.15)'}`,
+                  background: resourceFilter === type ? 'rgba(242,137,37,0.12)' : 'rgba(244,239,228,0.04)',
+                  color: resourceFilter === type ? '#f28925' : 'rgba(244,239,228,0.6)',
                 }}
               >
-                {kind}
+                {type}
               </button>
             ))}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {filteredTracks.map((track) => (
-            <div
-              key={track.key}
-              className="flex flex-col gap-3 rounded-[20px] border p-[18px]"
-              style={{ borderColor: `${track.color}44`, background: `${track.color}10` }}
-            >
-              <div>
-                <p className="m-0 text-[0.98rem] font-bold text-[#f4efe4]">{track.title}</p>
-                <p className="mt-1 text-[0.78rem] text-[rgba(244,239,228,0.65)]">{track.subtitle}</p>
-              </div>
+        {tracksLoading && (
+          <div className="flex items-center gap-2 text-sm text-[rgba(244,239,228,0.5)]">
+            <Loader2 size={14} className="spin" />
+            <span>Loading tracks from API…</span>
+          </div>
+        )}
+        {!tracksLoading && tracksError && apiTracks.length === 0 && (
+          <p className="text-xs text-[rgba(252,165,165,0.7)]">Could not reach API — showing cached tracks.</p>
+        )}
 
-              <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                {track.assets.map((asset) => {
-                  const key = `${track.key}-${asset.id}`
-                  const downloadState = downloadStates[`pdf-${track.key}`] ?? 'idle'
-                  return (
-                    <li key={key}>
-                      <button
-                        onClick={() => openAsset(track, asset)}
-                        className="flex w-full items-start gap-2 rounded-lg border px-2.5 py-2 text-left"
-                        style={{
-                          background: 'rgba(244,239,228,0.03)',
-                          borderColor: 'rgba(244,239,228,0.08)',
-                          color: 'rgba(244,239,228,0.85)',
-                        }}
-                      >
-                        <span style={{ color: track.color, marginTop: 1 }}>
-                          {asset.type === 'pdf' ? <FileText size={14} /> : asset.type === 'diagram' ? <Download size={14} /> : <Globe size={14} />}
-                        </span>
-                        <span className="flex-1">
-                          <span className="block text-[0.82rem] font-semibold">{asset.label}</span>
-                          <span className="block text-[0.72rem] text-[rgba(244,239,228,0.58)]">{asset.description}</span>
-                          {asset.type === 'pdf' && (
-                            <span className="mt-1 inline-flex items-center gap-1 text-[0.72rem]" style={{ color: downloadState === 'done' ? '#86efac' : downloadState === 'error' ? '#fca5a5' : track.color }}>
-                              {downloadState === 'loading' ? <Loader2 size={12} className="spin" /> : <Download size={12} />}
-                              {downloadState === 'loading' ? 'Generating PDF...' : downloadState === 'done' ? 'Downloaded' : downloadState === 'error' ? 'Retry download' : 'Download PDF'}
-                            </span>
-                          )}
-                        </span>
-                        <span className="rounded-full border px-2 py-0.5 text-[0.63rem] uppercase" style={{ borderColor: `${track.color}66`, color: track.color }}>
-                          {typePill(asset.type)}
-                        </span>
-                        {asset.type === 'expert' && <ExternalLink size={13} style={{ color: track.color, flexShrink: 0, marginTop: 1 }} />}
-                      </button>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {filteredTracks.map((track) => {
+            const handbookKey = `handbook-${track.skillId ?? track.skillKeyword}`
+            const dlState = downloadStates[handbookKey] ?? 'idle'
+
+            return (
+              <div
+                key={track.track}
+                className="flex flex-col gap-3 rounded-[20px] p-[18px]"
+                style={{
+                  border: `1px solid ${track.borderColor}`,
+                  background: track.bgColor,
+                }}
+              >
+                <div className="flex items-center gap-2.5">
+                  <span style={{ fontSize: '1.5rem' }} aria-hidden="true">{track.icon}</span>
+                  <div>
+                    <p style={{ margin: 0, fontWeight: 700, color: '#f4efe4', fontSize: '0.95rem' }}>{track.track}</p>
+                    <span style={{ display: 'inline-block', marginTop: '3px', padding: '2px 8px', borderRadius: '10px', fontSize: '0.7rem', fontWeight: 600, background: `${track.borderColor}`, color: track.color, border: `1px solid ${track.borderColor}` }}>
+                      {track.category}
+                    </span>
+                  </div>
+                </div>
+
+                <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                  {track.resources.map((asset) => (
+                    <li key={asset.label}>
+                      <div className="flex items-center gap-2 rounded-lg border px-2.5 py-[7px]" style={{ background: 'rgba(244,239,228,0.03)', border: '1px solid rgba(244,239,228,0.07)' }}>
+                        <button
+                          onClick={() => openAsset(track, asset)}
+                          className="flex min-w-0 flex-1 items-center gap-2 border-none bg-transparent p-0 text-left"
+                          style={{ color: 'rgba(244,239,228,0.82)', cursor: asset.type === 'PDF' ? 'default' : 'pointer' }}
+                          aria-label={asset.type === 'PDF' ? `${asset.label} is downloaded via the main button below` : asset.label}
+                        >
+                          <span style={{ color: track.color, flexShrink: 0 }}>{typeIcon(asset.type)}</span>
+                          <span style={{ flex: 1, fontSize: '0.8rem' }}>{asset.label}</span>
+                          <span style={{ fontSize: '0.66rem', color: 'rgba(244,239,228,0.35)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                            {asset.type}
+                          </span>
+                        </button>
+                        {asset.type !== 'PDF' && (
+                          <button
+                            onClick={() => handleDownloadAsset(track, asset)}
+                            className="flex shrink-0 items-center gap-1 rounded-md border border-[rgba(244,239,228,0.2)] bg-[rgba(244,239,228,0.06)] px-2 py-1 text-[0.66rem] font-semibold text-[rgba(244,239,228,0.78)]"
+                            aria-label={`Download offline copy for ${asset.label}`}
+                          >
+                            <Download size={12} />
+                            Save
+                          </button>
+                        )}
+                      </div>
                     </li>
-                  )
-                })}
-              </ul>
-            </div>
-          ))}
+                  ))}
+                </ul>
+
+                <button
+                  onClick={() => handleDownloadHandbook(track.skillId ?? track.skillKeyword, track.track)}
+                  disabled={dlState === 'loading'}
+                  className="flex w-full items-center justify-center gap-[7px] rounded-xl border px-3.5 py-[9px] text-[0.82rem] font-semibold"
+                  style={{
+                    border: `1px solid ${track.borderColor}`,
+                    background: dlState === 'done'
+                      ? 'rgba(134,239,172,0.08)'
+                      : dlState === 'error'
+                        ? 'rgba(252,165,165,0.08)'
+                        : `${track.bgColor}`,
+                    color: dlState === 'done' ? '#86efac' : dlState === 'error' ? '#fca5a5' : track.color,
+                    cursor: dlState === 'loading' ? 'wait' : 'pointer',
+                  }}
+                  aria-label={`Download ${track.track} practical handbook PDF`}
+                >
+                  {dlState === 'loading' ? (
+                    <><Loader2 size={14} className="spin" /> Generating PDF…</>
+                  ) : dlState === 'done' ? (
+                    <><Download size={14} /> Downloaded ✓</>
+                  ) : dlState === 'error' ? (
+                    <><Download size={14} /> Retry Download</>
+                  ) : (
+                    <><Download size={14} /> Download Practical Handbook PDF</>
+                  )}
+                </button>
+              </div>
+            )
+          })}
         </div>
 
         <Link to="/dashboard" className="ghost-button inline-flex w-fit no-underline">
@@ -359,11 +481,32 @@ export default function ResourceHub() {
         </Link>
       </div>
 
-      {preview && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[rgba(0,0,0,0.72)] p-4" onClick={() => setPreview(null)}>
-          <div className="w-full max-w-[920px] rounded-2xl border border-[rgba(34,211,238,0.35)] bg-[rgba(8,17,24,0.95)] p-3" onClick={(event) => event.stopPropagation()}>
-            <p className="mb-2 mt-0 text-[0.86rem] font-semibold text-[#22d3ee]">{preview.title}</p>
-            <img src={preview.src} alt={preview.title} className="w-full rounded-[10px] border border-[rgba(244,239,228,0.1)]" loading="lazy" decoding="async" />
+      {diagramPreview && (
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center bg-[rgba(0,0,0,0.72)] p-4 sm:p-5"
+          onClick={() => setDiagramPreview(null)}
+        >
+          <div
+            className="w-full max-w-[780px] rounded-2xl border border-[rgba(34,211,238,0.35)] bg-[rgba(8,17,24,0.95)] p-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-2 flex items-center justify-between">
+              <p style={{ margin: 0, fontSize: '0.84rem', color: '#22d3ee', fontWeight: 700 }}>{diagramPreview.title}</p>
+              <button
+                onClick={() => setDiagramPreview(null)}
+                style={{ background: 'none', border: 'none', color: 'rgba(244,239,228,0.6)', cursor: 'pointer' }}
+                aria-label="Close diagram preview"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <img
+              src={diagramPreview.src}
+              alt={diagramPreview.title}
+              className="w-full rounded-[10px] border border-[rgba(244,239,228,0.1)]"
+              loading="lazy"
+              decoding="async"
+            />
           </div>
         </div>
       )}
