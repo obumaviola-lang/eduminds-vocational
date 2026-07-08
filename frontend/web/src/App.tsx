@@ -3,7 +3,9 @@ import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-route
 import './App.css'
 import Dashboard from './components/Dashboard'
 import Login from './components/Login'
-import RoadmapDashboard from './components/RoadmapDashboard'
+import PublicLanding from './components/PublicLanding'
+
+
 
 import Signup from './components/Signup'
 import UploadPractical from './components/UploadPractical'
@@ -50,11 +52,10 @@ function GuestLandingShell() {
   }, [token, navigate])
 
   return (
-    <main className="app-shell">
-      <RoadmapDashboard role={token ? decodeRoleFromToken(token) : 'Guest'} />
-    </main>
+    <PublicLanding />
   )
 }
+
 
 function App() {
   return (
