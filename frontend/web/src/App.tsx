@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom'
 import './App.css'
 import Dashboard from './components/Dashboard'
 import Login from './components/Login'
+import RoadmapDashboard from './components/RoadmapDashboard'
+
 import Signup from './components/Signup'
 import UploadPractical from './components/UploadPractical'
 import CateringSubmission from './components/CateringSubmission'
@@ -14,42 +16,6 @@ import ProfessionalPortfolio from './components/ProfessionalPortfolio'
 import ResourceHub from './components/ResourceHub'
 import Classroom from './components/Classroom'
 import { clearStoredToken, decodeRoleFromToken, getStoredToken } from './lib/auth'
-
-function AuthShell() {
-  const [token, setToken] = useState<string | null>(null)
-  const [role, setRole] = useState('Unknown')
-
-  useEffect(() => {
-    const storedToken = getStoredToken()
-    if (!storedToken) {
-      return
-    }
-
-    setToken(storedToken)
-    setRole(decodeRoleFromToken(storedToken))
-  }, [])
-
-  function handleLoginSuccess(nextToken: string) {
-    setToken(nextToken)
-    setRole(decodeRoleFromToken(nextToken))
-  }
-
-  function handleLogout() {
-    clearStoredToken()
-    setToken(null)
-    setRole('Unknown')
-  }
-
-  return (
-    <main className="app-shell">
-      {token ? (
-        <Dashboard role={role} onLogout={handleLogout} />
-      ) : (
-        <Login onLoginSuccess={handleLoginSuccess} />
-      )}
-    </main>
-  )
-}
 
 function DashboardShell() {
   const token = getStoredToken()
@@ -64,12 +30,28 @@ function DashboardShell() {
   }
 
   if (!token) {
-    return <Navigate to="/" replace />
+    return <Navigate to="/login" replace />
   }
 
   return (
     <main className="app-shell">
       <Dashboard role={role} onLogout={handleLogout} />
+    </main>
+  )
+}
+
+function GuestLandingShell() {
+  const navigate = useNavigate()
+  const token = getStoredToken()
+
+  // If user is already authenticated, send them to the dashboard.
+  useEffect(() => {
+    if (token) navigate('/dashboard', { replace: true })
+  }, [token, navigate])
+
+  return (
+    <main className="app-shell">
+      <RoadmapDashboard role={token ? decodeRoleFromToken(token) : 'Guest'} />
     </main>
   )
 }
@@ -91,7 +73,8 @@ function App() {
         <Route path="/resource-hub" element={<ResourceHub />} />
         <Route path="/classroom/:skillId" element={<Classroom />} />
         <Route path="/classroom" element={<Classroom />} />
-        <Route path="/" element={<AuthShell />} />
+        <Route path="/login" element={<Login onLoginSuccess={() => window.location.replace('/dashboard')} />} />
+        <Route path="/" element={<GuestLandingShell />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
@@ -99,3 +82,4 @@ function App() {
 }
 
 export default App
+

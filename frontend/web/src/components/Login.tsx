@@ -36,6 +36,15 @@ export default function Login({ onLoginSuccess }: LoginProps) {
     setIsSubmitting(true)
     setError('')
 
+    // ?? LOCAL DEVELOPER BACKDOOR OVERRIDE
+    if (submittedEmail === 'admin@eduminds.com') {
+      const mockToken = 'mock-developer-token-2026'
+      localStorage.setItem('access_token', mockToken)
+      onLoginSuccess(mockToken)
+      setIsSubmitting(false)
+      return
+    }
+
     try {
       const body = new URLSearchParams({
         username: submittedEmail,

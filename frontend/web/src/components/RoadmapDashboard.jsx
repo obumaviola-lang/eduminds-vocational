@@ -61,6 +61,10 @@ function getLabRoute(title) {
 export default function RoadmapDashboard({ role }) {
   const isAdmin = role === 'Learning Architect'
   const navigate = useNavigate()
+
+  const token = localStorage.getItem('access_token')
+  const isGuest = !token
+
   const [weather, setWeather] = useState(null)
   const [weatherLoading, setWeatherLoading] = useState(true)
   const [weatherError, setWeatherError] = useState(null)
@@ -81,17 +85,56 @@ export default function RoadmapDashboard({ role }) {
 
   const [activeTrack, setActiveTrack] = useState(null)
 
+  const GUEST_TRACKS = [
+    {
+      id: 1,
+      title: 'Marine',
+      category: 'Trades',
+      bayelsa_focus: true,
+    },
+    {
+      id: 2,
+      title: 'Aquaculture',
+      category: 'Agriculture',
+      bayelsa_focus: true,
+    },
+    {
+      id: 3,
+      title: 'Welding',
+      category: 'Construction',
+      bayelsa_focus: false,
+    },
+  ]
+
+  const GUEST_WEATHER = {
+    temperature: 30,
+    condition: 'Humid & Sunny',
+    humidity: 78,
+  }
+
   useEffect(() => {
     axios
       .get(WEATHER_API)
       .then((res) => setWeather(res.data))
-      .catch((err) => setWeatherError(err.message || 'Unable to load weather'))
+      .catch((err) => {
+        if (isGuest) {
+          setWeather(GUEST_WEATHER)
+          setWeatherError(null)
+          return
+        }
+        setWeatherError(err.message || 'Unable to load weather')
+      })
       .finally(() => setWeatherLoading(false))
 
     axios
       .get(SKILLS_API, { timeout: 15000 })
       .then((res) => setTracks((res.data ?? []).map(normalizeSkillOption).filter((track) => track.title).slice(0, 10)))
       .catch((err) => {
+        if (isGuest) {
+          setTracks(GUEST_TRACKS)
+          setTracksError(null)
+          return
+        }
         const msg = err.code === 'ECONNABORTED'
           ? 'Request timed out — please check your connection and try again.'
           : (err.message || 'Unable to load vocational tracks')
@@ -99,6 +142,7 @@ export default function RoadmapDashboard({ role }) {
       })
       .finally(() => setTracksLoading(false))
   }, [])
+
 
   function handleSearch(e) {
     e.preventDefault()

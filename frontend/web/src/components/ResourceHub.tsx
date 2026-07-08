@@ -269,8 +269,9 @@ export default function ResourceHub() {
             {(['all', 'marine', 'aquaculture', 'welding'] as const).map((key) => (
               <button
                 key={key}
+                type="button"
                 onClick={() => setTrackFilter(key)}
-                className="cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold capitalize"
+                className="cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold capitalize transition-all"
                 style={{
                   borderColor: trackFilter === key ? 'rgba(34,211,238,0.55)' : 'rgba(244,239,228,0.18)',
                   background: trackFilter === key ? 'rgba(34,211,238,0.12)' : 'rgba(244,239,228,0.04)',
@@ -286,8 +287,9 @@ export default function ResourceHub() {
             {(['all', 'pdf', 'diagram', 'expert'] as const).map((kind) => (
               <button
                 key={kind}
+                type="button"
                 onClick={() => setAssetFilter(kind)}
-                className="cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold uppercase"
+                className="cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold uppercase transition-all"
                 style={{
                   borderColor: assetFilter === kind ? 'rgba(242,137,37,0.55)' : 'rgba(244,239,228,0.18)',
                   background: assetFilter === kind ? 'rgba(242,137,37,0.12)' : 'rgba(244,239,228,0.04)',
@@ -319,8 +321,9 @@ export default function ResourceHub() {
                   return (
                     <li key={key}>
                       <button
+                        type="button"
                         onClick={() => openAsset(track, asset)}
-                        className="flex w-full items-start gap-2 rounded-lg border px-2.5 py-2 text-left"
+                        className="flex w-full items-start gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors hover:bg-[rgba(244,239,228,0.06)]"
                         style={{
                           background: 'rgba(244,239,228,0.03)',
                           borderColor: 'rgba(244,239,228,0.08)',
@@ -335,7 +338,7 @@ export default function ResourceHub() {
                           <span className="block text-[0.72rem] text-[rgba(244,239,228,0.58)]">{asset.description}</span>
                           {asset.type === 'pdf' && (
                             <span className="mt-1 inline-flex items-center gap-1 text-[0.72rem]" style={{ color: downloadState === 'done' ? '#86efac' : downloadState === 'error' ? '#fca5a5' : track.color }}>
-                              {downloadState === 'loading' ? <Loader2 size={12} className="spin" /> : <Download size={12} />}
+                              {downloadState === 'loading' ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />}
                               {downloadState === 'loading' ? 'Generating PDF...' : downloadState === 'done' ? 'Downloaded' : downloadState === 'error' ? 'Retry download' : 'Download PDF'}
                             </span>
                           )}
