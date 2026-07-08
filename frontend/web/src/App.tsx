@@ -42,27 +42,19 @@ function DashboardShell() {
   )
 }
 
-function GuestLandingShell() {
-  const navigate = useNavigate()
-  const token = getStoredToken()
-
-  // If user is already authenticated, send them to the dashboard.
-  useEffect(() => {
-    if (token) navigate('/dashboard', { replace: true })
-  }, [token, navigate])
-
-  return (
-    <PublicLanding />
-  )
-}
-
-
 function App() {
   return (
     <BrowserRouter>
       <Routes>
+        {/* Public routes */}
+        <Route path="/" element={<PublicLanding />} />
+        <Route path="/login" element={<Login onLoginSuccess={() => window.location.replace('/dashboard')} />} />
         <Route path="/signup" element={<Signup />} />
+
+        {/* Private dashboard route */}
         <Route path="/dashboard" element={<DashboardShell />} />
+
+        {/* Other routes (kept as-is, they already perform their own guards) */}
         <Route path="/upload-practical" element={<UploadPractical />} />
         <Route path="/catering" element={<CateringSubmission />} />
         <Route path="/barbing" element={<BarberAnalysis />} />
@@ -74,8 +66,8 @@ function App() {
         <Route path="/resource-hub" element={<ResourceHub />} />
         <Route path="/classroom/:skillId" element={<Classroom />} />
         <Route path="/classroom" element={<Classroom />} />
-        <Route path="/login" element={<Login onLoginSuccess={() => window.location.replace('/dashboard')} />} />
-        <Route path="/" element={<GuestLandingShell />} />
+
+        {/* Catch-all fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
@@ -83,4 +75,5 @@ function App() {
 }
 
 export default App
+
 
