@@ -178,18 +178,34 @@ function buildDiagramDataUri(track: string, label: string): string {
 export default function ResourceHub() {
   const [trackFilter, setTrackFilter] = useState<TrackKey | 'all'>('all')
   const [assetFilter, setAssetFilter] = useState<AssetType | 'all'>('all')
+  const [searchQuery, setSearchQuery] = useState('')
   const [downloadStates, setDownloadStates] = useState<DownloadState>({})
   const [preview, setPreview] = useState<{ title: string; src: string } | null>(null)
 
+
   const filteredTracks = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+
     const byTrack = trackFilter === 'all' ? RESOURCE_LIBRARY : RESOURCE_LIBRARY.filter((track) => track.key === trackFilter)
+
     return byTrack
-      .map((track) => ({
-        ...track,
-        assets: assetFilter === 'all' ? track.assets : track.assets.filter((asset) => asset.type === assetFilter),
-      }))
+      .map((track) => {
+        const typeFilteredAssets = assetFilter === 'all' ? track.assets : track.assets.filter((asset) => asset.type === assetFilter)
+        const searchedAssets = q
+          ? typeFilteredAssets.filter((asset) => {
+              const haystack = `${asset.label} ${asset.description} ${track.title} ${track.subtitle}`.toLowerCase()
+              return haystack.includes(q)
+            })
+          : typeFilteredAssets
+
+        return {
+          ...track,
+          assets: searchedAssets,
+        }
+      })
       .filter((track) => track.assets.length > 0)
-  }, [assetFilter, trackFilter])
+  }, [assetFilter, searchQuery, trackFilter])
+
 
   async function downloadTrackHandbook(track: TrackResource) {
     const stateKey = `pdf-${track.key}`
@@ -265,9 +281,36 @@ export default function ResourceHub() {
         </div>
 
         <div className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-2">
+            <label className="text-[0.8rem] font-semibold text-[rgba(244,239,228,0.75)]" htmlFor="resource-search">
+              Search resources
+            </label>
+            <div className="flex w-full items-center gap-2 rounded-full border px-3 py-2" style={{ borderColor: 'rgba(244,239,228,0.14)', background: 'rgba(244,239,228,0.03)' }}>
+              <input
+                id="resource-search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Type to filter titles..."
+                className="w-full bg-transparent text-[0.85rem] text-[#f4efe4] placeholder:text-[rgba(244,239,228,0.4)] outline-none"
+              />
+              {searchQuery.trim().length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="shrink-0 rounded-full px-3 py-1 text-[0.78rem] font-semibold"
+                  style={{ border: '1px solid rgba(244,239,228,0.18)', color: '#f4efe4', background: 'rgba(244,239,228,0.05)' }}
+                  aria-label="Clear search"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="flex flex-wrap gap-2">
             {(['all', 'marine', 'aquaculture', 'welding'] as const).map((key) => (
               <button
+
                 key={key}
                 type="button"
                 onClick={() => setTrackFilter(key)}
