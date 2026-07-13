@@ -1,7 +1,8 @@
 // Force production deploy for public landing layout
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
-import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+
 import './App.css'
 import Dashboard from './components/Dashboard'
 import Login from './components/Login'
