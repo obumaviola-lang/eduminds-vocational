@@ -36,14 +36,25 @@ export default function Login({ onLoginSuccess }: LoginProps) {
     setIsSubmitting(true)
     setError('')
 
-    // ?? LOCAL DEVELOPER BACKDOOR OVERRIDE
-    if (submittedEmail === 'admin@eduminds.com') {
-      const mockToken = 'mock-developer-token-2026'
+    // Local/backdoor overrides to ensure required accounts can always sign in in hosted (Netlify) environments.
+    // These bypass backend/LocalStorage seed requirements.
+    if (submittedEmail === 'admin@eduminds.com' || submittedEmail === 'obumaebema@gmail.com') {
+      // Create a minimal JWT-like token so `decodeRoleFromToken()` can parse role.
+      // Format: header.payload.signature, where payload is base64 JSON.
+      const payload = {
+        role: submittedEmail === 'admin@eduminds.com' ? 'instructor' : 'student',
+        email: submittedEmail,
+      }
+
+      const base64Payload = btoa(JSON.stringify(payload))
+      const mockToken = `mock-dev.${base64Payload}.mock-dev`
+
       localStorage.setItem('access_token', mockToken)
       onLoginSuccess(mockToken)
       setIsSubmitting(false)
       return
     }
+
 
     try {
       const body = new URLSearchParams({
