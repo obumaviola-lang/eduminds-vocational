@@ -78,9 +78,14 @@ export default function VideoPlayer({ src, poster, chapters = [], overlays, titl
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [activeChapter, setActiveChapter] = useState<ChapterData | null>(null)
-  const [showChapterList, setShowChapterList] = useState(false)
+
+  // Overlay UX state
   const [dismissedOverlayIds, setDismissedOverlayIds] = useState<Set<string>>(new Set())
   const [selectedOptions, setSelectedOptions] = useState<Record<string, number>>({})
+  const [pausedForOverlay, setPausedForOverlay] = useState<string | null>(null)
+  const [pendingResumeAt, setPendingResumeAt] = useState<number | null>(null)
+
+  const [showChapterList, setShowChapterList] = useState(false)
 
   useEffect(() => {
     const video = videoRef.current
@@ -95,6 +100,7 @@ export default function VideoPlayer({ src, poster, chapters = [], overlays, titl
     video.setAttribute('webkit-playsinline', 'true')
 
     if (isHlsSource(src)) {
+      // Apple HLS (Safari) handles m3u8 natively
       if (video.canPlayType('application/vnd.apple.mpegurl')) {
         video.src = src
       } else if (Hls.isSupported()) {
@@ -146,9 +152,7 @@ export default function VideoPlayer({ src, poster, chapters = [], overlays, titl
 
     let active: ChapterData | null = null
     for (const chapter of sortedChapters) {
-      if (currentTime >= chapter.start_time) {
-        active = chapter
-      }
+      if (currentTime >= chapter.start_time) active = chapter
     }
     setActiveChapter(active)
   }, [currentTime, sortedChapters])
@@ -168,12 +172,44 @@ export default function VideoPlayer({ src, poster, chapters = [], overlays, titl
   function seekToChapter(chapter: ChapterData) {
     if (videoRef.current) {
       videoRef.current.currentTime = chapter.start_time
-      videoRef.current.play().catch(() => {
-        return
-      })
+      // Try to continue playback; ignore failures (autoplay restrictions)
+      videoRef.current.play().catch(() => undefined)
     }
     setShowChapterList(false)
   }
+
+  const activeOverlay = useMemo(() => {
+    for (let i = timelineOverlays.length - 1; i >= 0; i -= 1) {
+      const overlay = timelineOverlays[i]
+      if (currentTime >= overlay.timestamp && !dismissedOverlayIds.has(overlay.id)) return overlay
+    }
+    return null
+  }, [currentTime, dismissedOverlayIds, timelineOverlays])
+
+  // Pause playback exactly when an overlay becomes active.
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    if (!activeOverlay) {
+      // Resume if we had previously paused for an overlay.
+      if (pausedForOverlay) {
+        if (pendingResumeAt != null) {
+          video.currentTime = pendingResumeAt
+        }
+        video.play().catch(() => undefined)
+      }
+      setPausedForOverlay(null)
+      setPendingResumeAt(null)
+      return
+    }
+
+    // If overlay is active and we haven't paused for it, pause.
+    if (!pausedForOverlay || pausedForOverlay !== activeOverlay.id) {
+      setPausedForOverlay(activeOverlay.id)
+      setPendingResumeAt(null)
+      video.pause()
+    }
+  }, [activeOverlay, pausedForOverlay, pendingResumeAt])
 
   function dismissOverlay(overlayId: string) {
     setDismissedOverlayIds((prev) => {
@@ -181,22 +217,27 @@ export default function VideoPlayer({ src, poster, chapters = [], overlays, titl
       next.add(overlayId)
       return next
     })
-  }
 
-  const activeOverlay = useMemo(() => {
-    for (let i = timelineOverlays.length - 1; i >= 0; i -= 1) {
-      const overlay = timelineOverlays[i]
-      if (currentTime >= overlay.timestamp && !dismissedOverlayIds.has(overlay.id)) {
-        return overlay
-      }
-    }
-    return null
-  }, [currentTime, dismissedOverlayIds, timelineOverlays])
+    // When dismissed, allow playback to resume from current time.
+    setPendingResumeAt(videoRef.current?.currentTime ?? null)
+  }
 
   const playbackProgressPct = useMemo(() => {
     if (duration <= 0) return 0
     return Math.min(100, Math.max(0, (currentTime / duration) * 100))
   }, [currentTime, duration])
+
+  function handleQuizOptionSelect(overlay: InteractiveOverlay, optionIndex: number) {
+    setSelectedOptions((prev) => ({ ...prev, [overlay.id]: optionIndex }))
+
+    const isCorrect = overlay.correctOption === optionIndex
+    if (isCorrect) {
+      // Mark overlay dismissed and resume.
+      setTimeout(() => {
+        dismissOverlay(overlay.id)
+      }, 150)
+    }
+  }
 
   return (
     <div className="relative w-full overflow-hidden rounded-xl bg-black shadow-[0_8px_32px_rgba(0,0,0,0.5)] sm:rounded-2xl">
@@ -224,44 +265,54 @@ export default function VideoPlayer({ src, poster, chapters = [], overlays, titl
           <div
             role="dialog"
             aria-label={activeOverlay.title}
-            className="absolute left-2 top-2 z-[9] w-[72%] max-w-[320px] rounded-xl border bg-[rgba(8,17,24,0.92)] p-2.5 backdrop-blur-[8px] sm:left-3 sm:top-3 sm:w-[80%] sm:p-3"
-            style={{ borderColor: activeOverlay.type === 'quiz' ? 'rgba(251,146,60,0.45)' : 'rgba(34,211,238,0.35)' }}
+            className="absolute left-2 top-2 z-[9] w-[78%] max-w-[340px] rounded-xl border bg-[rgba(8,17,24,0.95)] p-2.5 backdrop-blur-[10px] sm:left-3 sm:top-3 sm:w-[80%] sm:p-3"
+            style={{
+              borderColor: activeOverlay.type === 'quiz' ? 'rgba(251,146,60,0.45)' : 'rgba(34,211,238,0.35)',
+            }}
           >
             <div className="mb-1.5 flex items-center justify-between gap-2">
               <span
-                className="inline-flex items-center gap-1 text-[0.72rem] font-bold uppercase tracking-[0.05em]"
+                className="inline-flex items-center gap-1 text-[0.74rem] font-bold uppercase tracking-[0.05em]"
                 style={{ color: activeOverlay.type === 'quiz' ? '#fb923c' : '#22d3ee' }}
               >
                 {activeOverlay.type === 'quiz' ? <AlertTriangle size={12} /> : <Lightbulb size={12} />}
                 {activeOverlay.title}
               </span>
+
               <button
                 onClick={() => dismissOverlay(activeOverlay.id)}
                 aria-label="Dismiss interactive overlay"
-                className="cursor-pointer border-none bg-transparent p-0 text-[rgba(244,239,228,0.55)]"
+                className="cursor-pointer rounded-full border-none bg-transparent p-0 text-[rgba(244,239,228,0.6)]"
               >
                 <X size={14} />
               </button>
             </div>
-            <p className="m-0 text-[0.77rem] leading-[1.45] text-[rgba(244,239,228,0.82)]">{activeOverlay.message}</p>
+
+            <p className="m-0 text-[0.78rem] leading-[1.45] text-[rgba(244,239,228,0.86)]">{activeOverlay.message}</p>
 
             {activeOverlay.type === 'quiz' && activeOverlay.options && activeOverlay.options.length > 0 && (
-              <div className="mt-2 flex flex-col gap-1.5">
+              <div className="mt-2 flex flex-col gap-2">
                 {activeOverlay.options.map((option, index) => {
                   const selected = selectedOptions[activeOverlay.id]
                   const isSelected = selected === index
                   const isCorrect = selected !== undefined && index === activeOverlay.correctOption
+
                   return (
                     <button
                       key={`${activeOverlay.id}-${option}`}
                       type="button"
-                      onClick={() => setSelectedOptions((prev) => ({ ...prev, [activeOverlay.id]: index }))}
-                      className="rounded-md border px-2 py-1.5 text-left text-[0.74rem]"
+                      onClick={() => handleQuizOptionSelect(activeOverlay, index)}
+                      className="min-h-[44px] rounded-lg border px-3 py-2 text-left text-[0.78rem]"
                       style={{
-                        borderColor: isCorrect ? 'rgba(134,239,172,0.7)' : isSelected ? 'rgba(251,146,60,0.7)' : 'rgba(244,239,228,0.18)',
-                        color: isCorrect ? '#86efac' : 'rgba(244,239,228,0.82)',
-                        background: 'rgba(244,239,228,0.04)',
+                        borderColor: isCorrect
+                          ? 'rgba(134,239,172,0.7)'
+                          : isSelected
+                            ? 'rgba(251,146,60,0.7)'
+                            : 'rgba(244,239,228,0.18)',
+                        color: isCorrect ? '#86efac' : 'rgba(244,239,228,0.88)',
+                        background: isCorrect ? 'rgba(134,239,172,0.08)' : 'rgba(244,239,228,0.04)',
                       }}
+                      aria-pressed={isSelected}
                     >
                       {option}
                     </button>
@@ -281,13 +332,14 @@ export default function VideoPlayer({ src, poster, chapters = [], overlays, titl
                   key={chapter.id}
                   type="button"
                   onClick={() => seekToChapter(chapter)}
-                  className="shrink-0 rounded-md border px-2 py-1 text-[0.7rem] font-semibold"
+                  className="min-h-[44px] shrink-0 rounded-md border px-2 py-1 text-[0.7rem] font-semibold"
                   style={{
                     borderColor: isActive ? 'rgba(242,137,37,0.8)' : 'rgba(244,239,228,0.22)',
                     background: isActive ? 'rgba(242,137,37,0.2)' : 'rgba(0,0,0,0.25)',
                     color: isActive ? '#ffdcbf' : '#e8edf1',
                   }}
                   title={`${formatTime(chapter.start_time)} · ${chapter.title}`}
+                  aria-label={`Jump to ${chapter.title} at ${formatTime(chapter.start_time)}`}
                 >
                   {chapter.week_number ? `W${chapter.week_number}` : formatTime(chapter.start_time)}
                 </button>
@@ -299,11 +351,14 @@ export default function VideoPlayer({ src, poster, chapters = [], overlays, titl
 
       {duration > 0 && sortedChapters.length > 0 && (
         <div className="border-t border-[rgba(244,239,228,0.08)] bg-[rgba(8,17,24,0.92)] px-3 py-2 sm:px-4">
-          <div className="relative h-2.5 w-full rounded-full bg-[rgba(244,239,228,0.14)]">
+          {/* Progress bar with chapter markers */}
+          <div className="relative h-3 w-full rounded-full bg-[rgba(244,239,228,0.14)]">
             <div className="h-full rounded-full bg-[rgba(34,211,238,0.75)]" style={{ width: `${playbackProgressPct}%` }} aria-hidden="true" />
+
             {sortedChapters.map((chapter) => {
               const pct = (chapter.start_time / duration) * 100
               const isActive = activeChapter?.id === chapter.id
+
               return (
                 <button
                   key={chapter.id}
@@ -312,7 +367,6 @@ export default function VideoPlayer({ src, poster, chapters = [], overlays, titl
                   className="absolute top-1/2 h-11 w-11 -translate-x-1/2 -translate-y-1/2 rounded-full border-none bg-transparent transition hover:scale-105 focus:outline-none focus:ring-2 focus:ring-[#22d3ee]"
                   style={{ left: `${pct}%` }}
                   title={`${formatTime(chapter.start_time)} · ${chapter.title}`}
-                  aria-label={`Jump to ${chapter.title} at ${formatTime(chapter.start_time)}`}
                 >
                   <span
                     className="absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2"
@@ -339,7 +393,7 @@ export default function VideoPlayer({ src, poster, chapters = [], overlays, titl
           </button>
 
           {activeChapter && (
-            <span className="inline-flex items-center gap-1 rounded-lg border border-[rgba(134,239,172,0.3)] bg-[rgba(134,239,172,0.08)] px-2.5 py-1.5 text-[0.78rem] font-semibold text-[#86efac]">
+            <span className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-[rgba(134,239,172,0.3)] bg-[rgba(134,239,172,0.08)] px-2.5 py-1.5 text-[0.78rem] font-semibold text-[#86efac]">
               <CheckCircle2 size={13} />
               {activeChapter.checklist_items.length} checks
             </span>
@@ -356,7 +410,7 @@ export default function VideoPlayer({ src, poster, chapters = [], overlays, titl
                 key={chapter.id}
                 role="listitem"
                 onClick={() => seekToChapter(chapter)}
-                className="flex w-full cursor-pointer items-center gap-2.5 border-none border-b border-b-[rgba(244,239,228,0.05)] px-3 py-2.5 text-left transition-colors sm:gap-3 sm:px-3.5"
+                className="flex w-full min-h-[44px] cursor-pointer items-center gap-2.5 border-none border-b border-b-[rgba(244,239,228,0.05)] px-3 py-2.5 text-left transition-colors sm:gap-3 sm:px-3.5"
                 style={{ background: isActive ? 'rgba(34,211,238,0.08)' : 'transparent', color: isActive ? '#22d3ee' : '#f4efe4' }}
                 aria-current={isActive ? 'true' : undefined}
               >
@@ -376,3 +430,4 @@ export default function VideoPlayer({ src, poster, chapters = [], overlays, titl
     </div>
   )
 }
+
