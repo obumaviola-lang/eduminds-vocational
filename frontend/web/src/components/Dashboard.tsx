@@ -647,6 +647,14 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
               <span>My Portfolio</span>
             </Link>
             <Link
+              to="/dashboard/classroom"
+              className="ghost-button"
+              style={{ display: 'inline-flex', textDecoration: 'none' }}
+            >
+              <PlayCircle size={16} />
+              <span>Classroom</span>
+            </Link>
+            <Link
               to="/resource-hub"
               className="ghost-button"
               style={{ display: 'inline-flex', textDecoration: 'none' }}
@@ -654,6 +662,7 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
               <Library size={16} />
               <span>Resource Hub</span>
             </Link>
+
             <button className="ghost-button" type="button" onClick={onLogout}>
               <LogOut size={18} />
               <span>Log out</span>
