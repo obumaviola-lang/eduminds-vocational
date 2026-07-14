@@ -9,17 +9,18 @@ type Track = {
 }
 
 const TRACKS: Track[] = [
-  { id: 1, title: 'Marine Engine Repair', category: 'Trades' },
-  { id: 2, title: 'Sustainable Aquaculture', category: 'Agriculture' },
-  { id: 3, title: 'Welding', category: 'Construction' },
+  { id: 1, title: 'Professional Barbing', category: 'Beauty & Styling' },
+  { id: 2, title: 'Catering & Culinary Arts', category: 'Hospitality' },
+  { id: 3, title: 'Professional Hairdressing', category: 'Beauty & Styling' },
+  { id: 4, title: 'Industrial & Structural Welding', category: 'Construction' },
 ]
 
 function categoryClass(category: string) {
   switch (category) {
-    case 'Trades':
+    case 'Beauty & Styling':
       return 'border-amber-500/30 bg-amber-500/10 text-amber-300'
-    case 'Agriculture':
-      return 'border-green-500/30 bg-green-500/10 text-green-300'
+    case 'Hospitality':
+      return 'border-rose-500/30 bg-rose-500/10 text-rose-300'
     case 'Construction':
       return 'border-cyan-500/30 bg-cyan-500/10 text-cyan-300'
     default:
@@ -34,7 +35,6 @@ export default function PublicLanding() {
 
   return (
     <main className="min-h-screen px-4 py-10 md:px-12">
-
       <div className="mx-auto max-w-6xl">
         <section className="mb-10">
           <div className="flex flex-col gap-6 md:flex-row md:items-center md:gap-10">
@@ -48,15 +48,10 @@ export default function PublicLanding() {
 
             <div className="flex flex-1 flex-col gap-4">
               <div>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.24em] text-amber-400">
-                  EduMinds
-                </p>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.24em] text-amber-400">EduMinds</p>
                 <h1 className="text-4xl font-extrabold leading-tight tracking-tight md:text-5xl lg:text-6xl">
                   Build your
-                  <span className="bg-gradient-to-r from-amber-400 to-cyan-400 bg-clip-text text-transparent">
-                    {' '}
-                    vocational mastery
-                  </span>
+                  <span className="bg-gradient-to-r from-amber-400 to-cyan-400 bg-clip-text text-transparent">{' '}vocational mastery</span>
                   {' '}with AI guidance.
                 </h1>
                 <p className="mt-3 max-w-prose text-white/60">
@@ -119,26 +114,25 @@ export default function PublicLanding() {
             <Wrench size={22} className="text-amber-400 shrink-0" />
             <div>
               <h2 className="text-2xl font-bold tracking-tight">Vocational Tracks</h2>
-              <p className="text-sm text-white/50 mt-0.5">3 featured skills — available once you sign in</p>
+              <p className="text-sm text-white/50 mt-0.5">Featured skills — available once you sign in</p>
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {tracks.map((t) => (
-              <div key={t.id} className={`group flex flex-col gap-3 rounded-2xl border p-5 backdrop-blur-sm transition hover:-translate-y-0.5 ${categoryClass(t.category)}`}>
+              <div
+                key={t.id}
+                className={`group flex flex-col gap-3 rounded-2xl border p-5 backdrop-blur-sm transition hover:-translate-y-0.5 ${categoryClass(t.category)}`}
+              >
                 <div className="flex items-start justify-between gap-2">
-                  <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium">
-                    {t.category}
-                  </span>
+                  <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium">{t.category}</span>
                   <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-300">
                     <Star size={11} className="shrink-0" />
                     Featured
                   </span>
                 </div>
 
-                <p className="flex-1 text-base font-semibold leading-snug tracking-tight text-white/90 group-hover:text-white transition">
-                  {t.title}
-                </p>
+                <p className="flex-1 text-base font-semibold leading-snug tracking-tight text-white/90 group-hover:text-white transition">{t.title}</p>
 
                 <button
                   onClick={() => navigate('/login')}
@@ -155,4 +149,5 @@ export default function PublicLanding() {
     </main>
   )
 }
+
 
