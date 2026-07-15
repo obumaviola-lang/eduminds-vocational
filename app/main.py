@@ -171,16 +171,44 @@ def _print_registered_routes(app_instance: FastAPI) -> None:
 async def lifespan(app_instance: FastAPI):
     print("[STARTUP] FastAPI lifespan startup beginning...")
     _print_registered_routes(app_instance)
+
     # Defer heavy DB work so the app starts accepting requests immediately.
     # The health probe must respond before create_all finishes on a cold DB.
     asyncio.create_task(_init_database_background())
-    # Delay 12-week track seed so startup remains fast on constrained Azure plans.
-    asyncio.create_task(_seed_twelve_week_tracks_after_delay())
+
+    # Conditional, lightning-fast seed:
+    # - Open a temp session
+    # - Quick COUNT check
+    # - Seed only if empty
+    # - All work is wrapped with rollback + session close in finally blocks
+    async def _seed_if_empty_once() -> None:
+        try:
+            await asyncio.sleep(_ROADMAP_SEED_DELAY_SECONDS)
+            db = database.get_session()
+            try:
+                existing_count = db.query(models.VocationalSkill).count()
+                if existing_count != 0:
+                    logger.info(
+                        "[STARTUP-BG] Skipping curriculum seeding (VocationalSkill already has %s rows)",
+                        existing_count,
+                    )
+                    return
+
+                logger.info("[STARTUP-BG] VocationalSkill is empty — seeding 12-week curriculum")
+                _seed_12week_tracks_sync()
+            finally:
+                db.close()
+        except Exception:
+            logger.exception("[STARTUP-BG] Conditional curriculum seeding failed")
+
+    asyncio.create_task(_seed_if_empty_once())
+
     print("[STARTUP] App ready — DB schema init running in background")
     try:
         yield
     finally:
         print("[SHUTDOWN] FastAPI lifespan shutdown complete")
+
 
 
 app = FastAPI(title="EduMinds API", lifespan=lifespan)

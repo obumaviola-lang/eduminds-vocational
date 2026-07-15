@@ -1,0 +1,27 @@
+stages:
+  - test
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+
+backend_tests:
+  stage: test
+  image: python:3.10
+  rules:
+    - when: on_success
+  script:
+    - apt-get update -y && apt-get install -y build-essential curl && rm -rf /var/lib/apt/lists/*
+    - pip install --upgrade pip
+    - pip install -r requirements.txt
+    - pytest -q
+
+frontend_tests:
+  stage: test
+  image: node:18
+  rules:
+    - when: on_success
+  script:
+    - cd frontend/web
+    - npm ci
+    - npm test -- --watchAll=false
+
