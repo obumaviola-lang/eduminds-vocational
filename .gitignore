@@ -16,6 +16,11 @@ env/
 # IDEs
 .vscode/
 
+# Node dependencies - block dependency tracking everywhere
+node_modules/
+**/node_modules/
+
 # Video uploads - ignore files but keep directory
 uploads/*
 !uploads/.gitkeep
+
