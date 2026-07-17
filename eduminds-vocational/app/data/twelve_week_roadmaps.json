@@ -1,0 +1,1324 @@
+{
+  "marine": {
+    "weeks": [
+      {
+        "week": 1,
+        "title": "Introduction to Marine Engineering & Safety at Sea",
+        "objectives": [
+          "Explain the scope of marine engineering and common vessel engine systems",
+          "Identify workshop hazards and core safety-at-sea procedures",
+          "Demonstrate correct use of PPE and emergency response basics"
+        ],
+        "activities": [
+          "Marine systems orientation session",
+          "PPE fitting and safety drill",
+          "Lifejacket use and onboard emergency response demonstration"
+        ],
+        "resource": "Introduction to Marine Engineering Handbook",
+        "bayelsa_insight": "Brass and Nembe waterways rely heavily on outboard-powered transport boats, making marine safety and engine awareness highly marketable skills."
+      },
+      {
+        "week": 2,
+        "title": "Marine Engine Types and Major Components",
+        "objectives": [
+          "Differentiate between outboard, inboard, and diesel marine engines",
+          "Identify engine block, cylinder head, crankshaft, pistons, and valve train components",
+          "Describe how propulsion power is generated and transferred"
+        ],
+        "activities": [
+          "Engine identification lab",
+          "Component labeling exercise",
+          "Powertrain walkthrough on a practice engine"
+        ],
+        "resource": "Marine Engine Components Manual",
+        "bayelsa_insight": "Most small commercial boats around Yenagoa and Southern Ijaw use practical, serviceable outboards, so fast component recognition improves field repair speed."
+      },
+      {
+        "week": 3,
+        "title": "Engine Disassembly, Inspection, and Maintenance Basics",
+        "objectives": [
+          "Perform safe engine disassembly procedures",
+          "Inspect internal parts for wear, corrosion, and overheating damage",
+          "Apply preventive maintenance checks before reassembly"
+        ],
+        "activities": [
+          "Guided disassembly of a training engine",
+          "Wear-pattern inspection exercise",
+          "Maintenance checklist documentation practice"
+        ],
+        "resource": "Marine Engine Disassembly and Inspection Guide",
+        "bayelsa_insight": "Reliable maintenance is essential for fishing operators in Bayelsa because engine downtime directly affects daily income on the waterways."
+      },
+      {
+        "week": 4,
+        "title": "Fuel Systems and Lubrication",
+        "objectives": [
+          "Explain marine fuel delivery systems and common faults",
+          "Service filters, fuel lines, and carburettor or injector pathways",
+          "Describe the role of lubricants in reducing engine wear"
+        ],
+        "activities": [
+          "Fuel system inspection practical",
+          "Carburettor cleaning or injector pathway demo",
+          "Oil grade selection and lubrication routine exercise"
+        ],
+        "resource": "Fuel and Lubrication Systems for Marine Engines",
+        "bayelsa_insight": "Poor fuel quality and irregular servicing are common causes of marine engine failures in riverine communities, making diagnostic fuel-system skills especially valuable."
+      },
+      {
+        "week": 5,
+        "title": "Cooling Systems and Corrosion Control",
+        "objectives": [
+          "Explain raw-water and closed-loop cooling systems",
+          "Inspect impellers, thermostats, hoses, and cooling passages",
+          "Apply corrosion-prevention methods for saltwater and brackish-water operation"
+        ],
+        "activities": [
+          "Cooling system inspection lab",
+          "Impeller replacement practical",
+          "Corrosion control and flushing demonstration"
+        ],
+        "resource": "Marine Cooling and Corrosion Control Handbook",
+        "bayelsa_insight": "Bayelsa's brackish and coastal operating environments increase corrosion risk, so flushing and anti-corrosion routines are critical service skills."
+      },
+      {
+        "week": 6,
+        "title": "Electrical, Ignition, and Battery Systems",
+        "objectives": [
+          "Read basic marine wiring diagrams",
+          "Test batteries, charging systems, spark plugs, and ignition coils",
+          "Diagnose common electrical starting faults"
+        ],
+        "activities": [
+          "Battery load-testing session",
+          "Spark and ignition circuit checks",
+          "Multimeter-based continuity and voltage practical"
+        ],
+        "resource": "Marine Electrical and Ignition Systems Guide",
+        "bayelsa_insight": "Quick electrical troubleshooting is in high demand because many local boat operators need same-day repairs to return vessels to service."
+      },
+      {
+        "week": 7,
+        "title": "Propulsion, Steering, and Shaft Systems",
+        "objectives": [
+          "Explain how propellers, shafts, gearboxes, and steering assemblies work together",
+          "Inspect propeller pitch, shaft alignment, and lower-unit condition",
+          "Identify faults affecting maneuverability and propulsion efficiency"
+        ],
+        "activities": [
+          "Propeller inspection workshop",
+          "Lower-unit gear oil service practical",
+          "Steering linkage and control cable checks"
+        ],
+        "resource": "Marine Propulsion and Steering Manual",
+        "bayelsa_insight": "Boat owners in coastal Bayelsa often need propeller and lower-unit repairs after impact damage from submerged debris in creeks and estuaries."
+      },
+      {
+        "week": 8,
+        "title": "Engine Diagnostics and Fault Tracing",
+        "objectives": [
+          "Use structured fault-tracing methods for no-start and low-power complaints",
+          "Interpret signs of overheating, poor combustion, and abnormal vibration",
+          "Record findings in a professional service report"
+        ],
+        "activities": [
+          "Simulated marine fault diagnosis lab",
+          "Diagnostic checklist completion exercise",
+          "Service-report writing workshop"
+        ],
+        "resource": "Marine Engine Diagnostics Workbook",
+        "bayelsa_insight": "Technicians who can diagnose faults quickly and clearly explain repairs to boat operators gain trust and repeat business in Bayelsa river transport hubs."
+      },
+      {
+        "week": 9,
+        "title": "Maritime Regulations and Engine-Room Compliance",
+        "objectives": [
+          "Describe key maritime regulations affecting vessel operations and maintenance",
+          "Understand safe record-keeping, inspection readiness, and compliance culture",
+          "Recognize the importance of environmental protection and fuel/oil handling standards"
+        ],
+        "activities": [
+          "Maritime regulations discussion session",
+          "Compliance checklist review",
+          "Oil spill prevention and reporting scenario exercise"
+        ],
+        "resource": "Introductory Maritime Regulations and Compliance Guide",
+        "bayelsa_insight": "Knowledge of maritime rules strengthens employability with regulated operators and marine service companies working near Bayelsa jetties and terminals."
+      },
+      {
+        "week": 10,
+        "title": "Safety at Sea, Emergency Systems, and Vessel Readiness",
+        "objectives": [
+          "Inspect essential onboard safety equipment",
+          "Apply emergency shutdown and fire-response procedures",
+          "Prepare vessels for safe departure through readiness checks"
+        ],
+        "activities": [
+          "Pre-departure vessel inspection drill",
+          "Emergency shutdown simulation",
+          "Fire extinguisher and distress procedure practical"
+        ],
+        "resource": "Boat Safety and Emergency Readiness Manual",
+        "bayelsa_insight": "Passenger and fishing vessels in Bayelsa benefit from technicians who combine repair skills with real safety-at-sea knowledge."
+      },
+      {
+        "week": 11,
+        "title": "Routine Service Planning, Workshop Practice, and Client Support",
+        "objectives": [
+          "Develop preventive maintenance schedules for marine engines",
+          "Estimate materials, labour, and service intervals",
+          "Communicate repair findings and maintenance advice to clients"
+        ],
+        "activities": [
+          "Service schedule planning workshop",
+          "Repair costing exercise",
+          "Customer advisory roleplay for local boat operators"
+        ],
+        "resource": "Marine Workshop Operations and Service Planning Guide",
+        "bayelsa_insight": "Many Bayelsa marine mechanics build steady income from repeat servicing contracts rather than one-off breakdown jobs."
+      },
+      {
+        "week": 12,
+        "title": "Final Practical Assessment and Career Pathways in Marine Engineering",
+        "objectives": [
+          "Complete a supervised end-to-end engine inspection and servicing task",
+          "Demonstrate safe diagnosis, maintenance, and compliance awareness",
+          "Prepare for entry-level employment, apprenticeship, or self-employment in marine engineering"
+        ],
+        "activities": [
+          "Timed practical assessment",
+          "Oral technical interview",
+          "Portfolio and career guidance session"
+        ],
+        "resource": "Marine Engineering Competency and Assessment Checklist",
+        "bayelsa_insight": "A strong practical portfolio can help learners secure apprenticeship opportunities with marine transport operators, repair yards, and waterfront service businesses in Bayelsa."
+      }
+    ],
+    "bayelsa_insights": [
+      "Bayelsa's riverine economy creates consistent demand for marine engine servicing, safety checks, and field repairs.",
+      "Engine maintenance, corrosion control, and fast diagnostics are high-value skills for fishing and transport operators.",
+      "Safety at sea and maritime regulation awareness improve both employability and service credibility.",
+      "Marine engineering learners who combine technical skill with client communication can build strong recurring service businesses."
+    ]
+  },
+  "aquaculture": {
+    "weeks": [
+      {
+        "week": 1,
+        "title": "Introduction to Aquaculture",
+        "objectives": [
+          "Describe pond vs cage farming",
+          "Identify common fish species in Bayelsa"
+        ],
+        "activities": [
+          "Site visit to Okolobiri Fish Farm",
+          "Species identification quiz"
+        ],
+        "resource": "Aquaculture Starter Guide",
+        "bayelsa_insight": "Ogbia LGA hosts the largest freshwater fish farms in Bayelsa"
+      },
+      {
+        "week": 2,
+        "title": "Water Quality Management",
+        "objectives": [
+          "Test pH, DO, and temperature",
+          "Interpret water-quality results"
+        ],
+        "activities": [
+          "Water sampling lab",
+          "pH adjustment exercise"
+        ],
+        "resource": "Water Quality Testing Manual",
+        "bayelsa_insight": "Creek water in Yenagoa averages pH 6.8 — slight liming may be needed"
+      },
+      {
+        "week": 3,
+        "title": "Fish Nutrition & Feed Management",
+        "objectives": [
+          "Calculate feed conversion ratio",
+          "Design a daily feeding schedule"
+        ],
+        "activities": [
+          "Feed formulation workshop",
+          "FCR calculation exercise"
+        ],
+        "resource": "Catfish Nutrition Handbook",
+        "bayelsa_insight": "Coppens fish feed is sold at Agric Supply stores in Swali Market, Yenagoa"
+      },
+      {
+        "week": 4,
+        "title": "Flood-Resilient Pond Construction & Site Selection",
+        "objectives": [
+          "Select a flood-safe farm site",
+          "Supervise flood-resilient pond construction with reinforced embankments"
+        ],
+        "activities": [
+          "Flood-risk site assessment field trip",
+          "Spillway and embankment earthwork calculation exercise"
+        ],
+        "resource": "Flood-Resilient Pond Construction Manual",
+        "bayelsa_insight": "Bayelsa flood cycles demand raised dykes, overflow channels, and pond lining to reduce washout losses"
+      },
+      {
+        "week": 5,
+        "title": "Fingerling Procurement & Stocking",
+        "objectives": [
+          "Source healthy fingerlings",
+          "Calculate stocking density"
+        ],
+        "activities": [
+          "Fingerling quality assessment",
+          "Stocking density calculation"
+        ],
+        "resource": "Fingerling Sourcing Directory",
+        "bayelsa_insight": "NASC-certified hatchery in Agenebode, Edo State is 3h from Yenagoa by road"
+      },
+      {
+        "week": 6,
+        "title": "Disease Prevention & Biosecurity",
+        "objectives": [
+          "Identify common catfish diseases",
+          "Implement biosecurity protocols"
+        ],
+        "activities": [
+          "Disease symptom identification lab",
+          "Biosecurity checklist audit"
+        ],
+        "resource": "Fish Disease Management Guide",
+        "bayelsa_insight": "Columnaris outbreaks are common in Ogbia creeks after heavy rain — act quickly"
+      },
+      {
+        "week": 7,
+        "title": "Cage & Tank Aquaculture",
+        "objectives": [
+          "Set up a floating cage",
+          "Compare cage vs pond economics"
+        ],
+        "activities": [
+          "Cage assembly practical",
+          "Cost-benefit analysis exercise"
+        ],
+        "resource": "Cage Aquaculture Setup Guide",
+        "bayelsa_insight": "Kaiama LGA river system supports cage farming — Ijaw community groups welcome partners"
+      },
+      {
+        "week": 8,
+        "title": "Harvest & Post-Harvest Handling",
+        "objectives": [
+          "Plan a harvest operation",
+          "Apply correct post-harvest handling"
+        ],
+        "activities": [
+          "Mock harvest exercise",
+          "Ice-and-transport logistics plan"
+        ],
+        "resource": "Harvest Management Guide",
+        "bayelsa_insight": "Swali Fish Market in Yenagoa processes over 2 tonnes of catfish per day"
+      },
+      {
+        "week": 9,
+        "title": "Smoking & Preservation Techniques",
+        "objectives": [
+          "Operate a traditional kiln smoker",
+          "Extend shelf life to 3+ weeks"
+        ],
+        "activities": [
+          "Smoking technique demo",
+          "Shelf-life testing experiment"
+        ],
+        "resource": "Traditional Fish Smoking Manual",
+        "bayelsa_insight": "Women's cooperatives in Okpoama smoke-process fish for export to Lagos markets"
+      },
+      {
+        "week": 10,
+        "title": "Marketing, Value Chain & Flood-Season Continuity",
+        "objectives": [
+          "Map the Bayelsa fish value chain",
+          "Build a flood-season sales and logistics continuity plan"
+        ],
+        "activities": [
+          "Value-chain mapping workshop",
+          "Roleplay market negotiation",
+          "Flood-season cold-chain contingency drill"
+        ],
+        "resource": "Agricultural Marketing & Climate Continuity Basics",
+        "bayelsa_insight": "Use elevated storage, staged harvest windows, and route planning during flood peaks to protect margins"
+      },
+      {
+        "week": 11,
+        "title": "Record Keeping & Farm Finance",
+        "objectives": [
+          "Maintain a farm ledger",
+          "Calculate profit per cycle"
+        ],
+        "activities": [
+          "Spreadsheet farm records exercise",
+          "Profitability analysis workshop"
+        ],
+        "resource": "Farm Finance Template",
+        "bayelsa_insight": "Bank of Agriculture Yenagoa branch offers loans for registered aquaculture cooperatives"
+      },
+      {
+        "week": 12,
+        "title": "Final Practical & Certification",
+        "objectives": [
+          "Complete a full production cycle assessment",
+          "Present a farm business plan"
+        ],
+        "activities": [
+          "End-of-cycle farm audit",
+          "Business plan presentation"
+        ],
+        "resource": "FIIRO Aquaculture Certification Standards",
+        "bayelsa_insight": "Bayelsa State Ministry of Agriculture issues aquaculture practitioner certificates"
+      }
+    ],
+    "bayelsa_insights": [
+      "Ogbia LGA fish farm clusters produce 40% of Bayelsa's freshwater fish supply, but flood-resilient pond design is now critical for consistent harvests.",
+      "Swali Market in Yenagoa is the central hub for fish trading in the region.",
+      "Bank of Agriculture Yenagoa offers targeted loans for aquaculture startups.",
+      "Surrounding creeks and rivers provide natural advantages unavailable to landlocked states."
+    ]
+  },
+  "welding": {
+    "weeks": [
+      {
+        "week": 1,
+        "title": "Welding Safety & PPE",
+        "objectives": [
+          "Identify all welding hazards",
+          "Select and fit correct PPE"
+        ],
+        "activities": [
+          "PPE fitting exercise",
+          "Hazard identification walkthrough"
+        ],
+        "resource": "AWS Safety Standards Handbook",
+        "bayelsa_insight": "Yenagoa Industrial Market stocks Lincoln Electric PPE at competitive prices"
+      },
+      {
+        "week": 2,
+        "title": "Arc Welding (SMAW) Basics",
+        "objectives": [
+          "Set up a SMAW machine",
+          "Strike and maintain a stable arc"
+        ],
+        "activities": [
+          "Machine setup and bead running on flat plate",
+          "Electrode selection exercise"
+        ],
+        "resource": "SMAW Beginner's Manual",
+        "bayelsa_insight": "Tombia Junction, Yenagoa has 6 established welding workshops where you can apprentice"
+      },
+      {
+        "week": 3,
+        "title": "Weld Joint Design",
+        "objectives": [
+          "Identify butt, fillet, and lap joints",
+          "Select the correct joint for a given application"
+        ],
+        "activities": [
+          "Joint identification quiz",
+          "Joint preparation exercise"
+        ],
+        "resource": "Weld Joint Design Guide",
+        "bayelsa_insight": "Boat builders along the Nun River use extensive fillet welding for hull construction"
+      },
+      {
+        "week": 4,
+        "title": "Positional Welding",
+        "objectives": [
+          "Weld in flat, horizontal, and vertical positions",
+          "Adjust parameters for each position"
+        ],
+        "activities": [
+          "3-position welding competition",
+          "Parameter log exercise"
+        ],
+        "resource": "Positional Welding Techniques",
+        "bayelsa_insight": "Offshore fabrication yards at Ologbo require welders certified in 3G and 4G positions"
+      },
+      {
+        "week": 5,
+        "title": "MIG/MAG Welding (GMAW)",
+        "objectives": [
+          "Set wire feed rate and voltage",
+          "Weld thin-gauge mild steel"
+        ],
+        "activities": [
+          "MIG machine setup lab",
+          "Thin-sheet metal practice"
+        ],
+        "resource": "GMAW Operating Manual",
+        "bayelsa_insight": "Auto-body repair shops in Yenagoa are upgrading from SMAW to MIG — get ahead of the curve"
+      },
+      {
+        "week": 6,
+        "title": "TIG Welding (GTAW) Introduction",
+        "objectives": [
+          "Set up TIG torch and gas flow",
+          "Complete a root pass on pipe"
+        ],
+        "activities": [
+          "TIG torch and filler selection",
+          "Root-pass pipe welding"
+        ],
+        "resource": "GTAW Fundamentals Guide",
+        "bayelsa_insight": "Stainless-steel TIG welders earn N25,000-N40,000 per job in Bayelsa oil fabrication"
+      },
+      {
+        "week": 7,
+        "title": "Reading Welding Symbols & Drawings",
+        "objectives": [
+          "Interpret welding symbols on engineering drawings",
+          "Communicate weld requirements"
+        ],
+        "activities": [
+          "Drawing interpretation exercises",
+          "Weld symbol quiz"
+        ],
+        "resource": "AWS A2.4 Welding Symbols Chart",
+        "bayelsa_insight": "NDDC infrastructure contracts require welders who can read engineering drawings"
+      },
+      {
+        "week": 8,
+        "title": "Cutting Techniques",
+        "objectives": [
+          "Operate oxy-fuel and plasma cutting equipment",
+          "Achieve clean, straight cuts"
+        ],
+        "activities": [
+          "Plasma cutting lab",
+          "Oxy-fuel cutting practice"
+        ],
+        "resource": "Thermal Cutting Methods Guide",
+        "bayelsa_insight": "Plasma cutters are increasingly affordable — Yenagoa workshops now rent them hourly"
+      },
+      {
+        "week": 9,
+        "title": "Weld Inspection & Quality Control",
+        "objectives": [
+          "Perform visual weld inspection",
+          "Identify common defects"
+        ],
+        "activities": [
+          "Visual inspection lab",
+          "Defect classification exercise"
+        ],
+        "resource": "AWS D1.1 Visual Inspection Guide",
+        "bayelsa_insight": "COREN-certified weld inspectors are in short supply in Bayelsa — a premium specialisation"
+      },
+      {
+        "week": 10,
+        "title": "Structural Welding & Fabrication Fit-Up",
+        "objectives": [
+          "Weld structural steel frames",
+          "Apply correct pre-heat for thick sections",
+          "Prepare fit-up for fabrication spools"
+        ],
+        "activities": [
+          "Structural frame welding project",
+          "Pre-heat calculation workshop",
+          "Pipe spool fit-up and tack sequence drill"
+        ],
+        "resource": "Structural Welding Code (AWS D1.1)",
+        "bayelsa_insight": "Bayelsa fabrication teams value welders who can switch between structural frames and spool fit-up in one shift"
+      },
+      {
+        "week": 11,
+        "title": "Pipeline Fabrication & Pressure Vessel Welding",
+        "objectives": [
+          "Describe ASME B31.3 process piping standards",
+          "Complete a pipe coupon in 2G position",
+          "Execute root-hot-fill-cap sequence for pipeline joints"
+        ],
+        "activities": [
+          "Pipe coupon welding assessment",
+          "Standards reading exercise",
+          "Pipeline joint sequence simulation"
+        ],
+        "resource": "ASME B31.3 Pipeline Fabrication Overview",
+        "bayelsa_insight": "Oil & gas pipeline maintenance in Ogbia and Nembe LGAs creates constant demand for pipeline fabrication welders"
+      },
+      {
+        "week": 12,
+        "title": "Certification & Career Development",
+        "objectives": [
+          "Prepare a welder qualification record (WQR)",
+          "Pass a 3G fillet weld test"
+        ],
+        "activities": [
+          "Mock welder qualification test",
+          "Portfolio and CV preparation"
+        ],
+        "resource": "AWS QC1 Certification Guide",
+        "bayelsa_insight": "SON and COREN offices in Yenagoa manage welder certification — book your test early"
+      }
+    ],
+    "bayelsa_insights": [
+      "Tombia Junction, Yenagoa is the welding hub — over 6 established workshops.",
+      "Oil & gas fabrication yards at Ologbo and offshore platforms create steady demand.",
+      "Structural welding for NDDC infrastructure contracts is a reliable income source.",
+      "Pipeline fabrication skills and COREN-aligned certification command premium rates on Bayelsa oil and gas contracts."
+    ]
+  },
+  "plumbing": {
+    "weeks": [
+      {
+        "week": 1,
+        "title": "Introduction to Plumbing Systems",
+        "objectives": [
+          "Identify supply and drainage systems",
+          "Read a basic plumbing schematic"
+        ],
+        "activities": [
+          "Building plumbing tour",
+          "Schematic reading exercise"
+        ],
+        "resource": "Plumbing Systems Overview Manual",
+        "bayelsa_insight": "Yenagoa rapid urban expansion means hundreds of new plumbing installations monthly"
+      },
+      {
+        "week": 2,
+        "title": "Pipe Materials & Fittings",
+        "objectives": [
+          "Compare PVC, CPVC, GI, and copper pipes",
+          "Select the correct pipe for each application"
+        ],
+        "activities": [
+          "Pipe materials identification lab",
+          "Fitting compatibility exercise"
+        ],
+        "resource": "Pipe Materials Selection Guide",
+        "bayelsa_insight": "Swali Hardware Market stocks all major pipe brands — buy local for lower freight costs"
+      },
+      {
+        "week": 3,
+        "title": "Pipe Cutting, Threading & Jointing",
+        "objectives": [
+          "Cut and thread GI pipe to tolerance",
+          "Solder a copper joint"
+        ],
+        "activities": [
+          "Threading machine operation lab",
+          "Copper soldering practical"
+        ],
+        "resource": "Pipe Fabrication Techniques Manual",
+        "bayelsa_insight": "GI pipe threading machines are available for rent at Tombia Junction workshop hub"
+      },
+      {
+        "week": 4,
+        "title": "Water Supply System Installation",
+        "objectives": [
+          "Install a domestic cold-water supply system",
+          "Pressure test the installation"
+        ],
+        "activities": [
+          "Supply system installation project",
+          "Pressure test with gauge"
+        ],
+        "resource": "Water Supply Installation Code",
+        "bayelsa_insight": "Bayelsa government's BSIWS supply gaps mean most homes need private borehole systems"
+      },
+      {
+        "week": 5,
+        "title": "Sanitary Fixture Installation",
+        "objectives": [
+          "Install a WC, basin, and shower"
+        ],
+        "activities": [
+          "Mock bathroom fitting installation",
+          "Leak-test on completed installation"
+        ],
+        "resource": "Sanitary Ware Installation Manual",
+        "bayelsa_insight": "Building contractors in GRA Yenagoa typically pay N15,000 per bathroom fit-out"
+      },
+      {
+        "week": 6,
+        "title": "Drainage & Waste Systems",
+        "objectives": [
+          "Design a gravity drainage layout",
+          "Install a soil-and-vent stack"
+        ],
+        "activities": [
+          "Drainage layout design exercise",
+          "Mock soil-stack installation"
+        ],
+        "resource": "Drainage Design Guide",
+        "bayelsa_insight": "Flood-prone Yenagoa LGA requires elevated floor drainage — a specialist skill in demand"
+      },
+      {
+        "week": 7,
+        "title": "Hot Water Systems",
+        "objectives": [
+          "Commission a solar water heater",
+          "Connect an electric geyser safely"
+        ],
+        "activities": [
+          "Solar heater installation lab",
+          "Geyser wiring and commissioning"
+        ],
+        "resource": "Hot Water Systems Manual",
+        "bayelsa_insight": "Solar water heaters are gaining traction in new builds in Onopa estate, Yenagoa"
+      },
+      {
+        "week": 8,
+        "title": "Pump Installation & Maintenance",
+        "objectives": [
+          "Install a submersible borehole pump",
+          "Diagnose common pump faults"
+        ],
+        "activities": [
+          "Pump installation exercise",
+          "Fault-finding on a faulty pump"
+        ],
+        "resource": "Pump Installation & Service Guide",
+        "bayelsa_insight": "Every borehole owner in Bayelsa needs annual pump servicing — guaranteed repeat income"
+      },
+      {
+        "week": 9,
+        "title": "Irrigation Systems",
+        "objectives": [
+          "Design a drip irrigation layout for a small farm",
+          "Commission a simple irrigation system"
+        ],
+        "activities": [
+          "Drip system design workshop",
+          "System installation and commissioning"
+        ],
+        "resource": "Irrigation Design Manual",
+        "bayelsa_insight": "Aquaculture and vegetable farms in Southern Ijaw LGA need simple irrigation setups"
+      },
+      {
+        "week": 10,
+        "title": "Fault Finding & Emergency Repairs",
+        "objectives": [
+          "Diagnose burst pipes, leaking valves, and blocked drains",
+          "Carry out emergency repairs to code"
+        ],
+        "activities": [
+          "Simulated fault scenarios",
+          "Timed emergency repair exercise"
+        ],
+        "resource": "Emergency Plumbing Procedures",
+        "bayelsa_insight": "24-hour plumbing services are virtually non-existent in Yenagoa — fill the gap"
+      },
+      {
+        "week": 11,
+        "title": "Estimating & Costing",
+        "objectives": [
+          "Prepare a bill of quantities for a plumbing project",
+          "Calculate labour and materials cost"
+        ],
+        "activities": [
+          "BOQ preparation exercise",
+          "Site visit and costing competition"
+        ],
+        "resource": "Plumbing Cost Estimating Guide",
+        "bayelsa_insight": "COREN-registered plumbers can tender for government contracts worth N500k+"
+      },
+      {
+        "week": 12,
+        "title": "Final Practical & Trade Test",
+        "objectives": [
+          "Complete a full bathroom installation within time",
+          "Pass a theory exam on regulations"
+        ],
+        "activities": [
+          "Timed bathroom installation assessment",
+          "Theory and schematic reading exam"
+        ],
+        "resource": "NiMechE Trade Test Standards",
+        "bayelsa_insight": "COREN and NiMechE affiliate offices in Yenagoa administer the national trade test"
+      }
+    ],
+    "bayelsa_insights": [
+      "Yenagoa's building boom means 200+ plumbing jobs per month in the GRA alone.",
+      "Swali Hardware Market is the central supply hub for all pipe and fitting needs.",
+      "Borehole pump servicing provides reliable repeat income from every homeowner.",
+      "COREN registration unlocks government infrastructure contracts worth millions."
+    ]
+  },
+  "carpentry": {
+    "weeks": [
+      {
+        "week": 1,
+        "title": "Carpentry Safety & Workshop Setup",
+        "objectives": [
+          "Identify and use PPE correctly",
+          "Organise a safe workshop"
+        ],
+        "activities": [
+          "Workshop safety audit",
+          "PPE selection exercise"
+        ],
+        "resource": "Carpentry Safety Manual",
+        "bayelsa_insight": "Tombia carpentry workshops run apprenticeships — apply in week 1 for hands-on access"
+      },
+      {
+        "week": 2,
+        "title": "Timber Species & Properties",
+        "objectives": [
+          "Identify Iroko, Sapele, and Pine",
+          "Match species to application"
+        ],
+        "activities": [
+          "Timber identification lab",
+          "Species comparison chart"
+        ],
+        "resource": "West African Timber Species Guide",
+        "bayelsa_insight": "Iroko and Sapele are locally sourced from Ondo State sawmills via Warri — cost-effective"
+      },
+      {
+        "week": 3,
+        "title": "Measuring, Marking & Cutting",
+        "objectives": [
+          "Set out joints accurately to +-1mm",
+          "Use hand and power saws safely"
+        ],
+        "activities": [
+          "Precision marking exercise",
+          "Guided rip-saw and cross-cut practice"
+        ],
+        "resource": "Workshop Practice Manual",
+        "bayelsa_insight": "Yenagoa craftsmen prefer Sapele for furniture due to its natural termite resistance"
+      },
+      {
+        "week": 4,
+        "title": "Joinery Fundamentals",
+        "objectives": [
+          "Cut and fit mortise-and-tenon and dovetail joints",
+          "Assess joint strength"
+        ],
+        "activities": [
+          "Hand-cut mortise-and-tenon workshop",
+          "Dovetail joint practice"
+        ],
+        "resource": "Joinery Techniques Manual",
+        "bayelsa_insight": "Bespoke joinery for government office furniture is a lucrative contract source in Yenagoa"
+      },
+      {
+        "week": 5,
+        "title": "Door & Window Frame Construction",
+        "objectives": [
+          "Frame a standard door opening",
+          "Fit and hang a door"
+        ],
+        "activities": [
+          "Door frame construction project",
+          "Door hanging and adjustment"
+        ],
+        "resource": "Door & Window Installation Guide",
+        "bayelsa_insight": "Housing projects in Onopa and Okaka estates require hundreds of door frames each"
+      },
+      {
+        "week": 6,
+        "title": "Furniture Construction — Chairs & Tables",
+        "objectives": [
+          "Construct a dining chair using dowel and glue joints",
+          "Apply correct finishing"
+        ],
+        "activities": [
+          "Chair construction project",
+          "Sanding and finishing lab"
+        ],
+        "resource": "Furniture Design & Construction Manual",
+        "bayelsa_insight": "Restaurants and offices in GRA Yenagoa pay N30,000-N80,000 per bespoke furniture piece"
+      },
+      {
+        "week": 7,
+        "title": "Cabinet Making",
+        "objectives": [
+          "Construct a kitchen wall cabinet",
+          "Install hinges and handles accurately"
+        ],
+        "activities": [
+          "Cabinet carcass construction",
+          "Hardware fitting exercise"
+        ],
+        "resource": "Cabinet Making Guide",
+        "bayelsa_insight": "New kitchen cabinet installations are in high demand as Yenagoa middle class expands"
+      },
+      {
+        "week": 8,
+        "title": "Wood Finishing Techniques",
+        "objectives": [
+          "Apply stain, sanding sealer, and lacquer",
+          "Match colour to client spec"
+        ],
+        "activities": [
+          "Sample board finishing lab",
+          "Colour-matching exercise"
+        ],
+        "resource": "Wood Finishing Manual",
+        "bayelsa_insight": "High-quality finishing is a rare skill in Bayelsa — premium pricing is justified"
+      },
+      {
+        "week": 9,
+        "title": "Roofing Carpentry",
+        "objectives": [
+          "Set out and cut common rafter profiles",
+          "Erect a simple roof structure"
+        ],
+        "activities": [
+          "Rafter calculation and cutting",
+          "Roof erection team project"
+        ],
+        "resource": "Roof Carpentry Manual",
+        "bayelsa_insight": "Corrugated roofing is being replaced by tile and metal sheet — framing skills are critical"
+      },
+      {
+        "week": 10,
+        "title": "Flooring Installation",
+        "objectives": [
+          "Lay engineered wood and parquet flooring",
+          "Prepare concrete subfloor"
+        ],
+        "activities": [
+          "Subfloor preparation exercise",
+          "Flooring installation project"
+        ],
+        "resource": "Flooring Installation Guide",
+        "bayelsa_insight": "Engineered wood flooring is a status symbol in Yenagoa GRA — high-value market"
+      },
+      {
+        "week": 11,
+        "title": "Business Skills & Estimating",
+        "objectives": [
+          "Prepare a BOQ for a furniture job",
+          "Market carpentry services online"
+        ],
+        "activities": [
+          "Costing competition",
+          "Social media marketing workshop"
+        ],
+        "resource": "Small Business Guide for Artisans",
+        "bayelsa_insight": "WhatsApp Business and Instagram are driving carpentry leads in Yenagoa — use them"
+      },
+      {
+        "week": 12,
+        "title": "Final Project & Portfolio Review",
+        "objectives": [
+          "Complete a commissioned furniture piece",
+          "Compile a portfolio of work"
+        ],
+        "activities": [
+          "Final furniture project",
+          "Portfolio photography and review"
+        ],
+        "resource": "NABTEB Carpentry Competency Standards",
+        "bayelsa_insight": "NABTEB Yenagoa exam centre tests woodworking competency for national certification"
+      }
+    ],
+    "bayelsa_insights": [
+      "Tombia carpentry cluster has 10+ established workshops offering apprenticeship slots.",
+      "New housing estates in Onopa, Okaka, and GRA Yenagoa provide a constant pipeline of work.",
+      "Iroko and Sapele timber from Ondo/Edo sawmills is the most cost-effective local option.",
+      "NABTEB certification opens doors to government furniture contracts."
+    ]
+  },
+  "solar": {
+    "weeks": [
+      {
+        "week": 1,
+        "title": "Solar Fundamentals and Electrical Safety",
+        "objectives": [
+          "Explain core solar PV components and system flow",
+          "Identify electrical hazards and PPE requirements",
+          "Apply safe handling for tools, cables, and batteries"
+        ],
+        "activities": [
+          "PV component identification lab",
+          "Safety toolbox talk and PPE drill",
+          "Basic multimeter practice"
+        ],
+        "resource": "Solar Installation Safety Starter Guide",
+        "bayelsa_insight": "Reliable solar systems are increasingly needed in Bayelsa homes and shops facing unstable grid power."
+      },
+      {
+        "week": 2,
+        "title": "Energy Audit and Load Calculation",
+        "objectives": [
+          "List household and business appliances by wattage",
+          "Compute daily energy demand in watt-hours",
+          "Translate demand into system sizing inputs"
+        ],
+        "activities": [
+          "Appliance inventory exercise",
+          "Load calculation worksheet practical",
+          "Client interview simulation"
+        ],
+        "resource": "Practical Load Calculation Workbook",
+        "bayelsa_insight": "Accurate load calculation prevents undersized systems that fail during peak evening usage in Yenagoa."
+      },
+      {
+        "week": 3,
+        "title": "Solar Resource and Site Assessment",
+        "objectives": [
+          "Assess roof orientation, shade, and usable area",
+          "Estimate peak sun hours for planning",
+          "Document site risks and installation constraints"
+        ],
+        "activities": [
+          "Site survey checklist walk-through",
+          "Shading analysis demonstration",
+          "Roof measurement practical"
+        ],
+        "resource": "PV Site Assessment Field Manual",
+        "bayelsa_insight": "Roof shading from nearby trees and zinc-roof heat conditions are common site factors across Bayelsa communities."
+      },
+      {
+        "week": 4,
+        "title": "PV Module Selection and Array Configuration",
+        "objectives": [
+          "Compare panel technologies and ratings",
+          "Configure strings and arrays for target voltage/current",
+          "Estimate array output with system losses"
+        ],
+        "activities": [
+          "Panel datasheet comparison",
+          "Series/parallel wiring exercise",
+          "Array sizing calculations"
+        ],
+        "resource": "PV Module and Array Design Guide",
+        "bayelsa_insight": "Selecting durable modules helps reduce performance losses under Bayelsa's humid coastal climate."
+      },
+      {
+        "week": 5,
+        "title": "Battery Technologies and Battery Management",
+        "objectives": [
+          "Differentiate lead-acid and lithium battery options",
+          "Set depth-of-discharge limits and charging parameters",
+          "Plan battery protection and maintenance routines"
+        ],
+        "activities": [
+          "Battery bank sizing practical",
+          "State-of-charge monitoring drill",
+          "Battery safety and ventilation checklist"
+        ],
+        "resource": "Battery Management for Solar Installers",
+        "bayelsa_insight": "Strong battery management is essential for backup reliability during prolonged outages in riverine settlements."
+      },
+      {
+        "week": 6,
+        "title": "Charge Controllers and Inverter Integration",
+        "objectives": [
+          "Select appropriate MPPT/PWM charge controllers",
+          "Match inverter capacity to peak and surge loads",
+          "Implement safe DC and AC interconnections"
+        ],
+        "activities": [
+          "Controller setting simulation",
+          "Inverter sizing case study",
+          "Wiring and protection layout exercise"
+        ],
+        "resource": "Off-grid Inverter and Controller Setup Manual",
+        "bayelsa_insight": "Correct inverter/controller matching reduces system trips in small businesses and vocational workshops."
+      },
+      {
+        "week": 7,
+        "title": "PV Mounting Structures and Mechanical Installation",
+        "objectives": [
+          "Install roof and ground mounting systems securely",
+          "Apply correct tilt, spacing, and anchoring standards",
+          "Manage cable routing and weatherproofing"
+        ],
+        "activities": [
+          "PV mounting frame assembly",
+          "Roof anchor placement demo",
+          "Cable management practical"
+        ],
+        "resource": "PV Mounting and Racking Handbook",
+        "bayelsa_insight": "Proper PV mounting protects installations from heavy rain and high winds common in the Niger Delta."
+      },
+      {
+        "week": 8,
+        "title": "Wiring, Earthing, and Protection Devices",
+        "objectives": [
+          "Size cables for voltage drop and safety",
+          "Install breakers, fuses, and surge protection correctly",
+          "Implement grounding and bonding best practices"
+        ],
+        "activities": [
+          "Cable sizing calculations",
+          "Protection device selection exercise",
+          "Earthing continuity test"
+        ],
+        "resource": "Solar Electrical Wiring Standards Guide",
+        "bayelsa_insight": "Surge and earthing protection is critical where lightning and unstable utility supply can damage systems."
+      },
+      {
+        "week": 9,
+        "title": "System Commissioning and Functional Testing",
+        "objectives": [
+          "Run pre-energization checks and commissioning sequence",
+          "Measure voltage, current, and performance baseline",
+          "Document defects and handover actions"
+        ],
+        "activities": [
+          "Commissioning checklist practical",
+          "Performance measurement lab",
+          "Client handover rehearsal"
+        ],
+        "resource": "Solar Commissioning Checklist",
+        "bayelsa_insight": "Documented commissioning improves trust and reduces repeat fault calls from local clients."
+      },
+      {
+        "week": 10,
+        "title": "Operations, Maintenance, and Troubleshooting",
+        "objectives": [
+          "Diagnose low-output and battery fault scenarios",
+          "Perform preventive cleaning and inspection routines",
+          "Apply structured troubleshooting workflow"
+        ],
+        "activities": [
+          "Fault-finding simulation",
+          "Maintenance schedule design",
+          "Corrective action report writing"
+        ],
+        "resource": "Solar O&M and Troubleshooting Guide",
+        "bayelsa_insight": "Fast troubleshooting skills are valued by Bayelsa SMEs that depend on solar to keep operations running."
+      },
+      {
+        "week": 11,
+        "title": "Costing, Quotation, and Client Advisory",
+        "objectives": [
+          "Prepare bill of quantities and labour estimates",
+          "Build transparent quotations with warranty scope",
+          "Explain payback and energy-saving expectations"
+        ],
+        "activities": [
+          "Quotation drafting workshop",
+          "BOQ preparation exercise",
+          "Client consultation roleplay"
+        ],
+        "resource": "Solar Business and Quotation Toolkit",
+        "bayelsa_insight": "Clear pricing and after-sales guidance helps installers win repeat referrals in Bayelsa markets."
+      },
+      {
+        "week": 12,
+        "title": "Capstone Installation and Career Pathways",
+        "objectives": [
+          "Complete an end-to-end supervised installation project",
+          "Demonstrate compliance with safety and quality checks",
+          "Present service portfolio for employment or business launch"
+        ],
+        "activities": [
+          "Capstone practical assessment",
+          "Quality assurance review",
+          "Career planning session"
+        ],
+        "resource": "Solar Installer Capstone Assessment Pack",
+        "bayelsa_insight": "A strong practical portfolio improves access to technician roles and subcontract opportunities in Bayelsa."
+      }
+    ],
+    "bayelsa_insights": [
+      "Solar technicians are in growing demand as homes, clinics, and businesses seek stable off-grid power.",
+      "Load calculation, battery management, and robust PV mounting are core competencies for dependable installations.",
+      "Installers with strong safety practices and clear client communication build long-term trust and repeat jobs.",
+      "Capstone-backed portfolios help learners secure apprenticeships and paid installation contracts quickly."
+    ]
+  },
+  "fashion": {
+    "weeks": [
+      {
+        "week": 1,
+        "title": "Introduction to Fashion Design and Tailoring Safety",
+        "objectives": [
+          "Explain tailoring workflow from concept to finished garment",
+          "Identify studio safety, tool handling, and workspace hygiene",
+          "Set personal learning goals for garment production"
+        ],
+        "activities": [
+          "Studio orientation session",
+          "Tool identification drill",
+          "Goal-setting workbook"
+        ],
+        "resource": "Fashion Design & Tailoring Starter Guide",
+        "bayelsa_insight": "Tailoring remains one of the strongest self-employment pathways for youth and women across Bayelsa."
+      },
+      {
+        "week": 2,
+        "title": "Body Measurements and Sizing Standards",
+        "objectives": [
+          "Take accurate body measurements for men and women",
+          "Interpret standard size charts and fitting ease",
+          "Record measurement profiles for repeat clients"
+        ],
+        "activities": [
+          "Measurement pair practice",
+          "Size chart comparison exercise",
+          "Client measurement card setup"
+        ],
+        "resource": "Professional Body Measurement Manual",
+        "bayelsa_insight": "Accurate measurement records increase repeat patronage in local Bayelsa fashion businesses."
+      },
+      {
+        "week": 3,
+        "title": "Pattern Drafting Fundamentals",
+        "objectives": [
+          "Draft basic bodice, skirt, and trouser blocks",
+          "Apply dart placement and seam allowance rules",
+          "Transfer drafted patterns to fabric layout"
+        ],
+        "activities": [
+          "Pattern drafting workshop",
+          "Dart manipulation practical",
+          "Pattern-to-fabric transfer drill"
+        ],
+        "resource": "Pattern Drafting Workbook",
+        "bayelsa_insight": "Pattern drafting skill allows Bayelsa tailors to deliver better fit than copy-only tailoring methods."
+      },
+      {
+        "week": 4,
+        "title": "Fabric Science and Material Selection",
+        "objectives": [
+          "Identify fabric types, grain, and drape behavior",
+          "Select interfacing, lining, and notions for garments",
+          "Match fabrics to climate and use-case"
+        ],
+        "activities": [
+          "Fabric handling lab",
+          "Notion selection exercise",
+          "Material planning for sample garment"
+        ],
+        "resource": "Fabric and Textile Essentials Handbook",
+        "bayelsa_insight": "Breathable, durable fabrics are preferred for Bayelsa's humid weather and active work environments."
+      },
+      {
+        "week": 5,
+        "title": "Sewing Machine Setup and Maintenance",
+        "objectives": [
+          "Thread and calibrate straight and zigzag machines",
+          "Adjust tension, stitch length, and presser settings",
+          "Perform routine cleaning and maintenance"
+        ],
+        "activities": [
+          "Machine setup practical",
+          "Tension troubleshooting drill",
+          "Preventive maintenance checklist"
+        ],
+        "resource": "Industrial and Domestic Machine Maintenance Guide",
+        "bayelsa_insight": "Reliable machine maintenance reduces downtime and protects profit margins for tailoring shops."
+      },
+      {
+        "week": 6,
+        "title": "Garment Construction I: Seams, Darts, and Closures",
+        "objectives": [
+          "Construct core seam types with clean finish",
+          "Assemble darts, pleats, and basic structural elements",
+          "Install zippers and simple fastening systems"
+        ],
+        "activities": [
+          "Seam sampling exercise",
+          "Closure installation practical",
+          "Quality control checklist review"
+        ],
+        "resource": "Garment Construction Techniques Manual",
+        "bayelsa_insight": "Consistent seam quality is a key differentiator in competitive tailoring clusters around Yenagoa."
+      },
+      {
+        "week": 7,
+        "title": "Garment Construction II: Sleeves, Collars, and Waistbands",
+        "objectives": [
+          "Set sleeves correctly with balanced ease",
+          "Construct collars, cuffs, and waistbands accurately",
+          "Handle alignment and matching points during assembly"
+        ],
+        "activities": [
+          "Sleeve setting practice",
+          "Collar construction demo",
+          "Waistband attachment exercise"
+        ],
+        "resource": "Intermediate Garment Assembly Guide",
+        "bayelsa_insight": "Mastering structural components increases readiness for higher-value custom jobs and uniforms."
+      },
+      {
+        "week": 8,
+        "title": "Fitting, Alteration, and Error Correction",
+        "objectives": [
+          "Conduct first-fit assessments and identify defects",
+          "Perform common alterations for better fit",
+          "Correct construction errors without damaging finish"
+        ],
+        "activities": [
+          "Live fitting session",
+          "Alteration case-study practical",
+          "Repair and correction workshop"
+        ],
+        "resource": "Fit and Alteration Handbook",
+        "bayelsa_insight": "Alteration services provide steady income streams for tailoring businesses in Bayelsa neighborhoods."
+      },
+      {
+        "week": 9,
+        "title": "Creative Design and Style Development",
+        "objectives": [
+          "Convert design sketches into production-ready plans",
+          "Incorporate local trends and client preferences",
+          "Build mini-collections with coherent style themes"
+        ],
+        "activities": [
+          "Fashion sketching lab",
+          "Mood-board creation exercise",
+          "Sample style presentation"
+        ],
+        "resource": "Design Development Toolkit for Tailors",
+        "bayelsa_insight": "Blending contemporary trends with cultural styling helps tailors reach wider Bayelsa and diaspora markets."
+      },
+      {
+        "week": 10,
+        "title": "Finishing, Pressing, and Quality Assurance",
+        "objectives": [
+          "Apply neat hemming and finishing techniques",
+          "Use pressing tools for professional garment appearance",
+          "Run final quality checks before delivery"
+        ],
+        "activities": [
+          "Hemming and edge-finishing practical",
+          "Pressing and steaming demonstration",
+          "Final QA inspection drill"
+        ],
+        "resource": "Garment Finishing and Quality Control Guide",
+        "bayelsa_insight": "Strong finishing standards increase referrals during wedding, event, and festive tailoring seasons."
+      },
+      {
+        "week": 11,
+        "title": "Pricing, Production Workflow, and Client Management",
+        "objectives": [
+          "Set pricing for labour, materials, and complexity",
+          "Plan order workflow and delivery timelines",
+          "Manage client communication and fitting schedules"
+        ],
+        "activities": [
+          "Costing and pricing worksheet",
+          "Production calendar planning",
+          "Client briefing roleplay"
+        ],
+        "resource": "Tailoring Business Operations Toolkit",
+        "bayelsa_insight": "Structured workflow planning helps Bayelsa tailors meet deadlines during high-demand periods."
+      },
+      {
+        "week": 12,
+        "title": "Capstone Collection and Career Launch",
+        "objectives": [
+          "Produce a complete garment collection or signature piece",
+          "Present craftsmanship, fit, and finishing standards",
+          "Prepare portfolio and growth plan for employment or entrepreneurship"
+        ],
+        "activities": [
+          "Capstone showcase preparation",
+          "Peer and mentor assessment",
+          "Career and business launch clinic"
+        ],
+        "resource": "Fashion Capstone Assessment and Portfolio Guide",
+        "bayelsa_insight": "A polished portfolio can unlock apprenticeships, boutique placements, and direct client orders in Bayelsa."
+      }
+    ],
+    "bayelsa_insights": [
+      "Fashion design and tailoring remain strong income-generating pathways with low startup barriers in Bayelsa.",
+      "Pattern drafting, garment construction, and finishing quality directly influence client retention and referrals.",
+      "Combining technical skills with fitting discipline improves garment quality and turnaround reliability.",
+      "Capstone portfolios help learners transition quickly into paid apprenticeships or independent tailoring brands."
+    ]
+  }
+}

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
+    <title>EduMinds Certificate Verification</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes checkmark-draw {
+            0% {
+                stroke-dashoffset: 100;
+                opacity: 0;
+            }
+            50% {
+                opacity: 1;
+            }
+            100% {
+                stroke-dashoffset: 0;
+                opacity: 1;
+            }
+        }
+
+        @keyframes pulse-ring {
+            0% {
+                transform: scale(0.95);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(1.05);
+                opacity: 0;
+            }
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .checkmark-svg {
+            animation: checkmark-draw 1.2s ease-in-out forwards;
+        }
+
+        .checkmark-circle {
+            animation: pulse-ring 2s ease-out infinite;
+        }
+
+        .floating {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        .watermark {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(135deg, rgba(30, 64, 175, 0.1) 0%, rgba(59, 130, 246, 0.1) 100%);
+            padding: 12px;
+            text-align: center;
+            font-size: 12px;
+            color: rgba(30, 64, 175, 0.4);
+            border-top: 1px solid rgba(30, 64, 175, 0.1);
+            pointer-events: none;
+        }
+
+        body {
+            padding-bottom: 60px;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 via-green-50 to-blue-50 min-h-screen">
+    {% if is_valid %}
+    <!-- VALID CERTIFICATE -->
+    <div class="min-h-screen flex items-center justify-center px-4 py-8">
+        <div class="w-full max-w-md">
+            <!-- Animated Checkmark -->
+            <div class="flex justify-center mb-8 floating">
+                <div class="relative">
+                    <!-- Pulsing circle background -->
+                    <div class="checkmark-circle absolute inset-0 bg-green-500 rounded-full opacity-20" style="animation-delay: 0s;"></div>
+                    <div class="checkmark-circle absolute inset-0 bg-green-500 rounded-full opacity-20" style="animation-delay: 0.5s;"></div>
+                    
+                    <!-- Large SVG checkmark -->
+                    <svg class="w-24 h-24 relative z-10" viewBox="0 0 100 100" fill="none">
+                        <circle cx="50" cy="50" r="45" stroke="#10b981" stroke-width="3" fill="none"/>
+                        <path 
+                            class="checkmark-svg" 
+                            stroke="#10b981" 
+                            stroke-width="8" 
+                            stroke-linecap="round" 
+                            stroke-linejoin="round"
+                            d="M 30 55 L 45 70 L 70 35" 
+                            fill="none"
+                            stroke-dasharray="100"
+                            stroke-dashoffset="100"
+                        />
+                    </svg>
+                </div>
+            </div>
+
+            <!-- Verification Text -->
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-bold text-green-600 mb-2">Verified ✅</h1>
+                <p class="text-lg text-gray-700 font-semibold">EduMinds Official Verification</p>
+                <p class="text-gray-600 text-sm mt-1">This certificate is authentic and issued by EduMinds</p>
+            </div>
+
+            <!-- Certificate Details Card -->
+            <div class="bg-white rounded-2xl shadow-xl border-2 border-green-200 p-6 mb-6">
+                <!-- Student Name -->
+                <div class="mb-6 pb-6 border-b border-gray-200">
+                    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Student Name</p>
+                    <p class="text-2xl font-bold text-gray-900">{{ student_name }}</p>
+                </div>
+
+                <!-- Skill Mastered -->
+                <div class="mb-6 pb-6 border-b border-gray-200">
+                    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Skill Mastered</p>
+                    <p class="text-xl font-bold text-blue-700">{{ skill_name }}</p>
+                </div>
+
+                <!-- AI Proficiency Score -->
+                <div class="mb-6 pb-6 border-b border-gray-200">
+                    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">AI Proficiency Score</p>
+                    <div class="flex items-center gap-3">
+                        <div class="flex-1 bg-gray-200 rounded-full h-3 overflow-hidden">
+                            <div class="bg-gradient-to-r from-green-400 to-green-600 h-full" 
+                                 style="width: {{ ai_score }}%"></div>
+                        </div>
+                        <span class="text-2xl font-bold text-green-600">{{ ai_score|round|int }}%</span>
+                    </div>
+                </div>
+
+                <!-- AI Feedback -->
+                <div class="mb-6 pb-6 border-b border-gray-200">
+                    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">AI Feedback</p>
+                    <p class="text-base text-gray-900">{{ ai_feedback or "No AI feedback available." }}</p>
+                </div>
+
+                <!-- Completion Date -->
+                <div>
+                    <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Completion Date</p>
+                    <p class="text-lg font-semibold text-gray-800">
+                        {% if completion_date %}
+                            {{ completion_date.strftime('%B %d, %Y') }}
+                        {% else %}
+                            Pending
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+
+            <!-- Certificate ID -->
+            <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+                <p class="text-xs text-gray-600 mb-1">Certificate ID</p>
+                <p class="font-mono text-sm font-bold text-blue-900">CERT-{{ certificate_id }}</p>
+            </div>
+
+            <!-- Info Banner -->
+            <div class="bg-green-50 border-l-4 border-green-500 p-4 rounded">
+                <p class="text-sm text-green-800 font-medium">This certificate can be shared and verified at any time using this unique link.</p>
+            </div>
+        </div>
+    </div>
+
+    {% else %}
+    <!-- INVALID CERTIFICATE -->
+    <div class="min-h-screen flex items-center justify-center px-4 py-8">
+        <div class="w-full max-w-md">
+            <!-- Error Icon -->
+            <div class="flex justify-center mb-8">
+                <div class="relative">
+                    <svg class="w-24 h-24 text-red-500" viewBox="0 0 100 100" fill="none">
+                        <circle cx="50" cy="50" r="45" stroke="currentColor" stroke-width="3" fill="none"/>
+                        <path 
+                            stroke="currentColor" 
+                            stroke-width="8" 
+                            stroke-linecap="round" 
+                            stroke-linejoin="round"
+                            d="M 35 35 L 65 65 M 65 35 L 35 65" 
+                            fill="none"
+                        />
+                    </svg>
+                </div>
+            </div>
+
+            <!-- Error Text -->
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-bold text-red-600 mb-2">Invalid Certificate</h1>
+                <p class="text-lg text-gray-700">Certificate Verification Failed</p>
+            </div>
+
+            <!-- Error Details Card -->
+            <div class="bg-white rounded-2xl shadow-lg border-2 border-red-200 p-6 mb-6">
+                <div class="flex items-start gap-3">
+                    <svg class="w-6 h-6 text-red-500 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
+                    </svg>
+                    <div>
+                        <p class="font-semibold text-gray-900 mb-1">
+                            {% if reason == 'Certificate not found' %}
+                                Certificate Not Found
+                            {% elif reason == 'Certificate is not eligible for verification' %}
+                                Not Eligible for Verification
+                            {% else %}
+                                Invalid Certificate
+                            {% endif %}
+                        </p>
+                        <p class="text-gray-600 text-sm">
+                            {% if reason == 'Certificate not found' %}
+                                We could not find a certificate with this ID. Please check the QR code and try again.
+                            {% elif reason == 'Certificate is not eligible for verification' %}
+                                This certificate cannot be verified because the course completion status is pending.
+                            {% else %}
+                                {{ reason }}
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Help Section -->
+            <div class="bg-gray-50 border border-gray-200 rounded-lg p-4">
+                <p class="text-sm text-gray-700">
+                    <span class="font-semibold">Need help?</span> Contact support@eduminds.app or visit eduminds.app
+                </p>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Watermark Footer -->
+    <div class="watermark">
+        ✓ Verified by EduMinds • AI-Verified Assessment • Authentic Certificate
+    </div>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
+    <title>Checkout – {{ skill.name }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+    <header class="sticky top-0 bg-white border-b border-slate-200 shadow-sm z-50">
+        <div class="mx-auto flex max-w-7xl items-center justify-between px-5 py-4">
+            <a href="/" class="text-2xl font-extrabold text-indigo-600">EduMinds</a>
+            <a href="/dashboard" class="rounded-lg bg-emerald-600 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-700 min-h-[44px] flex items-center justify-center">Back to Dashboard</a>
+        </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto px-5 py-12">
+        <h1 class="text-3xl font-bold text-slate-900 mb-8">Checkout</h1>
+
+        <div class="bg-white rounded-2xl p-8 shadow-sm">
+            <div class="grid gap-8 lg:grid-cols-2">
+                <div>
+                    <h2 class="text-xl font-semibold text-slate-900 mb-4">{{ skill.name }}</h2>
+                    <p class="text-slate-600 mb-6">{{ skill.description }}</p>
+                    <div class="space-y-2">
+                        <p><strong>Price:</strong> ₦{{ skill.price_ngn|int }} / ${{ skill.price_usd|round(2) }}</p>
+                        <p><strong>Duration:</strong> 4-6 weeks</p>
+                        <p><strong>Certificate:</strong> Professional PDF upon completion</p>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="text-lg font-semibold text-slate-900 mb-4">Payment Options</h3>
+                    <div class="space-y-4">
+                        <button onclick="payWithPaystack()" class="w-full bg-green-600 text-white py-4 px-6 rounded-lg hover:bg-green-700 transition duration-200 min-h-[48px] text-base font-semibold">
+                            Pay with Paystack (₦{{ skill.price_ngn|int }})
+                        </button>
+                        <button onclick="payWithCleva()" class="w-full bg-blue-600 text-white py-4 px-6 rounded-lg hover:bg-blue-700 transition duration-200 min-h-[48px] text-base font-semibold">
+                            Pay with Cleva (${{ skill.price_usd|round(2) }})
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        function payWithPaystack() {
+            // Trigger Paystack modal
+            fetch('/payments/initialize', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + localStorage.getItem('token')
+                },
+                body: JSON.stringify({
+                    skill_id: {{ skill.id }},
+                    amount: {{ skill.price_ngn }},
+                    currency: 'NGN'
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.checkout_url) {
+                    window.location.href = data.checkout_url;
+                } else {
+                    alert('Payment initialization failed');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('An error occurred');
+            });
+        }
+
+        function payWithCleva() {
+            // Trigger Cleva modal
+            fetch('/payments/initialize', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + localStorage.getItem('token')
+                },
+                body: JSON.stringify({
+                    skill_id: {{ skill.id }},
+                    amount: {{ skill.price_usd }},
+                    currency: 'USD'
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.checkout_url) {
+                    window.location.href = data.checkout_url;
+                } else {
+                    alert('Payment initialization failed');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('An error occurred');
+            });
+        }
+    </script>
+</body>
+</html>

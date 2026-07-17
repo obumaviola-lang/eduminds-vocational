@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
+    <title>Dashboard - EduMinds</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .badge-success { @apply inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800; }
+        .badge-processing { @apply inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800; }
+        .badge-revision { @apply inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-yellow-100 text-yellow-800; }
+        .modal-hidden { display: none; }
+        .modal-visible { display: flex; }
+        .slide-in { animation: slideIn 0.3s ease-out; }
+        @keyframes slideIn {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .loader { 
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-top: 2px solid white;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-b from-gray-50 to-gray-100 min-h-screen pb-8">
+    <!-- Header -->
+    <header class="bg-white sticky top-0 z-40 border-b border-gray-200 shadow-sm">
+        <div class="max-w-md mx-auto px-4 py-4 flex items-center justify-between">
+            <div>
+                <h1 class="text-lg font-bold text-gray-900">Welcome, <span id="user-name">Student</span>!</h1>
+            </div>
+            <div class="flex items-center gap-3">
+                <a href="/my-mastery" class="text-gray-600 hover:text-indigo-600 transition-colors" title="My Mastery">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"></path>
+                    </svg>
+                </a>
+                <a href="/upload-practical" class="text-gray-600 hover:text-indigo-600 transition-colors" title="Upload Practical">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                    </svg>
+                </a>
+                <button id="logout-btn" class="text-gray-600 hover:text-red-600 transition-colors" title="Sign out">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+        <!-- Navigation tabs -->
+        <div class="max-w-md mx-auto px-4 pb-2 flex gap-1">
+            <a href="/dashboard" class="flex-1 text-center text-xs font-semibold py-1.5 rounded-lg text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition-colors">
+                Dashboard
+            </a>
+            <a href="/upload-practical" class="flex-1 text-center text-xs font-semibold py-1.5 rounded-lg text-gray-600 hover:bg-gray-100 transition-colors">
+                Upload Practical
+            </a>
+            <a href="/my-mastery" class="flex-1 text-center text-xs font-semibold py-1.5 rounded-lg text-gray-600 hover:bg-gray-100 transition-colors">
+                My Mastery
+            </a>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-md mx-auto px-4 py-6">
+        <!-- Loading State -->
+        <div id="loading-state" class="text-center py-8 hidden">
+            <div class="inline-block loader"></div>
+            <p class="text-gray-600 mt-2 text-sm">Loading your assignments...</p>
+        </div>
+
+        <!-- Assignments Container (Vertical Card Stack) -->
+        <div id="assignments-container" class="flex flex-col gap-4">
+            <!-- Cards will be inserted here by JavaScript -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="text-center py-12 hidden">
+            <div class="mb-4">
+                <svg class="w-16 h-16 mx-auto text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
+                </svg>
+            </div>
+            <h2 class="text-xl font-bold text-gray-900 mb-2">No Courses Yet</h2>
+            <p class="text-gray-600 text-sm mb-6">Start your learning journey with EduMinds!</p>
+            <a href="/api/courses" class="inline-block bg-blue-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-blue-700 transition-colors">
+                Start Learning
+            </a>
+        </div>
+
+        <!-- Refresh Indicator -->
+        <div id="refresh-indicator" class="text-center py-4 hidden">
+            <div class="inline-block loader" style="border-color: rgba(59, 130, 246, 0.3); border-top-color: #3b82f6;"></div>
+            <p class="text-gray-500 text-xs mt-1">Syncing latest updates...</p>
+        </div>
+    </main>
+
+    <!-- Feedback Modal -->
+    <div id="feedback-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 modal-hidden flex items-end">
+        <div class="w-full bg-white rounded-t-3xl slide-in">
+            <!-- Modal Header -->
+            <div class="flex items-center justify-between border-b border-gray-200 p-4">
+                <h2 class="text-lg font-bold text-gray-900">Mentor Feedback</h2>
+                <button id="close-modal" class="text-gray-500 hover:text-gray-700" title="Close">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Modal Content -->
+            <div class="p-4 max-h-96 overflow-y-auto">
+                <div class="mb-4">
+                    <h3 id="modal-assignment-title" class="font-bold text-gray-900 mb-2">Assignment</h3>
+                    <p id="modal-score" class="text-sm text-gray-600 mb-4">Score: <span class="font-bold">-</span></p>
+                </div>
+                <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-4">
+                    <h4 class="text-sm font-semibold text-blue-900 mb-2">AI Feedback</h4>
+                    <p id="modal-feedback" class="text-sm text-blue-800 leading-relaxed">No feedback available yet.</p>
+                </div>
+                <button id="modal-close-btn" class="w-full bg-blue-600 text-white py-2 rounded-lg font-medium hover:bg-blue-700 transition-colors">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // API endpoints and configuration
+        const API_ENDPOINT = '/api/my-assignments';
+        const CACHE_KEY = 'eduminds_dashboard_cache';
+        const CACHE_TIMESTAMP_KEY = 'eduminds_dashboard_cache_time';
+        const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
+
+        // DOM Elements
+        const assignmentsContainer = document.getElementById('assignments-container');
+        const emptyState = document.getElementById('empty-state');
+        const loadingState = document.getElementById('loading-state');
+        const refreshIndicator = document.getElementById('refresh-indicator');
+        const feedbackModal = document.getElementById('feedback-modal');
+        const closeModalBtn = document.getElementById('close-modal');
+        const modalCloseBtn = document.getElementById('modal-close-btn');
+        const logoutBtn = document.getElementById('logout-btn');
+        const userName = document.getElementById('user-name');
+
+        // Utility: Get badge HTML based on status
+        function getBadge(status) {
+            const statusMap = {
+                'completed': { class: 'badge-success', text: 'Success' },
+                'graded': { class: 'badge-success', text: 'Success' },
+                'processing': { class: 'badge-processing', text: 'Mentor Grading...' },
+                'Awaiting AI Grade': { class: 'badge-processing', text: 'Mentor Grading...' },
+                'needs_revision': { class: 'badge-revision', text: 'Check Feedback' },
+                'not_started': { class: 'badge-revision', text: 'Get Started' }
+            };
+            
+            const badge = statusMap[status] || { class: 'badge-revision', text: 'In Progress' };
+            return `<span class="${badge.class}">${badge.text}</span>`;
+        }
+
+        // Get current user's name
+        function getUserName() {
+            return "{{ user.username }}".trim() || "Student";
+        }
+
+        // Render assignments from data
+        function renderAssignments(data) {
+            assignmentsContainer.innerHTML = '';
+            
+            if (!data || data.length === 0) {
+                emptyState.classList.remove('hidden');
+                assignmentsContainer.classList.add('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            assignmentsContainer.classList.remove('hidden');
+
+            data.forEach(assignment => {
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden hover:shadow-md transition-shadow';
+                
+                // Format score if available
+                const scoreDisplay = assignment.ai_score !== null 
+                    ? `<span class="font-bold text-lg">${assignment.ai_score.toFixed(1)}</span>/100`
+                    : 'Not graded';
+
+                card.innerHTML = `
+                    <div class="p-4">
+                        <div class="flex items-start justify-between mb-3">
+                            <div>
+                                <h3 class="font-bold text-gray-900 text-base">${assignment.skill_name}</h3>
+                                <p class="text-xs text-gray-500 mt-1">Status: ${assignment.status}</p>
+                            </div>
+                            ${getBadge(assignment.status)}
+                        </div>
+                        
+                        <div class="bg-gray-50 rounded-lg p-3 mb-4">
+                            <p class="text-xs text-gray-600 mb-1">Score</p>
+                            <p class="text-base text-gray-900">${scoreDisplay}</p>
+                        </div>
+
+                        <div class="flex flex-col gap-2">
+                            <div class="flex gap-2">
+                                ${assignment.ai_feedback ? `
+                                    <button class="view-feedback-btn flex-1 bg-blue-600 text-white py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors" 
+                                            data-assignment-id="${assignment.id}" 
+                                            data-skill-name="${assignment.skill_name}"
+                                            data-feedback="${assignment.ai_feedback}"
+                                            data-score="${assignment.ai_score}">
+                                        View Feedback
+                                    </button>
+                                ` : `
+                                    <button class="flex-1 bg-gray-200 text-gray-500 py-2 rounded-lg text-sm font-medium cursor-not-allowed opacity-50" disabled>
+                                        No Feedback Yet
+                                    </button>
+                                `}
+                                <button class="flex-1 bg-gray-100 text-gray-700 py-2 rounded-lg text-sm font-medium hover:bg-gray-200 transition-colors">
+                                    View Details
+                                </button>
+                            </div>
+                            ${(assignment.status === 'completed' || assignment.status === 'graded') && assignment.ai_score >= 70 ? `
+                                <button class="download-certificate-btn w-full bg-green-600 text-white py-2 rounded-lg text-sm font-medium hover:bg-green-700 transition-colors flex items-center justify-center gap-2"
+                                        data-user-skill-id="${assignment.id}"
+                                        data-skill-name="${assignment.skill_name}">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4v.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                    </svg>
+                                    Download Certificate
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+
+                assignmentsContainer.appendChild(card);
+            });
+
+            // Attach event listeners to "View Feedback" buttons
+            document.querySelectorAll('.view-feedback-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const skillName = e.target.getAttribute('data-skill-name');
+                    const feedback = e.target.getAttribute('data-feedback');
+                    const score = e.target.getAttribute('data-score');
+                    openFeedbackModal(skillName, feedback, score);
+                });
+            });
+
+            // Attach event listeners to "Download Certificate" buttons
+            document.querySelectorAll('.download-certificate-btn').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    const userSkillId = e.currentTarget.getAttribute('data-user-skill-id');
+                    const skillName = e.currentTarget.getAttribute('data-skill-name');
+                    await downloadCertificate(userSkillId, skillName, e.currentTarget);
+                });
+            });
+        }
+
+        // Feedback Modal Functions
+        function openFeedbackModal(skillName, feedback, score) {
+            document.getElementById('modal-assignment-title').textContent = skillName;
+            document.getElementById('modal-feedback').textContent = feedback || 'No feedback available.';
+            document.getElementById('modal-score').innerHTML = `Score: <span class="font-bold">${score !== 'null' ? parseFloat(score).toFixed(1) : '-'}/100</span>`;
+            feedbackModal.classList.remove('modal-hidden');
+            feedbackModal.classList.add('modal-visible');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeFeedbackModal() {
+            feedbackModal.classList.add('modal-hidden');
+            feedbackModal.classList.remove('modal-visible');
+            document.body.style.overflow = '';
+        }
+
+        // Caching Functions
+        function getCachedAssignments() {
+            const cached = localStorage.getItem(CACHE_KEY);
+            const timestamp = localStorage.getItem(CACHE_TIMESTAMP_KEY);
+            
+            if (!cached || !timestamp) return null;
+            
+            const cacheAge = Date.now() - parseInt(timestamp);
+            if (cacheAge > CACHE_DURATION) {
+                localStorage.removeItem(CACHE_KEY);
+                localStorage.removeItem(CACHE_TIMESTAMP_KEY);
+                return null;
+            }
+            
+            return JSON.parse(cached);
+        }
+
+        function setCachedAssignments(data) {
+            localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+            localStorage.setItem(CACHE_TIMESTAMP_KEY, Date.now().toString());
+        }
+
+        // Download Certificate
+        async function downloadCertificate(userSkillId, skillName, button) {
+            const originalText = button.innerHTML;
+            button.disabled = true;
+            button.innerHTML = '<span class="loader" style="border-color: rgba(255, 255, 255, 0.3); border-top-color: white; width: 14px; height: 14px; border-width: 2px;"></span> Generating...';
+            
+            try {
+                const response = await fetch(`/api/certificates/download/${userSkillId}`);
+                
+                if (!response.ok) {
+                    const error = await response.json();
+                    const message = error.detail || 'Failed to download certificate';
+                    alert(`❌ ${message}`);
+                    button.innerHTML = originalText;
+                    button.disabled = false;
+                    return;
+                }
+                
+                // Get the blob and download it
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `EduMinds_Certificate_${skillName.replace(/\s+/g, '_')}.pdf`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+                
+                // Show success message
+                const originalClass = button.className;
+                button.className = button.className.replace('bg-green-600', 'bg-green-500');
+                button.innerHTML = '✓ Certificate Downloaded';
+                setTimeout(() => {
+                    button.className = originalClass;
+                    button.innerHTML = originalText;
+                    button.disabled = false;
+                }, 2000);
+            } catch (error) {
+                console.error('Certificate download failed:', error);
+                alert('Failed to download certificate. Please try again.');
+                button.innerHTML = originalText;
+                button.disabled = false;
+            }
+        }
+
+        // Fetch Assignments
+        async function fetchAssignments(showLoading = true) {
+            try {
+                if (showLoading) {
+                    loadingState.classList.remove('hidden');
+                } else {
+                    refreshIndicator.classList.remove('hidden');
+                }
+
+                const response = await fetch(API_ENDPOINT);
+                if (!response.ok) {
+                    throw new Error(`API error: ${response.status}`);
+                }
+
+                const data = await response.json();
+                setCachedAssignments(data);
+                renderAssignments(data);
+
+                if (showLoading) {
+                    loadingState.classList.add('hidden');
+                } else {
+                    refreshIndicator.classList.add('hidden');
+                }
+
+                return data;
+            } catch (error) {
+                console.error('Failed to fetch assignments:', error);
+                loadingState.classList.add('hidden');
+                refreshIndicator.classList.add('hidden');
+                
+                // Fallback to cached data if available
+                const cached = getCachedAssignments();
+                if (cached) {
+                    renderAssignments(cached);
+                } else {
+                    assignmentsContainer.innerHTML = '<div class="text-center py-8"><p class="text-gray-600">Failed to load assignments. Please try again.</p></div>';
+                }
+            }
+        }
+
+        // Initialize Dashboard
+        async function initDashboard() {
+            // Set user name
+            userName.textContent = getUserName();
+
+            // Try to load cached data first
+            const cached = getCachedAssignments();
+            if (cached) {
+                renderAssignments(cached);
+            } else {
+                loadingState.classList.remove('hidden');
+            }
+
+            // Fetch fresh data in the background
+            await fetchAssignments(!cached);
+        }
+
+        // Event Listeners
+        closeModalBtn.addEventListener('click', closeFeedbackModal);
+        modalCloseBtn.addEventListener('click', closeFeedbackModal);
+        feedbackModal.addEventListener('click', (e) => {
+            if (e.target === feedbackModal) closeFeedbackModal();
+        });
+
+        logoutBtn.addEventListener('click', () => {
+            // Clear all cached data
+            localStorage.removeItem(CACHE_KEY);
+            localStorage.removeItem(CACHE_TIMESTAMP_KEY);
+            // Clear any auth tokens if stored
+            localStorage.removeItem('token');
+            localStorage.removeItem('access_token');
+            // Redirect to home
+            window.location.href = '/';
+        });
+
+        // Periodic refresh every 30 seconds
+        setInterval(() => {
+            fetchAssignments(false);
+        }, 30000);
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', initDashboard);
+    </script>
+</body>
+</html>

@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests" />
+  <title>EduMinds | Master Practical Skills</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          boxShadow: {
+            glow: '0 0 20px rgba(250, 204, 21, 0.35)',
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+  <header class="sticky top-0 z-50 bg-white border-b border-slate-200 shadow-sm">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-5 py-4">
+      <a href="/" class="text-2xl font-extrabold text-indigo-600">EduMinds</a>
+
+      <!-- Desktop Navigation -->
+      <nav class="hidden md:flex items-center gap-4">
+        <a href="#courses" class="text-sm font-medium text-slate-600 hover:text-indigo-600">Courses</a>
+        <a href="#features" class="text-sm font-medium text-slate-600 hover:text-indigo-600">Features</a>
+        <a id="login-btn" href="/login" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Login</a>
+      </nav>
+
+      <!-- Mobile Navigation Button -->
+      <button id="mobile-menu-btn" class="md:hidden p-2 rounded-md text-slate-600 hover:text-indigo-600 hover:bg-slate-100">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Mobile Navigation Menu -->
+    <div id="mobile-menu" class="hidden md:hidden bg-white border-t border-slate-200">
+      <div class="px-5 py-4 space-y-4">
+        <a href="#courses" class="block text-sm font-medium text-slate-600 hover:text-indigo-600">Courses</a>
+        <a href="#features" class="block text-sm font-medium text-slate-600 hover:text-indigo-600">Features</a>
+        <a id="mobile-login-btn" href="/login" class="block w-full text-center rounded-lg bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-700">Login</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto w-full max-w-7xl px-5 py-16">
+    <section class="grid gap-8 lg:grid-cols-2 lg:items-center">
+      <div>
+        <span class="mb-4 inline-flex items-center rounded-full bg-indigo-100 px-3 py-1 text-sm font-semibold text-indigo-700">Best of Practical Training</span>
+        <h1 class="text-4xl font-extrabold leading-tight tracking-tight text-slate-900 md:text-5xl">
+          Master Practical Skills. AI-Verified. Global Careers.
+        </h1>
+        <p class="mt-5 max-w-2xl text-lg text-slate-600">
+          Learn high-demand crafts like Barbing, Sewing, and Catering. Get instant AI grading and professional certificates. Start for FREE today.
+        </p>
+        <div class="mt-8 flex flex-col sm:flex-row gap-4">
+          <a href="#courses" class="rounded-lg bg-indigo-600 px-6 py-4 text-base font-semibold text-white shadow hover:bg-indigo-700 min-h-[48px] flex items-center justify-center">Browse Courses</a>
+          <a href="/signup" class="rounded-lg border border-indigo-300 px-6 py-4 text-base font-semibold text-indigo-600 hover:bg-indigo-50 min-h-[48px] flex items-center justify-center">Get Started Free</a>
+        </div>
+      </div>
+      <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+        <img src="https://images.unsplash.com/photo-1558021212-51b6c5b31be6?auto=format&fit=crop&w=1200&q=80" alt="Learning" class="h-72 w-full rounded-2xl object-cover" loading="lazy" />
+      </div>
+    </section>
+
+    <section id="courses" class="mt-16">
+      <div class="mb-6 flex items-center justify-between">
+        <h2 class="text-2xl font-bold text-slate-900">Live Course Grid</h2>
+        <p class="text-sm text-slate-500">Powered by your Skills database.</p>
+      </div>
+
+      <!-- Search and Filters -->
+      <div class="mb-8 bg-white rounded-2xl p-6 shadow-sm">
+        <div class="flex flex-col sm:flex-row gap-4">
+          <input type="text" id="searchInput" placeholder="Search courses..." class="flex-1 rounded-lg border border-slate-300 px-4 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <select id="categoryFilter" class="rounded-lg border border-slate-300 px-4 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="">All Categories</option>
+            <option value="vocational">Vocational</option>
+            <option value="technical">Technical</option>
+            <option value="creative">Creative</option>
+          </select>
+          <button onclick="filterCourses()" class="rounded-lg bg-indigo-600 px-6 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Search</button>
+        </div>
+      </div>
+
+      <div id="coursesGrid" class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {% if skills %}
+          {% for skill in skills %}
+            <article class="group rounded-2xl border p-5 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg {% if skill.is_featured %}border-amber-300 bg-amber-50 shadow-glow{% else %}bg-white border-slate-200{% endif %}" data-name="{{ skill.name }}" data-description="{{ skill.description }}" data-category="vocational">
+              <div class="mb-4 flex items-center justify-between">
+                <h3 class="text-xl font-semibold text-slate-900">{{ skill.name }}</h3>
+                {% if skill.is_free %}
+                  <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">FREE</span>
+                {% elif skill.is_featured %}
+                  <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">FEATURED</span>
+                {% endif %}
+              </div>
+              <p class="text-sm text-slate-600">{{ skill.description or 'A practical, career-focused pathway with live AI evaluation and certificate.' }}</p>
+              <div class="mt-4 flex items-center justify-between">
+                <div class="text-sm">
+                  {% if skill.is_free %}
+                    <p class="font-semibold text-emerald-700">Free access</p>
+                  {% else %}
+                    <p class="font-semibold text-indigo-700">₦{{ '%.0f'|format(skill.price_ngn or 0) }} / ${{ '%.2f'|format(skill.price_usd or 0) }}</p>
+                  {% endif %}
+                </div>
+                {% if skill.is_featured %}
+                  <a href="/signup" class="rounded-lg bg-amber-500 px-4 py-3 text-sm font-semibold text-white shadow hover:bg-amber-600 min-h-[44px] flex items-center justify-center">Join Now</a>
+                {% elif skill.is_free %}
+                  <a href="/signup" class="rounded-lg bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow hover:bg-emerald-700 min-h-[44px] flex items-center justify-center">Enroll Now</a>
+                {% else %}
+                  <a href="/signup" class="rounded-lg border border-indigo-300 px-4 py-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 min-h-[44px] flex items-center justify-center">Get Started</a>
+                {% endif %}
+              </div>
+            </article>
+          {% endfor %}
+        {% else %}
+          <div class="col-span-full rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-500">
+            No skills are available yet. Seed the database with skills to show them here.
+          </div>
+        {% endif %}
+      </div>
+    </section>
+
+    <section id="features" class="mt-16 rounded-2xl bg-white p-8 shadow-sm">
+      <h2 class="text-2xl font-bold text-slate-900">Why EduMinds?</h2>
+      <div class="mt-8 grid gap-6 sm:grid-cols-3">
+        <article class="rounded-xl border border-slate-100 p-6 text-center">
+          <div class="mb-4 text-4xl">🤖</div>
+          <h3 class="text-lg font-bold text-slate-900">AI Grading</h3>
+          <p class="mt-2 text-sm text-slate-600">Instant feedback on your practical videos with smart, human-like scoring.</p>
+        </article>
+        <article class="rounded-xl border border-slate-100 p-6 text-center">
+          <div class="mb-4 text-4xl">🌍</div>
+          <h3 class="text-lg font-bold text-slate-900">Global Community</h3>
+          <p class="mt-2 text-sm text-slate-600">Pay in ₦ via Paystack or $ via Cleva. Built for Nigeria and learners worldwide.</p>
+        </article>
+        <article class="rounded-xl border border-slate-100 p-6 text-center">
+          <div class="mb-4 text-4xl">🎓</div>
+          <h3 class="text-lg font-bold text-slate-900">Certificates</h3>
+          <p class="mt-2 text-sm text-slate-600">Earn professional PDF certificates upon successful completion.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function updateLoginButton() {
+      const token = localStorage.getItem('token');
+      const desktopBtn = document.getElementById('login-btn');
+      const mobileBtn = document.getElementById('mobile-login-btn');
+
+      const updateButton = (btn) => {
+        if (!btn) return;
+        if (token) {
+          btn.textContent = 'Go to My Dashboard';
+          btn.href = '/dashboard';
+          btn.className = btn.className.replace('bg-indigo-600', 'bg-emerald-600').replace('hover:bg-indigo-700', 'hover:bg-emerald-700');
+        } else {
+          btn.textContent = 'Login';
+          btn.href = '/login';
+          btn.className = btn.className.replace('bg-emerald-600', 'bg-indigo-600').replace('hover:bg-emerald-700', 'hover:bg-indigo-700');
+        }
+      };
+
+      updateButton(desktopBtn);
+      updateButton(mobileBtn);
+    }
+
+    // Mobile menu toggle
+    document.getElementById('mobile-menu-btn').addEventListener('click', function() {
+      const menu = document.getElementById('mobile-menu');
+      menu.classList.toggle('hidden');
+    });
+
+    function filterCourses() {
+      const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+      const category = document.getElementById('categoryFilter').value;
+      const courses = document.querySelectorAll('#coursesGrid article');
+
+      courses.forEach(course => {
+        const name = course.dataset.name.toLowerCase();
+        const description = course.dataset.description.toLowerCase();
+        const courseCategory = course.dataset.category;
+
+        const matchesSearch = name.includes(searchTerm) || description.includes(searchTerm);
+        const matchesCategory = !category || courseCategory === category;
+
+        if (matchesSearch && matchesCategory) {
+          course.style.display = 'block';
+        } else {
+          course.style.display = 'none';
+        }
+      });
+    }
+
+    // Load courses from API for dynamic filtering
+    async function loadCourses() {
+      try {
+        const response = await fetch('/api/courses');
+        const courses = await response.json();
+        displayCourses(courses);
+      } catch (error) {
+        console.error('Error loading courses:', error);
+      }
+    }
+
+    function displayCourses(courses) {
+      const grid = document.getElementById('coursesGrid');
+      grid.innerHTML = '';
+
+      if (!courses || courses.length === 0) {
+        grid.innerHTML = '<div class="col-span-full rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-500">No skills are available yet. Seed the database with skills to show them here.</div>';
+        return;
+      }
+
+      courses.forEach(skill => {
+        const isFree = skill.is_free;
+        const isFeatured = skill.is_featured;
+
+        let badgeHtml = '';
+        let cardClasses = 'group rounded-2xl border p-5 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg';
+        let buttonText = '';
+        let buttonClasses = '';
+        let buttonHref = '';
+
+        if (isFree) {
+          badgeHtml = '<span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">FREE</span>';
+          buttonText = 'Enroll Now';
+          buttonClasses = 'rounded-lg bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow hover:bg-emerald-700 min-h-[44px] flex items-center justify-center';
+          buttonHref = '/signup';
+        } else if (isFeatured) {
+          badgeHtml = '<span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">FEATURED</span>';
+          cardClasses += ' border-amber-300 bg-amber-50 shadow-glow';
+          buttonText = 'Join Now';
+          buttonClasses = 'rounded-lg bg-amber-500 px-4 py-3 text-sm font-semibold text-white shadow hover:bg-amber-600 min-h-[44px] flex items-center justify-center';
+          buttonHref = '/signup';
+        } else {
+          buttonText = 'Get Started';
+          buttonClasses = 'rounded-lg border border-indigo-300 px-4 py-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 min-h-[44px] flex items-center justify-center';
+          buttonHref = '/signup';
+        }
+
+        const priceHtml = isFree ? '<p class="font-semibold text-emerald-700">Free access</p>' : `<p class="font-semibold text-indigo-700">₦${skill.price_ngn} / $${skill.price_usd}</p>`;
+
+        const article = document.createElement('article');
+        article.className = cardClasses;
+        article.setAttribute('data-name', skill.name);
+        article.setAttribute('data-description', skill.description || '');
+        article.setAttribute('data-category', 'vocational'); // Assuming all are vocational for now
+
+        article.innerHTML = `
+          <div class="mb-4 flex items-center justify-between">
+            <h3 class="text-xl font-semibold text-slate-900">${skill.name}</h3>
+            ${badgeHtml}
+          </div>
+          <p class="text-sm text-slate-600">${skill.description || 'A practical, career-focused pathway with live AI evaluation and certificate.'}</p>
+          <div class="mt-4 flex items-center justify-between">
+            <div class="text-sm">${priceHtml}</div>
+            <a href="${buttonHref}" class="${buttonClasses}">${buttonText}</a>
+          </div>
+        `;
+
+        grid.appendChild(article);
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+      updateLoginButton();
+      loadCourses();
+    });
+  </script>
+</body>
+</html>

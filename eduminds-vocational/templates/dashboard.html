@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
+    <title>EduMinds Student Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50">
+    <!-- Mobile Menu Overlay -->
+    <div id="mobile-menu-overlay" class="fixed inset-0 bg-black bg-opacity-50 z-40 hidden md:hidden" onclick="closeMobileMenu()"></div>
+
+    <div class="flex min-h-screen">
+        <!-- Sidebar -->
+        <div id="sidebar" class="fixed md:static inset-y-0 left-0 z-50 w-64 bg-white shadow-lg transform -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out">
+            <div class="p-6">
+                <h1 class="text-2xl font-bold text-blue-600">EduMinds</h1>
+                <button id="close-sidebar" class="md:hidden absolute top-4 right-4 text-gray-500 hover:text-gray-700" onclick="closeMobileMenu()">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            <nav class="mt-6">
+                <a href="#my-skills" class="block px-6 py-3 text-gray-700 hover:bg-blue-50 hover:text-blue-600" onclick="closeMobileMenu()">My Skills</a>
+                <a href="#certificates" class="block px-6 py-3 text-gray-700 hover:bg-blue-50 hover:text-blue-600" onclick="closeMobileMenu()">Certificates</a>
+                <a href="#profile" class="block px-6 py-3 text-gray-700 hover:bg-blue-50 hover:text-blue-600" onclick="closeMobileMenu()">Profile</a>
+                <a href="/" class="block px-6 py-3 text-gray-700 hover:bg-blue-50 hover:text-blue-600" onclick="closeMobileMenu()">Browse Courses</a>
+            </nav>
+        </div>
+
+        <!-- Main Content -->
+        <div class="flex-1 md:ml-0">
+            <!-- Mobile Header -->
+            <div class="md:hidden bg-white shadow-sm border-b border-gray-200 px-4 py-3 flex items-center justify-between">
+                <button id="mobile-menu-btn" class="p-2 rounded-md text-gray-600 hover:text-blue-600 hover:bg-gray-100" onclick="openMobileMenu()">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                    </svg>
+                </button>
+                <h1 class="text-xl font-bold text-blue-600">EduMinds</h1>
+                <div class="w-10"></div> <!-- Spacer for centering -->
+            </div>
+
+            <div class="p-4 md:p-8">
+                <div class="mb-8">
+                    <h2 class="text-2xl md:text-3xl font-bold text-gray-800">Welcome, {{ user.username }}!</h2>
+                    <p class="text-gray-600 mt-2">Explore new skills and track your progress.</p>
+                </div>
+
+            <!-- Instructor Broadcasts -->
+            <section class="mb-12">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-2xl font-semibold text-gray-800">Latest from your Instructors</h3>
+                    <div class="flex items-center gap-2">
+                        <label class="text-sm font-medium text-gray-700">Sort by:</label>
+                        <select id="sort-dropdown" onchange="changeSortFilter()" class="px-3 py-1 border border-gray-300 rounded-lg text-sm">
+                            <option value="newest">Newest</option>
+                            <option value="unread_only">Unread Only</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="broadcast-list" class="space-y-4">
+                    {% if broadcasts %}
+                        {% for broadcast in broadcasts %}
+                        <div id="broadcast-{{ broadcast.id }}" class="bg-white rounded-lg shadow-sm p-4 border border-gray-200">
+                            <div class="flex items-center justify-between mb-2 text-sm text-gray-500">
+                                <div class="flex items-center gap-2">
+                                    {% if broadcast.video_url %}
+                                        <span class="text-blue-600" title="Video update">
+                                            <svg class="w-5 h-5 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14m-6 0H5a2 2 0 00-2 2v2a2 2 0 002 2h4a2 2 0 002-2v-2a2 2 0 00-2-2z" />
+                                            </svg>
+                                        </span>
+                                        <span>Video update</span>
+                                    {% else %}
+                                        <span class="text-green-600" title="Text update">
+                                            <svg class="w-5 h-5 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.015 9.015 0 01-4.906-1.435L3 19l1.435-3.094A8.972 8.972 0 013 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                                            </svg>
+                                        </span>
+                                        <span>Text update</span>
+                                    {% endif %}
+                                    <span>•</span>
+                                    <span class="font-semibold text-gray-700">{{ broadcast.skill.name }}</span>
+                                    <span>• {{ broadcast.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+                                </div>
+                                <span class="text-xs font-semibold {{ 'text-gray-400' if broadcast.is_read else 'text-blue-600' }}">{{ 'Read' if broadcast.is_read else 'Unread' }}</span>
+                            </div>
+                            <h4 class="font-bold text-gray-800">{{ broadcast.title }}</h4>
+                            <p class="text-gray-700">{{ broadcast.content }}</p>
+                            <div class="mt-3 flex items-center gap-2">
+                                {% if broadcast.video_url %}
+                                    <a href="{{ broadcast.video_url }}" target="_blank" class="inline-flex items-center text-blue-600 hover:underline">Watch lecture <span class="ml-1">▶</span></a>
+                                {% endif %}
+                                {% if not broadcast.is_read %}
+                                    <button onclick="markRead({{ broadcast.id }})" class="px-3 py-1 bg-blue-500 text-white rounded-lg text-xs">Mark as read</button>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-gray-500">No instructor updates yet. Enroll in a course to start receiving updates.</p>
+                    {% endif %}
+                </div>
+
+                <div id="load-more-container" class="mt-4">
+                    {% if broadcast_has_more %}
+                    <button id="load-more-btn" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700" onclick="loadMoreBroadcasts()">See Older Updates</button>
+                    {% endif %}
+                </div>
+            </section>
+
+            <!-- Course Grid -->
+            <section class="mb-12">
+                <h3 class="text-2xl font-semibold text-gray-800 mb-6">Available Skills</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {% for skill in skills %}
+                    <div class="bg-white rounded-lg shadow-md p-6 relative">
+                        {% if skill.is_featured %}
+                        <div class="absolute top-4 right-4 bg-yellow-400 text-yellow-900 px-3 py-1 rounded-full text-sm font-semibold">
+                            Featured
+                        </div>
+                        {% endif %}
+                        <h4 class="text-xl font-semibold text-gray-800 mb-2">{{ skill.name }}</h4>
+                        <p class="text-gray-600 mb-4">{{ skill.description }}</p>
+                        <div class="mb-4">
+                            <p class="text-sm text-gray-500">Price:</p>
+                            <div class="flex items-center gap-2">
+                                {% if skill.price_ngn == 0 and skill.price_usd == 0 %}
+                                    <span class="text-lg font-bold text-green-600 bg-green-100 px-3 py-1 rounded-lg">FREE</span>
+                                {% else %}
+                                    <p class="text-lg font-bold text-blue-600">
+                                        ₦{{ skill.price_ngn|int }} / ${{ skill.price_usd|int }}
+                                    </p>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <button 
+                            onclick="openModal({{ skill.id }}, '{{ skill.name }}', {{ skill.price_ngn }}, {{ skill.price_usd }})" 
+                            class="w-full bg-blue-600 text-white py-3 px-4 rounded-lg hover:bg-blue-700 transition duration-200 min-h-12"
+                        >
+                            {% if skill.price_ngn == 0 and skill.price_usd == 0 %}
+                                Enroll for Free
+                            {% else %}
+                                Buy Now
+                            {% endif %}
+                        </button>
+                    </div>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <!-- Progress Section -->
+            <section class="mb-12">
+                <h3 class="text-2xl font-semibold text-gray-800 mb-6">My Progress</h3>
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    {% if progress %}
+                    <div class="space-y-4">
+                        {% for item in progress %}
+                        <div class="flex justify-between items-center border-b pb-2">
+                            <div>
+                                <p class="font-semibold">{{ item.skill_name }} - {{ item.lesson_title }}</p>
+                                <p class="text-sm text-gray-600">Status: {{ item.status }}</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-sm">Score: {{ item.score }}%</p>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p class="text-gray-600">No progress yet. Start learning!</p>
+                    {% endif %}
+                </div>
+            </section>
+
+            <!-- My Assignments Section -->
+            <section>
+                <h3 class="text-2xl font-semibold text-gray-800 mb-6">My Assignments</h3>
+                <div id="assignments-container" class="space-y-6">
+                    <p class="text-gray-600">Loading your assignments...</p>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <!-- Payment Modal -->
+    <div id="paymentModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden">
+        <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
+            <div class="mt-3">
+                <h3 class="text-lg font-medium text-gray-900 mb-4">Purchase <span id="modalSkillName"></span></h3>
+                <form id="paymentForm">
+                    <input type="hidden" id="skillId" name="skill_id">
+                    <input type="hidden" id="amount" name="amount">
+                    <div class="mb-4">
+                        <label class="block text-gray-700 text-sm font-bold mb-2">Currency</label>
+                        <select id="currency" name="currency" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline">
+                            <option value="NGN">NGN (₦)</option>
+                            <option value="USD">USD ($)</option>
+                        </select>
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="button" onclick="closeModal()" class="mr-2 px-4 py-3 text-gray-500 bg-gray-200 rounded-lg hover:bg-gray-300 min-h-12">Cancel</button>
+                        <button type="submit" class="px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 min-h-12">Proceed to Payment</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Mobile menu functions
+        function openMobileMenu() {
+            document.getElementById('sidebar').classList.remove('-translate-x-full');
+            document.getElementById('mobile-menu-overlay').classList.remove('hidden');
+        }
+
+        function closeMobileMenu() {
+            document.getElementById('sidebar').classList.add('-translate-x-full');
+            document.getElementById('mobile-menu-overlay').classList.add('hidden');
+        }
+
+        const skillPrices = {};
+        {% for skill in skills %}
+        skillPrices[{{ skill.id }}] = { NGN: {{ skill.price_ngn }}, USD: {{ skill.price_usd }}, name: '{{ skill.name }}' };
+        {% endfor %}
+
+        let currentSkillId = null;
+        let currentSkillName = '';
+        let currentPriceNGN = 0;
+        let currentPriceUSD = 0;
+
+        function openModal(skillId, skillName, priceNGN, priceUSD) {
+            currentSkillId = skillId;
+            currentSkillName = skillName;
+            currentPriceNGN = priceNGN;
+            currentPriceUSD = priceUSD;
+
+            // If free course, enroll directly without payment modal
+            if (priceNGN === 0 && priceUSD === 0) {
+                enrollForFree(skillId);
+                return;
+            }
+
+            document.getElementById('modalSkillName').textContent = skillName;
+            document.getElementById('skillId').value = skillId;
+            updateAmount();
+            document.getElementById('paymentModal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('paymentModal').classList.add('hidden');
+        }
+
+        function updateAmount() {
+            const currency = document.getElementById('currency').value;
+            const amount = currency === 'NGN' ? currentPriceNGN : currentPriceUSD;
+            document.getElementById('amount').value = amount;
+        }
+
+        async function enrollForFree(skillId) {
+            try {
+                const response = await fetch('/payments/initialize', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + localStorage.getItem('token')
+                    },
+                    body: JSON.stringify({
+                        skill_id: skillId,
+                        amount: 0,
+                        currency: 'NGN'
+                    })
+                });
+
+                if (response.ok) {
+                    const result = await response.json();
+                    alert(result.message || 'Successfully enrolled in free course!');
+                    location.reload();
+                } else {
+                    alert('Enrollment failed. Please try again.');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('An error occurred during enrollment');
+            }
+        }
+
+        document.getElementById('currency').addEventListener('change', updateAmount);
+
+        document.getElementById('paymentForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData);
+
+            try {
+                const response = await fetch('/payments/initialize', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + localStorage.getItem('token')
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                if (response.ok) {
+                    const result = await response.json();
+                    if (result.checkout_url) {
+                        window.location.href = result.checkout_url;
+                    } else {
+                        alert('Payment initialization failed');
+                    }
+                } else {
+                    alert('Payment initialization failed');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('An error occurred');
+            }
+        });
+
+        let broadcastPage = {{ broadcast_page }};
+        const broadcastLimit = {{ broadcast_limit }};
+
+        // Restore sort preference from sessionStorage
+        function restoreSortPreference() {
+            const savedSort = sessionStorage.getItem('broadcastSortBy') || 'newest';
+            const sortDropdown = document.getElementById('sort-dropdown');
+            if (sortDropdown) {
+                sortDropdown.value = savedSort;
+            }
+        }
+
+        // Save sort preference to sessionStorage
+        function saveSortPreference(sortValue) {
+            sessionStorage.setItem('broadcastSortBy', sortValue);
+        }
+
+        // Restore on page load
+        document.addEventListener('DOMContentLoaded', restoreSortPreference);
+
+        async function markRead(broadcastId) {
+            try {
+                const response = await fetch(`/api/broadcast/${broadcastId}/read`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                if (!response.ok) {
+                    console.error('Failed to mark broadcast read');
+                    return;
+                }
+                const card = document.getElementById(`broadcast-${broadcastId}`);
+                if (card) {
+                    card.querySelector('.text-xs.font-semibold').textContent = 'Read';
+                }
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        async function loadMoreBroadcasts() {
+            broadcastPage += 1;
+            const sortValue = document.getElementById('sort-dropdown').value;
+            const unreadOnly = sortValue === 'unread_only';
+            try {
+                const response = await fetch(`/api/broadcasts?page=${broadcastPage}&limit=${broadcastLimit}&sort_by=${sortValue}&unread_only=${unreadOnly}`);
+                if (!response.ok) {
+                    throw new Error('Failed to load updates');
+                }
+                const data = await response.json();
+
+                const list = document.getElementById('broadcast-list');
+                data.broadcasts.forEach(b => {
+                    const card = document.createElement('div');
+                    card.id = `broadcast-${b.id}`;
+                    card.className = 'bg-white rounded-lg shadow-sm p-4 border border-gray-200';
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between mb-2 text-sm text-gray-500">
+                            <div class="flex items-center gap-2">
+                                ${b.video_url ? '<span class="text-blue-600" title="Video update">📹</span><span>Video update</span>' : '<span class="text-green-600" title="Text update">💬</span><span>Text update</span>'}
+                                <span>•</span>
+                                <span class="font-semibold text-gray-700">${b.skill_name}</span>
+                                <span>• ${new Date(b.created_at).toLocaleString()}</span>
+                            </div>
+                            <span class="text-xs font-semibold ${b.is_read ? 'text-gray-400' : 'text-blue-600'}">${b.is_read ? 'Read' : 'Unread'}</span>
+                        </div>
+                        <h4 class="font-bold text-gray-800">${b.title}</h4>
+                        <p class="text-gray-700">${b.content}</p>
+                        <div class="mt-3 flex items-center gap-2">
+                            ${b.video_url ? `<a href="${b.video_url}" target="_blank" class="inline-flex items-center text-blue-600 hover:underline">Watch lecture <span class="ml-1">▶</span></a>` : ''}
+                            ${!b.is_read ? `<button onclick="markRead(${b.id})" class="px-3 py-1 bg-blue-500 text-white rounded-lg text-xs">Mark as read</button>` : ''}
+                        </div>
+                    `;
+                    list.appendChild(card);
+                    observer.observe(card);
+                });
+
+                if (!data.has_more) {
+                    document.getElementById('load-more-container').innerHTML = '<p class="text-gray-500">No more updates.</p>';
+                }
+            } catch (error) {
+                console.error('Error loading more broadcasts:', error);
+            }
+        }
+
+        // Intersection Observer for auto-read on scroll
+        const observerOptions = {
+            root: null,
+            rootMargin: '0px',
+            threshold: 0.5
+        };
+
+        const readCallback = (entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    const card = entry.target;
+                    const broadcastId = card.id.replace('broadcast-', '');
+                    const unreadBadge = card.querySelector('.text-xs.font-semibold');
+                    if (unreadBadge && unreadBadge.textContent === 'Unread') {
+                        markRead(broadcastId);
+                    }
+                }
+            });
+        };
+
+        const observer = new IntersectionObserver(readCallback, observerOptions);
+
+        function setupObserversForBroadcasts() {
+            document.querySelectorAll('[id^="broadcast-"]').forEach(card => {
+                observer.observe(card);
+            });
+        }
+
+        // Initial setup
+        setupObserversForBroadcasts();
+
+        function changeSortFilter() {
+            const sortValue = document.getElementById('sort-dropdown').value;
+            saveSortPreference(sortValue);
+            broadcastPage = 1;
+            const unreadOnly = sortValue === 'unread_only';
+            try {
+                const response = fetch(`/api/broadcasts?page=1&limit=${broadcastLimit}&sort_by=${sortValue}&unread_only=${unreadOnly}`);
+                response.then(r => r.json()).then(data => {
+                    const list = document.getElementById('broadcast-list');
+                    list.innerHTML = '';
+                    
+                    if (data.broadcasts.length === 0) {
+                        list.innerHTML = '<p class="text-gray-500">No updates match your filter.</p>';
+                    } else {
+                        data.broadcasts.forEach(b => {
+                            const card = document.createElement('div');
+                            card.id = `broadcast-${b.id}`;
+                            card.className = 'bg-white rounded-lg shadow-sm p-4 border border-gray-200';
+                            card.innerHTML = `
+                                <div class="flex items-center justify-between mb-2 text-sm text-gray-500">
+                                    <div class="flex items-center gap-2">
+                                        ${b.video_url ? '<span class="text-blue-600" title="Video update">📹</span><span>Video update</span>' : '<span class="text-green-600" title="Text update">💬</span><span>Text update</span>'}
+                                        <span>•</span>
+                                        <span class="font-semibold text-gray-700">${b.skill_name}</span>
+                                        <span>• ${new Date(b.created_at).toLocaleString()}</span>
+                                    </div>
+                                    <span class="text-xs font-semibold ${b.is_read ? 'text-gray-400' : 'text-blue-600'}">${b.is_read ? 'Read' : 'Unread'}</span>
+                                </div>
+                                <h4 class="font-bold text-gray-800">${b.title}</h4>
+                                <p class="text-gray-700">${b.content}</p>
+                                <div class="mt-3 flex items-center gap-2">
+                                    ${b.video_url ? `<a href="${b.video_url}" target="_blank" class="inline-flex items-center text-blue-600 hover:underline">Watch lecture <span class="ml-1">▶</span></a>` : ''}
+                                    ${!b.is_read ? `<button onclick="markRead(${b.id})" class="px-3 py-1 bg-blue-500 text-white rounded-lg text-xs">Mark as read</button>` : ''}
+                                </div>
+                            `;
+                            list.appendChild(card);
+                            observer.observe(card);
+                        });
+                    }
+
+                    // Update load more button
+                    const loadMoreContainer = document.getElementById('load-more-container');
+                    if (data.has_more) {
+                        loadMoreContainer.innerHTML = '<button id="load-more-btn" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700" onclick="loadMoreBroadcasts()">See Older Updates</button>';
+                    } else {
+                        loadMoreContainer.innerHTML = '<p class="text-gray-500">No more updates.</p>';
+                    }
+                });
+            } catch (error) {
+                console.error('Error changing sort filter:', error);
+            }
+        }
+
+    </script>
+</body>
+</html>
