@@ -11,7 +11,7 @@
  */
 
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { ArrowLeft, Loader2, TrendingUp } from 'lucide-react'
 import { API_ORIGIN as BACKEND_URL } from '../api/config'
@@ -223,6 +223,14 @@ function LineGraph({ data }: { data: DataPoint[] }) {
 // ── Main component ────────────────────────────────────────────────────────────
 
 export default function StudentProgress() {
+  const navigate = useNavigate()
+  const token = localStorage.getItem('access_token')
+
+  useEffect(() => {
+    if (!token) {
+      navigate('/login', { replace: true, state: { message: 'Please sign up or log in to access personalized AI grading and progress tracking.' } })
+    }
+  }, [token, navigate])
   const [data, setData]   = useState<DataPoint[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')

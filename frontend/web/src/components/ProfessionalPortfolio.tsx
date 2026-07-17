@@ -10,7 +10,7 @@
  */
 
 import { useEffect, useState } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { ArrowLeft, Award, Download, Loader2, Star } from 'lucide-react'
 import { getStoredToken } from '../lib/auth'
@@ -79,6 +79,14 @@ function ScoreBar({ score }: { score: number }) {
 }
 
 export default function ProfessionalPortfolio() {
+  const navigate = useNavigate()
+  const token = localStorage.getItem('access_token')
+
+  useEffect(() => {
+    if (!token) {
+      navigate('/login', { replace: true, state: { message: 'Please sign up or log in to access personalized AI grading and progress tracking.' } })
+    }
+  }, [token, navigate])
   const { userId } = useParams<{ userId: string }>()
   const isMe = userId === 'me'
 

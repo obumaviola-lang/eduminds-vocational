@@ -160,8 +160,53 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
               onClick={onLogout}
               className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-white/15 bg-slate-950/70 px-4 py-2 text-sm font-semibold text-slate-100 transition hover:border-rose-300/70 hover:text-rose-100"
             >
-              <LogOut size={16} />
-              Log out
+              <PlayCircle size={16} />
+              <span>Watch</span>
+            </Link>
+            <Link
+              to="/upload-practical"
+              className="ghost-button"
+              style={{ display: 'inline-flex', textDecoration: 'none' }}
+            >
+              <Upload size={16} />
+              <span>Upload Practical</span>
+            </Link>
+            <Link
+              to="/progress"
+              className="ghost-button"
+              style={{ display: 'inline-flex', textDecoration: 'none' }}
+            >
+              <TrendingUp size={16} />
+              <span>My Progress</span>
+            </Link>
+            <Link
+              to="/portfolio/me"
+              className="ghost-button"
+              style={{ display: 'inline-flex', textDecoration: 'none' }}
+            >
+              <Award size={16} />
+              <span>My Portfolio</span>
+            </Link>
+            <Link
+              to="/dashboard/classroom"
+              className="ghost-button"
+              style={{ display: 'inline-flex', textDecoration: 'none' }}
+            >
+              <PlayCircle size={16} />
+              <span>Classroom</span>
+            </Link>
+            <Link
+              to="/resource-hub"
+              className="ghost-button"
+              style={{ display: 'inline-flex', textDecoration: 'none' }}
+            >
+              <Library size={16} />
+              <span>Resource Hub</span>
+            </Link>
+
+            <button className="ghost-button" type="button" onClick={onLogout}>
+              <LogOut size={18} />
+              <span>Log out</span>
             </button>
           </div>
 

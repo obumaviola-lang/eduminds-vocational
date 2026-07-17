@@ -24,3 +24,4 @@ node_modules/
 uploads/*
 !uploads/.gitkeep
 
+node_modules

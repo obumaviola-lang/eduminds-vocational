@@ -1,5 +1,7 @@
 import { useRef, useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import type { ChangeEvent, FormEvent } from 'react'
+
 import { Link } from 'react-router-dom'
 import axios from 'axios'
 import { ArrowLeft, Upload, Video, CheckCircle, Loader2 } from 'lucide-react'
@@ -14,6 +16,15 @@ const SOLAR_TIP =
   'Tip: Ensure your video clearly shows the multimeter readings and the safety connection of the battery bank for AI grading.'
 
 export default function UploadPractical() {
+  const token = localStorage.getItem('access_token')
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    if (!token) {
+      navigate('/login', { replace: true, state: { message: 'Please sign up or log in to access personalized AI grading and progress tracking.' } })
+    }
+  }, [token, navigate])
+
   const [course, setCourse] = useState('')
   const [courses, setCourses] = useState<string[]>([])
   const [coursesLoading, setCoursesLoading] = useState(true)
