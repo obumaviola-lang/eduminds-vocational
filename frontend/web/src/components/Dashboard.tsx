@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import axios from 'axios'
-import { Activity, BookOpenCheck, ChartColumnIncreasing, ClipboardCheck, LogOut, Rocket, Sparkles } from 'lucide-react'
+import { Activity, Award, BookOpenCheck, ChartColumnIncreasing, ClipboardCheck, Library, LogOut, PlayCircle, Rocket, Sparkles, TrendingUp, Upload } from 'lucide-react'
 import { API_ORIGIN, BASE_URL } from '../api/config'
 
 type DashboardProps = {
@@ -155,10 +155,9 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
               <p className="text-sm text-slate-300">Role: <span className="font-semibold text-white">{role}</span></p>
             </div>
 
-            <button
-              type="button"
-              onClick={onLogout}
-              className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-white/15 bg-slate-950/70 px-4 py-2 text-sm font-semibold text-slate-100 transition hover:border-rose-300/70 hover:text-rose-100"
+            <Link
+              to="/classroom"
+              className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-white/15 bg-slate-950/70 px-4 py-2 text-sm font-semibold text-slate-100 transition hover:border-cyan-300/70 hover:text-cyan-100"
             >
               <PlayCircle size={16} />
               <span>Watch</span>
