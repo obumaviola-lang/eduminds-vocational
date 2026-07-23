@@ -21,7 +21,7 @@ type TrackResource = {
   color: string
   borderColor: string
   bgColor: string
-  resources: ResourceAsset[]
+  assets: ResourceAsset[]
 }
 
 type DownloadState = Record<string, 'idle' | 'loading' | 'done' | 'error'>
@@ -35,6 +35,8 @@ const TRACKS: TrackResource[] = [
     subtitle: 'Precision cutting, fades, sanitation routines, and client consultation flow',
     keyword: 'barbing',
     color: '#22d3ee',
+    borderColor: '#22d3ee',
+    bgColor: '#22d3ee',
     assets: [
       {
         id: 'barbing-handbook',
@@ -69,6 +71,8 @@ const TRACKS: TrackResource[] = [
     subtitle: 'Menu planning, food safety, plating standards, and service timing workflows',
     keyword: 'catering',
     color: '#86efac',
+    borderColor: '#86efac',
+    bgColor: '#86efac',
     assets: [
       {
         id: 'catering-handbook',
@@ -103,6 +107,8 @@ const TRACKS: TrackResource[] = [
     subtitle: 'Consultation, styling fundamentals, tool safety, and routine consistency',
     keyword: 'hairdressing',
     color: '#f97316',
+    borderColor: '#f97316',
+    bgColor: '#f97316',
     assets: [
       {
         id: 'hairdressing-handbook',
@@ -137,6 +143,8 @@ const TRACKS: TrackResource[] = [
     subtitle: 'Structural welding fundamentals, joint preparation, and inspection quality checks',
     keyword: 'welding',
     color: '#22d3ee',
+    borderColor: '#22d3ee',
+    bgColor: '#22d3ee',
     assets: [
       {
         id: 'welding-handbook',
@@ -211,16 +219,6 @@ function buildDiagramSvg(trackTitle: string, assetLabel: string, color: string) 
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
 }
 
-type DownloadState = { [key: string]: 'idle' | 'loading' | 'done' | 'error' }
-const TRUSTED_RESOURCE_HOSTS = new Set([
-  'nimasa.gov.ng',
-  'ncdmb.gov.ng',
-  'fmard.gov.ng',
-  'www.boanig.com',
-  'coren.gov.ng',
-  'son.gov.ng',
-])
-
 export default function ResourceHub() {
   const [track, setTrack] = useState<TrackKey | 'all'>('all')
   const [assetType, setAssetType] = useState<AssetType | 'all'>('all')
@@ -230,11 +228,11 @@ export default function ResourceHub() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const tracks = track === 'all' ? TRACKS : TRACKS.filter((t) => t.key === track)
+    const tracks = track === 'all' ? TRACKS : TRACKS.filter((t: TrackResource) => t.key === track)
 
     return tracks
-      .map((t) => {
-        const assets = t.assets.filter((a) => {
+      .map((t: TrackResource) => {
+        const assets = t.assets.filter((a: ResourceAsset) => {
           const matchesType = assetType === 'all' ? true : a.type === assetType
           if (!matchesType) return false
           if (!q) return true
@@ -243,16 +241,14 @@ export default function ResourceHub() {
         })
         return { ...t, assets }
       })
-      .filter((t) => t.assets.length > 0)
+      .filter((t: TrackResource) => t.assets.length > 0)
   }, [assetType, query, track])
 
   async function downloadPdf(trackKey: TrackKey) {
     const stateKey = `pdf-${trackKey}`
-    setDownloadStates((prev) => ({ ...prev, [stateKey]: 'loading' }))
+    setDownloadStates((prev: DownloadState) => ({ ...prev, [stateKey]: 'loading' }))
 
     try {
-      // Offline-friendly: attempt to download a local static PDF (optional).
-      // If it does not exist in your static folder, the download will error and show UI accordingly.
       const fileName = `${trackKey}_12week_handbook.pdf`
       const url = `${FRONTEND_ASSET_BASE}/${fileName}`
       const res = await fetch(url)
@@ -268,10 +264,10 @@ export default function ResourceHub() {
       a.remove()
       URL.revokeObjectURL(blobUrl)
 
-      setDownloadStates((prev) => ({ ...prev, [stateKey]: 'done' }))
+      setDownloadStates((prev: DownloadState) => ({ ...prev, [stateKey]: 'done' }))
     } catch (e) {
       console.error(e)
-      setDownloadStates((prev) => ({ ...prev, [stateKey]: 'error' }))
+      setDownloadStates((prev: DownloadState) => ({ ...prev, [stateKey]: 'error' }))
     }
   }
 
@@ -292,7 +288,6 @@ export default function ResourceHub() {
     if (a.type === 'expert' && a.url) {
       try {
         const host = new URL(a.url).hostname
-        // allow any host in dev; keep strict in production if desired
         if (!host) return
         window.open(a.url, '_blank', 'noopener,noreferrer')
       } catch {
@@ -318,7 +313,6 @@ export default function ResourceHub() {
                 Filter by category and access offline study handbooks, diagrams, and masterclass references.
               </p>
             </div>
-          </div>
         </header>
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
@@ -347,7 +341,6 @@ export default function ResourceHub() {
                 </button>
               )}
             </div>
-          </div>
 
           <div className="md:col-span-5">
             <div className="mb-1 flex items-center gap-2">
@@ -356,7 +349,7 @@ export default function ResourceHub() {
             </div>
 
             <div className="flex flex-wrap gap-2">
-              {trackKeys.map((k) => {
+              {trackKeys.map((k: TrackKey | 'all') => {
                 const active = track === k
                 return (
                   <button
@@ -378,7 +371,7 @@ export default function ResourceHub() {
             </div>
 
             <div className="mt-2 flex flex-wrap gap-2">
-              {assetKinds.map((k) => {
+              {assetKinds.map((k: AssetType | 'all') => {
                 const active = assetType === k
                 return (
                   <button
@@ -398,7 +391,6 @@ export default function ResourceHub() {
                 )
               })}
             </div>
-          </div>
         </div>
 
         {filtered.length === 0 ? (
@@ -407,7 +399,7 @@ export default function ResourceHub() {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {filtered.map((t) => (
+            {filtered.map((t: TrackResource) => (
               <div key={t.key} className="flex flex-col gap-3 rounded-[20px] border p-[18px]" style={{ borderColor: `${t.color}44`, background: `${t.color}10` }}>
                 <div>
                   <p className="m-0 text-[0.98rem] font-bold text-[#f4efe4]">{t.title}</p>
@@ -415,7 +407,7 @@ export default function ResourceHub() {
                 </div>
 
                 <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                  {t.assets.map((a) => {
+                  {t.assets.map((a: ResourceAsset) => {
                     const stateKey = `pdf-${t.key}`
                     const downloadState = downloadStates[stateKey] ?? 'idle'
                     const icon = a.type === 'pdf' ? <FileText size={14} /> : a.type === 'diagram' ? <Download size={14} /> : <Globe size={14} />
@@ -506,9 +498,7 @@ export default function ResourceHub() {
               decoding="async"
             />
           </div>
-        </div>
       )}
     </section>
   )
 }
-
