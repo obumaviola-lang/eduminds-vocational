@@ -313,6 +313,7 @@ export default function ResourceHub() {
                 Filter by category and access offline study handbooks, diagrams, and masterclass references.
               </p>
             </div>
+          </div>
         </header>
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
@@ -341,6 +342,7 @@ export default function ResourceHub() {
                 </button>
               )}
             </div>
+          </div>
 
           <div className="md:col-span-5">
             <div className="mb-1 flex items-center gap-2">
@@ -391,6 +393,7 @@ export default function ResourceHub() {
                 )
               })}
             </div>
+          </div>
         </div>
 
         {filtered.length === 0 ? (
@@ -498,6 +501,7 @@ export default function ResourceHub() {
               decoding="async"
             />
           </div>
+        </div>
       )}
     </section>
   )
