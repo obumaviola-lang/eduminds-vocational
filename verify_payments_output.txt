@@ -1,0 +1,12 @@
+=== PAYMENT / CHECKOUT ROUTES REGISTERED ===
+/api/v1/checkout/initialize
+/api/v1/payments/initialize
+/api/v1/payments/paystack/initialize
+/api/v1/payments/paystack/verify/{reference}
+/api/v1/payments/stripe/checkout
+/api/v1/payments/webhook
+
+payments/initialize registered: True
+payments/webhook registered: True
+
+=== PAYMENTS ROUTER OK ===

@@ -1,14 +1,22 @@
-"""Progress router — track roadmap stage completion per user.
+"""Progress router — track roadmap stage completion, quiz scores, and overall progress.
 
 Endpoints:
-  GET  /api/v1/progress/{roadmap_id}  — list all stage states for a roadmap
-  PUT  /api/v1/progress/{id}          — toggle the is_completed flag for one stage
+  GET  /api/v1/progress/{roadmap_id}              — list all stage states for a roadmap
+  PUT  /api/v1/progress/{id}                      — toggle the is_completed flag for one stage
+  POST /api/v1/progress/quiz-submit               — record a quiz score for a student
+  GET  /api/v1/progress/{student_id}/{course_id}  — retrieve progress for a student in a course
+  POST /api/v1/progress/sync                      — ingest a batch of offline progress telemetry
 """
 
+import hashlib
+import json
 import logging
-from typing import List
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import models, schemas
@@ -18,6 +26,90 @@ from app.database import get_db
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/progress", tags=["Progress"])
+
+# ── Offline batch sync: supported track keys (mirror the frontend sync layer) ─
+SyncTrackKey = Literal[
+    "marine-engine",
+    "aquaculture",
+    "welding",
+    "plumbing",
+    "carpentry",
+    "solar",
+    "fashion",
+    "modern-grooming",
+]
+
+# ── Offline batch sync: supported progress event types ───────────────────────
+SyncEventType = Literal[
+    "WEEK_COMPLETE",
+    "QUIZ_SUBMIT",
+    "CHECKLIST_ITEM",
+    "CHAPTER_COMPLETE",
+    "VIDEO_MILESTONE",
+]
+
+# ── In-memory "mock DB" for quiz submissions and progress tracking ──────────
+# In production these would be persisted to PostgreSQL.
+# Structure:
+#   _quiz_store[student_id][course_id] = list of quiz results
+#   _chapter_store[student_id][course_id] = set of completed chapter IDs
+_quiz_store: Dict[int, Dict[int, List[dict]]] = {}
+_chapter_store: Dict[int, Dict[int, set]] = {}
+
+
+# ── Pydantic models ──────────────────────────────────────────────────────────
+
+
+class QuizSubmitRequest(BaseModel):
+    """Request body for submitting a quiz score."""
+
+    student_id: int = Field(..., description="The student's user ID.")
+    course_id: int = Field(..., description="The course / skill ID.")
+    chapter_id: int = Field(..., description="The chapter / lesson ID for this quiz.")
+    quiz_score: float = Field(
+        ...,
+        ge=0.0,
+        le=100.0,
+        description="Quiz score as a percentage (0–100).",
+    )
+
+
+class QuizSubmitResponse(BaseModel):
+    """Response after a quiz submission is recorded."""
+
+    message: str = "Quiz score recorded successfully."
+    quiz_score: float
+    overall_progress_percent: float
+    completed_chapters_count: int
+    total_chapters: int
+
+
+class QuizResultItem(BaseModel):
+    """A single quiz result entry."""
+
+    chapter_id: int
+    quiz_score: float
+    submitted_at: datetime
+
+
+class ChapterProgressItem(BaseModel):
+    """Completion status for a single chapter."""
+
+    chapter_id: int
+    chapter_title: Optional[str] = None
+    is_completed: bool
+    quiz_score: Optional[float] = None
+
+
+class StudentProgressResponse(BaseModel):
+    """Full progress response for a student in a course."""
+
+    student_id: int
+    course_id: int
+    overall_progress_percent: float
+    completed_chapters: List[ChapterProgressItem]
+    quiz_results: List[QuizResultItem]
+    total_chapters: int
 
 
 @router.get("/{roadmap_id}", response_model=List[schemas.UserProgressOut])
@@ -65,6 +157,162 @@ def toggle_stage_completion(
     return row
 
 
+# ── Quiz Submission ──────────────────────────────────────────────────────────
+
+
+@router.post(
+    "/quiz-submit",
+    response_model=QuizSubmitResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Record a quiz score for a student",
+    description=(
+        "Records a student's quiz score for a given chapter, updates the "
+        "list of completed chapters, and computes the overall progress "
+        "percentage for the course. Uses an in-memory store for now."
+    ),
+)
+def submit_quiz(payload: QuizSubmitRequest):
+    """Record a student's quiz score and update their progress."""
+    student_id = payload.student_id
+    course_id = payload.course_id
+    chapter_id = payload.chapter_id
+    quiz_score = payload.quiz_score
+
+    # ── Initialise nested dicts if needed ──────────────────────────────────
+    if student_id not in _quiz_store:
+        _quiz_store[student_id] = {}
+    if course_id not in _quiz_store[student_id]:
+        _quiz_store[student_id][course_id] = []
+
+    if student_id not in _chapter_store:
+        _chapter_store[student_id] = {}
+    if course_id not in _chapter_store[student_id]:
+        _chapter_store[student_id][course_id] = set()
+
+    # ── Record the quiz result ─────────────────────────────────────────────
+    _quiz_store[student_id][course_id].append({
+        "chapter_id": chapter_id,
+        "quiz_score": quiz_score,
+        "submitted_at": datetime.now(timezone.utc),
+    })
+
+    # ── Mark chapter as completed (a quiz submission implies completion) ───
+    _chapter_store[student_id][course_id].add(chapter_id)
+
+    # ── Compute overall progress ───────────────────────────────────────────
+    completed_count = len(_chapter_store[student_id][course_id])
+    # Estimate total chapters from the highest chapter_id seen so far,
+    # with a minimum of 1 to avoid division by zero.
+    all_chapter_ids = {
+        item["chapter_id"]
+        for item in _quiz_store[student_id][course_id]
+    }
+    total_chapters = max(all_chapter_ids, default=0)
+    # If we only have partial data, estimate at least as many as completed
+    total_chapters = max(total_chapters, completed_count)
+
+    overall_progress = (
+        round((completed_count / total_chapters) * 100, 1)
+        if total_chapters > 0
+        else 0.0
+    )
+
+    logger.info(
+        "Quiz submitted: student=%d course=%d chapter=%d score=%.1f progress=%.1f%%",
+        student_id, course_id, chapter_id, quiz_score, overall_progress,
+    )
+
+    return QuizSubmitResponse(
+        quiz_score=quiz_score,
+        overall_progress_percent=overall_progress,
+        completed_chapters_count=completed_count,
+        total_chapters=total_chapters,
+    )
+
+
+# ── Student Progress Retrieval ───────────────────────────────────────────────
+
+
+@router.get(
+    "/{student_id}/{course_id}",
+    response_model=StudentProgressResponse,
+    summary="Retrieve student progress for a course",
+    description=(
+        "Returns the student's overall progress, completed chapters, "
+        "and quiz results for the specified course."
+    ),
+)
+def get_student_progress(
+    student_id: int,
+    course_id: int,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Retrieve a student's progress data and assessment results.
+
+    Only the owning student or an admin can view this data.
+    """
+    if current_user.id != student_id and not current_user.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not authorized to view this student's progress.",
+        )
+
+    # ── Gather quiz results from mock store ────────────────────────────────
+    student_quizzes = _quiz_store.get(student_id, {}).get(course_id, [])
+    quiz_results = [
+        QuizResultItem(
+            chapter_id=q["chapter_id"],
+            quiz_score=q["quiz_score"],
+            submitted_at=q["submitted_at"],
+        )
+        for q in student_quizzes
+    ]
+
+    # ── Gather completed chapters from mock store ──────────────────────────
+    completed_chapter_ids = _chapter_store.get(student_id, {}).get(course_id, set())
+    completed_chapters = [
+        ChapterProgressItem(
+            chapter_id=cid,
+            is_completed=True,
+            # Find the latest quiz score for this chapter, if any
+            quiz_score=next(
+                (q["quiz_score"] for q in reversed(student_quizzes) if q["chapter_id"] == cid),
+                None,
+            ),
+        )
+        for cid in sorted(completed_chapter_ids)
+    ]
+
+    # ── Compute overall progress ───────────────────────────────────────────
+    all_chapter_ids = {
+        q["chapter_id"] for q in student_quizzes
+    } | completed_chapter_ids
+    total_chapters = max(all_chapter_ids, default=0)
+    total_chapters = max(total_chapters, len(completed_chapters))
+    completed_count = len(completed_chapters)
+
+    overall_progress = (
+        round((completed_count / total_chapters) * 100, 1)
+        if total_chapters > 0
+        else 0.0
+    )
+
+    logger.info(
+        "Progress retrieved: student=%d course=%d progress=%.1f%% chapters=%d/%d",
+        student_id, course_id, overall_progress, completed_count, total_chapters,
+    )
+
+    return StudentProgressResponse(
+        student_id=student_id,
+        course_id=course_id,
+        overall_progress_percent=overall_progress,
+        completed_chapters=completed_chapters,
+        quiz_results=quiz_results,
+        total_chapters=total_chapters,
+    )
+
+
 @router.post("/", response_model=schemas.UserProgressOut, status_code=status.HTTP_201_CREATED)
 def upsert_stage_progress(
     payload: schemas.UserProgressToggle,
@@ -106,3 +354,242 @@ def upsert_stage_progress(
     db.commit()
     db.refresh(row)
     return row
+
+
+# ── Offline Batch Sync ────────────────────────────────────────────────────────
+# The frontend buffers learner progress (completed weeks, checklist items, quiz
+# scores, video watch milestones) in IndexedDB while offline and flushes them as
+# a single batch when connectivity returns.  This endpoint ingests and persists
+# those payloads idempotently so re-transmission never produces duplicates.
+
+
+class SyncProgressEvent(BaseModel):
+    """A single offline progress event emitted by the client sync layer.
+
+    ``timestamp`` is the epoch-milliseconds value recorded on the client when
+    the event occurred. ``metadata`` carries event-specific detail (e.g.
+    ``progressPercent`` for a week completion, ``quizScore`` for a quiz submit,
+    ``checklistText`` for a checklist check, ``positionSec`` for a video
+    watch milestone).
+    """
+
+    userId: Optional[str] = Field(None, description="User id (may be None when anonymous).")
+    trackKey: SyncTrackKey = Field(..., description="Which vocational track the update relates to.")
+    eventType: SyncEventType = Field(..., description="The kind of progress the learner made.")
+    weekNumber: Optional[int] = Field(None, ge=1, le=60, description="Week number (1-60).")
+    quizScore: Optional[float] = Field(None, ge=0.0, le=100.0, description="Quiz score 0-100.")
+    checklistItem: Optional[str] = Field(None, max_length=400, description="Checklist item text.")
+    chapterId: Optional[int] = Field(None, description="Optional chapter/skill id.")
+    metadata: Dict[str, Any] = Field(default_factory=dict, description="Free-form payload.")
+    timestamp: int = Field(..., description="Epoch milliseconds when the event occurred.")
+
+    @field_validator("timestamp")
+    @classmethod
+    def _validate_timestamp(cls, value: int) -> int:
+        """Reject implausible client timestamps (must be epoch milliseconds)."""
+        if value < 1577836800000 or value > 4102444800000:
+            raise ValueError(
+                "timestamp must be epoch milliseconds in the range "
+                "1577836800000..4102444800000 (2020..2100)"
+            )
+        return value
+
+
+class SyncProgressBatchRequest(BaseModel):
+    """A batch of offline progress events delivered by the sync dispatcher."""
+
+    batchId: str = Field(..., min_length=1, max_length=128, description="Client-generated batch id.")
+    clientId: Optional[str] = Field(None, max_length=128, description="Optional device/session id.")
+    clientSentAt: int = Field(..., description="Epoch ms when the client flushed the batch.")
+    events: List[SyncProgressEvent] = Field(
+        ...,
+        min_length=1,
+        max_length=500,
+        description="Progress events to record (capped at 500 per batch).",
+    )
+
+    @field_validator("clientSentAt")
+    @classmethod
+    def _validate_client_sent_at(cls, value: int) -> int:
+        if value < 1577836800000 or value > 4102444800000:
+            raise ValueError(
+                "clientSentAt must be epoch milliseconds in the range "
+                "1577836800000..4102444800000 (2020..2100)"
+            )
+        return value
+
+
+class SyncProgressResponse(BaseModel):
+    """Acknowledgement returned to the offline sync dispatcher.
+
+    ``accepted`` counts newly persisted events, ``duplicates`` counts events
+    already present (idempotent replay), and ``rejected`` counts events that
+    failed validation. ``serverTimestamp`` is the epoch-ms server time.
+    """
+
+    batchId: str
+    accepted: int
+    duplicates: int = 0
+    rejected: int = 0
+    serverTimestamp: int
+    status: str = "ok"
+
+
+def _sync_dedup_key(
+    client_id: Optional[str],
+    event: SyncProgressEvent,
+) -> str:
+    """Build a stable SHA-256 dedup key for a progress event.
+
+    Derived from the event's identity fields plus a canonical serialisation of
+    its metadata. Two identical events transmitted in separate retries produce
+    the same key so the unique constraint on ``dedup_key`` prevents duplicates.
+    """
+    canonical_metadata = json.dumps(
+        event.metadata,
+        sort_keys=True,
+        separators=(",", ":"),
+        default=str,
+    )
+    raw = "|".join(
+        [
+            client_id or "",
+            event.userId or "",
+            event.trackKey,
+            event.eventType,
+            str(event.weekNumber or ""),
+            str(event.quizScore or ""),
+            event.checklistItem or "",
+            str(event.chapterId or ""),
+            str(event.timestamp),
+            canonical_metadata,
+        ]
+    )
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+@router.post(
+    "/sync",
+    response_model=SyncProgressResponse,
+    status_code=200,
+    summary="Ingest a batch of offline progress telemetry",
+    description=(
+        "Accepts a batch of learner progress events buffered by the client-side "
+        "offline sync layer (completed weeks, checklist items, quiz scores, and "
+        "video watch milestones) and persists them idempotently. Returns counts "
+        "of accepted, duplicate, and rejected events so the client can remove "
+        "only the acknowledged records from its local queue."
+    ),
+)
+def sync_progress_batch(
+    payload: SyncProgressBatchRequest,
+    db: Session = Depends(get_db),
+) -> SyncProgressResponse:
+    """
+    Receive, validate, and idempotently persist a batch of offline progress events.
+
+    Each event is assigned a deterministic SHA-256 dedup key and written to the
+    ``telemetry_event_log`` table. A unique constraint on ``dedup_key`` makes
+    re-transmission safe.
+    """
+    accepted = 0
+    duplicates = 0
+    rejected = 0
+
+    dedup_keys = [
+        _sync_dedup_key(payload.clientId, event) for event in payload.events
+    ]
+    existing_keys: set = set()
+    if dedup_keys:
+        existing_rows = (
+            db.query(models.TelemetryEventLog.dedup_key)
+            .filter(models.TelemetryEventLog.dedup_key.in_(dedup_keys))
+            .all()
+        )
+        existing_keys = {row[0] for row in existing_rows}
+
+    server_now = datetime.now(timezone.utc)
+
+    for event, dedup_key in zip(payload.events, dedup_keys):
+        # Defensive re-validation (list-level validation already ran).
+        try:
+            SyncProgressEvent.model_validate(event.model_dump(), strict=True)
+        except Exception as exc:  # pragma: no cover - defensive
+            rejected += 1
+            logger.warning(
+                "PROGRESS-SYNC | batch=%s rejected event: %s (event=%s)",
+                payload.batchId,
+                exc,
+                event.eventType,
+            )
+            continue
+
+        if dedup_key in existing_keys:
+            duplicates += 1
+            logger.info(
+                "PROGRESS-SYNC | batch=%s duplicate event (dedup_key=%s) — skipping",
+                payload.batchId,
+                dedup_key,
+            )
+            continue
+
+        row = models.TelemetryEventLog(
+            dedup_key=dedup_key,
+            client_id=payload.clientId,
+            user_id=event.userId,
+            track_key=event.trackKey,
+            event_type=event.eventType,
+            client_timestamp=event.timestamp,
+            metadata_json={
+                **event.metadata,
+                "week_number": event.weekNumber,
+                "quiz_score": event.quizScore,
+                "checklist_item": event.checklistItem,
+                "chapter_id": event.chapterId,
+            },
+            batch_id=payload.batchId,
+        )
+        db.add(row)
+        try:
+            db.flush()
+        except IntegrityError:
+            # Race-safe: another concurrent request inserted the same key.
+            db.rollback()
+            duplicates += 1
+            continue
+
+        existing_keys.add(dedup_key)
+        accepted += 1
+
+        logger.info(
+            "PROGRESS-SYNC | batch=%s clientId=%s userId=%s trackKey=%s "
+            "eventType=%s week=%s quizScore=%s checklist=%s timestamp=%d",
+            payload.batchId,
+            payload.clientId or "anonymous",
+            event.userId or "anonymous",
+            event.trackKey,
+            event.eventType,
+            event.weekNumber,
+            event.quizScore,
+            event.checklistItem,
+            event.timestamp,
+        )
+
+    db.commit()
+
+    logger.info(
+        "PROGRESS-SYNC | batch=%s complete accepted=%d duplicates=%d rejected=%d",
+        payload.batchId,
+        accepted,
+        duplicates,
+        rejected,
+    )
+
+    return SyncProgressResponse(
+        batchId=payload.batchId,
+        accepted=accepted,
+        duplicates=duplicates,
+        rejected=rejected,
+        serverTimestamp=int(server_now.timestamp() * 1000),
+        status="ok",
+    )

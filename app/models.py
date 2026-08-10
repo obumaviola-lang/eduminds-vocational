@@ -1,6 +1,6 @@
 import enum
 
-from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Text, DateTime, Float, UniqueConstraint, Enum, JSON
+from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Text, DateTime, Float, BigInteger, UniqueConstraint, Enum, JSON
 from sqlalchemy.sql import expression, func
 from sqlalchemy.orm import relationship
 from app.database import Base
@@ -477,3 +477,62 @@ class ChecklistItem(Base):
     order_index = Column(Integer, default=0, nullable=False)
 
     chapter = relationship("VideoChapter", back_populates="checklist_items")
+
+
+class ProjectSubmission(Base):
+    """A student's hands-on practical project submission (photo or notes).
+
+    Stores the student's work for instructor and AI evaluation. Status flows:
+    ``pending`` → ``ai_evaluated`` → ``instructor_approved`` (or ``needs_revision``).
+    """
+
+    __tablename__ = "project_submissions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    # Vocational track the project belongs to (id from vocational_skills).
+    track_id = Column(Integer, nullable=False, index=True)
+    week_number = Column(Integer, nullable=False, default=1)
+    # 'image' | 'notes'
+    project_type = Column(String(20), nullable=False, default="notes")
+    # Local filename when project_type == 'image'.
+    image_filename = Column(String(255), nullable=True)
+    # Free-form notes / work log when project_type == 'notes' (or alongside image).
+    notes = Column(Text, nullable=True)
+    # Optional client metadata (e.g. offline queue id, device info).
+    metadata_json = Column(JSON, nullable=True)
+    # pending | ai_evaluated | instructor_approved | needs_revision
+    status = Column(String(30), nullable=False, default="pending", server_default="pending")
+    ai_score = Column(Float, nullable=True)
+    ai_feedback = Column(Text, nullable=True)
+    instructor_feedback = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    user = relationship("User")
+
+
+class TelemetryEventLog(Base):
+    """Persisted telemetry event with an idempotency-safe deduplication key.
+
+    The ``dedup_key`` is a SHA-256 hash of
+    ``client_id | user_id | track_key | event_type | client_timestamp`` so that
+    re-transmitting the same event (due to intermittent network retries) is
+    detected and ignored at the database level via the unique constraint.
+    """
+
+    __tablename__ = "telemetry_event_log"
+    __table_args__ = (
+        UniqueConstraint("dedup_key", name="uq_telemetry_event_dedup"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    dedup_key = Column(String(64), unique=True, nullable=False, index=True)
+    client_id = Column(String(128), nullable=True, index=True)
+    user_id = Column(String(128), nullable=True, index=True)
+    track_key = Column(String(50), nullable=False, index=True)
+    event_type = Column(String(50), nullable=False, index=True)
+    client_timestamp = Column(BigInteger, nullable=False, index=True)
+    metadata_json = Column(JSON, nullable=True)
+    batch_id = Column(String(128), nullable=True, index=True)
+    server_received_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

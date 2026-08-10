@@ -440,6 +440,45 @@ class MentorReviewOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+# ── Project Submission schemas ───────────────────────────────────────────────
+
+class ProjectSubmissionCreate(BaseModel):
+    """Payload for a student's hands-on practical project submission.
+
+    ``project_type`` is ``image`` or ``notes``. When ``image``, the binary is
+    uploaded as multipart alongside this JSON metadata; ``notes`` carries the
+    written work log.
+    """
+
+    track_id: int
+    week_number: int = 1
+    project_type: str = "notes"
+    notes: Optional[str] = None
+    metadata: Optional[dict] = None
+
+
+class ProjectSubmissionOut(BaseModel):
+    """Outbound representation of a single project submission."""
+
+    id: int
+    user_id: int
+    track_id: int
+    track_title: Optional[str] = None
+    week_number: int
+    project_type: str
+    image_filename: Optional[str] = None
+    notes: Optional[str] = None
+    metadata: Optional[dict] = None
+    status: str
+    ai_score: Optional[float] = None
+    ai_feedback: Optional[str] = None
+    instructor_feedback: Optional[str] = None
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 # ── Analytics schemas ────────────────────────────────────────────────────────
 
 class ProgressDataPoint(BaseModel):

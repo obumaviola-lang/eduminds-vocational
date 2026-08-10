@@ -1,138 +1,166 @@
 import { useMemo, useState } from 'react'
-import { ArrowLeft, Download, ExternalLink, FileText, Globe, Loader2, Search, SlidersHorizontal } from 'lucide-react'
+import { ArrowLeft, BookOpen, Download, ExternalLink, FileText, Globe, Loader2, Map, PlayCircle, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { API_ORIGIN } from '../api/config'
 
-export type TrackKey = 'barbing' | 'catering' | 'hairdressing' | 'welding'
-export type AssetType = 'pdf' | 'diagram' | 'expert'
+export type TrackKey = 'marine-engine' | 'aquaculture' | 'welding' | 'modern-grooming' | 'general'
+export type AssetType = 'pdf' | 'schematic' | 'field' | 'video'
+
+/** Offline-capable Markdown study guide rendered in an embedded module reader. */
+export type ReadingModuleData = {
+  id: string
+  title: string
+  markdown: string
+}
+
+const GROOMING_WEEK7_READING: ReadingModuleData = {
+  id: 'grooming-week7-reading',
+  title: 'Precision Framing, Edge-Ups & Fading Mechanics',
+  markdown: `
+## Precision Framing, Edge-Ups & Fading Mechanics
+
+Week 7 of the Modern Grooming & Professional Barber Arts track turns raw fade work into a signature service. This offline study guide pairs with the tutorial video **TFOutBiXvFI** and the four technique markers below.
+
+### 1. Area Prep & Holding Agent Application
+
+- Sanitise the workspace and confirm clipper blades are clean and oiled.
+- Apply a light holding/styling agent so the hair stays firm for crisp lines.
+- Section the head and confirm the desired fade height before cutting.
+
+### 2. Center U-Outline Trimmer Technique
+
+- Use the trimmer to carve a clean **U** around the crown and nape.
+- Keep the guide line steady; work from the centre outward for symmetry.
+- Re-check both sides for even thickness before moving on.
+
+### 3. Vertical Bar & Eyeball Alignment
+
+- Connect the sideburns and temple corners with straight, balanced vertical bars.
+- Align the bars with the client's eyebrows and ear landmarks.
+- Avoid pulling skin — trim with relaxed, steady pressure.
+
+### 4. Crisp Razor Finish & Final Look
+
+- Use a straight razor (or clean safety razor) for a razor-sharp finish on edges.
+- Apply toner, balm, and a light styling product for a polished finish.
+- Do a final mirror check with the client and offer follow-up care tips.
+
+### Bayelsa Industry Insight
+
+Signature fades and sharp line-ups differentiate top barbers and justify premium pricing in Yenagoa. The centre U-outline and balanced vertical bars are exactly the techniques local clients evaluate on their first visit — practising them builds repeat patronage and referrals.
+
+### Pre-Cut Checklist
+
+- Clipper guards and blades sanitised and oiled
+- Holding agent applied and hair sectioned
+- Fade height confirmed with client
+- Trimmer guide lines mapped (centre U, vertical bars)
+- Aftercare products ready (toner, balm, styling cream)
+`,
+}
 
 type ResourceAsset = {
   id: string
   label: string
   type: AssetType
   description: string
-  url?: string // for expert/external
+  url?: string // for external references
+  content?: string[] // field-guide / reference steps shown in the in-app lightweight modal
 }
 
 type TrackResource = {
   key: TrackKey
   title: string
   subtitle: string
-  keyword: string
   color: string
   borderColor: string
   bgColor: string
   assets: ResourceAsset[]
 }
 
-type DownloadState = Record<string, 'idle' | 'loading' | 'done' | 'error'>
-
-const FRONTEND_ASSET_BASE = '/assets'
+type DownloadState = 'idle' | 'loading' | 'done' | 'error'
 
 const TRACKS: TrackResource[] = [
   {
-    key: 'barbing',
-    title: 'Barbing',
-    subtitle: 'Precision cutting, fades, sanitation routines, and client consultation flow',
-    keyword: 'barbing',
+    key: 'marine-engine',
+    title: 'Marine Engine',
+    subtitle: 'Outboard & inboard diagnostics, fuel systems, and preventive maintenance',
     color: '#22d3ee',
     borderColor: '#22d3ee',
     bgColor: '#22d3ee',
     assets: [
       {
-        id: 'barbing-handbook',
+        id: 'marine-handbook',
         type: 'pdf',
-        label: '12-Week Barbing Handbook (Offline PDF)',
-        description: 'Structured weekly practicals with checklists for safe blade handling.',
+        label: 'Marine Engine Practical Handbook (Offline PDF)',
+        description: '12-week study guide with weekly objectives, activities, and checklists.',
       },
       {
-        id: 'barbing-diagram-guard',
-        type: 'diagram',
-        label: 'Guard/Attachment Map Diagram',
-        description: 'Quick reference for common clipper guards and outcomes.',
+        id: 'marine-schematic',
+        type: 'schematic',
+        label: 'Outboard Fuel System Schematic',
+        description: 'Quick-reference diagram of fuel flow and carburettor components.',
+      },
+{
+        id: 'marine-field',
+        type: 'field',
+        label: 'Field Reference Card: Pre-Start Inspection',
+        description: 'Pocket checklist for battery, fuel, oil, and cooling checks.',
+        content: [
+          'Battery: confirm charge and secure terminals; disconnect negative before work.',
+          'Fuel: check tank level, shut-off valve closed, and lines free of leaks.',
+          'Oil: verify level with dipstick; top up 2-stroke mix if required.',
+          'Cooling: confirm water intake is clear and tell-tale streams.',
+          'Belts & fittings: inspect throttle cable and drive belt tension.',
+        ],
       },
       {
-        id: 'barbing-diagram-face-shape',
-        type: 'diagram',
-        label: 'Face-Shape to Style Routing Diagram',
-        description: 'Match client face shape to recommended haircut families.',
-      },
-      {
-        id: 'barbing-link',
-        type: 'expert',
-        label: 'Masterclass Reference: Barbering Foundations',
-        description: 'External reference to expand technique and sanitation knowledge.',
+        id: 'marine-link',
+        type: 'field',
+        label: 'Masterclass Reference: Marine Diagnostics',
+        description: 'External reference to deepen fault-finding knowledge.',
         url: 'https://www.youtube.com/',
       },
     ],
   },
   {
-    key: 'catering',
-    title: 'Catering',
-    subtitle: 'Menu planning, food safety, plating standards, and service timing workflows',
-    keyword: 'catering',
+    key: 'aquaculture',
+    title: 'Aquaculture',
+    subtitle: 'Pond & cage farming, water quality, nutrition, and feed management',
     color: '#86efac',
     borderColor: '#86efac',
     bgColor: '#86efac',
     assets: [
       {
-        id: 'catering-handbook',
+        id: 'aqua-handbook',
         type: 'pdf',
-        label: '12-Week Catering Handbook (Offline PDF)',
-        description: 'Weekly production plans, safety checklists, and service execution guides.',
+        label: 'Aquaculture Practical Handbook (Offline PDF)',
+        description: '12-week study guide with weekly objectives, activities, and checklists.',
       },
       {
-        id: 'catering-diagram-food-safety',
-        type: 'diagram',
-        label: 'Food Safety Flowchart Diagram',
-        description: 'Safe-prep → storage → service flow for reliable execution.',
+        id: 'aqua-schematic',
+        type: 'schematic',
+        label: 'Pond Setup & Water Flow Schematic',
+        description: 'Layout diagram for pond, inlet, and aeration setup.',
+      },
+{
+        id: 'aqua-field',
+        type: 'field',
+        label: 'Water Quality Field Card',
+        description: 'pH, DO, ammonia, and temperature ranges for catfish & tilapia.',
+        content: [
+          'Temperature: 25–30 °C for optimal catfish growth.',
+          'pH: maintain 6.5–8.0; test twice daily.',
+          'Dissolved oxygen: keep above 5 mg/L with aeration.',
+          'Ammonia (NH₃): keep below 0.02 mg/L — do partial water changes.',
+          'Turbidity: keep below 30 NTU to avoid stressing fish.',
+        ],
       },
       {
-        id: 'catering-diagram-timing',
-        type: 'diagram',
-        label: 'Service Timing & Heat Control Diagram',
-        description: 'Reduce delays with a practical timeline for burners, holding, and plating.',
-      },
-      {
-        id: 'catering-link',
-        type: 'expert',
-        label: 'Masterclass Reference: Catering Operations',
-        description: 'External reference to strengthen operational discipline.',
-        url: 'https://www.youtube.com/',
-      },
-    ],
-  },
-  {
-    key: 'hairdressing',
-    title: 'Hairdressing',
-    subtitle: 'Consultation, styling fundamentals, tool safety, and routine consistency',
-    keyword: 'hairdressing',
-    color: '#f97316',
-    borderColor: '#f97316',
-    bgColor: '#f97316',
-    assets: [
-      {
-        id: 'hairdressing-handbook',
-        type: 'pdf',
-        label: '12-Week Hairdressing Handbook (Offline PDF)',
-        description: 'Weekly practicals and client-ready style workflows.',
-      },
-      {
-        id: 'hairdressing-diagram-consult',
-        type: 'diagram',
-        label: 'Consultation Checklist Diagram',
-        description: 'Ask → assess → plan → confirm client steps.',
-      },
-      {
-        id: 'hairdressing-diagram-care',
-        type: 'diagram',
-        label: 'Hair Care Routine Diagram',
-        description: 'Aftercare routine for wash, condition, and styling consistency.',
-      },
-      {
-        id: 'hairdressing-link',
-        type: 'expert',
-        label: 'Masterclass Reference: Hair Styling Techniques',
-        description: 'External reference to grow technique and confidence.',
+        id: 'aqua-link',
+        type: 'field',
+        label: 'Masterclass Reference: Aquaculture Operations',
+        description: 'External reference for feeding and pond management.',
         url: 'https://www.youtube.com/',
       },
     ],
@@ -140,50 +168,161 @@ const TRACKS: TrackResource[] = [
   {
     key: 'welding',
     title: 'Welding',
-    subtitle: 'Structural welding fundamentals, joint preparation, and inspection quality checks',
-    keyword: 'welding',
-    color: '#22d3ee',
-    borderColor: '#22d3ee',
-    bgColor: '#22d3ee',
+    subtitle: 'SMAW/MIG/TIG fundamentals, joint preparation, and inspection quality',
+    color: '#f97316',
+    borderColor: '#f97316',
+    bgColor: '#f97316',
     assets: [
       {
         id: 'welding-handbook',
         type: 'pdf',
-        label: '12-Week Welding Handbook (Offline PDF)',
-        description: 'SMAW/MIG/TIG fundamentals, preparation steps, and inspection routines.',
+        label: 'Welding Practical Handbook (Offline PDF)',
+        description: '12-week study guide with weekly objectives, activities, and checklists.',
       },
       {
-        id: 'welding-diagram-joint',
-        type: 'diagram',
-        label: 'Joint Preparation Sequence Diagram',
-        description: 'Fit-up and preparation sequence for consistent weld quality.',
+        id: 'welding-schematic',
+        type: 'schematic',
+        label: 'Weld Joint Preparation Schematic',
+        description: 'Butt, fillet, lap, edge, and corner joint preparation guide.',
       },
-      {
-        id: 'welding-diagram-safety',
-        type: 'diagram',
-        label: 'Welding Safety Checklist Diagram',
-        description: 'PPE and workspace safety routine for reliable execution.',
+{
+        id: 'welding-field',
+        type: 'field',
+        label: 'Welding Safety Field Card',
+        description: 'PPE and workspace safety checklist for reliable execution.',
+        content: [
+          'Helmet: auto-darkening shade 9–13 for SMAW.',
+          'Gloves: flame-resistant leather, no synthetic fibres.',
+          'Protection: FR apron/coverall, steel-toed boots, ear protection.',
+          'Ventilation: confirm at least 10 ACH before starting.',
+          'Housekeeping: clear flammables, secure earth clamp near weld zone.',
+        ],
       },
       {
         id: 'welding-link',
-        type: 'expert',
+        type: 'field',
         label: 'Masterclass Reference: Weld Quality Control',
-        description: 'External reference to understand inspection approaches.',
+        description: 'External reference for inspection approaches.',
+        url: 'https://www.youtube.com/',
+      },
+    ],
+  },
+{
+    key: 'modern-grooming',
+    title: 'Modern Grooming',
+    subtitle: 'Professional barber arts — fades, clipper work, beard sculpting, and client care',
+    color: '#f472b6',
+    borderColor: '#f472b6',
+    bgColor: '#f472b6',
+    assets: [
+      {
+        id: 'grooming-handbook',
+        type: 'pdf',
+        label: 'Modern Grooming Practical Handbook (Offline PDF)',
+        description: '12-week study guide with weekly objectives, activities, and checklists.',
+      },
+      {
+        id: 'grooming-schematic',
+        type: 'schematic',
+        label: 'Fade & Clipper Guide Schematic',
+        description: 'Guard-number and fade-transition reference for consistent cuts.',
+      },
+{
+        id: 'grooming-field',
+        type: 'field',
+        label: 'Client Consultation Field Card',
+        description: 'Pocket checklist for scalp prep, sanitation, and finishing.',
+        content: [
+          'Consultation: confirm cut style, fade height, and aftercare budget.',
+          'Sanitation: sanitise tools and workspace; wash hands before touching hair.',
+          'Prep: section hair, apply holding agent, and confirm clipper guard.',
+          'Execution: work centre-out for symmetry; check both sides as you go.',
+          'Finish: toner, balm, and a final mirror check with the client.',
+        ],
+      },
+{
+        id: 'grooming-link',
+        type: 'field',
+        label: 'Week 7 Tutorial: Precision Framing, Edge-Ups & Fading Mechanics',
+        description: 'Watch the step-by-step tutorial video for Week 7.',
+        url: 'https://www.youtube.com/watch?v=TFOutBiXvFI',
+      },
+      {
+        id: 'grooming-week7-reading',
+        type: 'field',
+        label: 'Week 7 Reading Module (Offline)',
+        description: 'Precision Framing, Edge-Ups & Fading Mechanics — embedded study guide.',
+      },
+    ],
+  },
+  {
+    key: 'general',
+    title: 'General',
+    subtitle: 'Foundational vocational skills, safety, and entrepreneurship',
+    color: '#a78bfa',
+    borderColor: '#a78bfa',
+    bgColor: '#a78bfa',
+    assets: [
+      {
+        id: 'general-handbook',
+        type: 'pdf',
+        label: 'General Vocational Handbook (Offline PDF)',
+        description: 'Foundational study guide covering safety and career readiness.',
+      },
+      {
+        id: 'general-schematic',
+        type: 'schematic',
+        label: 'Workplace Safety Flowchart',
+        description: 'Hazard identification and safe-workflow diagram.',
+      },
+{
+        id: 'general-field',
+        type: 'field',
+        label: 'Start-a-Business Field Card',
+        description: 'Pocket checklist for pricing, budgeting, and client records.',
+        content: [
+          'Pricing: research local rates and set a profitable daily price.',
+          'Budget: track startup costs, tools, materials, and savings.',
+          'Brand: define your service name, logo, and phone/WhatsApp line.',
+          'Records: keep a simple ledger of clients, jobs, and payments.',
+          'Growth: reinvest a share of profit into better tools and training.',
+        ],
+      },
+      {
+        id: 'general-link',
+        type: 'field',
+        label: 'Masterclass Reference: Entrepreneurship',
+        description: 'External reference to build your trade business.',
         url: 'https://www.youtube.com/',
       },
     ],
   },
 ]
 
-function typePill(type: AssetType) {
-  if (type === 'pdf') return 'PDF'
-  if (type === 'diagram') return 'Diagram'
-  return 'Masterclass Link'
+function typePill(type: AssetType): string {
+  if (type === 'pdf') return 'PDF Handbook'
+  if (type === 'schematic') return 'SVG Schematic'
+  return 'Field Guide'
 }
 
-function buildDiagramSvg(trackTitle: string, assetLabel: string, color: string) {
-  const safeTrack = trackTitle.replace(/</g, '<').replace(/>/g, '>')
-  const safeLabel = assetLabel.replace(/</g, '<').replace(/>/g, '>')
+function typeIcon(type: AssetType) {
+  if (type === 'pdf') return <FileText size={14} />
+  if (type === 'schematic') return <Map size={14} />
+  return <Globe size={14} />
+}
+
+/** Escape a string for safe embedding inside SVG/XML text content. */
+function escapeSvgText(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '<')
+    .replace(/>/g, '>')
+    .replace(/"/g, '"')
+}
+
+function buildSchematicSvg(trackTitle: string, assetLabel: string, color: string) {
+  const safeTrack = escapeSvgText(trackTitle)
+  const safeLabel = escapeSvgText(assetLabel)
   const svg = `
   <svg xmlns="http://www.w3.org/2000/svg" width="1080" height="608" viewBox="0 0 1080 608">
     <defs>
@@ -194,7 +333,7 @@ function buildDiagramSvg(trackTitle: string, assetLabel: string, color: string) 
     </defs>
     <rect width="1080" height="608" rx="28" fill="#08111b"/>
     <rect x="30" y="30" width="1020" height="548" rx="22" fill="url(#g)" stroke="${color}" stroke-opacity="0.45"/>
-    <text x="64" y="108" fill="#f4efe4" font-size="40" font-family="Arial" font-weight="800">EduMinds Diagram</text>
+    <text x="64" y="108" fill="#f4efe4" font-size="40" font-family="Arial" font-weight="800">EduMinds Schematic</text>
     <text x="64" y="152" fill="#f4efe4" font-size="24" font-family="Arial" opacity="0.9">${safeTrack}</text>
     <text x="64" y="196" fill="#f4efe4" font-size="22" font-family="Arial" opacity="0.9">${safeLabel}</text>
 
@@ -212,7 +351,7 @@ function buildDiagramSvg(trackTitle: string, assetLabel: string, color: string) 
       <circle cx="1000" cy="497" r="10" fill="${color}"/>
     </g>
 
-    <text x="64" y="560" fill="#f4efe4" font-size="18" font-family="Arial" opacity="0.7">Offline-friendly diagram preview (generated).</text>
+    <text x="64" y="560" fill="#f4efe4" font-size="18" font-family="Arial" opacity="0.7">Offline-friendly schematic preview (generated).</text>
   </svg>
   `.trim()
 
@@ -223,8 +362,11 @@ export default function ResourceHub() {
   const [track, setTrack] = useState<TrackKey | 'all'>('all')
   const [assetType, setAssetType] = useState<AssetType | 'all'>('all')
   const [query, setQuery] = useState('')
-  const [downloadStates, setDownloadStates] = useState<DownloadState>({})
-  const [diagramPreview, setDiagramPreview] = useState<{ title: string; src: string } | null>(null)
+const [downloadStates, setDownloadStates] = useState<Record<string, DownloadState>>({})
+  const [schematicPreview, setSchematicPreview] = useState<{ title: string; src: string } | null>(null)
+  const [readingModule, setReadingModule] = useState<ReadingModuleData | null>(null)
+  const [videoAsset, setVideoAsset] = useState<{ title: string; url: string } | null>(null)
+  const [fieldGuide, setFieldGuide] = useState<{ title: string; steps: string[] } | null>(null)
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -246,11 +388,11 @@ export default function ResourceHub() {
 
   async function downloadPdf(trackKey: TrackKey) {
     const stateKey = `pdf-${trackKey}`
-    setDownloadStates((prev: DownloadState) => ({ ...prev, [stateKey]: 'loading' }))
+    setDownloadStates((prev) => ({ ...prev, [stateKey]: 'loading' }))
 
     try {
-      const fileName = `${trackKey}_12week_handbook.pdf`
-      const url = `${FRONTEND_ASSET_BASE}/${fileName}`
+      // Point directly at the backend PDF handbook endpoint.
+      const url = `${API_ORIGIN}/api/v1/tracks/${trackKey}/handbook.pdf`
       const res = await fetch(url)
       if (!res.ok) throw new Error('PDF not found')
       const blob = await res.blob()
@@ -258,24 +400,24 @@ export default function ResourceHub() {
 
       const a = document.createElement('a')
       a.href = blobUrl
-      a.download = fileName
+      a.download = `${trackKey}_practical_handbook.pdf`
       document.body.appendChild(a)
       a.click()
       a.remove()
       URL.revokeObjectURL(blobUrl)
 
-      setDownloadStates((prev: DownloadState) => ({ ...prev, [stateKey]: 'done' }))
+      setDownloadStates((prev) => ({ ...prev, [stateKey]: 'done' }))
     } catch (e) {
       console.error(e)
-      setDownloadStates((prev: DownloadState) => ({ ...prev, [stateKey]: 'error' }))
+      setDownloadStates((prev) => ({ ...prev, [stateKey]: 'error' }))
     }
   }
 
-  function onOpenAsset(t: TrackResource, a: ResourceAsset) {
-    if (a.type === 'diagram') {
-      setDiagramPreview({
+function onOpenAsset(t: TrackResource, a: ResourceAsset) {
+    if (a.type === 'schematic') {
+      setSchematicPreview({
         title: `${t.title} - ${a.label}`,
-        src: buildDiagramSvg(t.title, a.label, t.color),
+        src: buildSchematicSvg(t.title, a.label, t.color),
       })
       return
     }
@@ -285,7 +427,39 @@ export default function ResourceHub() {
       return
     }
 
-    if (a.type === 'expert' && a.url) {
+    if (a.id === 'grooming-link' && a.url) {
+      setVideoAsset({ title: a.label, url: a.url })
+      return
+    }
+
+    // Field guides render in a lightweight modal. When online, prefer the
+    // server-served field guide (fresh copy / editable by admins) and fall
+    // back to the embedded offline content if the fetch fails or we are offline.
+    if (a.type === 'field') {
+      if (a.content && a.content.length > 0) {
+        setFieldGuide({ title: a.label, steps: a.content })
+      }
+      void (async () => {
+        try {
+          const res = await fetch(`${API_ORIGIN}/api/v1/tracks/${t.key}/field-guide`, {
+            signal: AbortSignal.timeout(6000),
+          })
+          if (!res.ok) throw new Error('Field guide not found online')
+          const data = (await res.json()) as { title?: string; steps?: string[] }
+          if (data?.steps && Array.isArray(data.steps) && data.steps.length > 0) {
+            setFieldGuide({
+              title: data.title || a.label,
+              steps: data.steps,
+            })
+          }
+        } catch {
+          // Keep the embedded offline content already set above.
+        }
+      })()
+      return
+    }
+
+    if (a.url) {
       try {
         const host = new URL(a.url).hostname
         if (!host) return
@@ -296,8 +470,8 @@ export default function ResourceHub() {
     }
   }
 
-  const trackKeys: Array<TrackKey | 'all'> = ['all', 'barbing', 'catering', 'hairdressing', 'welding']
-  const assetKinds: Array<AssetType | 'all'> = ['all', 'pdf', 'diagram', 'expert']
+const trackKeys: Array<TrackKey | 'all'> = ['all', 'marine-engine', 'aquaculture', 'welding', 'modern-grooming', 'general']
+  const assetKinds: Array<AssetType | 'all'> = ['all', 'pdf', 'schematic', 'field']
 
   return (
     <section className="login-shell">
@@ -310,7 +484,7 @@ export default function ResourceHub() {
                 Search, download, and study by track
               </h1>
               <p className="m-0 text-sm text-[rgba(244,239,228,0.6)]">
-                Filter by category and access offline study handbooks, diagrams, and masterclass references.
+                Filter by category and access offline study handbooks, schematics, and field guides.
               </p>
             </div>
           </div>
@@ -366,7 +540,7 @@ export default function ResourceHub() {
                     }}
                     aria-pressed={active}
                   >
-                    {k === 'all' ? 'All Tracks' : k}
+                    {k === 'all' ? 'All Tracks' : k.replace('-', ' ')}
                   </button>
                 )
               })}
@@ -413,7 +587,6 @@ export default function ResourceHub() {
                   {t.assets.map((a: ResourceAsset) => {
                     const stateKey = `pdf-${t.key}`
                     const downloadState = downloadStates[stateKey] ?? 'idle'
-                    const icon = a.type === 'pdf' ? <FileText size={14} /> : a.type === 'diagram' ? <Download size={14} /> : <Globe size={14} />
 
                     return (
                       <li key={a.id}>
@@ -423,7 +596,7 @@ export default function ResourceHub() {
                           className="flex w-full min-h-[44px] items-start gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors hover:bg-[rgba(244,239,228,0.06)]"
                           style={{ background: 'rgba(244,239,228,0.03)', borderColor: 'rgba(244,239,228,0.08)', color: 'rgba(244,239,228,0.85)' }}
                         >
-                          <span style={{ color: t.color, marginTop: 2 }}>{icon}</span>
+                          <span style={{ color: t.color, marginTop: 2 }}>{typeIcon(a.type)}</span>
                           <span className="flex-1">
                             <span className="block text-[0.82rem] font-semibold">{a.label}</span>
                             <span className="block text-[0.72rem] text-[rgba(244,239,228,0.58)]">{a.description}</span>
@@ -448,20 +621,37 @@ export default function ResourceHub() {
                                   : downloadState === 'done'
                                     ? 'Downloaded'
                                     : downloadState === 'error'
-                                      ? 'Not found (add PDF to /assets)'
+                                      ? 'Download failed'
                                       : 'Download PDF'}
                               </span>
                             )}
 
-                            {a.type === 'diagram' && (
+                            {a.type === 'schematic' && (
                               <span className="mt-1 inline-flex items-center gap-1 text-[0.72rem]" style={{ color: t.color }}>
                                 <Download size={12} /> Preview
                               </span>
                             )}
 
-                            {a.type === 'expert' && (
+{a.type === 'field' && (
                               <span className="mt-1 inline-flex items-center gap-1 text-[0.72rem]" style={{ color: t.color }}>
-                                <ExternalLink size={12} /> Open reference
+                                <ExternalLink size={12} /> {a.url?.includes('youtube') ? 'Watch tutorial' : 'Open reference'}
+                              </span>
+                            )}
+
+{a.id === 'grooming-week7-reading' && (
+                              <span
+                                className="mt-1 inline-flex items-center gap-1 text-[0.72rem]"
+                                style={{ color: t.color }}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setReadingModule((cur) =>
+                                    cur?.id === GROOMING_WEEK7_READING.id
+                                      ? null
+                                      : GROOMING_WEEK7_READING
+                                  )
+                                }}
+                              >
+                                <BookOpen size={12} /> {readingModule?.id === GROOMING_WEEK7_READING.id ? 'Close reader' : 'Open reading module'}
                               </span>
                             )}
                           </span>
@@ -486,20 +676,177 @@ export default function ResourceHub() {
         </Link>
       </div>
 
-      {diagramPreview && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[rgba(0,0,0,0.72)] p-4" onClick={() => setDiagramPreview(null)}>
+{schematicPreview && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[rgba(0,0,0,0.72)] p-4" onClick={() => setSchematicPreview(null)}>
           <div
             className="w-full max-w-[980px] rounded-2xl border border-[rgba(34,211,238,0.35)] bg-[rgba(8,17,24,0.95)] p-3"
             onClick={(event) => event.stopPropagation()}
           >
-            <p className="mb-2 mt-0 text-[0.86rem] font-semibold text-[#22d3ee]">{diagramPreview.title}</p>
+            <p className="mb-2 mt-0 text-[0.86rem] font-semibold text-[#22d3ee]">{schematicPreview.title}</p>
             <img
-              src={diagramPreview.src}
-              alt={diagramPreview.title}
+              src={schematicPreview.src}
+              alt={schematicPreview.title}
               className="w-full rounded-[10px] border border-[rgba(244,239,228,0.1)]"
               loading="lazy"
               decoding="async"
             />
+          </div>
+        </div>
+      )}
+
+{fieldGuide && (
+        <div
+          className="fixed inset-0 z-[205] flex items-center justify-center bg-[rgba(0,0,0,0.75)] p-4"
+          onClick={() => setFieldGuide(null)}
+        >
+          <div
+            className="flex max-h-[85vh] w-full max-w-[720px] flex-col overflow-hidden rounded-2xl border border-[rgba(244,239,228,0.15)] bg-[rgba(8,17,24,0.97)]"
+            onClick={(event) => event.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={fieldGuide.title}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-[rgba(244,239,228,0.1)] px-4 py-3">
+              <span className="inline-flex items-center gap-2 text-[0.86rem] font-bold text-[#f4efe4]">
+                <Globe size={16} style={{ color: '#22d3ee' }} />
+                {fieldGuide.title}
+              </span>
+              <button
+                type="button"
+                onClick={() => setFieldGuide(null)}
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-[rgba(244,239,228,0.6)] hover:text-[#f4efe4]"
+                aria-label="Close field guide"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto px-5 py-4" style={{ WebkitOverflowScrolling: 'touch' }}>
+              <ul className="m-0 flex list-none flex-col gap-3 p-0">
+                {fieldGuide.steps.map((step, i) => (
+                  <li key={i} style={{ display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
+                    <span
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[0.72rem] font-bold"
+                      style={{ background: 'rgba(34,211,238,0.16)', color: '#22d3ee' }}
+                    >
+                      {i + 1}
+                    </span>
+                    <span style={{ fontSize: '0.875rem', color: 'rgba(244,239,228,0.82)', lineHeight: 1.5 }}>
+                      {step}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {videoAsset && (
+        <div
+          className="fixed inset-0 z-[215] flex items-center justify-center bg-[rgba(0,0,0,0.8)] p-4"
+          onClick={() => setVideoAsset(null)}
+        >
+          <div
+            className="w-full max-w-[820px] overflow-hidden rounded-2xl border border-[rgba(244,239,228,0.15)] bg-[rgba(8,17,24,0.97)]"
+            onClick={(event) => event.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={videoAsset.title}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-[rgba(244,239,228,0.1)] px-4 py-3">
+              <span className="inline-flex items-center gap-2 text-[0.86rem] font-bold text-[#f4efe4]">
+                <PlayCircle size={16} style={{ color: '#f472b6' }} />
+                {videoAsset.title}
+              </span>
+              <button
+                type="button"
+                onClick={() => setVideoAsset(null)}
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-[rgba(244,239,228,0.6)] hover:text-[#f4efe4]"
+                aria-label="Close video"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="aspect-video w-full">
+              <iframe
+                src={videoAsset.url}
+                title={videoAsset.title}
+                className="h-full w-full border-0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {readingModule && (
+        <div
+          className="fixed inset-0 z-[210] flex items-center justify-center bg-[rgba(0,0,0,0.75)] p-4"
+          onClick={() => setReadingModule(null)}
+        >
+          <div
+            className="flex max-h-[85vh] w-full max-w-[760px] flex-col overflow-hidden rounded-2xl border border-[rgba(244,239,228,0.15)] bg-[rgba(8,17,24,0.97)]"
+            onClick={(event) => event.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={readingModule.title}
+          >
+            <div
+              className="flex items-center justify-between gap-3 border-b border-[rgba(244,239,228,0.1)] px-4 py-3"
+            >
+              <span className="inline-flex items-center gap-2 text-[0.86rem] font-bold text-[#f4efe4]">
+                <BookOpen size={16} style={{ color: '#f472b6' }} />
+                {readingModule.title}
+              </span>
+              <button
+                type="button"
+                onClick={() => setReadingModule(null)}
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-[rgba(244,239,228,0.6)] hover:text-[#f4efe4]"
+                aria-label="Close reading module"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto px-5 py-4" style={{ WebkitOverflowScrolling: 'touch' }}>
+              {readingModule.markdown.split('\n').map((line, i) => {
+                const trimmed = line.trim()
+                if (trimmed.startsWith('## ')) {
+                  return (
+                    <h2 key={i} style={{ fontSize: '1.05rem', fontWeight: 700, color: '#f4efe4', margin: '12px 0 6px' }}>
+                      {trimmed.slice(3)}
+                    </h2>
+                  )
+                }
+                if (trimmed.startsWith('### ')) {
+                  return (
+                    <h3 key={i} style={{ fontSize: '0.92rem', fontWeight: 600, color: '#f472b6', margin: '10px 0 4px' }}>
+                      {trimmed.slice(4)}
+                    </h3>
+                  )
+                }
+                if (trimmed.startsWith('- ')) {
+                  return (
+                    <div key={i} style={{ display: 'flex', gap: '8px', alignItems: 'flex-start', margin: '3px 0' }}>
+                      <span style={{ color: '#f472b6', flexShrink: 0 }}>•</span>
+                      <span style={{ fontSize: '0.86rem', color: 'rgba(244,239,228,0.82)', lineHeight: 1.5 }}>
+                        {trimmed.slice(2)}
+                      </span>
+                    </div>
+                  )
+                }
+                if (trimmed === '') {
+                  return <div key={i} style={{ height: 8 }} />
+                }
+                return (
+                  <p key={i} style={{ fontSize: '0.875rem', color: 'rgba(244,239,228,0.78)', lineHeight: 1.6, margin: '4px 0' }}>
+                    {trimmed}
+                  </p>
+                )
+              })}
+            </div>
           </div>
         </div>
       )}

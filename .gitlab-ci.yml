@@ -3,6 +3,9 @@ stages:
 
 variables:
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  NODE_ENV: "test"
+
+# ── Backend: FastAPI pytest suite ──────────────────────────────────────────
 
 backend_tests:
   stage: test
@@ -13,15 +16,44 @@ backend_tests:
     - apt-get update -y && apt-get install -y build-essential curl && rm -rf /var/lib/apt/lists/*
     - pip install --upgrade pip
     - pip install -r requirements.txt
-    - pytest -q
+    - pytest -q --tb=short
+  artifacts:
+    when: on_failure
+    paths:
+      - test-results/
+    reports:
+      junit: test-results/junit.xml
 
-frontend_tests:
+# ── Frontend: Playwright E2E cross-device suite ────────────────────────────
+
+frontend_e2e:
   stage: test
-  image: node:18
+  image: mcr.microsoft.com/playwright:v1.40.0-jammy
   rules:
     - when: on_success
+  cache:
+    key: ${CI_COMMIT_REF_SLUG}-frontend
+    paths:
+      - frontend/web/node_modules/
   script:
+    # Navigate to the frontend web project
     - cd frontend/web
-    - npm ci
-    - npm test -- --watchAll=false
+
+    # Install project dependencies (--prefer-offline uses cache when available)
+    - npm ci --prefer-offline
+
+    # Install Playwright browsers (Chromium, Firefox, WebKit)
+    - npx playwright install --with-deps
+
+    # Run the E2E test suite (config: frontend/web/e2e/playwright.config.ts)
+    - npx playwright test
+
+  artifacts:
+    when: on_failure
+    paths:
+      - frontend/web/playwright-report/
+      - frontend/web/test-results/
+    expire_in: 7 days
+    reports:
+      junit: frontend/web/test-results/junit.xml
 
