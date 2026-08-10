@@ -35,9 +35,16 @@ from app.routers import analytics as analytics_router
 from app.routers import mentor_reviews as mentor_reviews_router
 from app.routers import portfolio as portfolio_router
 from app.routers import chapters as chapters_router
+from app.routers import telemetry as telemetry_router
+from app.routers import certificates as certificates_router
+from app.routers import handbooks as handbooks_router
+from app.routers import sync as sync_router
+from app.routers import projects as projects_router
+from app.routers import checkout as checkout_router
+from app.routers import payments as payments_router
 from app.ai_service import evaluate_submission, generate_skill_roadmap, generate_4week_curriculum
 from app.certificates import email_certificate, generate_skill_certificate, generate_student_certificate
-from app.payments import initialize_payment, paystack_verify_transaction, cleva_verify_transaction
+from app.payments import initialize_payment
 from app.weather_service import fetch_bayelsa_weather
 from app.handbook_service import build_practical_handbook_pdf
 
@@ -279,12 +286,54 @@ async def get_current_user_optional(token: Optional[str] = Depends(oauth2_scheme
     except HTTPException:
         return None
 
+# ── CORS configuration ────────────────────────────────────────────────────────
+# Default allow-list used when CORS_ORIGINS is not set. For production
+# deployments (Render backend + Netlify frontend) set CORS_ORIGINS to a
+# comma-separated list of exact origins
+# (e.g. "http://localhost:3000,https://eduminds.netlify.app").
+_DEFAULT_CORS_ORIGINS = [
+    # Local development
+    "http://localhost:5173",
+    "http://localhost:3000",
+    "http://localhost:8080",
+    "http://127.0.0.1:5173",
+    "http://127.0.0.1:3000",
+# Production frontend (Netlify)
+    "https://eduminds.netlify.app",
+    "https://www.eduminds.netlify.app",
+    "https://eduminds-vocational.netlify.app",
+    "https://www.eduminds-vocational.netlify.app",
+    # Production API backend
+    "https://eduminds-vocational-2.onrender.com",
+    "https://eduminds-app-1.onrender.com",
+    # Netlify preview / deploy drafts (mobile + preview webviews)
+    "https://*.netlify.app",
+    # Permissive fallback for mobile/offline app clients (Capacitor, Cordova,
+    # and in-app webviews send "Origin: null" when loaded from file:// or a
+    # native shell). Allowing the null origin lets these clients reach the API
+    # without a browser-origin match. Safe because allow_credentials is off.
+    "null",
+]
+
+
+def _resolve_cors_origins() -> list:
+    """Read CORS_ORIGINS from the environment (comma-separated) if present.
+
+    Falls back to the static default allow-list when the env var is unset or
+    empty, so local development and existing deployments continue to work.
+    """
+    raw = os.getenv("CORS_ORIGINS", "").strip()
+    if not raw:
+        return list(_DEFAULT_CORS_ORIGINS)
+    return [origin.strip() for origin in raw.split(",") if origin.strip()]
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://localhost:3000",
-    ],
+    allow_origins=_resolve_cors_origins(),
+    # Permit any Netlify subdomain (deploy previews / branch deploys) plus the
+    # null origin used by offline & embedded mobile webview clients.
+    allow_origins_regex=r"(https://.*\.netlify\.app)|null",
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -300,6 +349,13 @@ app.include_router(analytics_router.router)
 app.include_router(mentor_reviews_router.router)
 app.include_router(portfolio_router.router)
 app.include_router(chapters_router.router)
+app.include_router(telemetry_router.router)
+app.include_router(certificates_router.router)
+app.include_router(handbooks_router.router)
+app.include_router(sync_router.router)
+app.include_router(checkout_router.router)
+app.include_router(payments_router.router)
+app.include_router(projects_router.router)
 
 
 @app.get("/ready")
@@ -1129,95 +1185,6 @@ def stream_video_submission(
     return StreamingResponse(stream, status_code=200, headers=headers, media_type="video/mp4")
 
 
-@app.post("/api/v1/payments/initialize", response_model=schemas.PaymentInitializeResponse, summary="Initialize payment and return checkout_url")
-def initialize_payment_route(
-    payload: schemas.TransactionCreate,
-    current_user: models.User = Depends(auth.get_current_user),
-    db: Session = Depends(database.get_db)
-):
-    skill = db.query(models.Skill).filter(models.Skill.id == payload.skill_id).first()
-    if not skill:
-        raise HTTPException(status_code=404, detail="Skill not found")
-
-    currency = payload.currency.upper()
-    reference_id = f"{current_user.id}-{payload.skill_id}-{uuid4().hex}"
-    processor = "cleva" if currency == "USD" else "paystack"
-
-    transaction = models.Transaction(
-        user_id=current_user.id,
-        skill_id=payload.skill_id,
-        amount=payload.amount,
-        currency=currency,
-        reference=reference_id,
-        status="pending",
-        provider=processor,
-    )
-    db.add(transaction)
-    db.commit()
-    db.refresh(transaction)
-
-    payment_result = initialize_payment(
-        email=current_user.email,
-        amount=payload.amount,
-        currency=currency,
-        reference=reference_id,
-        callback_url="",
-    )
-
-    if not payment_result.get("checkout_url"):
-        raise HTTPException(status_code=500, detail="Could not obtain checkout URL")
-
-    return {
-        "checkout_url": payment_result.get("checkout_url"),
-        "reference_id": payment_result.get("reference_id"),
-        "transaction_id": transaction.id,
-    }
-
-
-@app.post("/api/v1/payments/webhook")
-def payments_webhook(
-    payload: dict,
-    db: Session = Depends(database.get_db),
-):
-    reference = payload.get("reference")
-    provider = payload.get("provider")
-
-    if not reference or not provider:
-        raise HTTPException(status_code=400, detail="reference and provider are required")
-
-    transaction = db.query(models.Transaction).filter(models.Transaction.reference == reference).first()
-    if not transaction:
-        raise HTTPException(status_code=404, detail="Transaction not found")
-
-    verified = False
-    if provider == "paystack":
-        verify_data = paystack_verify_transaction(reference)
-        status_value = verify_data.get("data", {}).get("status")
-        verified = status_value == "success"
-    elif provider == "cleva":
-        verify_data = cleva_verify_transaction(reference)
-        verified = verify_data.get("verified") is True
-    else:
-        raise HTTPException(status_code=400, detail="Unsupported provider")
-
-    if verified:
-        transaction.status = "completed"
-
-        access = db.query(models.UserSkillAccess).filter(
-            models.UserSkillAccess.user_id == transaction.user_id,
-            models.UserSkillAccess.skill_id == transaction.skill_id,
-        ).first()
-        if not access:
-            access = models.UserSkillAccess(user_id=transaction.user_id, skill_id=transaction.skill_id, active=True)
-            db.add(access)
-    else:
-        transaction.status = "pending"
-
-    db.commit()
-
-    return {"status": transaction.status, "verified": verified}
-
-
 @app.put("/api/v1/admin/video-submissions/{submission_id}/status", response_model=schemas.VideoSubmissionOut)
 def update_video_submission_status(
     submission_id: int,
@@ -1888,6 +1855,7 @@ def _seed_curriculum_matrices_for_featured_tracks(db: Session) -> None:
         "marine": ["marine", "engine"],
         "aquaculture": ["aquaculture", "fish"],
         "welding": ["weld"],
+        "barbing": ["barber", "barb", "groom"],
     }
 
     for roadmap_key, keywords in target_keys.items():
@@ -1972,6 +1940,9 @@ def _match_roadmap_key(title: str) -> Optional[str]:
         "wood": "carpentry",
         "tailor": "fashion",
         "garment": "fashion",
+        "barber": "barbing",
+        "barb": "barbing",
+        "groom": "barbing",
     }
     for kw, roadmap_key in mapping.items():
         if kw in lower:
@@ -2124,7 +2095,7 @@ _CLASSROOM_SEED: list = [
             {
                 "week": 1,
                 "title": "Welding Safety & PPE",
-                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
+                "video_url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
                 "reading_material": (
                     "## Week 1: Welding Safety & PPE\n\n"
                     "### Core Concepts\n"
@@ -2152,7 +2123,7 @@ _CLASSROOM_SEED: list = [
             {
                 "week": 2,
                 "title": "Arc Welding (SMAW) Basics",
-                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
+                "video_url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
                 "reading_material": (
                     "## Week 2: Arc Welding (SMAW) Basics\n\n"
                     "### What is SMAW?\n"
@@ -2178,7 +2149,7 @@ _CLASSROOM_SEED: list = [
             {
                 "week": 3,
                 "title": "Weld Joint Design",
-                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
+                "video_url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
                 "reading_material": (
                     "## Week 3: Weld Joint Design\n\n"
                     "### The Five Basic Joint Types\n"
@@ -2211,7 +2182,7 @@ _CLASSROOM_SEED: list = [
             {
                 "week": 1,
                 "title": "Introduction to Marine Engines",
-                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
+                "video_url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
                 "reading_material": (
                     "## Week 1: Introduction to Marine Engines\n\n"
                     "### Outboard vs Inboard Engines\n"
@@ -2239,7 +2210,7 @@ _CLASSROOM_SEED: list = [
             {
                 "week": 2,
                 "title": "Engine Disassembly Basics",
-                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
+                "video_url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
                 "reading_material": (
                     "## Week 2: Engine Disassembly Basics\n\n"
                     "### Guided Disassembly Sequence\n"
@@ -2268,7 +2239,7 @@ _CLASSROOM_SEED: list = [
             {
                 "week": 3,
                 "title": "Fuel Systems",
-                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
+                "video_url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4",
                 "reading_material": (
                     "## Week 3: Fuel Systems\n\n"
                     "### Carburettor Operation\n"
@@ -2304,7 +2275,7 @@ _CLASSROOM_SEED: list = [
             {
                 "week": 1,
                 "title": "Introduction to Aquaculture",
-                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
+                "video_url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4",
                 "reading_material": (
                     "## Week 1: Introduction to Aquaculture\n\n"
                     "### Pond vs Cage Farming\n"
@@ -2332,7 +2303,7 @@ _CLASSROOM_SEED: list = [
             {
                 "week": 2,
                 "title": "Water Quality Management",
-                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
+                "video_url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4",
                 "reading_material": (
                     "## Week 2: Water Quality Management\n\n"
                     "### Critical Water Quality Parameters\n"
@@ -2363,7 +2334,7 @@ _CLASSROOM_SEED: list = [
             {
                 "week": 3,
                 "title": "Fish Nutrition & Feed Management",
-                "video_url": "https://example.com/eduminds-placeholder-video.mp4",
+                "video_url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/SubaruOutbackOnStreetAndDirt.mp4",
                 "reading_material": (
                     "## Week 3: Fish Nutrition & Feed Management\n\n"
                     "### Feed Conversion Ratio (FCR)\n"

@@ -9,7 +9,15 @@ from dotenv import load_dotenv
 load_dotenv()
 
 logger = logging.getLogger(__name__)
+
+# Detect the hosting environment. Aiven/PostgreSQL connections are mandatory on
+# Render and Azure; local development may use SQLite as a convenient fallback.
 azure_environment = "WEBSITE_HOSTNAME" in os.environ
+render_environment = bool(
+    os.getenv("RENDER", "").strip().lower() in {"1", "true", "yes", "on"}
+    or os.getenv("RENDER_SERVICE_ID")
+)
+
 _DEFAULT_FALLBACK_DB_PATH = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "..", "eduminds_fallback.db")
 )
@@ -38,10 +46,22 @@ def _create_engine(db_url: str):
     if db_url.startswith("sqlite"):
         engine_kwargs["connect_args"] = {"check_same_thread": False}
     elif db_url.startswith("postgresql"):
-        # Azure PostgreSQL (Basic1 tier) requires SSL on all connections.
-        # connect_timeout ensures a slow/unreachable DB fails fast instead of
-        # hanging the container past Azure's health-probe window.
-        engine_kwargs["connect_args"] = {"sslmode": "require", "connect_timeout": 10}
+        # Aiven PostgreSQL (and Azure PostgreSQL Basic1 tier) require SSL on
+        # every connection. We enforce `sslmode=require` both in the URL and in
+        # connect_args so idle pooled connections never drop to plaintext.
+        #
+        # `connect_timeout` makes a slow/unreachable DB fail fast instead of
+        # hanging the container past the health-probe window.
+        #
+        # `pool_size`/`max_overflow` keep the connection count modest so the
+        # free-tier Aiven service (which allows a limited number of
+        # connections) is never exhausted.
+        engine_kwargs["pool_size"] = int(os.getenv("DB_POOL_SIZE", "5"))
+        engine_kwargs["max_overflow"] = int(os.getenv("DB_MAX_OVERFLOW", "5"))
+        engine_kwargs["connect_args"] = {
+            "sslmode": "require",
+            "connect_timeout": int(os.getenv("DB_CONNECT_TIMEOUT", "10")),
+        }
 
     logger.info("Initializing database engine for %s", _describe_database_target(db_url))
     engine_instance = create_engine(db_url, **engine_kwargs)
@@ -54,13 +74,18 @@ def _resolve_database_url() -> str:
         database_url = os.getenv("AIVEN_DATABASE_URL", "").strip()
 
     if not database_url:
-        if azure_environment:
-            raise RuntimeError("DATABASE_URL environment variable must be set in Azure.")
+        if azure_environment or render_environment:
+            raise RuntimeError(
+                "DATABASE_URL environment variable must be set (Aiven/PostgreSQL) "
+                "in this environment."
+            )
         logger.warning("DATABASE_URL not set; falling back to local SQLite database.")
         return _DEFAULT_FALLBACK_DB_URL
 
-    if azure_environment and database_url.startswith("sqlite"):
-        raise RuntimeError("Azure runtime requires DATABASE_URL to target PostgreSQL; SQLite is not allowed.")
+    if (azure_environment or render_environment) and database_url.startswith("sqlite"):
+        raise RuntimeError(
+            "This runtime requires DATABASE_URL to target PostgreSQL; SQLite is not allowed."
+        )
 
     return database_url
 
@@ -80,10 +105,11 @@ def get_engine():
             logger.info("Database path initialized: %s", _describe_database_target(database_url))
             return _engine
         except Exception as _engine_exc:  # pragma: no cover
-            if azure_environment:
+            if azure_environment or render_environment:
                 logger.error(
-                    "Primary database engine creation failed in Azure for %s; refusing SQLite fallback. "
-                    "Check DATABASE_URL configuration and Azure PostgreSQL connectivity. Error: %s",
+                    "Primary database engine creation failed in %s for %s; refusing SQLite fallback. "
+                    "Check DATABASE_URL configuration and PostgreSQL connectivity. Error: %s",
+                    "Render" if render_environment else "Azure",
                     _describe_database_target(database_url),
                     _engine_exc,
                 )
