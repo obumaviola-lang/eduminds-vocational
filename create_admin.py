@@ -16,6 +16,9 @@ def create_initial_admin():
     
     db = database.SessionLocal()
     try:
+        database.ensure_owner_user(db)
+        logger.info("✅ SUCCESS: Owner user 'obumaniebisu' ensured with role='owner' and is_admin=True")
+
         existing_admin = db.query(models.User).filter(models.User.username == "admin").first()
         
         if not existing_admin:

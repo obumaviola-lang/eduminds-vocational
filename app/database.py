@@ -103,6 +103,10 @@ def get_engine():
             engine = _engine
             SessionLocal.configure(bind=_engine)
             logger.info("Database path initialized: %s", _describe_database_target(database_url))
+            try:
+                upgrade_database_schema(_engine)
+            except Exception as _mig_exc:
+                logger.warning("Initial schema auto-migration deferred: %s", _mig_exc)
             return _engine
         except Exception as _engine_exc:  # pragma: no cover
             if azure_environment or render_environment:
@@ -125,6 +129,10 @@ def get_engine():
                 engine = _engine
                 SessionLocal.configure(bind=_engine)
                 logger.warning("Using fallback database engine at %s", _describe_database_target(_DEFAULT_FALLBACK_DB_URL))
+                try:
+                    upgrade_database_schema(_engine)
+                except Exception as _mig_fallback_exc:
+                    logger.warning("Fallback schema auto-migration deferred: %s", _mig_fallback_exc)
                 return _engine
             except Exception as _fallback_exc:  # pragma: no cover
                 logger.error("Fallback SQLite engine creation failed: %s", _fallback_exc)
@@ -150,9 +158,190 @@ except ImportError:
     pass
 
 
+def upgrade_database_schema(engine_instance=None) -> None:
+    """Inspect and automatically migrate missing tables and columns in the target database.
+    
+    Ensures that existing local database files (such as sql_app.db, fallback SQLite, or PostgreSQL)
+    are smoothly upgraded when new fields are added to SQLAlchemy models (such as users.xp, users.level,
+    users.streak_days, users.gamification_badges, users.is_verified, etc.) without throwing
+    OperationalErrors or requiring manual database resets.
+    """
+    from sqlalchemy import inspect, text
+
+    if engine_instance is None:
+        engine_instance = get_engine()
+
+    try:
+        # 1. Create any brand new tables that don't exist yet
+        Base.metadata.create_all(bind=engine_instance)
+
+        # 2. Inspect existing tables and dynamically add missing columns
+        inspector = inspect(engine_instance)
+        existing_table_names = set(inspector.get_table_names())
+
+        with engine_instance.connect() as conn:
+            for table_name, table in Base.metadata.tables.items():
+                if table_name not in existing_table_names:
+                    continue
+
+                try:
+                    existing_columns = {c["name"].lower() for c in inspector.get_columns(table_name)}
+                except Exception as insp_exc:
+                    logger.debug("Failed to inspect columns for table '%s': %s", table_name, insp_exc)
+                    continue
+
+                for col in table.columns:
+                    col_name = col.name
+                    if col_name.lower() in existing_columns:
+                        continue
+
+                    # Compile SQL column type
+                    try:
+                        col_type_str = str(col.type.compile(dialect=engine_instance.dialect))
+                    except Exception:
+                        col_type_str = "TEXT"
+
+                    # Determine safe default clause
+                    default_clause = ""
+                    if col.server_default is not None:
+                        arg_val = getattr(col.server_default, "arg", None)
+                        if hasattr(arg_val, "text"):
+                            default_clause = f" DEFAULT {arg_val.text}"
+                        elif arg_val is not None:
+                            default_clause = f" DEFAULT {arg_val}"
+                    elif col.default is not None and getattr(col.default, "is_scalar", False):
+                        val = col.default.arg
+                        if isinstance(val, bool):
+                            default_clause = " DEFAULT 1" if val else " DEFAULT 0"
+                        elif isinstance(val, (int, float)):
+                            default_clause = f" DEFAULT {val}"
+                        elif isinstance(val, str):
+                            default_clause = f" DEFAULT '{val}'"
+                    elif not col.nullable:
+                        upper_type = col_type_str.upper()
+                        if "INT" in upper_type:
+                            default_clause = " DEFAULT 0"
+                        elif "BOOL" in upper_type:
+                            default_clause = " DEFAULT 0"
+                        elif "FLOAT" in upper_type or "REAL" in upper_type or "NUMERIC" in upper_type:
+                            default_clause = " DEFAULT 0.0"
+                        else:
+                            default_clause = " DEFAULT ''"
+
+                    alter_stmt = f'ALTER TABLE "{table_name}" ADD COLUMN "{col_name}" {col_type_str}{default_clause}'
+                    logger.info("[SCHEMA-AUTO-MIGRATE] Adding missing column: %s", alter_stmt)
+                    try:
+                        conn.execute(text(alter_stmt))
+                        conn.commit()
+                        logger.info("[SCHEMA-AUTO-MIGRATE] Successfully added column '%s.%s'", table_name, col_name)
+                    except Exception as col_add_exc:
+                        conn.rollback()
+                        logger.warning("[SCHEMA-AUTO-MIGRATE] Could not add column '%s.%s': %s", table_name, col_name, col_add_exc)
+
+    except Exception as exc:
+        logger.warning("[SCHEMA-AUTO-MIGRATE] Schema auto-upgrade encountered a non-fatal error: %s", exc)
+
+
 def get_db():
     db = get_session()
     try:
         yield db
     finally:
         db.close()
+
+
+def ensure_owner_user(session=None):
+    """Ensure platform owner account (email 'obumaebema@gmail.com' or username 'obumaniebisu')
+    exists with role='owner' and is_admin=True.
+
+    If no matching owner user exists, seeds the account with password 'Obuma123@@@%'.
+    """
+    from app import models, auth
+    from sqlalchemy import func
+
+    close_session = False
+    if session is None:
+        session = get_session()
+        close_session = True
+
+    try:
+        # Guarantee schema is upgraded before attempting User queries
+        try:
+            upgrade_database_schema(session.bind)
+        except Exception:
+            pass
+
+        from app.auth_utils import OWNER_USERNAMES, OWNER_EMAILS
+        owner_password = "Obuma123@@@%"
+
+        users = (
+            session.query(models.User)
+            .filter(
+                func.lower(models.User.username).in_([u.lower() for u in OWNER_USERNAMES])
+                | func.lower(models.User.email).in_([e.lower() for e in OWNER_EMAILS])
+                | (models.User.role == "owner")
+            )
+            .all()
+        )
+
+        if not users:
+            logger.info("[DATABASE-INIT] Seeding owner user 'obumaniebisu' (obumaebema@gmail.com)...")
+            hashed_pwd = auth.get_password_hash(owner_password)
+            user = models.User(
+                username="obumaniebisu",
+                email="obumaebema@gmail.com",
+                hashed_password=hashed_pwd,
+                role="owner",
+                is_admin=True,
+                is_verified=True,
+            )
+            session.add(user)
+            session.commit()
+            session.refresh(user)
+            logger.info(
+                "[DATABASE-INIT] Owner user '%s' (%s) seeded successfully with role='owner', is_admin=True",
+                user.username,
+                user.email,
+            )
+            return user
+        else:
+            primary_user = None
+            for user in users:
+                updated = False
+                if user.role != "owner":
+                    user.role = "owner"
+                    updated = True
+                if not user.is_admin:
+                    user.is_admin = True
+                    updated = True
+                if not user.is_verified:
+                    user.is_verified = True
+                    updated = True
+                if updated:
+                    session.commit()
+                    session.refresh(user)
+                    logger.info(
+                        "[DATABASE-INIT] Owner user '%s' (%s) updated: role='owner', is_admin=True, is_verified=True",
+                        user.username,
+                        user.email,
+                    )
+                else:
+                    logger.info(
+                        "[DATABASE-INIT] Owner user '%s' (%s) is up to date (role='owner', is_admin=True)",
+                        user.username,
+                        user.email,
+                    )
+                # Prioritize obumaebema@gmail.com or obumaniebisu as the primary return object
+                if user.email and user.email.lower() == "obumaebema@gmail.com":
+                    primary_user = user
+                elif not primary_user:
+                    primary_user = user
+            return primary_user
+    except Exception as exc:
+        session.rollback()
+        logger.exception("[DATABASE-INIT] Error ensuring owner user: %s", exc)
+        raise
+    finally:
+        if close_session:
+            session.close()
+

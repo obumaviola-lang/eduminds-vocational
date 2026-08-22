@@ -1,5 +1,4 @@
-// Force production deploy for public landing layout
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 
@@ -22,19 +21,58 @@ import ResourceHub from './components/ResourceHub'
 
 // Note: VideoPlayer is an named export (to avoid default-export conflicts)
 
+import axios from 'axios'
 import Classroom from './components/Classroom'
-import { clearStoredToken, decodeRoleFromToken, getStoredToken } from './lib/auth'
+import { clearStoredToken, decodeRoleFromToken, getStoredToken, storeAuthSession } from './lib/auth'
+import { API_ORIGIN as BACKEND_URL } from './api/config'
 
 import VideoPlayer from './components/VideoPlayer'
+import AdminDashboard from './components/AdminDashboard'
+import RecruiterPortal from './components/RecruiterPortal'
+import WorkshopSandbox from './components/WorkshopSandbox'
+import ShowcaseGallery from './components/ShowcaseGallery'
+import CoFounderPortal from './components/CoFounderPortal'
 
 
 
 function DashboardShell() {
   const token = getStoredToken()
-  const [role] = useState(() => {
+  const [role, setRole] = useState(() => {
     const t = getStoredToken()
-    return t ? decodeRoleFromToken(t) : 'Unknown'
+    return t ? decodeRoleFromToken(t) : 'Student'
   })
+
+  useEffect(() => {
+    const t = getStoredToken()
+    if (!t) return
+
+    // Immediately resolve and set the role from token or local session
+    const resolvedRole = decodeRoleFromToken(t)
+    setRole(resolvedRole)
+
+    // Synchronize directly with backend profile to reflect latest DB role & permissions
+    axios
+      .get(`${BACKEND_URL}/api/v1/users/me`, {
+        headers: { Authorization: `Bearer ${t}` },
+        timeout: 8000,
+      })
+      .then((res) => {
+        if (res.data) {
+          const userRole = res.data.role || (res.data.is_admin ? 'owner' : 'student')
+          storeAuthSession({
+            token: t,
+            role: userRole,
+            is_admin: res.data.is_admin,
+            email: res.data.email,
+            username: res.data.username,
+          })
+          setRole(decodeRoleFromToken(t))
+        }
+      })
+      .catch((err) => {
+        console.warn('Profile synchronization deferred:', err?.message || err)
+      })
+  }, [])
 
   function handleLogout() {
     clearStoredToken()
@@ -64,6 +102,10 @@ function App() {
         {/* Private dashboard route */}
         <Route path="/dashboard" element={<DashboardShell />} />
 
+        {/* Owner & Admin Control Panel routes */}
+        <Route path="/admin" element={<AdminDashboard />} />
+        <Route path="/dashboard/admin" element={<AdminDashboard />} />
+
         {/* Protected dashboard sub-pages */}
         <Route
           path="/dashboard/classroom"
@@ -72,6 +114,7 @@ function App() {
           }
         />
         <Route path="/dashboard/resources" element={<DashboardResourcesPage />} />
+
 
         {/* Other routes (kept as-is, they already perform their own guards) */}
         <Route path="/upload-practical" element={<UploadPractical />} />
@@ -86,6 +129,15 @@ function App() {
         <Route path="/resource-hub" element={<ResourceHub />} />
         <Route path="/classroom/:skillId" element={<Classroom />} />
         <Route path="/classroom" element={<Classroom />} />
+        <Route path="/recruiter" element={<RecruiterPortal />} />
+        <Route path="/recruiters" element={<RecruiterPortal />} />
+        <Route path="/talents" element={<RecruiterPortal />} />
+        <Route path="/sandbox" element={<WorkshopSandbox />} />
+        <Route path="/workshop-sandbox" element={<WorkshopSandbox />} />
+        <Route path="/showcase" element={<ShowcaseGallery />} />
+        <Route path="/showcase-gallery" element={<ShowcaseGallery />} />
+        <Route path="/cofounder" element={<CoFounderPortal />} />
+        <Route path="/co-founder" element={<CoFounderPortal />} />
 
         {/* Catch-all fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />

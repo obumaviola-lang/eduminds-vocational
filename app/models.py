@@ -13,18 +13,47 @@ class User(Base):
     email = Column(String(150), unique=True, index=True, nullable=False)
     hashed_password = Column(String(255), nullable=False)
     is_admin = Column(Boolean, default=False)
+    is_verified = Column(Boolean, default=False, server_default=expression.false(), nullable=False)
     role = Column(String(50), default="student")
     
-    # Audit Timestamps
-    created_at = Column(DateTime(timezone=True), server_default=func.now())
-    # Added server_default here so Azure has a starting value
-    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    # Gamification Fields
+    xp = Column(Integer, default=0, server_default="0", nullable=False)
+    level = Column(Integer, default=1, server_default="1", nullable=False)
+    streak_days = Column(Integer, default=0, server_default="0", nullable=False)
+    last_active_date = Column(String(20), nullable=True)  # YYYY-MM-DD
+    gamification_badges = Column(JSON, default=list, nullable=True)
+    total_tasks_completed = Column(Integer, default=0, server_default="0", nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=True)
 
     video_submissions = relationship("VideoSubmission", back_populates="user", cascade="all, delete-orphan")
     transactions = relationship("Transaction", back_populates="user", cascade="all, delete-orphan")
     skill_accesses = relationship("UserSkillAccess", back_populates="user", cascade="all, delete-orphan")
     broadcast_read_statuses = relationship("BroadcastReadStatus", back_populates="user", cascade="all, delete-orphan")
     analytics_events = relationship("StudentAnalytics", back_populates="user", cascade="all, delete-orphan")
+    certificates = relationship("Certificate", back_populates="user", cascade="all, delete-orphan")
+    talent_profile = relationship("TalentProfile", back_populates="user", uselist=False, cascade="all, delete-orphan")
+    recruiter_contacts = relationship("RecruiterContact", back_populates="talent_user", cascade="all, delete-orphan")
+    workshop_diagrams = relationship("WorkshopDiagram", back_populates="user", cascade="all, delete-orphan")
+    showcase_posts = relationship("ShowcasePost", back_populates="user", cascade="all, delete-orphan")
+    showcase_upvotes = relationship("ShowcaseUpvote", back_populates="user", cascade="all, delete-orphan")
+    showcase_comments = relationship("ShowcaseComment", back_populates="user", cascade="all, delete-orphan")
+    xp_transactions = relationship("XPTransaction", back_populates="user", cascade="all, delete-orphan")
+
+    @property
+    def total_xp(self) -> int:
+        return self.xp or 0
+
+    @total_xp.setter
+    def total_xp(self, value: int):
+        self.xp = value
+
+    @property
+    def current_streak(self) -> int:
+        return self.streak_days or 0
+
+    @current_streak.setter
+    def current_streak(self, value: int):
+        self.streak_days = value
 
 class Skill(Base):
     __tablename__ = "skills"
@@ -246,6 +275,7 @@ class VocationalSkill(Base):
 
     chapters = relationship("VideoChapter", back_populates="skill", cascade="all, delete-orphan")
     curriculum_matrices = relationship("CurriculumMatrix", back_populates="skill", cascade="all, delete-orphan")
+    certificates = relationship("Certificate", back_populates="skill", cascade="all, delete-orphan")
 
 
 class Message(Base):
@@ -458,6 +488,11 @@ class VideoChapter(Base):
     title = Column(String(150), nullable=False)
     week_number = Column(Integer, nullable=True)
     video_url = Column(String(1000), nullable=True)
+    stream_url = Column(String(1000), nullable=True)
+    thumbnail_url = Column(String(500), nullable=True)
+    duration_seconds = Column(Float, default=0.0, nullable=True)
+    transcript_json = Column(JSON, nullable=True)
+    resources_json = Column(JSON, nullable=True)
     reading_material = Column(Text, nullable=True)
     start_time = Column(Float, default=0.0, nullable=False)
     order_index = Column(Integer, default=0, nullable=False)
@@ -536,3 +571,228 @@ class TelemetryEventLog(Base):
     metadata_json = Column(JSON, nullable=True)
     batch_id = Column(String(128), nullable=True, index=True)
     server_received_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class StudentChapterProgress(Base):
+    """Tracks per-student completion of a video chapter."""
+
+    __tablename__ = "student_chapter_progress"
+    __table_args__ = (
+        UniqueConstraint("user_id", "chapter_id", name="uq_student_chapter_progress"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    chapter_id = Column(Integer, ForeignKey("video_chapters.id"), nullable=False, index=True)
+    is_completed = Column(Boolean, default=False, server_default=expression.false(), nullable=False)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+
+    user = relationship("User")
+    chapter = relationship("VideoChapter")
+
+
+class StudentChecklistProgress(Base):
+    """Tracks per-student checked status of individual chapter practical checklist items."""
+
+    __tablename__ = "student_checklist_progress"
+    __table_args__ = (
+        UniqueConstraint("user_id", "checklist_item_id", name="uq_student_checklist_progress"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    checklist_item_id = Column(Integer, ForeignKey("checklist_items.id"), nullable=False, index=True)
+    is_checked = Column(Boolean, default=False, server_default=expression.false(), nullable=False)
+    checked_at = Column(DateTime(timezone=True), nullable=True)
+
+    user = relationship("User")
+    checklist_item = relationship("ChecklistItem")
+
+
+class TeamMember(Base):
+    """Team member profile and equity distribution tracking for EduMinds co-founders and key personnel."""
+
+    __tablename__ = "team_members"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    name = Column(String(120), nullable=False)
+    email = Column(String(150), unique=True, index=True, nullable=False)
+    role_title = Column(String(120), nullable=False)  # e.g. "Founder & Lead Architect", "Co-Founder & Chief Technology Officer"
+    role = Column(String(50), default="cofounder", nullable=False)  # owner, cofounder, advisor
+    equity_percentage = Column(Float, nullable=False, default=0.0)  # e.g. 51.0, 24.5
+    cliff_months = Column(Integer, default=12, nullable=False)
+    vesting_months = Column(Integer, default=48, nullable=False)
+    status = Column(String(30), default="active", nullable=False)  # active, invited, advisory
+    bio = Column(Text, nullable=True)
+    avatar_url = Column(String(500), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    user = relationship("User")
+
+
+class Certificate(Base):
+    """Stores officially issued completion certificates for vocational tracks."""
+
+    __tablename__ = "certificates"
+
+    id = Column(Integer, primary_key=True, index=True)
+    cert_id = Column(String(50), unique=True, index=True, nullable=False)  # EDM-XXXXXX
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    skill_id = Column(Integer, ForeignKey("vocational_skills.id"), nullable=True, index=True)
+    student_name = Column(String(200), nullable=False)
+    course_name = Column(String(200), nullable=False)
+    score = Column(Float, nullable=True, default=100.0)
+    issue_date = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    is_valid = Column(Boolean, default=True, server_default=expression.true(), nullable=False)
+    verification_url = Column(String(500), nullable=True)
+
+    user = relationship("User", back_populates="certificates")
+    skill = relationship("VocationalSkill", back_populates="certificates")
+
+
+class TalentProfile(Base):
+    """Opt-in talent profile for certified graduates to be discovered by global recruiters."""
+
+    __tablename__ = "talent_profiles"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), unique=True, nullable=False, index=True)
+    headline = Column(String(200), nullable=True)  # e.g., "Certified Marine Outboard Engine Specialist"
+    bio = Column(Text, nullable=True)
+    location = Column(String(150), nullable=True, default="Bayelsa, Nigeria")
+    state = Column(String(50), nullable=True, default="Bayelsa")
+    country = Column(String(50), nullable=True, default="Nigeria")
+    work_preference = Column(String(50), nullable=False, default="both")  # remote, onsite, hybrid, both
+    years_of_experience = Column(Integer, default=1, nullable=False)
+    phone = Column(String(50), nullable=True)
+    whatsapp = Column(String(50), nullable=True)
+    linkedin_url = Column(String(255), nullable=True)
+    portfolio_url = Column(String(255), nullable=True)
+    github_url = Column(String(255), nullable=True)
+    is_public = Column(Boolean, default=True, server_default=expression.true(), nullable=False)
+    is_available_for_hire = Column(Boolean, default=True, server_default=expression.true(), nullable=False)
+    badges = Column(JSON, nullable=True, default=list)  # ["Verified Graduate", "Top 5% Practical Score", "Safety Certified"]
+    primary_skill_id = Column(Integer, ForeignKey("vocational_skills.id"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    user = relationship("User", back_populates="talent_profile")
+    primary_skill = relationship("VocationalSkill")
+
+
+class RecruiterContact(Base):
+    """Stores employer inquiries and contact requests sent to certified candidates."""
+
+    __tablename__ = "recruiter_contacts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    talent_user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    recruiter_name = Column(String(150), nullable=False)
+    recruiter_email = Column(String(150), nullable=False)
+    company_name = Column(String(200), nullable=False)
+    job_title = Column(String(200), nullable=False)
+    job_location = Column(String(150), nullable=True)
+    job_type = Column(String(50), default="Full-time", nullable=False)  # Full-time, Contract, Apprenticeship, Internship
+    salary_range = Column(String(100), nullable=True)
+    message = Column(Text, nullable=False)
+    status = Column(String(50), default="pending", nullable=False)  # pending, contacted, interviewing, hired, declined
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    talent_user = relationship("User", back_populates="recruiter_contacts")
+
+
+class WorkshopDiagram(Base):
+    """User-created visual schematic/circuit diagram in the Interactive Workshop Sandbox."""
+
+    __tablename__ = "workshop_diagrams"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    title = Column(String(200), nullable=False)
+    description = Column(Text, nullable=True)
+    track_category = Column(String(100), default="Electrical & Solar", nullable=False)
+    diagram_data = Column(JSON, nullable=False, default=dict)  # { nodes: [...], wires: [...], metadata: {...} }
+    thumbnail_url = Column(String(500), nullable=True)
+    is_public = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    user = relationship("User", back_populates="workshop_diagrams")
+
+
+class ShowcasePost(Base):
+    """Student physical project/build post for the peer showcase community feed."""
+
+    __tablename__ = "showcase_posts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    skill_id = Column(Integer, ForeignKey("vocational_skills.id"), nullable=True, index=True)
+    title = Column(String(200), nullable=False)
+    description = Column(Text, nullable=False)
+    image_url = Column(String(500), nullable=False)
+    media_type = Column(String(50), default="image", nullable=False)  # image, video
+    tags = Column(JSON, nullable=True, default=list)  # ["solar", "lithium", "bayelsa"]
+    upvotes_count = Column(Integer, default=0, server_default="0", nullable=False)
+    comments_count = Column(Integer, default=0, server_default="0", nullable=False)
+    is_featured = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    user = relationship("User", back_populates="showcase_posts")
+    skill = relationship("VocationalSkill")
+    upvotes = relationship("ShowcaseUpvote", back_populates="post", cascade="all, delete-orphan")
+    comments = relationship("ShowcaseComment", back_populates="post", cascade="all, delete-orphan")
+
+
+class ShowcaseUpvote(Base):
+    """Upvote relationship on a showcase post by a student."""
+
+    __tablename__ = "showcase_upvotes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    post_id = Column(Integer, ForeignKey("showcase_posts.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (UniqueConstraint("post_id", "user_id", name="uq_showcase_post_user_upvote"),)
+
+    post = relationship("ShowcasePost", back_populates="upvotes")
+    user = relationship("User", back_populates="showcase_upvotes")
+
+
+class ShowcaseComment(Base):
+    """Peer comments and constructive feedback on a showcase post."""
+
+    __tablename__ = "showcase_comments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    post_id = Column(Integer, ForeignKey("showcase_posts.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    content = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    post = relationship("ShowcasePost", back_populates="comments")
+    user = relationship("User", back_populates="showcase_comments")
+
+
+class XPTransaction(Base):
+    """Audit log of XP awarded to students for completed vocational milestones and activities."""
+
+    __tablename__ = "xp_transactions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    activity_type = Column(String(100), nullable=False)  # e.g. "diagram_saved", "quiz_passed", "showcase_posted"
+    xp_awarded = Column(Integer, nullable=False)
+    description = Column(String(255), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    user = relationship("User", back_populates="xp_transactions")
+
+
+
+
+

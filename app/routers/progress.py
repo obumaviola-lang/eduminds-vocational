@@ -157,6 +157,258 @@ def toggle_stage_completion(
     return row
 
 
+@router.post(
+    "/update",
+    response_model=schemas.ProgressUpdateResponse,
+    summary="Update student progress for chapters and checklists",
+    description="Records completion state for video chapters and practical checklists for the authenticated student.",
+)
+def update_student_progress(
+    payload: schemas.ProgressUpdateRequest,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    skill_id = payload.skill_id
+    updated_chapter_id = None
+    is_chapter_completed = None
+    updated_checklist_item_id = None
+    is_checklist_checked = None
+
+    now = datetime.now(timezone.utc)
+
+    # 1. Update Chapter Progress
+    if payload.chapter_id is not None:
+        chapter = db.query(models.VideoChapter).filter(models.VideoChapter.id == payload.chapter_id).first()
+        if not chapter:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Chapter {payload.chapter_id} not found")
+        
+        if skill_id is None:
+            skill_id = chapter.vocational_skill_id
+
+        comp_state = True if payload.chapter_completed is None else bool(payload.chapter_completed)
+        
+        ch_prog = (
+            db.query(models.StudentChapterProgress)
+            .filter(
+                models.StudentChapterProgress.user_id == current_user.id,
+                models.StudentChapterProgress.chapter_id == payload.chapter_id,
+            )
+            .first()
+        )
+        if not ch_prog:
+            ch_prog = models.StudentChapterProgress(
+                user_id=current_user.id,
+                chapter_id=payload.chapter_id,
+                is_completed=comp_state,
+                completed_at=now if comp_state else None,
+            )
+            db.add(ch_prog)
+        else:
+            ch_prog.is_completed = comp_state
+            ch_prog.completed_at = now if comp_state else None
+
+        updated_chapter_id = payload.chapter_id
+        is_chapter_completed = comp_state
+
+    # 2. Update Single Checklist Item Progress
+    if payload.checklist_item_id is not None:
+        item = db.query(models.ChecklistItem).filter(models.ChecklistItem.id == payload.checklist_item_id).first()
+        if not item:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Checklist item {payload.checklist_item_id} not found")
+
+        if skill_id is None:
+            skill_id = item.chapter.vocational_skill_id
+
+        chk_state = True if payload.checklist_checked is None else bool(payload.checklist_checked)
+        
+        cl_prog = (
+            db.query(models.StudentChecklistProgress)
+            .filter(
+                models.StudentChecklistProgress.user_id == current_user.id,
+                models.StudentChecklistProgress.checklist_item_id == payload.checklist_item_id,
+            )
+            .first()
+        )
+        if not cl_prog:
+            cl_prog = models.StudentChecklistProgress(
+                user_id=current_user.id,
+                checklist_item_id=payload.checklist_item_id,
+                is_checked=chk_state,
+                checked_at=now if chk_state else None,
+            )
+            db.add(cl_prog)
+        else:
+            cl_prog.is_checked = chk_state
+            cl_prog.checked_at = now if chk_state else None
+
+        updated_checklist_item_id = payload.checklist_item_id
+        is_checklist_checked = chk_state
+
+    # 3. Batch Checklist Updates
+    if payload.checklist_updates:
+        for upd in payload.checklist_updates:
+            item = db.query(models.ChecklistItem).filter(models.ChecklistItem.id == upd.checklist_item_id).first()
+            if item:
+                if skill_id is None:
+                    skill_id = item.chapter.vocational_skill_id
+                cl_prog = (
+                    db.query(models.StudentChecklistProgress)
+                    .filter(
+                        models.StudentChecklistProgress.user_id == current_user.id,
+                        models.StudentChecklistProgress.checklist_item_id == upd.checklist_item_id,
+                    )
+                    .first()
+                )
+                if not cl_prog:
+                    cl_prog = models.StudentChecklistProgress(
+                        user_id=current_user.id,
+                        checklist_item_id=upd.checklist_item_id,
+                        is_checked=upd.is_checked,
+                        checked_at=now if upd.is_checked else None,
+                    )
+                    db.add(cl_prog)
+                else:
+                    cl_prog.is_checked = upd.is_checked
+                    cl_prog.checked_at = now if upd.is_checked else None
+
+    db.commit()
+
+    # 4. Compute Counts & Percentage
+    if skill_id is not None:
+        total_ch_query = db.query(models.VideoChapter).filter(models.VideoChapter.vocational_skill_id == skill_id)
+        total_chapters = total_ch_query.count()
+        chapter_ids = [c.id for c in total_ch_query.all()]
+        
+        completed_chapters = (
+            db.query(models.StudentChapterProgress)
+            .filter(
+                models.StudentChapterProgress.user_id == current_user.id,
+                models.StudentChapterProgress.chapter_id.in_(chapter_ids),
+                models.StudentChapterProgress.is_completed == True,
+            )
+            .count()
+            if chapter_ids
+            else 0
+        )
+
+        total_checklists = (
+            db.query(models.ChecklistItem)
+            .filter(models.ChecklistItem.chapter_id.in_(chapter_ids))
+            .count()
+            if chapter_ids
+            else 0
+        )
+        
+        item_ids = [
+            it.id
+            for it in db.query(models.ChecklistItem.id)
+            .filter(models.ChecklistItem.chapter_id.in_(chapter_ids))
+            .all()
+        ]
+        
+        completed_checklists = (
+            db.query(models.StudentChecklistProgress)
+            .filter(
+                models.StudentChecklistProgress.user_id == current_user.id,
+                models.StudentChecklistProgress.checklist_item_id.in_(item_ids),
+                models.StudentChecklistProgress.is_checked == True,
+            )
+            .count()
+            if item_ids
+            else 0
+        )
+    else:
+        total_chapters = db.query(models.VideoChapter).count()
+        completed_chapters = (
+            db.query(models.StudentChapterProgress)
+            .filter(
+                models.StudentChapterProgress.user_id == current_user.id,
+                models.StudentChapterProgress.is_completed == True,
+            )
+            .count()
+        )
+        total_checklists = db.query(models.ChecklistItem).count()
+        completed_checklists = (
+            db.query(models.StudentChecklistProgress)
+            .filter(
+                models.StudentChecklistProgress.user_id == current_user.id,
+                models.StudentChecklistProgress.is_checked == True,
+            )
+            .count()
+        )
+
+    progress_percentage = (
+        round((completed_chapters / total_chapters) * 100, 1)
+        if total_chapters > 0
+        else 0.0
+    )
+
+    is_track_completed = (completed_chapters >= total_chapters) if total_chapters > 0 else False
+    certificate_issued = False
+    certificate_id = None
+    certificate_url = None
+
+    if is_track_completed and skill_id is not None:
+        cert = (
+            db.query(models.Certificate)
+            .filter(
+                models.Certificate.user_id == current_user.id,
+                models.Certificate.skill_id == skill_id,
+            )
+            .first()
+        )
+        if not cert:
+            import secrets
+            import string
+            suffix = "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(6))
+            cert_id = f"EDM-{suffix}"
+            skill = db.query(models.VocationalSkill).filter(models.VocationalSkill.id == skill_id).first()
+            student_name = getattr(current_user, "full_name", None) or current_user.username or "EduMinds Student"
+            course_name = getattr(skill, "title", None) or getattr(skill, "name", "Vocational Track") if skill else "Vocational Track"
+            verification_url = f"https://eduminds.app/verify/{cert_id}"
+
+            cert = models.Certificate(
+                cert_id=cert_id,
+                user_id=current_user.id,
+                skill_id=skill_id,
+                student_name=student_name,
+                course_name=course_name,
+                score=100.0,
+                issue_date=now,
+                is_valid=True,
+                verification_url=verification_url,
+            )
+            db.add(cert)
+            db.commit()
+            db.refresh(cert)
+            certificate_issued = True
+            certificate_id = cert.cert_id
+            certificate_url = f"/api/v1/certificates/download/{cert.cert_id}"
+        else:
+            certificate_issued = True
+            certificate_id = cert.cert_id
+            certificate_url = f"/api/v1/certificates/download/{cert.cert_id}"
+
+    return schemas.ProgressUpdateResponse(
+        message="Progress updated successfully",
+        user_id=current_user.id,
+        skill_id=skill_id,
+        chapter_id=updated_chapter_id,
+        is_chapter_completed=is_chapter_completed,
+        checklist_item_id=updated_checklist_item_id,
+        is_checklist_checked=is_checklist_checked,
+        completed_chapters_count=completed_chapters,
+        total_chapters_count=total_chapters,
+        completed_checklists_count=completed_checklists,
+        total_checklists_count=total_checklists,
+        progress_percentage=progress_percentage,
+        is_track_completed=is_track_completed,
+        certificate_issued=certificate_issued,
+        certificate_id=certificate_id,
+        certificate_url=certificate_url,
+    )
+
+
 # ── Quiz Submission ──────────────────────────────────────────────────────────
 
 

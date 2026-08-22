@@ -1,7 +1,8 @@
-from pydantic import BaseModel, EmailStr, ConfigDict
-from typing import Optional, List
+from pydantic import BaseModel, EmailStr, ConfigDict, Field
+from typing import Optional, List, Dict, Any, Union
 from datetime import datetime
 from app.models import StudentEventType
+
 
 class UserCreate(BaseModel):
     username: str
@@ -13,9 +14,47 @@ class UserOut(BaseModel):
     username: str
     email: str
     is_admin: bool
+    is_verified: bool = False
     role: str
-    created_at: datetime
-    updated_at: datetime
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+    model_config = ConfigDict(from_attributes=True)
+
+class UserRegisterResponse(BaseModel):
+    id: int
+    username: str
+    email: str
+    role: str = "student"
+    is_verified: bool
+    verification_token: str
+    message: str
+
+class VerifyEmailResponse(BaseModel):
+    message: str
+    email: str
+    is_verified: bool
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+class ForgotPasswordResponse(BaseModel):
+    message: str
+    reset_token: str
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str
+
+class ResetPasswordResponse(BaseModel):
+    message: str
+
+class LearningTrackOut(BaseModel):
+    id: int
+    title: str
+    category: str
+    bayelsa_focus: bool
+    total_chapters: int
+    total_weeks: int
     model_config = ConfigDict(from_attributes=True)
 
 class UserUpdate(BaseModel):
@@ -26,6 +65,10 @@ class UserUpdate(BaseModel):
 class Token(BaseModel):
     access_token: str
     token_type: str
+    role: Optional[str] = None
+    is_admin: Optional[bool] = None
+    username: Optional[str] = None
+    email: Optional[str] = None
 
 class UploadURLRequest(BaseModel):
     skill_id: int
@@ -549,11 +592,26 @@ class ChecklistItemOut(BaseModel):
     chapter_id: int
     text: str
     order_index: int
+    is_checked: bool = False
     model_config = ConfigDict(from_attributes=True)
 
 class ChecklistItemCreate(BaseModel):
     text: str
     order_index: int = 0
+
+class TranscriptSegmentOut(BaseModel):
+    id: str
+    startSec: float
+    endSec: float
+    text: str
+    model_config = ConfigDict(from_attributes=True)
+
+class MediaResourceOut(BaseModel):
+    title: str
+    url: str
+    type: str = "guide"  # "pdf" | "video" | "diagram" | "guide"
+    size_kb: Optional[int] = None
+    model_config = ConfigDict(from_attributes=True)
 
 class VideoChapterOut(BaseModel):
     id: int
@@ -561,10 +619,16 @@ class VideoChapterOut(BaseModel):
     title: str
     week_number: Optional[int] = None
     video_url: Optional[str] = None
+    stream_url: Optional[str] = None
+    thumbnail_url: Optional[str] = None
+    duration_seconds: Optional[float] = 0.0
     reading_material: Optional[str] = None
     start_time: float
     order_index: int
+    is_completed: bool = False
     checklist_items: List[ChecklistItemOut] = []
+    transcript: List[TranscriptSegmentOut] = []
+    resources: List[MediaResourceOut] = []
     model_config = ConfigDict(from_attributes=True)
 
 class VideoChapterCreate(BaseModel):
@@ -572,6 +636,9 @@ class VideoChapterCreate(BaseModel):
     title: str
     week_number: Optional[int] = None
     video_url: Optional[str] = None
+    stream_url: Optional[str] = None
+    thumbnail_url: Optional[str] = None
+    duration_seconds: Optional[float] = 0.0
     reading_material: Optional[str] = None
     start_time: float = 0.0
     order_index: int = 0
@@ -581,9 +648,66 @@ class VideoChapterUpdate(BaseModel):
     title: Optional[str] = None
     week_number: Optional[int] = None
     video_url: Optional[str] = None
+    stream_url: Optional[str] = None
+    thumbnail_url: Optional[str] = None
+    duration_seconds: Optional[float] = None
     reading_material: Optional[str] = None
     start_time: Optional[float] = None
     order_index: Optional[int] = None
+
+
+# ── Interactive Progress & AI Tutor ──────────────────────────────────────────
+
+class ChecklistUpdateItem(BaseModel):
+    checklist_item_id: int
+    is_checked: bool = True
+
+class ProgressUpdateRequest(BaseModel):
+    skill_id: Optional[int] = None
+    chapter_id: Optional[int] = None
+    chapter_completed: Optional[bool] = None
+    checklist_item_id: Optional[int] = None
+    checklist_checked: Optional[bool] = None
+    checklist_updates: Optional[List[ChecklistUpdateItem]] = None
+
+class ProgressUpdateResponse(BaseModel):
+    message: str
+    user_id: int
+    skill_id: Optional[int] = None
+    chapter_id: Optional[int] = None
+    is_chapter_completed: Optional[bool] = None
+    checklist_item_id: Optional[int] = None
+    is_checklist_checked: Optional[bool] = None
+    completed_chapters_count: int
+    total_chapters_count: int
+    completed_checklists_count: int
+    total_checklists_count: int
+    progress_percentage: float
+    is_track_completed: Optional[bool] = False
+    certificate_issued: Optional[bool] = False
+    certificate_id: Optional[str] = None
+    certificate_url: Optional[str] = None
+
+class AITutorRequest(BaseModel):
+    question: str
+    skill_id: Optional[int] = None
+    chapter_id: Optional[int] = None
+    week_number: Optional[int] = None
+    topic: Optional[str] = None
+    mode: Optional[str] = "general"  # "general" | "troubleshoot"
+    trade_category: Optional[str] = None
+
+class AITutorResponse(BaseModel):
+    answer: str
+    skill_title: Optional[str] = None
+    week_number: Optional[int] = None
+    topic: Optional[str] = None
+    practical_tips: List[str] = []
+    safety_warning: Optional[str] = None
+    diagnostic_steps: Optional[List[str]] = None
+    tools_required: Optional[List[str]] = None
+    root_cause: Optional[str] = None
+    source: str = "gemini"
 
 
 # ── 12-Week Roadmap ───────────────────────────────────────────────────────────
@@ -617,3 +741,120 @@ class DashboardCourseProgress(BaseModel):
 class DashboardResponse(BaseModel):
     user_id: int
     enrolled_courses: List[DashboardCourseProgress]
+
+
+# ── Admin & Owner Control Panel Schemas ─────────────────────────────────────
+
+class AdminDashboardAnalyticsOut(BaseModel):
+    total_students: int
+    total_users: int
+    total_cofounders: int
+    active_enrollments: int
+    total_chapters: int
+    total_completions: int
+    total_practical_submissions: int
+    certificates_issued: int
+    track_stats: List[Dict[str, Any]] = []
+    recent_activity: List[Dict[str, Any]] = []
+
+
+class AdminChapterCreateOrUpdate(BaseModel):
+    id: Optional[int] = None
+    vocational_skill_id: int
+    title: str
+    week_number: Optional[int] = 1
+    video_url: Optional[str] = None
+    stream_url: Optional[str] = None
+    thumbnail_url: Optional[str] = None
+    duration_seconds: Optional[float] = 180.0
+    start_time: Optional[float] = 0.0
+    order_index: Optional[int] = 0
+    reading_material: Optional[str] = None
+    transcript_json: Optional[List[Dict[str, Any]]] = None
+    resources_json: Optional[List[Dict[str, Any]]] = None
+    checklist_items: Optional[List[str]] = None
+
+
+class TeamMemberCreate(BaseModel):
+    name: str
+    email: str
+    role_title: str
+    role: str = "cofounder"
+    equity_percentage: float = Field(ge=0.0, le=100.0)
+    cliff_months: int = 12
+    vesting_months: int = 48
+    status: str = "active"
+    bio: Optional[str] = None
+    avatar_url: Optional[str] = None
+
+
+class TeamMemberUpdate(BaseModel):
+    name: Optional[str] = None
+    email: Optional[str] = None
+    role_title: Optional[str] = None
+    role: Optional[str] = None
+    equity_percentage: Optional[float] = Field(default=None, ge=0.0, le=100.0)
+    cliff_months: Optional[int] = None
+    vesting_months: Optional[int] = None
+    status: Optional[str] = None
+    bio: Optional[str] = None
+    avatar_url: Optional[str] = None
+
+
+class TeamMemberStatusUpdate(BaseModel):
+    status: str = Field(..., description="Target status: active, suspended, revoked, terminated")
+    reason: Optional[str] = None
+
+
+class TeamMemberOut(BaseModel):
+    id: int
+    user_id: Optional[int] = None
+    name: str
+    email: str
+    role_title: str
+    role: str
+    equity_percentage: float
+    cliff_months: int
+    vesting_months: int
+    status: str
+    bio: Optional[str] = None
+    avatar_url: Optional[str] = None
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class EquityDistributionOut(BaseModel):
+    total_allocated_percentage: float
+    unallocated_reserve_percentage: float
+    owner_equity_percentage: float
+    members: List[TeamMemberOut]
+
+
+class CoFounderDashboardSummaryOut(BaseModel):
+    total_students: int
+    total_active_learners: int
+    total_certificates_issued: int
+    total_practical_submissions: int
+    cap_table: EquityDistributionOut
+    track_enrollment_breakdown: List[Dict[str, Any]] = []
+    regional_impact_metrics: Dict[str, Any] = {}
+    recent_milestones: List[Dict[str, Any]] = []
+
+
+class UserRoleUpdate(BaseModel):
+    role: str
+
+
+class AdminUserOut(BaseModel):
+    id: int
+    username: str
+    email: str
+    role: str
+    is_admin: bool
+    is_verified: bool
+    created_at: Optional[datetime] = None
+
+    model_config = ConfigDict(from_attributes=True)
+

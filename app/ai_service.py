@@ -8,6 +8,7 @@ import re
 import requests
 import time
 import logging
+from typing import Optional, List, Dict, Any
 from datetime import date
 from azure.core.credentials import AzureKeyCredential
 from azure.ai.vision.imageanalysis import ImageAnalysisClient
@@ -1300,3 +1301,367 @@ def calculate_solar_requirements(daily_kwh: float, autonomy_days: float = 1.0) -
         "peak_sun_hours": peak_sun_hours,
         "ai_summary": ai_summary,
     }
+
+
+def _simulate_ai_tutor(
+    question: str,
+    skill_title: Optional[str] = None,
+    week_number: Optional[int] = None,
+    chapter_topic: Optional[str] = None,
+    reading_context: Optional[str] = None,
+    mode: Optional[str] = "general",
+    trade_category: Optional[str] = None,
+) -> dict:
+    """
+    Expert rule-based vocational diagnostic & tutor engine.
+    Provides root-cause diagnosis, step-by-step troubleshooting, safety warnings, and shop tips
+    tailored for Nigerian and Niger Delta workshop apprentices.
+    """
+    q_lower = (question or "").lower()
+    skill_lower = (skill_title or "").lower()
+    topic_lower = (chapter_topic or "").lower()
+    cat_lower = (trade_category or "").lower()
+
+    # 1. Marine & Outboard Engine Troubleshooting
+    if "marine" in skill_lower or "engine" in q_lower or "outboard" in q_lower or "boat" in q_lower or "yamaha" in q_lower:
+        root_cause = "Fuel delivery blockage, ignition timing drift, or water pump impeller wear from sediment."
+        if "tell-tale" in q_lower or "water" in q_lower or "overheat" in q_lower or "cooling" in q_lower:
+            answer = (
+                "Weak or absent cooling water tell-tale stream indicates a blocked indicator nozzle, salt/debris crusting in the water passages, or a worn rubber impeller. "
+                "Do not continue running the powerhead without positive water flow to prevent cylinder head warping or piston seizure."
+            )
+            diag_steps = [
+                "1. Clear tell-tale outlet nozzle with a flexible nylon wire or monofilament fishing line while idling in clean water.",
+                "2. Inspect lower unit water intake grates for riverine silt, weeds, or plastic debris.",
+                "3. If flow remains weak, drop the lower unit and inspect the rubber water pump impeller for cracked or stiffened vanes.",
+                "4. Check thermostat opening temperature (typically 50–60°C) in a heated water bath.",
+            ]
+            tools = ["10mm & 12mm socket set", "Flexible nylon clearing wire", "Replacement neoprene impeller", "Marine waterproof grease"]
+        elif "start" in q_lower or "crank" in q_lower or "spark" in q_lower or "flood" in q_lower:
+            answer = (
+                "Failure to start or hard starting usually stems from stale fuel, contaminated carburetor idle jets, incorrect fuel-to-oil mix ratio, or fouled spark plugs. "
+                "In the Niger Delta's high humidity, fuel tank condensation frequently introduces water droplets into the float bowl."
+            )
+            diag_steps = [
+                "1. Check fuel line primer bulb firmness and verify the fuel tank breather cap vent screw is open.",
+                "2. Remove spark plugs and inspect gap (0.030 in / 0.75 mm); look for wet black fouling or electrode erosion.",
+                "3. Drain carburetor float bowl screw to check for water separation or sediment.",
+                "4. Test spark intensity with an inline tester (strong blue-white snap indicates good CDI/coil health).",
+            ]
+            tools = ["Spark plug socket (13/16 in or 21mm)", "Feeler gauge set", "Carburetor jet cleaning wire", "Fresh 50:1 2T marine premix"]
+        else:
+            answer = (
+                f"For marine engine systems ({chapter_topic or 'two-stroke & four-stroke powerheads'}), "
+                "troubleshooting follows systematic fuel, spark, compression, and cooling verification. "
+                "Always adhere to the standard 50:1 TC-W3 2-stroke outboard oil premix ratio."
+            )
+            diag_steps = [
+                "1. Verify fuel supply quality, filter cleanliness, and tank venting.",
+                "2. Test spark plug electrode condition, gap (0.030 in), and CDI ignition pulses.",
+                "3. Perform cylinder compression test (minimum 90–120 PSI across all cylinders with <10% variation).",
+                "4. Inspect propeller shear pin and sacrificial zinc anodes for galvanic decay.",
+            ]
+            tools = ["Compression tester", "Spark plug wrench", "Multimeter for CDI test", "Grease gun with marine waterproof grease"]
+
+        tips = [
+            "Flush cooling passages with clean fresh water after operating in salt or brackish Delta waters.",
+            "Inspect propeller shear pins and sacrificial zinc anodes monthly to prevent galvanic corrosion.",
+            "Always secure fuel line quick-disconnect fittings and verify primer bulb firmness before starting.",
+        ]
+        safety = "Ensure engine kill-switch lanyard is securely fastened to operator and disconnect spark plug boots before inspecting or rotating the propeller."
+
+    # 2. Solar PV & Inverter Systems
+    elif "solar" in skill_lower or "inverter" in q_lower or "battery" in q_lower or "photovoltaic" in q_lower:
+        root_cause = "Under-voltage battery cutoff, high ambient heat inverter throttling, or panel shading/soiling."
+        if "overload" in q_lower or "alarm" in q_lower or "e0" in q_lower or "fault" in q_lower or "trip" in q_lower:
+            answer = (
+                "Inverter overload alarms and trip codes (e.g., E04/E07) occur when instantaneous surge loads (refrigerators, water pumps, power tools) exceed rated surge capacity, "
+                "or when battery voltage sags below low-voltage disconnect (LVD) threshold under heavy load."
+            )
+            diag_steps = [
+                "1. Disconnect high-inductive loads and restart inverter to verify whether the fault clears.",
+                "2. Measure terminal DC voltage across the battery bank under load using a digital multimeter.",
+                "3. Check for loose battery cable lugs, corroded terminals, or undersized DC cables causing excessive voltage drop.",
+                "4. Inspect cooling fan vents for dust blockage in high-ambient workshop temperatures.",
+            ]
+            tools = ["Digital Multimeter (True RMS)", "DC Clamp Meter", "Torque wrench for terminal bolts", "Wire brush & petroleum jelly"]
+        else:
+            answer = (
+                f"In solar power installations ({chapter_topic or 'system sizing & wiring'}), "
+                "optimize daily energy yield by factoring in Bayelsa's high-humidity tropical cloud cover (average 4.5 peak sun hours) "
+                "and setting panels at a 5–10° south-facing tilt for natural rainwater dust clearing."
+            )
+            diag_steps = [
+                "1. Measure open-circuit voltage (Voc) and short-circuit current (Isc) of PV strings in full sunlight.",
+                "2. Verify MPPT charge controller bulk/absorption/float charge voltage setpoints for the battery chemistry.",
+                "3. Inspect DC surge protection device (SPD) status window and ensure solid grounding rod connection.",
+                "4. Check for partial shading from overhanging tree branches or building rooflines.",
+            ]
+            tools = ["MC4 crimping tool & disconnect tool", "DC Clamp Meter (0-100A)", "Solar irradiance meter", "Digital Multimeter"]
+
+        tips = [
+            "Use MC4 waterproof connectors and UV-rated double-insulated solar cables for all outdoor runs.",
+            "Install DC surge protectors and appropriately sized DC circuit breakers between panels and charge controller.",
+            "Never mix lead-acid and lithium battery banks in parallel on the same charge bus.",
+        ]
+        safety = "Solar panel strings generate lethal DC voltages (>100V DC) even under overcast skies. Always isolate DC disconnect switches before touching terminal lugs."
+
+    # 3. Welding & Metal Fabrication
+    elif "weld" in skill_lower or "arc" in q_lower or "fabricat" in q_lower or "smaw" in q_lower or "gmaw" in q_lower:
+        root_cause = "Incorrect arc length, damp electrodes, contaminated base metal, or incorrect travel angle."
+        if "porosity" in q_lower or "hole" in q_lower or "bubble" in q_lower:
+            answer = (
+                "Weld porosity is caused by gas entrapment in the molten weld pool, most commonly due to moisture in electrode coatings, "
+                "rust/oil/mill scale on the joint, or excessive arc length allowing atmospheric air contamination."
+            )
+            diag_steps = [
+                "1. Clean joint bevel edges back to bright metal using an angle grinder with a flap disc (remove all rust and paint).",
+                "2. Use dry electrodes stored in a heated rod oven at 70–100°C (especially for low-hydrogen E7018 rods).",
+                "3. Shorten the arc length to approximately the diameter of the electrode core wire (2–3mm).",
+                "4. Shield outdoor welding operations from Delta coastal breezes to maintain shielding gas / slag envelope.",
+            ]
+            tools = ["Angle grinder with wire brush & flap disc", "Chipping hammer", "Electrode drying oven", "Welding gauge for throat thickness"]
+        else:
+            answer = (
+                f"For welding and fabrication ({chapter_topic or 'SMAW / GMAW joints'}), "
+                "maintain correct electrode drag angle (10–15°) and steady travel speed to avoid slag inclusions and undercut. "
+                "Set amperage to match electrode diameter (e.g., 90–110A for 3.2mm E6013)."
+            )
+            diag_steps = [
+                "1. Calibrate welding machine current output on scrap plate before welding primary workpiece.",
+                "2. Maintain a tight 2-3mm arc gap and observe weld pool freeze pattern.",
+                "3. Thoroughly deslag each pass before laying subsequent root, hot, or cap beads.",
+                "4. Inspect finished bead for uniform width, ripple consistency, and lack of undercut.",
+            ]
+            tools = ["Auto-darkening welding helmet (Shade 10-12)", "Chipping hammer & steel wire brush", "Fillet weld gauge", "Leather welding gloves"]
+
+        tips = [
+            "Preheat thick structural steel sections to 100°C in humid environments to minimize hydrogen-induced cracking.",
+            "Thoroughly chip slag between multi-pass weld beads using a chipping hammer and wire brush.",
+            "Store welding electrodes in a heated dry rod oven at 70°C to prevent moisture absorption.",
+        ]
+        safety = "Always wear shade 10-12 welding helmets, flame-retardant leather aprons, and ensure proper workshop cross-ventilation against toxic metal fumes."
+
+    # 4. Professional Barbing & Grooming
+    elif "barb" in skill_lower or "fade" in q_lower or "clipper" in q_lower or "haircut" in q_lower:
+        root_cause = "Misaligned blade teeth, lack of lubrication, zero-gap blade overlap, or dull cutting blade."
+        if "pull" in q_lower or "snag" in q_lower or "heat" in q_lower or "noise" in q_lower:
+            answer = (
+                "Clipper pulling or overheating occurs when blade teeth are dry, dirty, or misaligned, or when the magnetic motor power screw needs calibration. "
+                "A hot blade causes client discomfort and accelerates motor wear."
+            )
+            diag_steps = [
+                "1. Remove blade screws, clean hair debris from drive lever and sponge, and check moving blade sharpness.",
+                "2. Apply 3 drops of clipper oil across blade teeth and 1 drop on each back rail; run for 10 seconds and wipe excess.",
+                "3. Align the stationary blade 0.5mm to 1mm above the moving blade to ensure zero-gap without pinching skin.",
+                "4. Adjust the right-side power screw clockwise until buzzing starts, then turn counter-clockwise 1/4 turn to optimal torque.",
+            ]
+            tools = ["Magnetic screwdriver", "Clipper oil & cleaning brush", "Blade alignment gauge / flat surface", "Disinfectant spray (Clippercide)"]
+        else:
+            answer = (
+                f"For professional barbing and grooming ({chapter_topic or 'fades & clipper ergonomics'}), "
+                "establish clean baseline guidelines with a zero-guard or trimmer. Utilize the clipper lever mechanism ('open', 'half', 'closed') "
+                "to blend transitions seamlessly without creating harsh demarcation lines."
+            )
+            diag_steps = [
+                "1. Disinfect tools with Barbicide or spray before every client interaction.",
+                "2. Establish primary guideline with trimmer at temple or occipital bone.",
+                "3. Open lever fully on 1-guard and create a 1/2-inch soft graduation zone.",
+                "4. Use the clipper corner (3-4 teeth) with a flicking wrist motion to erase line demarcations.",
+            ]
+            tools = ["Adjustable lever clippers", "Magnetic guards #0.5 through #4", "Outliner trimmer", "Barber cape & neck strips"]
+
+        tips = [
+            "Disinfect clipper blades with hospital-grade Barbicide spray or Clippercide between every client.",
+            "Use a 5-point oiling technique on clipper teeth after every 3 haircuts to prevent blade overheating.",
+            "Hold clippers with relaxed wrist ergonomics to avoid repetitive strain injury.",
+        ]
+        safety = "Never reuse disposable razor blades. Immediately discard used blades into a puncture-proof biohazard sharps container."
+
+    # 5. Tailoring & Garment Construction
+    elif "tailor" in skill_lower or "fashion" in skill_lower or "sew" in q_lower or "stitch" in q_lower:
+        root_cause = "Incorrect thread tension, bent/blunt sewing needle, incorrect bobbin winding, or dirty feed dog."
+        if "skip" in q_lower or "bunch" in q_lower or "bird" in q_lower or "thread" in q_lower:
+            answer = (
+                "Skipped stitches and 'bird-nesting' (bunched thread underneath fabric) are almost always caused by upper thread threading errors, "
+                "a bent or dull needle, or incorrect bobbin case tension. When thread bunches underneath, the issue is almost always in the upper tension disk."
+            )
+            diag_steps = [
+                "1. Completely rethread the machine with the presser foot UP so the thread seats properly between tension disks.",
+                "2. Replace needle with a new sharp needle of the correct size (e.g. Size 14/90 for cotton/ankara, Size 16/100 for denim/canvas).",
+                "3. Check bobbin rotation direction (it should spin counter-clockwise as thread pulls through tension spring).",
+                "4. Remove throat plate and clean lint buildup from feed dogs and hook race with a brush.",
+            ]
+            tools = ["Small flathead screwdriver", "Needle pack (Size 11, 14, 16)", "Machine lint brush & oil", "Fabric scrap for test stitches"]
+        else:
+            answer = (
+                f"In tailoring and garment construction ({chapter_topic or 'pattern drafting & seam finishing'}), "
+                "always press seams open with a steam iron immediately after sewing. Accurate body measurements and adding correct seam allowances (1.5 cm standard) "
+                "prevent fitting discrepancies."
+            )
+            diag_steps = [
+                "1. Test tension settings on fabric scrap before stitching main garment panels.",
+                "2. Cut fabric along grainline and mark notch points accurately.",
+                "3. Pin seam lines perpendicular to stitching direction.",
+                "4. Press every seam immediately on a tailor's ham or flat ironing board.",
+            ]
+            tools = ["Fabric shears (dressmaking)", "Tailor's measuring tape & chalk", "Pressing iron & cloth", "Seam ripper"]
+
+        tips = [
+            "Test tension settings on fabric scrap before stitching main garment panels.",
+            "Use sharp fabric shears exclusively for cloth to maintain blade edge alignment.",
+            "Reinforce high-stress seams (crotch, armholes) with double stitching or French seams.",
+        ]
+        safety = "Keep finger guard in place on industrial lockstitch machines and unplug iron when unattended."
+
+    # 6. Plumbing & Pipefitting
+    elif "plumb" in skill_lower or "pipe" in q_lower or "irrigation" in q_lower or "ppr" in q_lower:
+        root_cause = "Overheating / underheating during PPR fusion, improper pipe square cut, or lack of expansion allowance."
+        answer = (
+            f"For plumbing and pipe systems ({chapter_topic or 'PPR welding & pipe sizing'}), "
+            "allow exact heating depth and fusion timing on PPR socket fusion machines (5-7 seconds at 260°C for 20mm/25mm pipes). "
+            "Never rotate or twist pipes during joint insertion."
+        )
+        diag_steps = [
+            "1. Cut pipe square using a dedicated ratchet pipe cutter and deburr inner edge.",
+            "2. Mark insertion depth with a pencil (14mm for 20mm pipe, 16mm for 25mm pipe).",
+            "3. Insert pipe and fitting into heated Teflon dies simultaneously without twisting.",
+            "4. Hold joint firmly for 4–6 seconds cooling time before releasing.",
+        ]
+        tools = ["PPR socket fusion machine (260°C calibrated)", "Ratchet pipe cutter", "Pipe reamer/deburrer", "Pressure testing pump"]
+        tips = [
+            "Deburr inner pipe edges before joining to prevent flow turbulence and sediment buildup.",
+            "Apply Teflon tape clockwise around male threaded fittings with 4-6 tight wraps.",
+            "Pressure-test distribution lines at 1.5x operating pressure for 30 minutes before concealing in walls.",
+        ]
+        safety = "PPR fusion heating heads reach 260°C. Wear heat-resistant leather gloves and place tool on its safety stand between welds."
+
+    # 7. Electrical & Generators
+    elif "electr" in skill_lower or "generator" in q_lower or "wiring" in q_lower or "avr" in q_lower:
+        root_cause = "Loose neutral connection, worn carbon brushes, blown Automatic Voltage Regulator (AVR), or grounding fault."
+        answer = (
+            f"When troubleshooting electrical and generator systems ({chapter_topic or 'distribution & protection'}), "
+            "always verify supply voltage stability (220–240V AC 50Hz in Nigeria). A generator producing 0V or high surging voltage typically indicates AVR failure or carbon brush slip ring wear."
+        )
+        diag_steps = [
+            "1. Inspect generator carbon brushes on the rotor slip ring for even wear and spring tension.",
+            "2. Test output voltage with a True-RMS multimeter at generator breaker terminals.",
+            "3. If voltage is erratic or absent, inspect AVR sensing wires and replace AVR module.",
+            "4. Check earthing rod resistance in local soil (target < 5 ohms) and inspect Earth-Neutral bonding.",
+        ]
+        tools = ["Digital Multimeter (CAT III 600V)", "Insulated screwdriver set (1000V)", "Earth resistance clamp tester", "Replacement AVR unit"]
+        tips = [
+            "Always follow color codes: Brown/Red (Live), Blue/Black (Neutral), Green/Yellow (Earth).",
+            "Use properly rated circuit breakers (MCBs) matching cable current carrying capacity.",
+            "Install a surge protector before sensitive workshop machinery.",
+        ]
+        safety = "Always lockout/tagout electrical supplies and test for voltage absence with a calibrated meter before touching live busbars."
+
+    # 8. General / Other Technical Tracks
+    else:
+        root_cause = "Calibration offset, tool wear, or deviation from standard procedural checklist."
+        answer = (
+            f"Regarding your question on {skill_title or 'Vocational Mastery'}"
+            + (f" (Week {week_number}: {chapter_topic})" if chapter_topic else "")
+            + ": Focus on systematic diagnostic methodology—identify symptoms, isolate variables, verify measurements against tolerances, and execute step-by-step corrective procedures."
+        )
+        diag_steps = [
+            "1. Perform a visual pre-check of all mechanical connections, safety guards, and cables.",
+            "2. Consult technical manual / blueprint specifications for correct operating tolerances.",
+            "3. Isolate the affected component and test with standard measuring instruments.",
+            "4. Execute corrective repair and conduct a full functional test run before customer delivery.",
+        ]
+        tools = ["Workshop measurement kit (calipers, tape measure)", "Standard hand tool set", "Personal Protective Equipment (PPE)"]
+        tips = [
+            "Maintain a daily practical shop journal documenting tools used, measurements, and tolerances.",
+            "Always verify raw material specs and calibrate measuring instruments before cutting or assembling.",
+            "Inspect safety guards, electrical cords, and emergency stop switches before operating machinery.",
+        ]
+        safety = "Wear personal protective equipment (PPE) appropriate for the trade at all times in the workshop."
+
+    return {
+        "answer": answer,
+        "practical_tips": tips,
+        "safety_warning": safety,
+        "diagnostic_steps": diag_steps,
+        "tools_required": tools,
+        "root_cause": root_cause,
+        "source": "expert_rules",
+    }
+
+
+def ask_gemini_tutor(
+    question: str,
+    skill_title: Optional[str] = None,
+    week_number: Optional[int] = None,
+    chapter_topic: Optional[str] = None,
+    reading_context: Optional[str] = None,
+    mode: Optional[str] = "general",
+    trade_category: Optional[str] = None,
+) -> dict:
+    """
+    Query the Gemini API as an expert vocational study assistant & diagnostic engineer.
+    Provides practical explanations, actionable workshop tips, diagnostic steps, and safety protocols.
+    Falls back to curated technical rules if the API is offline.
+    """
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+
+    if gemini_key:
+        try:
+            context_block = ""
+            if skill_title:
+                context_block += f"Vocational Track: {skill_title}\n"
+            if trade_category:
+                context_block += f"Trade Category: {trade_category}\n"
+            if week_number:
+                context_block += f"Week Number: Week {week_number}\n"
+            if chapter_topic:
+                context_block += f"Chapter Topic / Module: {chapter_topic}\n"
+            if reading_context:
+                context_block += f"Relevant Workshop Excerpt: {reading_context[:500]}\n"
+
+            prompt = (
+                "You are the EduMinds Master Vocational Instructor and Senior Diagnostic Engineer, "
+                "supporting vocational apprentices and craftsmen in Bayelsa and Nigeria. "
+                "Provide an authoritative, clear, and highly actionable technical troubleshooting and study response.\n\n"
+                f"{context_block}\n"
+                f"Student's Query / Problem: {question}\n\n"
+                "Return only a valid JSON object matching this exact schema (no markdown fences, no outer text):\n"
+                "{\n"
+                '  "answer": "Clear, direct, and supportive technical explanation (2-3 paragraphs) breaking down the concept or repair procedure step-by-step.",\n'
+                '  "root_cause": "Brief summary of the most probable root cause of the fault or mistake.",\n'
+                '  "diagnostic_steps": ["Step 1: Check ...", "Step 2: Inspect ...", "Step 3: Measure ...", "Step 4: Execute fix ..."],\n'
+                '  "practical_tips": ["Pro shop tip 1", "Pro shop tip 2", "Pro shop tip 3"],\n'
+                '  "tools_required": ["Tool/part 1", "Tool/part 2", "Tool/part 3"],\n'
+                '  "safety_warning": "Critical safety precaution for this trade / procedure."\n'
+                "}\n"
+            )
+
+            text = _call_gemini(prompt, gemini_key, timeout=25)
+            json_match = re.search(r"\{.*\}", text, re.DOTALL)
+            if json_match:
+                parsed = json.loads(json_match.group())
+                return {
+                    "answer": parsed.get("answer", text),
+                    "practical_tips": parsed.get("practical_tips", []),
+                    "safety_warning": parsed.get("safety_warning"),
+                    "diagnostic_steps": parsed.get("diagnostic_steps", []),
+                    "tools_required": parsed.get("tools_required", []),
+                    "root_cause": parsed.get("root_cause"),
+                    "source": "gemini",
+                }
+            logger.warning("Gemini AI tutor response contained no JSON; falling back to rule simulation.")
+        except Exception as exc:
+            logger.warning("Gemini AI tutor call failed: %s; using rule simulation.", exc)
+
+    return _simulate_ai_tutor(
+        question=question,
+        skill_title=skill_title,
+        week_number=week_number,
+        chapter_topic=chapter_topic,
+        reading_context=reading_context,
+        mode=mode,
+        trade_category=trade_category,
+    )
+
+

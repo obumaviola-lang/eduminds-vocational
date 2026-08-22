@@ -1,0 +1,11 @@
+models:
+  - title: Gemini Free
+    provider: gemini
+    model: gemini-2.5-flash
+    apiKey: PASTE_YOUR_GEMINI_API_KEY
+
+tabAutocompleteModel:
+  title: Gemini Autocomplete
+  provider: gemini
+  model: gemini-2.5-flash
+  apiKey: PASTE_YOUR_GEMINI_API_KEY

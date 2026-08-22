@@ -2,8 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import axios from 'axios'
-import { Activity, Award, BookOpenCheck, ChartColumnIncreasing, ClipboardCheck, Library, LogOut, PlayCircle, Rocket, Sparkles, TrendingUp, Upload } from 'lucide-react'
+import { Activity, Award, BookOpenCheck, Building2, Camera, ChartColumnIncreasing, ClipboardCheck, Cpu, Crown, Library, LogOut, PlayCircle, Rocket, Sparkles, TrendingUp, Upload } from 'lucide-react'
 import { API_ORIGIN, BASE_URL } from '../api/config'
+import { isAdminOrOwner, isOwnerUser } from '../lib/auth'
+import GamificationHUD from './GamificationHUD'
+
 
 type DashboardProps = {
   role: string
@@ -155,6 +158,16 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
               <p className="text-sm text-slate-300">Role: <span className="font-semibold text-white">{role}</span></p>
             </div>
 
+            {isAdminOrOwner() && (
+              <Link
+                to="/admin"
+                className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-amber-400/40 bg-gradient-to-r from-amber-500/20 to-orange-500/20 px-4 py-2 text-sm font-bold text-amber-200 shadow-lg shadow-amber-500/10 transition hover:brightness-125"
+              >
+                <Crown size={16} className="text-amber-400" />
+                <span>{isOwnerUser() ? 'Owner Control Panel' : 'Admin Panel'}</span>
+              </Link>
+            )}
+
             <Link
               to="/classroom"
               className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-white/15 bg-slate-950/70 px-4 py-2 text-sm font-semibold text-slate-100 transition hover:border-cyan-300/70 hover:text-cyan-100"
@@ -162,6 +175,7 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
               <PlayCircle size={16} />
               <span>Watch</span>
             </Link>
+
             <Link
               to="/upload-practical"
               className="ghost-button"
@@ -202,6 +216,38 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
               <Library size={16} />
               <span>Resource Hub</span>
             </Link>
+            <Link
+              to="/sandbox"
+              className="ghost-button"
+              style={{ display: 'inline-flex', textDecoration: 'none', border: '1px solid rgba(168,85,247,0.3)', color: '#c084fc' }}
+            >
+              <Cpu size={16} />
+              <span>Workshop Sandbox</span>
+            </Link>
+            <Link
+              to="/showcase"
+              className="ghost-button"
+              style={{ display: 'inline-flex', textDecoration: 'none', border: '1px solid rgba(251,191,36,0.3)', color: '#fbbf24' }}
+            >
+              <Camera size={16} />
+              <span>Showcase Gallery</span>
+            </Link>
+            <Link
+              to="/recruiter"
+              className="ghost-button"
+              style={{ display: 'inline-flex', textDecoration: 'none', border: '1px solid rgba(34,211,238,0.3)', color: '#22d3ee' }}
+            >
+              <Building2 size={16} />
+              <span>Recruiter Portal</span>
+            </Link>
+            <Link
+              to="/cofounder"
+              className="ghost-button"
+              style={{ display: 'inline-flex', textDecoration: 'none', border: '1px solid rgba(251,191,36,0.35)', color: '#fbbf24' }}
+            >
+              <Crown size={16} />
+              <span>Co-Founder Portal</span>
+            </Link>
 
             <button className="ghost-button" type="button" onClick={onLogout}>
               <LogOut size={18} />
@@ -209,7 +255,10 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
             </button>
           </div>
 
-          <SystemStatus />
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+            <GamificationHUD />
+            <SystemStatus />
+          </div>
         </header>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

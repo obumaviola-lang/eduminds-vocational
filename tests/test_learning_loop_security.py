@@ -13,6 +13,7 @@ def _create_user(
     password: str,
     role: str,
     is_admin: bool,
+    is_verified: bool = True,
 ) -> models.User:
     user = models.User(
         username=username,
@@ -20,6 +21,7 @@ def _create_user(
         hashed_password=auth.get_password_hash(password),
         role=role,
         is_admin=is_admin,
+        is_verified=is_verified,
     )
     db.add(user)
     db.commit()

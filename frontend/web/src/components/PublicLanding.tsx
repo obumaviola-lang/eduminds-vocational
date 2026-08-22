@@ -100,10 +100,13 @@ export default function PublicLanding() {
                   <ArrowRight size={18} />
                 </button>
 
-                <div className="flex items-center gap-2 text-sm text-white/60">
-                  <ShieldCheck size={16} className="text-cyan-400" />
-                  <span>Zero-auth access to this landing page</span>
-                </div>
+                <button
+                  onClick={() => navigate('/recruiter')}
+                  className="flex items-center gap-2 rounded-2xl border border-cyan-400/40 bg-cyan-500/10 px-6 py-4 font-bold text-cyan-300 shadow-lg backdrop-blur-sm transition hover:bg-cyan-500/20 hover:-translate-y-0.5"
+                >
+                  <ShieldCheck size={18} className="text-cyan-400" />
+                  <span>Employer & Recruiter Portal</span>
+                </button>
               </div>
             </div>
           </div>

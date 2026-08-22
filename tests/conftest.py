@@ -73,7 +73,8 @@ def student_user(db: Session):
         email="student@test.com",
         hashed_password=hashed_pwd,
         is_admin=False,
-        role="student"
+        role="student",
+        is_verified=True,
     )
     db.add(user)
     db.commit()
@@ -89,7 +90,8 @@ def another_student_user(db: Session):
         email="another@test.com",
         hashed_password=hashed_pwd,
         is_admin=False,
-        role="student"
+        role="student",
+        is_verified=True,
     )
     db.add(user)
     db.commit()
@@ -146,3 +148,16 @@ def get_token(client: TestClient, email: str, password: str) -> str:
     if response.status_code == 200:
         return response.json()["access_token"]
     return None
+
+
+@pytest.fixture
+def student_auth_headers(student_user: models.User) -> dict:
+    token = auth.create_access_token(data={"sub": student_user.email, "role": student_user.role})
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def admin_auth_headers(admin_user: models.User) -> dict:
+    token = auth.create_access_token(data={"sub": admin_user.email, "role": admin_user.role})
+    return {"Authorization": f"Bearer {token}"}
+

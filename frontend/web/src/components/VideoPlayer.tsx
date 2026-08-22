@@ -8,6 +8,7 @@ export interface ChecklistItemData {
   id: number
   text: string
   order_index: number
+  is_checked?: boolean
 }
 
 export interface ChapterData {
@@ -16,8 +17,15 @@ export interface ChapterData {
   start_time: number
   week_number?: number | null
   video_url?: string | null
+  stream_url?: string | null
+  thumbnail_url?: string | null
+  duration_seconds?: number | null
+  reading_material?: string | null
   technical_segment?: string | null
+  is_completed?: boolean
   checklist_items: ChecklistItemData[]
+  transcript?: TranscriptSegment[]
+  resources?: { title: string; url: string; type: string; size_kb?: number }[]
 }
 
 /**
@@ -56,6 +64,7 @@ export interface VideoPlayerProps {
   overlays?: InteractiveOverlay[]
   title?: string
   transcript?: TranscriptSegment[]
+  onProgressMilestone?: (chapterId: number, completed: boolean) => void
 }
 
 function formatTime(seconds: number): string {
@@ -118,10 +127,12 @@ export default function VideoPlayer({
   overlays,
   title,
   transcript,
+  onProgressMilestone,
 }: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const hlsRef = useRef<Hls | null>(null)
   const rafRef = useRef<number | null>(null)
+  const completedMilestoneIds = useRef<Set<number>>(new Set())
 
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
@@ -211,9 +222,27 @@ export default function VideoPlayer({
   function handleTimeUpdate() {
     if (rafRef.current !== null) return
     rafRef.current = requestAnimationFrame(() => {
-      setCurrentTime(videoRef.current?.currentTime ?? 0)
+      const cur = videoRef.current?.currentTime ?? 0
+      const dur = videoRef.current?.duration ?? 0
+      setCurrentTime(cur)
       rafRef.current = null
+
+      if (dur > 0 && cur / dur >= 0.9 && activeChapter && onProgressMilestone) {
+        if (!completedMilestoneIds.current.has(activeChapter.id)) {
+          completedMilestoneIds.current.add(activeChapter.id)
+          onProgressMilestone(activeChapter.id, true)
+        }
+      }
     })
+  }
+
+  function handleEnded() {
+    if (activeChapter && onProgressMilestone) {
+      if (!completedMilestoneIds.current.has(activeChapter.id)) {
+        completedMilestoneIds.current.add(activeChapter.id)
+        onProgressMilestone(activeChapter.id, true)
+      }
+    }
   }
 
   function handleLoadedMetadata() {
@@ -329,6 +358,7 @@ export default function VideoPlayer({
           preload="metadata"
           onTimeUpdate={handleTimeUpdate}
           onLoadedMetadata={handleLoadedMetadata}
+          onEnded={handleEnded}
           className="block h-full w-full bg-black object-contain [transform:translateZ(0)] [will-change:transform]"
           aria-label={title ?? 'Video player'}
         />

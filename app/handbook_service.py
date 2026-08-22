@@ -82,7 +82,7 @@ def build_practical_handbook_pdf(
         story.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor("#e2e8f0")))
         story.append(Spacer(1, 0.2 * cm))
         story.append(Paragraph("Bayelsa Industry Insights", h2_style))
-        for insight in roadmap_data["bayelsa_insights"]:
+        for insight in roadmap_data.get("bayelsa_insights", []):
             story.append(Paragraph(f"• {escape(insight)}", bullet_style))
 
     doc.build(story)

@@ -31,8 +31,10 @@ import { openDB, type IDBPDatabase } from 'idb'
 import axios from 'axios'
 
 const DB_NAME = 'EduMindsProgressSync'
-const DB_VERSION = 1
+const DB_VERSION = 2
 const QUEUE_STORE = 'progress_queue'
+const CACHED_CHAPTERS_STORE = 'cached_chapters'
+const CACHED_ROADMAPS_STORE = 'cached_roadmaps'
 const MAX_BATCH_SIZE = 100
 const MAX_QUEUE_ITEMS = 2000
 
@@ -135,6 +137,16 @@ async function _getDb(): Promise<IDBPDatabase> {
             autoIncrement: true,
           })
           store.createIndex('by-queuedAt', 'queuedAt')
+        }
+        if (!db.objectStoreNames.contains(CACHED_CHAPTERS_STORE)) {
+          db.createObjectStore(CACHED_CHAPTERS_STORE, {
+            keyPath: 'skillId',
+          })
+        }
+        if (!db.objectStoreNames.contains(CACHED_ROADMAPS_STORE)) {
+          db.createObjectStore(CACHED_ROADMAPS_STORE, {
+            keyPath: 'skillId',
+          })
         }
       },
     })
@@ -346,3 +358,66 @@ export class RetryableProgressFlushError extends Error {
     this.cause = cause
   }
 }
+
+/**
+ * Get count of pending unsynced progress events in IndexedDB.
+ */
+export async function getQueuedProgressCount(): Promise<number> {
+  try {
+    const db = await _getDb()
+    return await db.count(QUEUE_STORE)
+  } catch {
+    return 0
+  }
+}
+
+/**
+ * Cache track chapters and checklists in IndexedDB for full offline study.
+ */
+export async function cacheTrackChapters(skillId: number, chapters: unknown[]): Promise<void> {
+  try {
+    const db = await _getDb()
+    await db.put('cached_chapters', { skillId, chapters, cachedAt: Date.now() })
+  } catch (err) {
+    console.warn('Failed to cache chapters offline:', err)
+  }
+}
+
+/**
+ * Retrieve cached track chapters when offline.
+ */
+export async function getCachedTrackChapters<T = unknown>(skillId: number): Promise<T[] | null> {
+  try {
+    const db = await _getDb()
+    const entry = await db.get('cached_chapters', skillId)
+    return entry?.chapters ?? null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Cache 12-week roadmap for offline study.
+ */
+export async function cacheTrackRoadmap(skillId: number, roadmap: unknown): Promise<void> {
+  try {
+    const db = await _getDb()
+    await db.put('cached_roadmaps', { skillId, roadmap, cachedAt: Date.now() })
+  } catch (err) {
+    console.warn('Failed to cache roadmap offline:', err)
+  }
+}
+
+/**
+ * Retrieve cached roadmap when offline.
+ */
+export async function getCachedTrackRoadmap<T = unknown>(skillId: number): Promise<T | null> {
+  try {
+    const db = await _getDb()
+    const entry = await db.get('cached_roadmaps', skillId)
+    return entry?.roadmap ?? null
+  } catch {
+    return null
+  }
+}
+

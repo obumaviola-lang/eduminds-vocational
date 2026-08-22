@@ -32,6 +32,16 @@ class CertificateIssueRequest(BaseModel):
         max_length=200,
         description="Name of the completed course / skill.",
     )
+    skill_id: Optional[int] = Field(
+        None,
+        description="Optional vocational skill ID.",
+    )
+    score: Optional[float] = Field(
+        100.0,
+        ge=0.0,
+        le=100.0,
+        description="Verified score percentage.",
+    )
 
 
 class CertificateMetadata(BaseModel):
@@ -42,6 +52,11 @@ class CertificateMetadata(BaseModel):
     course_name: str
     issue_date: datetime
     is_valid: bool = True
+    score: Optional[float] = 100.0
+    skill_id: Optional[int] = None
+    user_id: Optional[int] = None
+    verification_url: Optional[str] = None
+    download_url: Optional[str] = None
 
 
 class CertificateVerifyResponse(BaseModel):
@@ -49,6 +64,13 @@ class CertificateVerifyResponse(BaseModel):
 
     found: bool
     certificate: Optional[CertificateMetadata] = None
+
+
+class CertificateListResponse(BaseModel):
+    """List of certificates issued to a student."""
+
+    total_certificates: int
+    certificates: List[CertificateMetadata]
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

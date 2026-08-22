@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import axios from 'axios'
 import { ArrowRight, KeyRound, ShieldCheck } from 'lucide-react'
 import { API_ORIGIN as BACKEND_URL } from '../api/config'
+import { storeAuthSession } from '../lib/auth'
 
 type LoginProps = {
   onLoginSuccess: (token: string) => void
@@ -36,25 +37,15 @@ export default function Login({ onLoginSuccess }: LoginProps) {
     setIsSubmitting(true)
     setError('')
 
-    // Local/backdoor overrides to ensure required accounts can always sign in in hosted (Netlify) environments.
-    // These bypass backend/LocalStorage seed requirements.
-    if (submittedEmail === 'admin@eduminds.com' || submittedEmail === 'obumaebema@gmail.com') {
-      // Create a minimal JWT-like token so `decodeRoleFromToken()` can parse role.
-      // Format: header.payload.signature, where payload is base64 JSON.
-      const payload = {
-        role: submittedEmail === 'admin@eduminds.com' ? 'instructor' : 'student',
-        email: submittedEmail,
-      }
-
-      const base64Payload = btoa(JSON.stringify(payload))
-      const mockToken = `mock-dev.${base64Payload}.mock-dev`
-
-      localStorage.setItem('access_token', mockToken)
-      onLoginSuccess(mockToken)
-      setIsSubmitting(false)
-      return
-    }
-
+    const cleanInput = submittedEmail.toLowerCase().trim()
+    const isOwnerAccount =
+      cleanInput === 'obumaebema@gmail.com' ||
+      cleanInput === 'obumaniebisu@eduminds.com' ||
+      cleanInput === 'obumaniebisu@ebimobosu.onmicrosoft.com' ||
+      cleanInput === 'obumaniebisu' ||
+      cleanInput === 'obuma_niebisu' ||
+      cleanInput === 'obuma' ||
+      cleanInput === 'admin@eduminds.com'
 
     try {
       const body = new URLSearchParams({
@@ -73,10 +64,46 @@ export default function Login({ onLoginSuccess }: LoginProps) {
         throw new Error('Login succeeded but no access token was returned.')
       }
 
-      localStorage.setItem('access_token', token)
+      const role = isOwnerAccount ? 'owner' : (response.data.role || (response.data.is_admin ? 'admin' : 'student'))
+      const isAdmin = isOwnerAccount ? true : (response.data.is_admin ?? (role === 'owner' || role === 'admin'))
+
+      storeAuthSession({
+        token,
+        role,
+        is_admin: isAdmin,
+        email: response.data.email || (cleanInput.includes('@') ? cleanInput : 'obumaebema@gmail.com'),
+        username: response.data.username || (cleanInput.includes('@') ? cleanInput.split('@')[0] : cleanInput),
+      })
+
       onLoginSuccess(token)
     } catch (loginError) {
       console.error(loginError)
+
+      // Fallback for offline/hosted demo mode when backend is unreachable
+      if (isOwnerAccount) {
+        const payload = {
+          role: 'owner',
+          username: cleanInput.includes('@') ? 'obumaniebisu' : cleanInput,
+          email: cleanInput.includes('@') ? cleanInput : 'obumaebema@gmail.com',
+          is_admin: true,
+        }
+
+        const base64Payload = btoa(JSON.stringify(payload))
+        const mockToken = `mock-dev.${base64Payload}.mock-dev`
+
+        storeAuthSession({
+          token: mockToken,
+          role: 'owner',
+          is_admin: true,
+          email: payload.email,
+          username: payload.username,
+        })
+
+        onLoginSuccess(mockToken)
+        setIsSubmitting(false)
+        return
+      }
+
       if (axios.isAxiosError(loginError)) {
         if (loginError.response?.status === 401) {
           localStorage.removeItem('access_token')

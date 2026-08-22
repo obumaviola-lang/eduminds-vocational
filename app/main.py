@@ -42,6 +42,15 @@ from app.routers import sync as sync_router
 from app.routers import projects as projects_router
 from app.routers import checkout as checkout_router
 from app.routers import payments as payments_router
+from app.routers import auth as auth_router
+from app.routers import ai_tutor as ai_tutor_router
+from app.routers import admin as admin_router
+from app.routers import recruiter as recruiter_router
+from app.routers import sandbox as sandbox_router
+from app.routers import showcase as showcase_router
+from app.routers import gamification as gamification_router
+from app.services.storage_service import LOCAL_UPLOADS_DIR
+from fastapi.staticfiles import StaticFiles
 from app.ai_service import evaluate_submission, generate_skill_roadmap, generate_4week_curriculum
 from app.certificates import email_certificate, generate_skill_certificate, generate_student_certificate
 from app.payments import initialize_payment
@@ -67,7 +76,7 @@ _DELAYED_12WEEK_TRACKS = [
 
 
 async def _init_database_background() -> None:
-    """Initialize DB schema in a thread pool so the event loop is never blocked.
+    """Initialize and migrate DB schema in a thread pool so the event loop is never blocked.
 
     Sets the module-level ``_db_ready`` flag to ``True`` on success so that the
     ``/ready`` readiness probe can report accurate status.
@@ -76,11 +85,14 @@ async def _init_database_background() -> None:
     loop = asyncio.get_event_loop()
     try:
         await loop.run_in_executor(
-            None, lambda: database.Base.metadata.create_all(bind=database.get_engine())
+            None, lambda: database.upgrade_database_schema(database.get_engine())
         )
         _db_ready = True
-        logger.info("[STARTUP-BG] Database schema ensured via create_all")
-        print("[STARTUP-BG] Database initialization complete")
+        logger.info("[STARTUP-BG] Database schema ensured and migrated via upgrade_database_schema")
+        print("[STARTUP-BG] Database initialization and schema migration complete")
+
+        # Automatically ensure owner user 'obumaniebisu' exists with role='owner' and is_admin=True
+        await loop.run_in_executor(None, _ensure_owner_user_sync)
     except Exception as e:  # pragma: no cover
         print(
             f"[STARTUP-BG-WARNING] Database initialization failed: {e}. "
@@ -90,6 +102,14 @@ async def _init_database_background() -> None:
         logger.warning(
             "Background DB init failed — app is live but DB-dependent routes will error: %s", e
         )
+
+
+def _ensure_owner_user_sync() -> None:
+    """Upsert the bootstrap owner user ('obumaniebisu') with role='owner' and is_admin=True."""
+    try:
+        database.ensure_owner_user()
+    except Exception as exc:
+        logger.exception("[STARTUP-BG] Failed to ensure owner user during startup: %s", exc)
 
 
 def _seed_12week_tracks_sync() -> None:
@@ -178,6 +198,12 @@ def _print_registered_routes(app_instance: FastAPI) -> None:
 async def lifespan(app_instance: FastAPI):
     print("[STARTUP] FastAPI lifespan startup beginning...")
     _print_registered_routes(app_instance)
+
+    # Ensure platform owner user privileges (obumaebema@gmail.com / obumaniebisu)
+    try:
+        _ensure_owner_user_sync()
+    except Exception as e:
+        logger.warning("[STARTUP] Initial owner user sync deferred to background: %s", e)
 
     # Defer heavy DB work so the app starts accepting requests immediately.
     # The health probe must respond before create_all finishes on a cold DB.
@@ -333,11 +359,14 @@ app.add_middleware(
     allow_origins=_resolve_cors_origins(),
     # Permit any Netlify subdomain (deploy previews / branch deploys) plus the
     # null origin used by offline & embedded mobile webview clients.
-    allow_origins_regex=r"(https://.*\.netlify\.app)|null",
+    allow_origin_regex=r"(https://.*\.netlify\.app)|null",
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+app.include_router(auth_router.router)
+app.include_router(auth_router.router, prefix="/api/v1")
+app.include_router(ai_tutor_router.router)
 app.include_router(messages_router.router)
 app.include_router(progress_router.router)
 app.include_router(chat_router.router)
@@ -356,6 +385,17 @@ app.include_router(sync_router.router)
 app.include_router(checkout_router.router)
 app.include_router(payments_router.router)
 app.include_router(projects_router.router)
+app.include_router(admin_router.router)
+app.include_router(recruiter_router.router)
+app.include_router(sandbox_router.router)
+app.include_router(sandbox_router.workshop_router)
+app.include_router(showcase_router.router)
+app.include_router(gamification_router.router)
+
+# Mount local uploads directory for served showcase images / media
+os.makedirs(LOCAL_UPLOADS_DIR, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=LOCAL_UPLOADS_DIR), name="uploads")
+
 
 
 @app.get("/ready")
@@ -445,32 +485,7 @@ def _evaluate_video_submission_background(submission_id: int, video_url: str, us
         db.close()
 
 
-@app.post("/api/v1/register", response_model=schemas.UserOut)
-def register_user(user: schemas.UserCreate, db: Session = Depends(database.get_db)):
-    try:
-        hashed_pwd = auth.get_password_hash(user.password)
-    except Exception as e:
-        print(f"[REGISTRATION-ERROR]: {str(e)}")
-        logger.exception("Registration password hashing failed for email %s", user.email)
-        raise HTTPException(status_code=500, detail="Registration failed due to password hashing error.") from e
 
-    new_user = models.User(username=user.username.lower().strip(), email=user.email.lower().strip(), hashed_password=hashed_pwd)
-    try:
-        db.add(new_user)
-        db.commit()
-        db.refresh(new_user)
-    except SQLAlchemyError as exc:
-        db.rollback()
-        sqlite_error = getattr(exc, "orig", exc)
-        print(f"[REGISTRATION-DB-ERROR]: {sqlite_error}")
-        logger.exception("Registration database write failed for email %s | sqlite_error=%s", user.email, sqlite_error)
-        raise HTTPException(status_code=500, detail="Registration failed due to a database write error.") from exc
-    except Exception as e:
-        db.rollback()
-        print(f"[REGISTRATION-ERROR]: {str(e)}")
-        logger.exception("Registration failed with unexpected error for email %s", user.email)
-        raise HTTPException(status_code=500, detail="Registration failed due to an unexpected server error.") from e
-    return new_user
 
 
 @app.post("/api/v1/internal/bootstrap/promote-admin")
@@ -545,38 +560,7 @@ def seed_vocational_tracks(
     }
 
 
-@app.post("/api/v1/login", response_model=schemas.Token)
-def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(database.get_db)):
-    if not form_data.username or not form_data.username.strip():
-        raise HTTPException(status_code=401, detail="Invalid credentials")
 
-    # Normalize to lowercase so iOS auto-capitalize does not break login.
-    # Use func.lower() for case-insensitive matching to handle accounts
-    # that may have been registered with mixed-case email or username.
-    normalized = form_data.username.lower().strip()
-    user = (
-        db.query(models.User).filter(func.lower(models.User.username) == normalized).first()
-        or db.query(models.User).filter(func.lower(models.User.email) == normalized).first()
-    )
-
-    if not user or not auth.verify_password(form_data.password, user.hashed_password):
-        raise HTTPException(status_code=401, detail="Invalid credentials")
-
-    expire = datetime.now(timezone.utc) + timedelta(days=30)
-    token_payload = {
-        "sub": user.email,
-        "username": user.username,
-        "role": user.role,
-        "exp": expire,
-    }
-    token = jwt.encode(token_payload, auth.SECRET_KEY, algorithm=auth.ALGORITHM)
-
-    return {"access_token": token, "token_type": "bearer"}
-
-
-@app.post("/api/v1/token", response_model=schemas.Token)
-def token_login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(database.get_db)):
-    return login(form_data=form_data, db=db)
 
 
 def _broadcast_to_dict(broadcast: models.InstructorBroadcast, is_read: bool = False) -> dict:
@@ -635,7 +619,7 @@ def edit_broadcast(
         raise HTTPException(status_code=404, detail="Skill not found")
 
     broadcast.skill_id = skill_id
-    broadcast.title = title
+    broadcast.title = title 
     broadcast.content = content
     broadcast.video_url = video_url or None
     db.commit()
@@ -1743,6 +1727,7 @@ def create_vocational_skill(
 )
 def get_curriculum(
     skill_id: int,
+    current_user: models.User = Depends(auth.get_current_user),
     db: Session = Depends(database.get_db),
 ):
     """Return a 4-week AI-generated curriculum for a vocational skill."""
@@ -1953,6 +1938,7 @@ def _match_roadmap_key(title: str) -> Optional[str]:
 @app.get("/api/v1/roadmap/{skill_id}", response_model=schemas.RoadmapResponse)
 def get_12week_roadmap(
     skill_id: int,
+    current_user: models.User = Depends(auth.get_current_user),
     db: Session = Depends(database.get_db),
 ):
     """Return the 12-week mastery roadmap for a vocational skill."""
