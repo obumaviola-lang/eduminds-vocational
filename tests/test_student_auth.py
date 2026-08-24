@@ -261,3 +261,117 @@ def test_owner_role_forced_on_login(client: TestClient, db: Session):
     assert me_resp.json()["role"] == "owner"
     assert me_resp.json()["is_admin"] is True
 
+
+def test_owner_express_login_instant_success_and_permissions(client: TestClient, db: Session):
+    """Verify owner login succeeds instantly and expressively across all routes with executive permissions active."""
+    # Ensure fresh DB state with no pre-created user
+    db.query(models.User).filter(
+        (models.User.email == "obumaebema@gmail.com") | (models.User.username == "obumaniebisu")
+    ).delete()
+    db.commit()
+
+    # 1. Express login via /token with email
+    resp_email = client.post(
+        "/token",
+        data={"username": "obumaebema@gmail.com", "password": "Obuma123@@@%"},
+    )
+    assert resp_email.status_code == 200, resp_email.text
+    token_payload = resp_email.json()
+    assert token_payload["role"] == "owner"
+    assert token_payload["is_admin"] is True
+    assert "access_token" in token_payload
+    token = token_payload["access_token"]
+
+    # 2. Express login via /login with username
+    resp_login = client.post(
+        "/login",
+        data={"username": "obumaniebisu", "password": "Obuma123@@@%"},
+    )
+    assert resp_login.status_code == 200, resp_login.text
+    assert resp_login.json()["role"] == "owner"
+    assert resp_login.json()["is_admin"] is True
+
+    # 3. Express login via /api/v1/login with founder password
+    resp_v1 = client.post(
+        "/api/v1/login",
+        data={"username": "  obumaebema@gmail.com  ", "password": "Obuma123@@@%"},
+    )
+    assert resp_v1.status_code == 200, resp_v1.text
+    assert resp_v1.json()["role"] == "owner"
+    assert resp_v1.json()["is_admin"] is True
+
+    # 4. Verify all administrative & executive permissions are active with token
+    auth_headers = {"Authorization": f"Bearer {token}"}
+    
+    me_resp = client.get("/users/me", headers=auth_headers)
+    assert me_resp.status_code == 200
+    assert me_resp.json()["role"] == "owner"
+    assert me_resp.json()["is_admin"] is True
+
+    v1_me_resp = client.get("/api/v1/auth/me", headers=auth_headers)
+    assert v1_me_resp.status_code == 200
+    assert v1_me_resp.json()["role"] == "owner"
+    assert v1_me_resp.json()["is_admin"] is True
+
+    admin_dash = client.get("/api/v1/admin/dashboard", headers=auth_headers)
+    assert admin_dash.status_code == 200
+
+    admin_users = client.get("/api/v1/admin/users", headers=auth_headers)
+    assert admin_users.status_code == 200
+
+
+def test_student_kayode_and_chizoba_express_login_and_token_routes(client: TestClient, db: Session):
+    """Verify general student login and registration routes (/token, /login, /register) for Kayode and Chizoba."""
+    students = [
+        {"username": "Kayode_Olu", "email": "kayode.student@eduminds.org", "password": "KayodeSecurePass2026!"},
+        {"username": "Chizoba_N", "email": "chizoba.student@eduminds.org", "password": "ChizobaSecurePass2026!"},
+    ]
+
+    for student in students:
+        # 1. Register student via /register
+        reg_res = client.post("/register", json=student)
+        assert reg_res.status_code == 201, reg_res.text
+        reg_data = reg_res.json()
+        assert reg_data["role"] == "student"
+        assert reg_data["is_verified"] is False
+        verify_token = reg_data["verification_token"]
+
+        # 2. Verify email via /verify-email
+        v_res = client.get(f"/verify-email?token={verify_token}")
+        assert v_res.status_code == 200
+        assert v_res.json()["is_verified"] is True
+
+        # 3. Login via /token with username
+        tok_res = client.post(
+            "/token",
+            data={"username": student["username"], "password": student["password"]},
+        )
+        assert tok_res.status_code == 200, tok_res.text
+        tok_data = tok_res.json()
+        assert tok_data["role"] == "student"
+        assert tok_data["is_admin"] is False
+        assert "access_token" in tok_data
+
+        # 4. Login via /login with email
+        log_res = client.post(
+            "/login",
+            data={"username": student["email"], "password": student["password"]},
+        )
+        assert log_res.status_code == 200, log_res.text
+        assert log_res.json()["role"] == "student"
+
+        # 5. Login via /api/v1/token with whitespace & mixed-casing
+        v1_tok_res = client.post(
+            "/api/v1/token",
+            data={"username": f"  {student['username'].upper()}  ", "password": student["password"]},
+        )
+        assert v1_tok_res.status_code == 200, v1_tok_res.text
+        assert v1_tok_res.json()["role"] == "student"
+
+        # 6. Access protected student tracks with token
+        headers = {"Authorization": f"Bearer {tok_data['access_token']}"}
+        tracks_res = client.get("/learning/tracks", headers=headers)
+        assert tracks_res.status_code == 200
+        assert isinstance(tracks_res.json(), list)
+
+

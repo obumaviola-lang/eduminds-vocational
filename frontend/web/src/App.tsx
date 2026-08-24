@@ -32,6 +32,7 @@ import RecruiterPortal from './components/RecruiterPortal'
 import WorkshopSandbox from './components/WorkshopSandbox'
 import ShowcaseGallery from './components/ShowcaseGallery'
 import CoFounderPortal from './components/CoFounderPortal'
+import RoleSwitcherBar from './components/RoleSwitcherBar'
 
 
 
@@ -41,6 +42,23 @@ function DashboardShell() {
     const t = getStoredToken()
     return t ? decodeRoleFromToken(t) : 'Student'
   })
+
+  useEffect(() => {
+    function handleOverride() {
+      const t = getStoredToken()
+      if (t) {
+        setRole(decodeRoleFromToken(t))
+      }
+    }
+
+    window.addEventListener('eduminds:role-override-changed', handleOverride)
+    window.addEventListener('storage', handleOverride)
+
+    return () => {
+      window.removeEventListener('eduminds:role-override-changed', handleOverride)
+      window.removeEventListener('storage', handleOverride)
+    }
+  }, [])
 
   useEffect(() => {
     const t = getStoredToken()
@@ -93,6 +111,7 @@ function DashboardShell() {
 function App() {
   return (
     <BrowserRouter>
+      <RoleSwitcherBar />
       <Routes>
         {/* Public routes */}
         <Route path="/" element={<PublicLanding />} />

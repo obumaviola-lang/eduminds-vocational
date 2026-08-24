@@ -69,6 +69,16 @@ class Token(BaseModel):
     is_admin: Optional[bool] = None
     username: Optional[str] = None
     email: Optional[str] = None
+    tier: Optional[str] = None
+
+class AuthTierResponse(BaseModel):
+    tier: str
+    role: str
+    is_admin: bool
+    is_verified: bool
+    username: str
+    email: str
+    permissions: Dict[str, bool]
 
 class UploadURLRequest(BaseModel):
     skill_id: int
