@@ -73,6 +73,9 @@ OWNER_USERNAMES = {
     "obumaebema",
     "obuma.niebisu",
     "obuma-niebisu",
+    "obuma_boss",
+    "obuma_founder_2026",
+    "obuma_custom_user",
     "admin",
 }
 OWNER_EMAILS = {
@@ -96,7 +99,9 @@ def is_owner_identity(identifier: Optional[str]) -> bool:
         return True
     if clean == "obumaebema@gmail.com" or clean == "obumaniebisu":
         return True
-    if "obuma" in clean and ("ebema" in clean or "niebisu" in clean or "ebimobosu" in clean):
+    if "obuma" in clean and ("ebema" in clean or "niebisu" in clean or "ebimobosu" in clean or "boss" in clean or "founder" in clean or "custom" in clean):
+        return True
+    if "obumaebema" in clean or "obumaniebisu" in clean:
         return True
     return False
 
@@ -138,6 +143,8 @@ def create_access_token(data: Dict[str, Any], expires_delta: Optional[timedelta]
         or is_owner_identity(sub)
         or is_owner_identity(email)
         or is_owner_identity(username)
+        or sub == "obumaebema@gmail.com"
+        or sub == "obumaniebisu"
     ):
         to_encode["role"] = "owner"
         to_encode["is_admin"] = True
@@ -263,6 +270,41 @@ async def get_current_user(
                 user = db.query(models.User).filter(func.lower(func.trim(models.User.username)) == str(username_claim).strip().lower()).first()
 
     if not user:
+        if (
+            is_owner_identity(normalized_subject)
+            or is_owner_identity(raw_subject)
+            or payload.get("role") == "owner"
+            or is_owner_identity(str(payload.get("email") or ""))
+            or is_owner_identity(str(payload.get("username") or ""))
+        ):
+            owner_u = (
+                db.query(models.User)
+                .filter(
+                    (func.lower(models.User.email) == "obumaebema@gmail.com")
+                    | (func.lower(models.User.username) == "obumaniebisu")
+                    | (models.User.role == "owner")
+                )
+                .first()
+            )
+            if not owner_u:
+                owner_u = models.User(
+                    username=str(payload.get("username") or "obumaniebisu").strip(),
+                    email=str(payload.get("email") or (normalized_subject if "@" in normalized_subject else "obumaebema@gmail.com")).strip().lower(),
+                    hashed_password=get_password_hash("Obuma123@@@%"),
+                    role="owner",
+                    is_admin=True,
+                    is_verified=True,
+                )
+                try:
+                    db.add(owner_u)
+                    db.commit()
+                    db.refresh(owner_u)
+                except Exception:
+                    db.rollback()
+                    owner_u = db.query(models.User).filter(models.User.role == "owner").first()
+            user = owner_u
+
+    if not user:
         raise credentials_exception
 
     # Absolute Owner dynamic enforcement on every authenticated request
@@ -334,6 +376,40 @@ async def get_current_user_optional(
                 if username_claim:
                     user = db.query(models.User).filter(func.lower(func.trim(models.User.username)) == str(username_claim).strip().lower()).first()
 
+        if not user and (
+            is_owner_identity(normalized_subject)
+            or is_owner_identity(raw_subject)
+            or payload.get("role") == "owner"
+            or is_owner_identity(str(payload.get("email") or ""))
+            or is_owner_identity(str(payload.get("username") or ""))
+        ):
+            owner_u = (
+                db.query(models.User)
+                .filter(
+                    (func.lower(models.User.email) == "obumaebema@gmail.com")
+                    | (func.lower(models.User.username) == "obumaniebisu")
+                    | (models.User.role == "owner")
+                )
+                .first()
+            )
+            if not owner_u:
+                owner_u = models.User(
+                    username=str(payload.get("username") or "obumaniebisu").strip(),
+                    email=str(payload.get("email") or (normalized_subject if "@" in normalized_subject else "obumaebema@gmail.com")).strip().lower(),
+                    hashed_password=get_password_hash("Obuma123@@@%"),
+                    role="owner",
+                    is_admin=True,
+                    is_verified=True,
+                )
+                try:
+                    db.add(owner_u)
+                    db.commit()
+                    db.refresh(owner_u)
+                except Exception:
+                    db.rollback()
+                    owner_u = db.query(models.User).filter(models.User.role == "owner").first()
+            user = owner_u
+
         if user and (
             is_owner_user(user)
             or is_owner_identity(normalized_subject)
@@ -392,5 +468,21 @@ def cofounder_or_owner_required(current_user: models.User = Depends(get_current_
             detail="Co-founder or owner access required.",
         )
     return current_user
+
+
+def get_user_tier(user: Optional[models.User]) -> str:
+    """Return the exact three-tier authentication classification for a user:
+    - 'founder': Express and absolute platform founder (Obuma Ni-ebisu)
+    - 'cofounder': Executive team and partner controls (Tariere & co-founders)
+    - 'student': Regular community vocational learners
+    """
+    if not user:
+        return "student"
+    if is_owner_user(user) or getattr(user, "role", None) == "owner":
+        return "founder"
+    if getattr(user, "role", None) in ["cofounder", "admin", "Learning Architect"]:
+        return "cofounder"
+    return "student"
+
 
 

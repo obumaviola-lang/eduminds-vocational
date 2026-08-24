@@ -2,14 +2,15 @@ import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import axios from 'axios'
-import { Activity, Award, BookOpenCheck, Building2, Camera, ChartColumnIncreasing, ClipboardCheck, Cpu, Crown, Library, LogOut, PlayCircle, Rocket, Sparkles, TrendingUp, Upload } from 'lucide-react'
+import { Activity, Award, BookOpenCheck, Building2, Camera, ChartColumnIncreasing, ClipboardCheck, Cpu, Crown, Library, LogOut, PlayCircle, Rocket, Sparkles, TrendingUp, Upload, Briefcase } from 'lucide-react'
 import { API_ORIGIN, BASE_URL } from '../api/config'
-import { isAdminOrOwner, isOwnerUser } from '../lib/auth'
+import { decodeRoleFromToken, isAdminOrOwner, isExecutiveTier, isOwnerUser } from '../lib/auth'
 import GamificationHUD from './GamificationHUD'
+import RoleSwitcherBar from './RoleSwitcherBar'
 
 
 type DashboardProps = {
-  role: string
+  role?: string
   onLogout: () => void
 }
 
@@ -105,9 +106,24 @@ function SystemStatus() {
 }
 
 export default function Dashboard({ role, onLogout }: DashboardProps) {
+  const [currentRole, setCurrentRole] = useState(() => role || decodeRoleFromToken())
   const [overview, setOverview] = useState<AnalyticsOverview | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    function handleOverride() {
+      setCurrentRole(decodeRoleFromToken())
+    }
+
+    window.addEventListener('eduminds:role-override-changed', handleOverride)
+    window.addEventListener('storage', handleOverride)
+
+    return () => {
+      window.removeEventListener('eduminds:role-override-changed', handleOverride)
+      window.removeEventListener('storage', handleOverride)
+    }
+  }, [])
 
   useEffect(() => {
     const token = localStorage.getItem('access_token')
@@ -155,9 +171,12 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
               <p className="max-w-xl text-sm text-slate-300 sm:text-base">
                 Live performance telemetry from Render API, tuned for mobile students and low-bandwidth sessions.
               </p>
-              <p className="text-sm text-slate-300">Role: <span className="font-semibold text-white">{role}</span></p>
+              <p className="text-sm text-slate-300">
+                Role: <span className="font-semibold text-white">{currentRole}</span>
+              </p>
             </div>
 
+            {/* Owner & Admin Controls: Strictly hidden when in Student view */}
             {isAdminOrOwner() && (
               <Link
                 to="/admin"
@@ -165,6 +184,18 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
               >
                 <Crown size={16} className="text-amber-400" />
                 <span>{isOwnerUser() ? 'Owner Control Panel' : 'Admin Panel'}</span>
+              </Link>
+            )}
+
+            {/* Co-Founder Portal: Strictly hidden when in Student view */}
+            {isExecutiveTier() && (
+              <Link
+                to="/cofounder"
+                className="ghost-button"
+                style={{ display: 'inline-flex', textDecoration: 'none', border: '1px solid rgba(251,191,36,0.35)', color: '#fbbf24' }}
+              >
+                <Briefcase size={16} />
+                <span>Co-Founder Portal</span>
               </Link>
             )}
 
@@ -239,14 +270,6 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
             >
               <Building2 size={16} />
               <span>Recruiter Portal</span>
-            </Link>
-            <Link
-              to="/cofounder"
-              className="ghost-button"
-              style={{ display: 'inline-flex', textDecoration: 'none', border: '1px solid rgba(251,191,36,0.35)', color: '#fbbf24' }}
-            >
-              <Crown size={16} />
-              <span>Co-Founder Portal</span>
             </Link>
 
             <button className="ghost-button" type="button" onClick={onLogout}>
@@ -327,6 +350,8 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
           </Link>
         </nav>
       </div>
+
+      <RoleSwitcherBar />
     </section>
   )
 }

@@ -201,3 +201,92 @@ def test_gamification_user_aliases_and_badges(client: TestClient, db: Session):
     unlocked_ids = [b["id"] for b in new_badges]
     assert "first_spark" in student.gamification_badges
     assert "streak_3" in student.gamification_badges
+
+
+# ── 5. Three-Tier Authentication Architecture Tests ───────────────────────────
+
+def test_three_tier_authentication_architecture(client: TestClient, db: Session):
+    """Verify strict three-tier architecture: Founder, Co-Founder, and Student with zero role bleed."""
+    # 1. Founder Tier: Express login, absolute control
+    founder_login = client.post(
+        "/api/v1/auth/founder-login",
+        data={"username": "obumaebema@gmail.com", "password": "Obuma123@@@%"},
+    )
+    assert founder_login.status_code == 200
+    founder_data = founder_login.json()
+    assert founder_data["role"] == "owner"
+    assert founder_data["is_admin"] is True
+    assert founder_data["tier"] == "founder"
+    founder_token = founder_data["access_token"]
+    founder_headers = {"Authorization": f"Bearer {founder_token}"}
+
+    # Verify Founder Tier Endpoint & Permissions
+    founder_tier = client.get("/api/v1/auth/tier", headers=founder_headers)
+    assert founder_tier.status_code == 200
+    f_tier_data = founder_tier.json()
+    assert f_tier_data["tier"] == "founder"
+    assert f_tier_data["permissions"]["is_founder"] is True
+    assert f_tier_data["permissions"]["is_executive"] is True
+    assert f_tier_data["permissions"]["can_manage_team"] is True
+    assert f_tier_data["permissions"]["can_suspend_executives"] is True
+
+    # 2. Co-Founder Tier: Executive pathway, project controls, restricted from founder-only actions
+    cofounder, cofounder_headers = _create_user(
+        client, db, "tariere_partner", "tariere.partner@eduminds.com", role="cofounder", is_admin=True
+    )
+    co_login = client.post(
+        "/api/v1/auth/cofounder-login",
+        data={"username": "tariere.partner@eduminds.com", "password": "SecurePass123!"},
+    )
+    assert co_login.status_code == 200
+    co_data = co_login.json()
+    assert co_data["role"] == "cofounder"
+    assert co_data["is_admin"] is True
+    assert co_data["tier"] == "cofounder"
+
+    # Verify Co-Founder Tier Endpoint & Permissions
+    co_tier = client.get("/api/v1/auth/tier", headers=cofounder_headers)
+    assert co_tier.status_code == 200
+    co_tier_data = co_tier.json()
+    assert co_tier_data["tier"] == "cofounder"
+    assert co_tier_data["permissions"]["is_founder"] is False
+    assert co_tier_data["permissions"]["is_executive"] is True
+    assert co_tier_data["permissions"]["can_manage_team"] is False
+    assert co_tier_data["permissions"]["can_view_cofounder_summary"] is True
+
+    # 3. Student Tier: Community learner, access to learning, zero role bleed into admin/executive
+    student, student_headers = _create_user(
+        client, db, "student_tester", "student.tester@eduminds.com", role="student", is_admin=False
+    )
+    stu_login = client.post(
+        "/api/v1/auth/student-login",
+        data={"username": "student.tester@eduminds.com", "password": "SecurePass123!"},
+    )
+    assert stu_login.status_code == 200
+    stu_data = stu_login.json()
+    assert stu_data["role"] == "student"
+    assert stu_data["is_admin"] is False
+    assert stu_data["tier"] == "student"
+
+    # Student accessing cofounder login route is rejected
+    unauth_co_login = client.post(
+        "/api/v1/auth/cofounder-login",
+        data={"username": "student.tester@eduminds.com", "password": "SecurePass123!"},
+    )
+    assert unauth_co_login.status_code == 403
+
+    # Student Tier Endpoint & Permissions
+    stu_tier = client.get("/api/v1/auth/tier", headers=student_headers)
+    assert stu_tier.status_code == 200
+    stu_tier_data = stu_tier.json()
+    assert stu_tier_data["tier"] == "student"
+    assert stu_tier_data["permissions"]["is_founder"] is False
+    assert stu_tier_data["permissions"]["is_executive"] is False
+    assert stu_tier_data["permissions"]["can_view_cofounder_summary"] is False
+    assert stu_tier_data["permissions"]["can_access_learning_tracks"] is True
+
+    # Zero Role Bleed: Student cannot access executive summaries or admin controls
+    assert client.get("/api/v1/admin/cofounder/summary", headers=student_headers).status_code == 403
+    assert client.get("/api/v1/admin/dashboard", headers=student_headers).status_code == 403
+    assert client.get("/api/v1/admin/team", headers=student_headers).status_code == 403
+

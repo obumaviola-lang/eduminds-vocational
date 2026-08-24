@@ -26,6 +26,7 @@ from app.auth_utils import (
     cofounder_or_owner_required,
     is_owner_user,
     is_owner_identity,
+    get_user_tier,
     OWNER_USERNAMES,
     OWNER_EMAILS,
 )
@@ -52,6 +53,7 @@ __all__ = [
     "cofounder_or_owner_required",
     "is_owner_user",
     "is_owner_identity",
+    "get_user_tier",
     "OWNER_USERNAMES",
     "OWNER_EMAILS",
 ]
