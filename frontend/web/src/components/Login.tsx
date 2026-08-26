@@ -220,72 +220,22 @@ export default function Login({ onLoginSuccess }: LoginProps) {
         </div>
 
         <form className="login-card" onSubmit={handleDefaultSubmit}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <span style={{ fontSize: '0.78rem', letterSpacing: '0.14em', textTransform: 'uppercase', color: '#f28925', fontWeight: 600 }}>
-              Quick Presets
-            </span>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-              <button
-                type="button"
-                onClick={() => applyPreset('kayode', 'kayode@eduminds.org', 'KayodeSecurePass2026!')}
-                style={{
-                  fontSize: '0.74rem',
-                  padding: '5px 10px',
-                  borderRadius: '12px',
-                  border: activePreset === 'kayode' ? '1px solid #f28925' : '1px solid rgba(244,239,228,0.12)',
-                  background: activePreset === 'kayode' ? 'rgba(242,137,37,0.18)' : 'rgba(255,255,255,0.04)',
-                  color: '#f4efe4',
-                  cursor: 'pointer',
-                }}
-              >
-                🎓 Kayode (Student)
-              </button>
-              <button
-                type="button"
-                onClick={() => applyPreset('chizoba', 'chizoba@eduminds.org', 'ChizobaSecurePass2026!')}
-                style={{
-                  fontSize: '0.74rem',
-                  padding: '5px 10px',
-                  borderRadius: '12px',
-                  border: activePreset === 'chizoba' ? '1px solid #f28925' : '1px solid rgba(244,239,228,0.12)',
-                  background: activePreset === 'chizoba' ? 'rgba(242,137,37,0.18)' : 'rgba(255,255,255,0.04)',
-                  color: '#f4efe4',
-                  cursor: 'pointer',
-                }}
-              >
-                🎓 Chizoba (Student)
-              </button>
-              <button
-                type="button"
-                onClick={() => applyPreset('tariere', 'tariere.partner@eduminds.com', 'SecurePass123!')}
-                style={{
-                  fontSize: '0.74rem',
-                  padding: '5px 10px',
-                  borderRadius: '12px',
-                  border: activePreset === 'tariere' ? '1px solid #238197' : '1px solid rgba(244,239,228,0.12)',
-                  background: activePreset === 'tariere' ? 'rgba(35,129,151,0.2)' : 'rgba(255,255,255,0.04)',
-                  color: '#f4efe4',
-                  cursor: 'pointer',
-                }}
-              >
-                💼 Tariere (Co-Founder)
-              </button>
-              <button
-                type="button"
-                onClick={() => applyPreset('founder', 'obumaebema@gmail.com', 'Obuma123@@@%')}
-                style={{
-                  fontSize: '0.74rem',
-                  padding: '5px 10px',
-                  borderRadius: '12px',
-                  border: activePreset === 'founder' ? '1px solid #eab308' : '1px solid rgba(244,239,228,0.12)',
-                  background: activePreset === 'founder' ? 'rgba(234,179,8,0.2)' : 'rgba(255,255,255,0.04)',
-                  color: '#fef08a',
-                  cursor: 'pointer',
-                }}
-              >
-                👑 Founder (Obuma)
-              </button>
-            </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+            <button
+              type="button"
+              onClick={() => applyPreset('founder', 'obumaebema@gmail.com', 'Obuma123@@@%')}
+              style={{
+                fontSize: '0.74rem',
+                padding: '5px 10px',
+                borderRadius: '12px',
+                border: activePreset === 'founder' ? '1px solid #eab308' : '1px solid rgba(244,239,228,0.12)',
+                background: activePreset === 'founder' ? 'rgba(234,179,8,0.2)' : 'rgba(255,255,255,0.04)',
+                color: '#fef08a',
+                cursor: 'pointer',
+              }}
+            >
+              👑 Founder (Obuma)
+            </button>
           </div>
 
           <label>
