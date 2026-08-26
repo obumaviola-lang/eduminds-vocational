@@ -1,16 +1,32 @@
+function cleanApiOrigin(url?: string | null): string | null {
+  if (!url || typeof url !== 'string') return null
+  let cleaned = url.trim()
+  if (!cleaned) return null
+  // Remove trailing slashes
+  cleaned = cleaned.replace(/\/+$/, '')
+  // Strip trailing /api/v1 or /api to ensure API_ORIGIN is strictly the host root
+  cleaned = cleaned.replace(/\/api\/v1\/?$/, '').replace(/\/api\/?$/, '')
+  return cleaned || null
+}
+
+const metaEnv = (import.meta as unknown as { env?: Record<string, string> })?.env
 const envOrigin =
-  (import.meta as unknown as { env?: Record<string, string> })?.env?.VITE_API_ORIGIN ||
-  (import.meta as unknown as { env?: Record<string, string> })?.env?.VITE_API_URL ||
-  (import.meta as unknown as { env?: Record<string, string> })?.env?.VITE_BACKEND_URL
+  metaEnv?.VITE_API_BASE_URL ||
+  metaEnv?.VITE_API_ORIGIN ||
+  metaEnv?.VITE_API_URL ||
+  metaEnv?.VITE_BACKEND_URL ||
+  metaEnv?.VITE_APP_API_URL
 
 function resolveApiOrigin(): string {
-  if (envOrigin && envOrigin.trim()) {
-    return envOrigin.trim()
+  const cleanedEnv = cleanApiOrigin(envOrigin)
+  if (cleanedEnv) {
+    return cleanedEnv
   }
   if (typeof window !== 'undefined') {
     const globalCustom = (window as unknown as { __EDUMINDS_API_ORIGIN__?: string }).__EDUMINDS_API_ORIGIN__
-    if (globalCustom && globalCustom.trim()) {
-      return globalCustom.trim()
+    const cleanedCustom = cleanApiOrigin(globalCustom)
+    if (cleanedCustom) {
+      return cleanedCustom
     }
     const host = window.location.hostname
     if (host === 'localhost' || host === '127.0.0.1') {

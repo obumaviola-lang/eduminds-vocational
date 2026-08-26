@@ -1,4 +1,45 @@
-export const API_ORIGIN = 'https://eduminds-app-1.onrender.com'
+function cleanApiOrigin(url?: string | null): string | null {
+  if (!url || typeof url !== 'string') return null
+  let cleaned = url.trim()
+  if (!cleaned) return null
+  // Remove trailing slashes
+  cleaned = cleaned.replace(/\/+$/, '')
+  // Strip trailing /api/v1 or /api to ensure API_ORIGIN is strictly the host root
+  cleaned = cleaned.replace(/\/api\/v1\/?$/, '').replace(/\/api\/?$/, '')
+  return cleaned || null
+}
+
+const metaEnv = (import.meta as unknown as { env?: Record<string, string> })?.env
+const envOrigin =
+  metaEnv?.VITE_API_BASE_URL ||
+  metaEnv?.VITE_API_ORIGIN ||
+  metaEnv?.VITE_API_URL ||
+  metaEnv?.VITE_BACKEND_URL ||
+  metaEnv?.VITE_APP_API_URL
+
+function resolveApiOrigin(): string {
+  const cleanedEnv = cleanApiOrigin(envOrigin)
+  if (cleanedEnv) {
+    return cleanedEnv
+  }
+  if (typeof window !== 'undefined') {
+    const globalCustom = (window as unknown as { __EDUMINDS_API_ORIGIN__?: string }).__EDUMINDS_API_ORIGIN__
+    const cleanedCustom = cleanApiOrigin(globalCustom)
+    if (cleanedCustom) {
+      return cleanedCustom
+    }
+    const host = window.location.hostname
+    if (host === 'localhost' || host === '127.0.0.1') {
+      if (window.location.port === '8000') {
+        return window.location.origin
+      }
+      return `http://${host}:8000`
+    }
+  }
+  return 'https://eduminds-app-1.onrender.com'
+}
+
+export const API_ORIGIN = resolveApiOrigin()
 
 export const BASE_URL = `${API_ORIGIN}/api/v1`
 

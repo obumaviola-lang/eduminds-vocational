@@ -316,28 +316,30 @@ async def get_current_user_optional(token: Optional[str] = Depends(oauth2_scheme
 # Default allow-list used when CORS_ORIGINS is not set. For production
 # deployments (Render backend + Netlify frontend) set CORS_ORIGINS to a
 # comma-separated list of exact origins
-# (e.g. "http://localhost:3000,https://eduminds.netlify.app").
+# (e.g. "http://localhost:3000,https://eduminds-vocational.netlify.app").
 _DEFAULT_CORS_ORIGINS = [
     # Local development
     "http://localhost:5173",
     "http://localhost:3000",
     "http://localhost:8080",
+    "http://localhost:8000",
+    "http://localhost:4173",
     "http://127.0.0.1:5173",
     "http://127.0.0.1:3000",
-# Production frontend (Netlify)
+    "http://127.0.0.1:8080",
+    "http://127.0.0.1:8000",
+    "http://127.0.0.1:4173",
+    # Production frontend (Netlify)
     "https://eduminds.netlify.app",
     "https://www.eduminds.netlify.app",
     "https://eduminds-vocational.netlify.app",
     "https://www.eduminds-vocational.netlify.app",
-    # Production API backend
+    # Production API backend (Render)
     "https://eduminds-vocational-2.onrender.com",
     "https://eduminds-app-1.onrender.com",
-    # Netlify preview / deploy drafts (mobile + preview webviews)
-    "https://*.netlify.app",
     # Permissive fallback for mobile/offline app clients (Capacitor, Cordova,
     # and in-app webviews send "Origin: null" when loaded from file:// or a
-    # native shell). Allowing the null origin lets these clients reach the API
-    # without a browser-origin match. Safe because allow_credentials is off.
+    # native shell).
     "null",
 ]
 
@@ -351,17 +353,21 @@ def _resolve_cors_origins() -> list:
     raw = os.getenv("CORS_ORIGINS", "").strip()
     if not raw:
         return list(_DEFAULT_CORS_ORIGINS)
+    if raw == "*":
+        return ["*"]
     return [origin.strip() for origin in raw.split(",") if origin.strip()]
 
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_resolve_cors_origins(),
-    # Permit any Netlify subdomain (deploy previews / branch deploys) plus the
-    # null origin used by offline & embedded mobile webview clients.
-    allow_origin_regex=r"(https://.*\.netlify\.app)|null",
+    # Permit any Netlify subdomain (deploy previews / branch deploys / live apps),
+    # Render backends, localhost on any port, plus the null origin used by offline webviews.
+    allow_origin_regex=r"^(https://.*\.netlify\.app|https://.*\.onrender\.com|http://localhost(:\d+)?|http://127\.0\.0\.1(:\d+)?|null)$",
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["*"],
 )
 
 app.include_router(auth_router.router)
