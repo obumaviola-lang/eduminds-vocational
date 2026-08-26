@@ -202,6 +202,7 @@ export default function AdminDashboard() {
   // User search filter
   const [userSearchQuery, setUserSearchQuery] = useState('')
   const [userRoleFilter, setUserRoleFilter] = useState('all')
+  const [deletingUserId, setDeletingUserId] = useState<number | null>(null)
 
   // Flash message auto-clear
   useEffect(() => {
@@ -449,6 +450,33 @@ export default function AdminDashboard() {
       await refreshDashboardData()
     } catch (err: any) {
       setErrorBanner(err.response?.data?.detail || 'Failed to update user role.')
+    }
+  }
+
+  async function handleDeleteUser(userId: number, username: string, role: string, email: string) {
+    const isCofounder = role === 'cofounder' || role === 'admin'
+    const confirmMessage = isCofounder
+      ? `Are you sure you want to permanently delete Co-Founder "${username}" (${email})?\n\nThis will remove their executive access, cap table links, and all associated records.`
+      : `Are you sure you want to permanently delete student "${username}" (${email})?\n\nThis will remove all their enrollments, practical project submissions, progress, and certificates.`
+
+    if (!window.confirm(confirmMessage)) return
+
+    try {
+      setDeletingUserId(userId)
+      const res = await axios.delete<{ message: string; deleted_user_id: number; username: string }>(
+        `${BASE_URL}/admin/users/${userId}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      )
+      // Optimistically remove user from local state
+      setUsersList((prev) => prev.filter((u) => u.id !== userId))
+      setSuccessBanner(res.data?.message || `User "${username}" was successfully deleted.`)
+      await refreshDashboardData()
+    } catch (err: any) {
+      setErrorBanner(err.response?.data?.detail || `Failed to delete user "${username}".`)
+    } finally {
+      setDeletingUserId(null)
     }
   }
 
@@ -1385,12 +1413,13 @@ export default function AdminDashboard() {
                     <th className="py-3.5 px-4">User</th>
                     <th className="py-3.5 px-4">Role</th>
                     <th className="py-3.5 px-4">Email Verification</th>
-                    <th className="py-3.5 px-4 text-right">Role Governance</th>
+                    <th className="py-3.5 px-4 text-right">Governance & Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
                   {filteredUsers.map((user) => {
                     const isUserOwner = user.role === 'owner' || user.username === 'obumaniebisu'
+                    const isDeletingThisUser = deletingUserId === user.id
                     return (
                       <tr key={user.id} className="hover:bg-white/5 transition">
                         <td className="py-3.5 px-4">
@@ -1424,13 +1453,15 @@ export default function AdminDashboard() {
                         </td>
                         <td className="py-3.5 px-4 text-right">
                           {isUserOwner ? (
-                            <span className="text-xs font-bold text-amber-300">Protected Owner</span>
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/10 border border-amber-400/30 px-2.5 py-1 text-xs font-bold text-amber-300">
+                              <Crown size={12} className="text-amber-400" /> Protected Founder
+                            </span>
                           ) : (
-                            <div className="inline-flex items-center gap-1.5">
+                            <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
                               {user.role !== 'cofounder' && isOwner && (
                                 <button
                                   onClick={() => void handleUpdateUserRole(user.id, 'cofounder')}
-                                  className="rounded-lg bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25"
+                                  className="rounded-lg bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25 transition"
                                 >
                                   Make Co-Founder
                                 </button>
@@ -1438,7 +1469,7 @@ export default function AdminDashboard() {
                               {user.role !== 'admin' && (
                                 <button
                                   onClick={() => void handleUpdateUserRole(user.id, 'admin')}
-                                  className="rounded-lg bg-cyan-500/15 border border-cyan-500/30 px-2.5 py-1 text-[11px] font-semibold text-cyan-300 hover:bg-cyan-500/25"
+                                  className="rounded-lg bg-cyan-500/15 border border-cyan-500/30 px-2.5 py-1 text-[11px] font-semibold text-cyan-300 hover:bg-cyan-500/25 transition"
                                 >
                                   Make Admin
                                 </button>
@@ -1446,9 +1477,29 @@ export default function AdminDashboard() {
                               {user.role !== 'student' && (
                                 <button
                                   onClick={() => void handleUpdateUserRole(user.id, 'student')}
-                                  className="rounded-lg bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:bg-slate-700"
+                                  className="rounded-lg bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:bg-slate-700 transition"
                                 >
                                   Set Student
+                                </button>
+                              )}
+
+                              {/* Delete button: accessible to Owner for all users (except protected owner), and Admin for students */}
+                              {(isOwner || user.role === 'student') && (
+                                <button
+                                  disabled={isDeletingThisUser}
+                                  onClick={() => void handleDeleteUser(user.id, user.username, user.role, user.email)}
+                                  title={`Permanently delete user "${user.username}"`}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-rose-500/15 border border-rose-500/30 px-2.5 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/25 hover:border-rose-500/50 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                  {isDeletingThisUser ? (
+                                    <>
+                                      <RefreshCw size={11} className="animate-spin" /> Deleting...
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Trash2 size={11} /> Delete
+                                    </>
+                                  )}
                                 </button>
                               )}
                             </div>

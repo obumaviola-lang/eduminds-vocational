@@ -539,6 +539,27 @@ def bootstrap_promote_admin(
     }
 
 
+@app.delete(
+    "/api/users/{user_id}",
+    response_model=schemas.UserDeleteResponse,
+    tags=["Admin & Owner Control Panel"],
+    summary="Delete user alias (/api/users/{user_id})",
+)
+@app.delete(
+    "/api/v1/users/{user_id}",
+    response_model=schemas.UserDeleteResponse,
+    tags=["Admin & Owner Control Panel"],
+    summary="Delete user alias (/api/v1/users/{user_id})",
+)
+def delete_user_alias(
+    user_id: int,
+    current_user: models.User = Depends(auth.admin_required),
+    db: Session = Depends(database.get_db),
+):
+    """Alias for deleting a user through standard user route prefixes."""
+    return admin_router.delete_admin_user(user_id=user_id, current_user=current_user, db=db)
+
+
 @app.post(
     "/api/v1/internal/seed",
     tags=["Internal"],

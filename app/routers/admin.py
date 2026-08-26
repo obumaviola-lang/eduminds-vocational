@@ -9,9 +9,9 @@ Owner & Administrative Control Panel Router for EduMinds:
 - GET /api/v1/admin/team: Co-founder profiles & equity distribution cap table
 - POST /api/v1/admin/team: Add co-founder / team member (Owner only)
 - PUT /api/v1/admin/team/{member_id}: Update co-founder profile / equity (Owner only)
-- DELETE /api/v1/admin/team/{member_id}: Remove team member (Owner only)
 - GET /api/v1/admin/users: User search and listing
 - PUT /api/v1/admin/users/{user_id}/role: Role management (student, cofounder, admin)
+- DELETE /api/v1/admin/users/{user_id}: Permanent user deletion with cascade & founder protection
 """
 
 import logging
@@ -712,3 +712,110 @@ def update_user_role(
     db.refresh(target_user)
 
     return schemas.AdminUserOut.model_validate(target_user)
+
+
+@router.delete(
+    "/users/{user_id}",
+    response_model=schemas.UserDeleteResponse,
+    summary="Delete user (Owner & Executive Admin Governance)",
+    description="Permanently deletes a student or co-founder account from the platform with complete cascade cleanup. Platform founder accounts are permanently protected.",
+)
+def delete_admin_user(
+    user_id: int,
+    current_user: models.User = Depends(auth.admin_required),
+    db: Session = Depends(database.get_db),
+):
+    """Permanently delete a student or co-founder user with safe cascading cleanup."""
+    target_user = db.query(models.User).filter(models.User.id == user_id).first()
+    if not target_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    # 1. Protect Platform Owner (Obuma Ni-ebisu) from deletion
+    if (
+        auth.is_owner_user(target_user)
+        or auth.is_owner_identity(target_user.email)
+        or auth.is_owner_identity(target_user.username)
+        or target_user.role == "owner"
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cannot delete the platform founder Obuma Ni-ebisu. Platform founder accounts are permanent and protected.",
+        )
+
+    # 2. Enforce that only the primary platform owner can delete Co-Founders or Admin accounts
+    if target_user.role in ["cofounder", "admin", "owner"] and not auth.is_owner_user(current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the platform founder Obuma Ni-ebisu can delete Co-Founder or Administrator accounts.",
+        )
+
+    username = target_user.username
+    email = target_user.email
+    role = target_user.role
+
+    try:
+        # 3. Explicit cascade cleanup for relational safety across Aiven PostgreSQL & SQLite
+        # Delete message entries
+        db.query(models.Message).filter(
+            (models.Message.sender_id == user_id) | (models.Message.receiver_id == user_id)
+        ).delete(synchronize_session=False)
+
+        db.query(models.MessageQueue).filter(
+            (models.MessageQueue.sender_id == user_id) | (models.MessageQueue.receiver_id == user_id)
+        ).delete(synchronize_session=False)
+
+        # Delete discipline submissions & calculations
+        db.query(models.CateringSubmission).filter(models.CateringSubmission.user_id == user_id).delete(synchronize_session=False)
+        db.query(models.BarbingSubmission).filter(models.BarbingSubmission.user_id == user_id).delete(synchronize_session=False)
+        db.query(models.TailoringSubmission).filter(models.TailoringSubmission.user_id == user_id).delete(synchronize_session=False)
+        db.query(models.SolarCalculation).filter(models.SolarCalculation.user_id == user_id).delete(synchronize_session=False)
+        db.query(models.ProjectSubmission).filter(models.ProjectSubmission.user_id == user_id).delete(synchronize_session=False)
+        db.query(models.MentorReview).filter(models.MentorReview.reviewer_id == user_id).delete(synchronize_session=False)
+
+        # Delete progress & analytics
+        db.query(models.UserProgress).filter(models.UserProgress.user_id == user_id).delete(synchronize_session=False)
+        db.query(models.StudentChapterProgress).filter(models.StudentChapterProgress.user_id == user_id).delete(synchronize_session=False)
+        db.query(models.StudentChecklistProgress).filter(models.StudentChecklistProgress.user_id == user_id).delete(synchronize_session=False)
+        db.query(models.StudentAnalytics).filter(models.StudentAnalytics.user_id == user_id).delete(synchronize_session=False)
+
+        # Delete showcase upvotes, comments, and posts authored by the user
+        db.query(models.ShowcaseUpvote).filter(models.ShowcaseUpvote.user_id == user_id).delete(synchronize_session=False)
+        db.query(models.ShowcaseComment).filter(models.ShowcaseComment.user_id == user_id).delete(synchronize_session=False)
+        user_posts = db.query(models.ShowcasePost).filter(models.ShowcasePost.user_id == user_id).all()
+        for p in user_posts:
+            db.delete(p)
+
+        # Clean up related team member record if applicable
+        db.query(models.TeamMember).filter(
+            (models.TeamMember.user_id == user_id) | (func.lower(models.TeamMember.email) == email.lower())
+        ).delete(synchronize_session=False)
+
+        # Clean up student record and submissions if applicable
+        student_records = db.query(models.Student).filter(func.lower(models.Student.email) == email.lower()).all()
+        for s in student_records:
+            db.query(models.Submission).filter(models.Submission.student_id == s.id).delete(synchronize_session=False)
+            db.delete(s)
+
+        # Now delete target user
+        db.delete(target_user)
+        db.commit()
+
+        logger.info("[USER-DELETE] User '%s' (ID %d, role '%s') deleted by %s", username, user_id, role, current_user.username)
+
+        return schemas.UserDeleteResponse(
+            message=f"User '{username}' ({role}) has been permanently deleted.",
+            deleted_user_id=user_id,
+            username=username,
+            role=role,
+        )
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as exc:
+        db.rollback()
+        logger.exception("[USER-DELETE] Error deleting user %d: %s", user_id, exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to delete user: {str(exc)}",
+        )
+

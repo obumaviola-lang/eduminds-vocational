@@ -241,3 +241,98 @@ def test_admin_can_manage_user_roles(
     updated_user = promote_res.json()
     assert updated_user["role"] == "cofounder"
     assert updated_user["is_admin"] is True
+
+
+def test_owner_can_delete_student_user(client: TestClient, db: Session, owner_user: models.User, normal_student: models.User):
+    # Add related records to verify cascade deletion safety
+    msg = models.Message(
+        sender_id=normal_student.id,
+        receiver_id=owner_user.id,
+        content="Hello Owner, I have a question on welding.",
+    )
+    db.add(msg)
+    user_prog = models.UserProgress(
+        user_id=normal_student.id,
+        roadmap_id=1,
+        stage_index=0,
+        is_completed=True,
+    )
+    db.add(user_prog)
+    db.commit()
+
+    headers = get_auth_header(owner_user)
+    delete_res = client.delete(f"/api/v1/admin/users/{normal_student.id}", headers=headers)
+    assert delete_res.status_code == 200
+    data = delete_res.json()
+    assert data["deleted_user_id"] == normal_student.id
+    assert data["username"] == normal_student.username
+    assert "permanently deleted" in data["message"]
+
+    # Verify user and related records are gone
+    assert db.query(models.User).filter(models.User.id == normal_student.id).first() is None
+    assert db.query(models.Message).filter(models.Message.sender_id == normal_student.id).first() is None
+    assert db.query(models.UserProgress).filter(models.UserProgress.user_id == normal_student.id).first() is None
+
+
+def test_owner_can_delete_cofounder_user(client: TestClient, db: Session, owner_user: models.User, cofounder_user: models.User):
+    headers = get_auth_header(owner_user)
+    delete_res = client.delete(f"/api/v1/admin/users/{cofounder_user.id}", headers=headers)
+    assert delete_res.status_code == 200
+    assert delete_res.json()["deleted_user_id"] == cofounder_user.id
+    assert db.query(models.User).filter(models.User.id == cofounder_user.id).first() is None
+
+
+def test_cannot_delete_platform_founder(client: TestClient, owner_user: models.User, cofounder_user: models.User):
+    # Co-founder attempting to delete founder
+    cf_headers = get_auth_header(cofounder_user)
+    res_cf = client.delete(f"/api/v1/admin/users/{owner_user.id}", headers=cf_headers)
+    assert res_cf.status_code == 403
+    assert "Cannot delete the platform founder Obuma Ni-ebisu" in res_cf.json()["detail"]
+
+    # Owner attempting to delete own founder account
+    owner_headers = get_auth_header(owner_user)
+    res_owner = client.delete(f"/api/v1/admin/users/{owner_user.id}", headers=owner_headers)
+    assert res_owner.status_code == 403
+    assert "Cannot delete the platform founder Obuma Ni-ebisu" in res_owner.json()["detail"]
+
+
+def test_non_owner_cannot_delete_cofounder(client: TestClient, db: Session, cofounder_user: models.User):
+    other_cofounder = create_user_with_role(db, "tariere_eng", "tariere_eng@eduminds.com", role="cofounder", is_admin=True)
+    headers = get_auth_header(cofounder_user)
+    res = client.delete(f"/api/v1/admin/users/{other_cofounder.id}", headers=headers)
+    assert res.status_code == 403
+    assert "Only the platform founder Obuma Ni-ebisu can delete Co-Founder" in res.json()["detail"]
+
+
+def test_student_cannot_delete_users(client: TestClient, normal_student: models.User, cofounder_user: models.User):
+    headers = get_auth_header(normal_student)
+    res = client.delete(f"/api/v1/admin/users/{cofounder_user.id}", headers=headers)
+    assert res.status_code == 403
+    assert "Administrative access required" in res.json()["detail"]
+
+
+def test_unauthenticated_cannot_delete_user(client: TestClient, normal_student: models.User):
+    res = client.delete(f"/api/v1/admin/users/{normal_student.id}")
+    assert res.status_code == 401
+
+
+def test_delete_user_not_found(client: TestClient, owner_user: models.User):
+    headers = get_auth_header(owner_user)
+    res = client.delete("/api/v1/admin/users/999999", headers=headers)
+    assert res.status_code == 404
+    assert "User not found" in res.json()["detail"]
+
+
+def test_delete_user_alias_endpoints(client: TestClient, db: Session, owner_user: models.User):
+    headers = get_auth_header(owner_user)
+
+    u1 = create_user_with_role(db, "student_alias1", "alias1@test.com", role="student")
+    res1 = client.delete(f"/api/users/{u1.id}", headers=headers)
+    assert res1.status_code == 200
+    assert res1.json()["deleted_user_id"] == u1.id
+
+    u2 = create_user_with_role(db, "student_alias2", "alias2@test.com", role="student")
+    res2 = client.delete(f"/api/v1/users/{u2.id}", headers=headers)
+    assert res2.status_code == 200
+    assert res2.json()["deleted_user_id"] == u2.id
+

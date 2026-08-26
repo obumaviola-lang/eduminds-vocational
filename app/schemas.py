@@ -868,3 +868,11 @@ class AdminUserOut(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+
+class UserDeleteResponse(BaseModel):
+    message: str
+    deleted_user_id: int
+    username: str
+    role: str
+
+
