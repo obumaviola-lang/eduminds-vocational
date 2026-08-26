@@ -130,6 +130,7 @@ type EquityDistribution = {
 
 type AdminUser = {
   id: number
+  user_id?: number
   username: string
   email: string
   role: string
@@ -470,7 +471,7 @@ export default function AdminDashboard() {
         }
       )
       // Optimistically remove user from local state
-      setUsersList((prev) => prev.filter((u) => u.id !== userId))
+      setUsersList((prev) => prev.filter((u) => (u.id ?? u.user_id) !== userId))
       setSuccessBanner(res.data?.message || `User "${username}" was successfully deleted.`)
       await refreshDashboardData()
     } catch (err: any) {
@@ -1418,10 +1419,17 @@ export default function AdminDashboard() {
                 </thead>
                 <tbody className="divide-y divide-white/5">
                   {filteredUsers.map((user) => {
-                    const isUserOwner = user.role === 'owner' || user.username === 'obumaniebisu'
-                    const isDeletingThisUser = deletingUserId === user.id
+                    const userId = (user.id ?? user.user_id) as number
+                    const uname = user.username?.toLowerCase() || ''
+                    const uemail = user.email?.toLowerCase() || ''
+                    const isUserOwner =
+                      user.role === 'owner' ||
+                      uname === 'obumaniebisu' ||
+                      uemail === 'obumaebema@gmail.com' ||
+                      uemail === 'obumaniebisu@eduminds.com'
+                    const isDeletingThisUser = deletingUserId === userId
                     return (
-                      <tr key={user.id} className="hover:bg-white/5 transition">
+                      <tr key={userId} className="hover:bg-white/5 transition">
                         <td className="py-3.5 px-4">
                           <div className="font-semibold text-white flex items-center gap-2">
                             {isUserOwner ? <Crown size={14} className="text-amber-400" /> : <UserCheck size={14} className="text-slate-500" />}
@@ -1460,7 +1468,7 @@ export default function AdminDashboard() {
                             <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
                               {user.role !== 'cofounder' && isOwner && (
                                 <button
-                                  onClick={() => void handleUpdateUserRole(user.id, 'cofounder')}
+                                  onClick={() => void handleUpdateUserRole(userId, 'cofounder')}
                                   className="rounded-lg bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25 transition"
                                 >
                                   Make Co-Founder
@@ -1468,7 +1476,7 @@ export default function AdminDashboard() {
                               )}
                               {user.role !== 'admin' && (
                                 <button
-                                  onClick={() => void handleUpdateUserRole(user.id, 'admin')}
+                                  onClick={() => void handleUpdateUserRole(userId, 'admin')}
                                   className="rounded-lg bg-cyan-500/15 border border-cyan-500/30 px-2.5 py-1 text-[11px] font-semibold text-cyan-300 hover:bg-cyan-500/25 transition"
                                 >
                                   Make Admin
@@ -1476,32 +1484,30 @@ export default function AdminDashboard() {
                               )}
                               {user.role !== 'student' && (
                                 <button
-                                  onClick={() => void handleUpdateUserRole(user.id, 'student')}
+                                  onClick={() => void handleUpdateUserRole(userId, 'student')}
                                   className="rounded-lg bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:bg-slate-700 transition"
                                 >
                                   Set Student
                                 </button>
                               )}
 
-                              {/* Delete button: accessible to Owner for all users (except protected owner), and Admin for students */}
-                              {(isOwner || user.role === 'student') && (
-                                <button
-                                  disabled={isDeletingThisUser}
-                                  onClick={() => void handleDeleteUser(user.id, user.username, user.role, user.email)}
-                                  title={`Permanently delete user "${user.username}"`}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-rose-500/15 border border-rose-500/30 px-2.5 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/25 hover:border-rose-500/50 transition disabled:opacity-50 disabled:cursor-not-allowed"
-                                >
-                                  {isDeletingThisUser ? (
-                                    <>
-                                      <RefreshCw size={11} className="animate-spin" /> Deleting...
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Trash2 size={11} /> Delete
-                                    </>
-                                  )}
-                                </button>
-                              )}
+                              {/* Delete button: explicitly rendered for every non-owner user */}
+                              <button
+                                disabled={isDeletingThisUser}
+                                onClick={() => void handleDeleteUser(userId, user.username, user.role, user.email)}
+                                title={`Permanently delete user "${user.username}"`}
+                                className="inline-flex items-center gap-1 rounded-lg bg-rose-500/15 border border-rose-500/30 px-2.5 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/25 hover:border-rose-500/50 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                              >
+                                {isDeletingThisUser ? (
+                                  <>
+                                    <RefreshCw size={11} className="animate-spin" /> Deleting...
+                                  </>
+                                ) : (
+                                  <>
+                                    <Trash2 size={11} /> Delete
+                                  </>
+                                )}
+                              </button>
                             </div>
                           )}
                         </td>
