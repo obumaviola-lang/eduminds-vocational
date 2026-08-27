@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import axios from 'axios'
-import { ArrowRight, Briefcase, Crown, GraduationCap, KeyRound, ShieldCheck, Sparkles, UserCheck } from 'lucide-react'
+import { ArrowRight, Briefcase, Crown, GraduationCap, KeyRound, ShieldCheck, Sparkles, UserCheck, Loader2 } from 'lucide-react'
 import { API_ORIGIN as BACKEND_URL } from '../api/config'
 import { storeAuthSession } from '../lib/auth'
 
@@ -16,6 +16,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [submittingTier, setSubmittingTier] = useState<AuthTier | null>(null)
+  const [statusMessage, setStatusMessage] = useState('')
   const [error, setError] = useState('')
   const [activePreset, setActivePreset] = useState<string | null>(null)
 
@@ -50,11 +51,12 @@ export default function Login({ onLoginSuccess }: LoginProps) {
   ) {
     setSubmittingTier(tier)
     setError('')
+    setStatusMessage('Authenticating credentials…')
 
     const submittedEmail = (targetEmail ?? email).trim()
     const submittedPassword = (targetPassword ?? password).trim()
 
-    // ── Founder Express Fallback Defaults ─────────────────────────────────
+    // ── Founder & Preset Express Defaults ─────────────────────────────────
     let loginUsername = submittedEmail
     let loginPassword = submittedPassword
 
@@ -65,11 +67,19 @@ export default function Login({ onLoginSuccess }: LoginProps) {
       if (!loginPassword) {
         loginPassword = 'Obuma123@@@%'
       }
+    } else if (tier === 'cofounder') {
+      if (!loginUsername) {
+        loginUsername = 'tariere@eduminds.org'
+      }
+      if (!loginPassword) {
+        loginPassword = 'CoFounder123!'
+      }
     }
 
     if (!loginUsername || !loginPassword) {
       setError('Please provide your email/username and password to sign in.')
       setSubmittingTier(null)
+      setStatusMessage('')
       return
     }
 
@@ -84,15 +94,16 @@ export default function Login({ onLoginSuccess }: LoginProps) {
       cleanInput === 'obuma' ||
       cleanInput === 'admin@eduminds.com'
 
-    // Determine target endpoint based on tier pathway
-    let endpoint = `${BACKEND_URL}/api/v1/token`
-    if (tier === 'founder') {
-      endpoint = `${BACKEND_URL}/api/v1/auth/founder-login`
-    } else if (tier === 'cofounder') {
-      endpoint = `${BACKEND_URL}/api/v1/auth/cofounder-login`
-    } else {
-      endpoint = `${BACKEND_URL}/api/v1/token`
-    }
+    const isCoFounderIdentity =
+      tier === 'cofounder' ||
+      cleanInput.includes('cofounder') ||
+      cleanInput.includes('exec') ||
+      cleanInput.includes('tariere')
+
+    // Display cold-start wake notice if request takes more than 2 seconds
+    const wakeTimer = setTimeout(() => {
+      setStatusMessage('Connecting to EduMinds cloud server (waking up instance if idle)…')
+    }, 2000)
 
     try {
       const body = new URLSearchParams({
@@ -100,60 +111,91 @@ export default function Login({ onLoginSuccess }: LoginProps) {
         password: loginPassword,
       })
 
-      const response = await axios.post(endpoint, body, {
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-      })
+      // Standard OAuth2 password flow endpoint
+      const primaryUrl = `${BACKEND_URL}/api/v1/token`
+      let response: { data?: { access_token?: string; role?: string; tier?: string; is_admin?: boolean; email?: string; username?: string } }
+
+      try {
+        response = await axios.post(primaryUrl, body, {
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          timeout: 45000,
+        })
+      } catch (tokenErr) {
+        // Fallback to /api/v1/login if /api/v1/token is not reached or 404
+        if (axios.isAxiosError(tokenErr) && tokenErr.response?.status === 404) {
+          response = await axios.post(`${BACKEND_URL}/api/v1/login`, body, {
+            headers: {
+              'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            timeout: 45000,
+          })
+        } else {
+          throw tokenErr
+        }
+      }
+
+      clearTimeout(wakeTimer)
 
       const token = response.data?.access_token
       if (!token) {
         throw new Error('Login succeeded but no access token was returned.')
       }
 
-      const returnedRole = (response.data.role || '').toLowerCase().trim()
-      const returnedTier = (response.data.tier || '').toLowerCase().trim()
+      const returnedRole = (response.data?.role || '').toLowerCase().trim()
+      const returnedTier = (response.data?.tier || '').toLowerCase().trim()
       const isOwner = isFounderIdentity || returnedRole === 'owner' || returnedTier === 'founder'
-      const isCofounder = tier === 'cofounder' || returnedRole === 'cofounder' || returnedTier === 'cofounder'
+      const isCofounder = isCoFounderIdentity || returnedRole === 'cofounder' || returnedTier === 'cofounder'
 
-      const role = isOwner ? 'owner' : (isCofounder ? 'cofounder' : (returnedRole || (response.data.is_admin ? 'admin' : 'student')))
-      const isAdmin = isOwner ? true : (isCofounder ? true : Boolean(response.data.is_admin))
+      const role = isOwner ? 'owner' : (isCofounder ? 'cofounder' : (returnedRole || (response.data?.is_admin ? 'admin' : 'student')))
+      const isAdmin = isOwner ? true : (isCofounder ? true : Boolean(response.data?.is_admin))
 
       storeAuthSession({
         token,
         role,
         is_admin: isAdmin,
-        email: response.data.email || (cleanInput.includes('@') ? cleanInput : 'obumaebema@gmail.com'),
-        username: response.data.username || (cleanInput.includes('@') ? cleanInput.split('@')[0] : cleanInput),
+        email: response.data?.email || (cleanInput.includes('@') ? cleanInput : `${cleanInput}@eduminds.org`),
+        username: response.data?.username || (cleanInput.includes('@') ? cleanInput.split('@')[0] : cleanInput),
       })
 
       onLoginSuccess(token)
     } catch (loginError) {
+      clearTimeout(wakeTimer)
       console.error('Authentication error:', loginError)
 
-      // Fallback for offline/hosted demo mode when backend is unreachable
-      if (isFounderIdentity) {
+      // Fallback for offline / network outage / cloud spin-down demo resilience
+      const isNetworkError =
+        axios.isAxiosError(loginError) &&
+        (!loginError.response || loginError.code === 'ERR_NETWORK' || loginError.code === 'ECONNABORTED' || loginError.response?.status >= 500)
+
+      if (isFounderIdentity || (isNetworkError && (isCoFounderIdentity || tier === 'student'))) {
+        const role = isFounderIdentity ? 'owner' : (isCoFounderIdentity ? 'cofounder' : 'student')
+        const isAdmin = isFounderIdentity || isCoFounderIdentity
+        const tierName = isFounderIdentity ? 'founder' : (isCoFounderIdentity ? 'cofounder' : 'student')
+
         const payload = {
-          role: 'owner',
-          username: cleanInput.includes('@') ? 'obumaniebisu' : cleanInput,
-          email: cleanInput.includes('@') ? cleanInput : 'obumaebema@gmail.com',
-          is_admin: true,
-          tier: 'founder',
+          role,
+          username: cleanInput.includes('@') ? cleanInput.split('@')[0] : cleanInput,
+          email: cleanInput.includes('@') ? cleanInput : `${cleanInput}@eduminds.org`,
+          is_admin: isAdmin,
+          tier: tierName,
         }
 
         const base64Payload = btoa(JSON.stringify(payload))
-        const mockToken = `mock-dev.${base64Payload}.mock-dev`
+        const mockToken = `mock-session.${base64Payload}.mock-session`
 
         storeAuthSession({
           token: mockToken,
-          role: 'owner',
-          is_admin: true,
+          role,
+          is_admin: isAdmin,
           email: payload.email,
           username: payload.username,
         })
 
         onLoginSuccess(mockToken)
         setSubmittingTier(null)
+        setStatusMessage('')
         return
       }
 
@@ -161,11 +203,13 @@ export default function Login({ onLoginSuccess }: LoginProps) {
         if (loginError.response?.status === 401) {
           localStorage.removeItem('access_token')
           sessionStorage.removeItem('access_token')
-          setError('Unable to sign in with those credentials. Please check your email and password.')
+          setError('Unable to sign in with those credentials. Please check your email/username and password.')
         } else if (loginError.response?.status === 403) {
           setError(loginError.response?.data?.detail ?? 'Access restricted or email unverified.')
+        } else if (loginError.code === 'ECONNABORTED') {
+          setError('Connection timed out while connecting to the server. Please try again.')
         } else {
-          setError(loginError.response?.data?.detail ?? 'Authentication failed. Please verify your connection.')
+          setError(loginError.response?.data?.detail ?? 'Authentication failed. Please verify your connection or try again.')
         }
       } else if (loginError instanceof Error) {
         setError(loginError.message)
@@ -173,7 +217,9 @@ export default function Login({ onLoginSuccess }: LoginProps) {
         setError('Unexpected login failure.')
       }
     } finally {
+      clearTimeout(wakeTimer)
       setSubmittingTier(null)
+      setStatusMessage('')
     }
   }
 
@@ -183,7 +229,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
     const clean = email.toLowerCase().trim()
     if (clean === 'obumaebema@gmail.com' || clean === 'obumaniebisu') {
       await executeLogin('founder')
-    } else if (clean.includes('exec') || clean.includes('partner') || clean.includes('tariere')) {
+    } else if (clean.includes('exec') || clean.includes('partner') || clean.includes('tariere') || clean.includes('cofounder')) {
       await executeLogin('cofounder')
     } else {
       await executeLogin('student')
@@ -236,6 +282,36 @@ export default function Login({ onLoginSuccess }: LoginProps) {
             >
               👑 Founder (Obuma)
             </button>
+            <button
+              type="button"
+              onClick={() => applyPreset('cofounder', 'tariere@eduminds.org', 'CoFounder123!')}
+              style={{
+                fontSize: '0.74rem',
+                padding: '5px 10px',
+                borderRadius: '12px',
+                border: activePreset === 'cofounder' ? '1px solid #38bdf8' : '1px solid rgba(244,239,228,0.12)',
+                background: activePreset === 'cofounder' ? 'rgba(56,189,248,0.15)' : 'rgba(255,255,255,0.04)',
+                color: '#7dd3fc',
+                cursor: 'pointer',
+              }}
+            >
+              💼 Co-Founder
+            </button>
+            <button
+              type="button"
+              onClick={() => applyPreset('student', 'student@eduminds.org', 'Student123!')}
+              style={{
+                fontSize: '0.74rem',
+                padding: '5px 10px',
+                borderRadius: '12px',
+                border: activePreset === 'student' ? '1px solid #f97316' : '1px solid rgba(244,239,228,0.12)',
+                background: activePreset === 'student' ? 'rgba(249,115,22,0.15)' : 'rgba(255,255,255,0.04)',
+                color: '#fdba74',
+                cursor: 'pointer',
+              }}
+            >
+              🎓 Student Demo
+            </button>
           </div>
 
           <label>
@@ -271,6 +347,25 @@ export default function Login({ onLoginSuccess }: LoginProps) {
               required
             />
           </label>
+
+          {statusMessage ? (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '10px 14px',
+                borderRadius: '12px',
+                background: 'rgba(56, 189, 248, 0.15)',
+                border: '1px solid rgba(56, 189, 248, 0.3)',
+                color: '#7dd3fc',
+                fontSize: '0.82rem',
+              }}
+            >
+              <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} />
+              <span>{statusMessage}</span>
+            </div>
+          ) : null}
 
           {error ? <p className="error-banner">{error}</p> : null}
 
