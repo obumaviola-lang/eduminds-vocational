@@ -139,41 +139,34 @@ export default function Login({ onLoginSuccess }: LoginProps) {
         password: loginPassword,
       })
 
-      // Target dedicated tier endpoint with robust fallbacks
-      let targetEndpoint = `${BACKEND_URL}/api/v1/auth/student-login`
-      if (tier === 'founder') {
-        targetEndpoint = `${BACKEND_URL}/api/v1/auth/founder-login`
-      } else if (tier === 'cofounder') {
-        targetEndpoint = `${BACKEND_URL}/api/v1/auth/cofounder-login`
-      }
-
+      // Standard OAuth2 password flow endpoint with robust layered fallbacks
       let response: { data?: { access_token?: string; role?: string; tier?: string; is_admin?: boolean; email?: string; username?: string } }
 
       try {
-        response = await axios.post(targetEndpoint, body, {
+        response = await axios.post(`${BACKEND_URL}/api/v1/token`, body, {
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           timeout: 45000,
         })
-      } catch (tierErr) {
-        // Fallback to /api/v1/token if dedicated tier endpoint is unavailable
-        if (axios.isAxiosError(tierErr) && (tierErr.response?.status === 404 || tierErr.response?.status === 405)) {
+      } catch (tokenErr) {
+        if (axios.isAxiosError(tokenErr) && (tokenErr.response?.status === 404 || tokenErr.response?.status === 405)) {
           try {
-            response = await axios.post(`${BACKEND_URL}/api/v1/token`, body, {
+            response = await axios.post(`${BACKEND_URL}/api/v1/login`, body, {
               headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
               timeout: 45000,
             })
-          } catch (tokenErr) {
-            if (axios.isAxiosError(tokenErr) && tokenErr.response?.status === 404) {
-              response = await axios.post(`${BACKEND_URL}/api/v1/login`, body, {
+          } catch (loginErr) {
+            if (axios.isAxiosError(loginErr) && loginErr.response?.status === 404) {
+              const tierPath = tier === 'founder' ? 'founder-login' : tier === 'cofounder' ? 'cofounder-login' : 'student-login'
+              response = await axios.post(`${BACKEND_URL}/api/v1/auth/${tierPath}`, body, {
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                 timeout: 45000,
               })
             } else {
-              throw tokenErr
+              throw loginErr
             }
           }
         } else {
-          throw tierErr
+          throw tokenErr
         }
       }
 
