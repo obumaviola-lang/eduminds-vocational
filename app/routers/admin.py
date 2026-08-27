@@ -640,20 +640,24 @@ def get_cofounder_summary(
     )
 
 
-# ── 4. User & Role Management ────────────────────────────────────────────────
+# ── 4. User & Role Governance ────────────────────────────────────────────────
 
 @router.get(
     "/users",
     response_model=List[schemas.AdminUserOut],
-    summary="List users for role management",
+    summary="List all registered users (Owner & Admin Governance)",
+    description="Owner-protected endpoint to view every registered user account, including emails, usernames, roles, and verification status.",
 )
-def list_admin_users(
+def get_all_registered_users(
     query: Optional[str] = Query(None, description="Search term for username or email"),
     role: Optional[str] = Query(None, description="Filter by role: student, cofounder, admin, owner"),
-    current_user: models.User = Depends(auth.admin_required),
     db: Session = Depends(database.get_db),
+    current_owner: models.User = Depends(auth.get_current_active_owner),
 ):
-    """Search and list users with their active roles."""
+    """
+    Owner-protected endpoint to view every registered user account, 
+    including emails, usernames, roles, and verification status.
+    """
     user_query = db.query(models.User)
     if query:
         term = f"%{query.lower().strip()}%"
@@ -664,7 +668,7 @@ def list_admin_users(
     if role:
         user_query = user_query.filter(models.User.role == role.lower().strip())
 
-    users = user_query.order_by(desc(models.User.created_at)).limit(100).all()
+    users = user_query.order_by(desc(models.User.created_at)).all()
     return [schemas.AdminUserOut.model_validate(u) for u in users]
 
 
@@ -717,18 +721,23 @@ def update_user_role(
 @router.delete(
     "/users/{user_id}",
     response_model=schemas.UserDeleteResponse,
-    summary="Delete user (Owner & Executive Admin Governance)",
-    description="Permanently deletes a student or co-founder account from the platform with complete cascade cleanup. Platform founder accounts are permanently protected.",
+    summary="Delete user account (Owner & Executive Admin Governance)",
+    description="Allows the owner to delete any registered user account instantly with complete cascade cleanup. Platform founder accounts are permanently protected.",
 )
-def delete_admin_user(
+def delete_user_account(
     user_id: int,
-    current_user: models.User = Depends(auth.admin_required),
     db: Session = Depends(database.get_db),
+    current_owner: models.User = Depends(auth.get_current_active_owner),
 ):
-    """Permanently delete a student or co-founder user with safe cascading cleanup."""
+    """
+    Allows the owner to delete any registered user account instantly with complete cascade cleanup.
+    """
     target_user = db.query(models.User).filter(models.User.id == user_id).first()
     if not target_user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"User {user_id} not found",
+        )
 
     # 1. Protect Platform Owner (Obuma Ni-ebisu) from deletion
     if (
@@ -742,19 +751,12 @@ def delete_admin_user(
             detail="Cannot delete the platform founder Obuma Ni-ebisu. Platform founder accounts are permanent and protected.",
         )
 
-    # 2. Enforce that only the primary platform owner can delete Co-Founders or Admin accounts
-    if target_user.role in ["cofounder", "admin", "owner"] and not auth.is_owner_user(current_user):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only the platform founder Obuma Ni-ebisu can delete Co-Founder or Administrator accounts.",
-        )
-
     username = target_user.username
     email = target_user.email
     role = target_user.role
 
     try:
-        # 3. Explicit cascade cleanup for relational safety across Aiven PostgreSQL & SQLite
+        # 2. Explicit cascade cleanup for relational safety across PostgreSQL & SQLite
         # Delete message entries
         db.query(models.Message).filter(
             (models.Message.sender_id == user_id) | (models.Message.receiver_id == user_id)
@@ -796,14 +798,14 @@ def delete_admin_user(
             db.query(models.Submission).filter(models.Submission.student_id == s.id).delete(synchronize_session=False)
             db.delete(s)
 
-        # Now delete target user
+        # Delete target user
         db.delete(target_user)
         db.commit()
 
-        logger.info("[USER-DELETE] User '%s' (ID %d, role '%s') deleted by %s", username, user_id, role, current_user.username)
+        logger.info("[USER-DELETE] User '%s' (ID %d, role '%s') deleted by %s", username, user_id, role, current_owner.username)
 
         return schemas.UserDeleteResponse(
-            message=f"User '{username}' ({role}) has been permanently deleted.",
+            message=f"User {user_id} deleted",
             deleted_user_id=user_id,
             username=username,
             role=role,
@@ -818,4 +820,66 @@ def delete_admin_user(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to delete user: {str(exc)}",
         )
+
+
+# ── 5. Visitor Telemetry & Analytics Tracking ─────────────────────────────────
+
+@router.post(
+    "/visitors/track",
+    summary="Track visitor activity",
+    description="Logs anonymous or authenticated visitors landing on the platform.",
+)
+def track_visitor(
+    ip_address: Optional[str] = Query(None),
+    user_agent: Optional[str] = Query(None),
+    path: Optional[str] = Query(None),
+    referrer: Optional[str] = Query(None),
+    payload: Optional[schemas.VisitorTrackRequest] = None,
+    db: Session = Depends(database.get_db),
+):
+    """
+    Logs anonymous or authenticated visitors landing on the platform.
+    """
+    from datetime import datetime, timezone
+
+    resolved_ip = (payload.ip_address if payload and payload.ip_address else None) or ip_address
+    resolved_ua = (payload.user_agent if payload and payload.user_agent else None) or user_agent
+    resolved_path = (payload.path if payload and payload.path else None) or path or "/"
+    resolved_ref = (payload.referrer if payload and payload.referrer else None) or referrer
+
+    log = models.VisitorLog(
+        ip_address=resolved_ip,
+        user_agent=resolved_ua,
+        path=resolved_path,
+        referrer=resolved_ref,
+        visited_at=datetime.now(timezone.utc),
+    )
+    db.add(log)
+    db.commit()
+    db.refresh(log)
+    return {"status": "tracked", "id": log.id}
+
+
+@router.get(
+    "/visitors",
+    response_model=List[schemas.VisitorLogOut],
+    summary="Get all visitor logs (Owner only)",
+    description="Owner-protected endpoint to see all visitors who landed on the app.",
+)
+def get_all_visitors(
+    limit: int = Query(100, ge=1, le=500, description="Max visitor records to retrieve"),
+    db: Session = Depends(database.get_db),
+    current_owner: models.User = Depends(auth.get_current_active_owner),
+):
+    """
+    Owner-protected endpoint to see all visitors who landed on the app.
+    """
+    visitors = (
+        db.query(models.VisitorLog)
+        .order_by(models.VisitorLog.visited_at.desc())
+        .limit(limit)
+        .all()
+    )
+    return visitors
+
 

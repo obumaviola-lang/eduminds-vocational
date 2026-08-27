@@ -619,3 +619,8 @@ def get_current_user_profile(
         current_user.is_admin = True
         current_user.is_verified = True
     return current_user
+
+
+# Re-export owner dependency for admin & governance routers
+get_current_active_owner = auth_utils.get_current_active_owner
+

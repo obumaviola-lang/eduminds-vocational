@@ -448,6 +448,11 @@ def owner_required(current_user: models.User = Depends(get_current_user)) -> mod
     return current_user
 
 
+# Alias for explicit semantic clarity in admin & governance routers
+get_current_active_owner = owner_required
+
+
+
 def admin_required(current_user: models.User = Depends(get_current_user)) -> models.User:
     """Dependency verifying that the current user has administrative, cofounder, or owner privileges."""
     is_admin_role = current_user.role in ["owner", "cofounder", "admin", "Learning Architect"]

@@ -44,6 +44,25 @@ function DashboardShell() {
   })
 
   useEffect(() => {
+    // Non-blocking visitor analytics telemetry
+    try {
+      axios
+        .post(
+          `${BACKEND_URL}/api/v1/admin/visitors/track`,
+          {
+            path: window.location.pathname,
+            referrer: document.referrer || undefined,
+            user_agent: navigator.userAgent,
+          },
+          { timeout: 5000 }
+        )
+        .catch(() => {})
+    } catch {
+      // Ignore background telemetry errors
+    }
+  }, [])
+
+  useEffect(() => {
     function handleOverride() {
       const t = getStoredToken()
       if (t) {

@@ -876,3 +876,19 @@ class UserDeleteResponse(BaseModel):
     role: str
 
 
+class VisitorTrackRequest(BaseModel):
+    ip_address: Optional[str] = None
+    user_agent: Optional[str] = None
+    path: Optional[str] = None
+    referrer: Optional[str] = None
+
+
+class VisitorLogOut(BaseModel):
+    id: int
+    ip_address: Optional[str] = None
+    user_agent: Optional[str] = None
+    path: Optional[str] = None
+    referrer: Optional[str] = None
+    visited_at: Optional[datetime] = None
+
+    model_config = ConfigDict(from_attributes=True)

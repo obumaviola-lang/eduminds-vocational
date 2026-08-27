@@ -793,6 +793,14 @@ class XPTransaction(Base):
     user = relationship("User", back_populates="xp_transactions")
 
 
+class VisitorLog(Base):
+    """Logs anonymous or authenticated visitors landing on the platform."""
 
+    __tablename__ = "visitor_logs"
 
-
+    id = Column(Integer, primary_key=True, index=True)
+    ip_address = Column(String(100), nullable=True)
+    user_agent = Column(Text, nullable=True)
+    path = Column(String(255), nullable=True)
+    referrer = Column(String(255), nullable=True)
+    visited_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
