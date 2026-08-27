@@ -1,0 +1,52 @@
+# Core web framework
+gunicorn==24.1.1
+uvicorn[standard]==0.42.0
+fastapi==0.135.2
+python-multipart==0.0.21
+starlette==0.50.0
+
+# Database
+SQLAlchemy==2.0.46
+psycopg2-binary==2.9.10
+alembic==1.18.4
+greenlet==3.3.1
+
+# Authentication
+passlib[bcrypt]==1.7.4
+bcrypt==4.0.1
+python-jose[cryptography]==3.5.0
+cryptography==46.0.3
+
+# Data validation
+pydantic[email]==2.11.5
+pydantic_core==2.33.2
+email-validator==2.3.0
+annotated-types==0.7.0
+typing_extensions==4.15.0
+
+# Azure SDKs - only packages actually used by the app
+azure-storage-blob==12.28.0b1
+azure-ai-vision-imageanalysis==1.0.0
+azure-core==1.38.0
+azure-identity==1.25.1
+
+# HTTP / networking
+requests==2.32.5
+certifi==2026.1.4
+charset-normalizer==3.4.4
+idna==3.11
+urllib3==2.6.3
+
+# Templating
+Jinja2==3.1.6
+MarkupSafe==3.0.3
+
+# Certificate generation
+reportlab==4.2.5
+qrcode[pil]==8.0
+pillow==12.1.1
+
+# Utilities
+python-dotenv==1.2.1
+Mako==1.3.10
+tzdata==2025.2

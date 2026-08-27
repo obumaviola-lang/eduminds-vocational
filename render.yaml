@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: eduminds-app-1
+    runtime: python
+    region: oregon
+    plan: free
+    branch: main
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /ready
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        value: https://eduminds-vocational.netlify.app,https://eduminds-app-1.onrender.com,http://localhost:5173,http://localhost:3000
