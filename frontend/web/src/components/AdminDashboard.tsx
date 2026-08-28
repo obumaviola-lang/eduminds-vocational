@@ -8,7 +8,10 @@ import {
   BookOpen,
   CheckCircle2,
   ChevronRight,
+  Clock,
   Crown,
+  Eye,
+  EyeOff,
   FileCode,
   FileText,
   Flame,
@@ -16,6 +19,7 @@ import {
   LayoutDashboard,
   ListCheck,
   LogOut,
+  Mail,
   PieChart,
   Plus,
   Radio,
@@ -23,9 +27,9 @@ import {
   Save,
   Search,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Trash2,
-  UserCheck,
   UserPlus,
   Users,
   Video,
@@ -136,8 +140,11 @@ type AdminUser = {
   role: string
   is_admin: boolean
   is_verified: boolean
+  email_verified?: boolean
+  status?: string
   created_at?: string
 }
+
 
 // Fallback tracks in case database is cold-starting
 const VOCATIONAL_TRACKS = [
@@ -200,12 +207,16 @@ export default function AdminDashboard() {
   const [newMemberBio, setNewMemberBio] = useState('')
   const [isAddingTeam, setIsAddingTeam] = useState(false)
 
-  // User search filter
+  // User search, role filter, verification filter, & privacy reveal state
   const [userSearchQuery, setUserSearchQuery] = useState('')
   const [userRoleFilter, setUserRoleFilter] = useState('all')
+  const [userVerificationFilter, setUserVerificationFilter] = useState('all')
   const [deletingUserId, setDeletingUserId] = useState<number | null>(null)
+  const [revealAllEmails, setRevealAllEmails] = useState(false)
+  const [revealedUserIds, setRevealedUserIds] = useState<Set<number>>(new Set())
 
   // Flash message auto-clear
+
   useEffect(() => {
     if (successBanner) {
       const timer = setTimeout(() => setSuccessBanner(null), 5000)
@@ -486,6 +497,28 @@ export default function AdminDashboard() {
     return chapters.filter((c) => c.vocational_skill_id === selectedSkillId)
   }, [chapters, selectedSkillId])
 
+  function toggleRevealUserEmail(userId: number) {
+    setRevealedUserIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(userId)) {
+        next.delete(userId)
+      } else {
+        next.add(userId)
+      }
+      return next
+    })
+  }
+
+  function maskEmail(email: string) {
+    if (!email) return '••••••••'
+    const atIndex = email.indexOf('@')
+    if (atIndex <= 0) return '••••••••'
+    const name = email.slice(0, atIndex)
+    const domain = email.slice(atIndex + 1)
+    const maskedName = name.length <= 2 ? name[0] + '***' : name.slice(0, 2) + '••••' + name.slice(-1)
+    return `${maskedName}@${domain}`
+  }
+
   // Filtered users
   const filteredUsers = useMemo(() => {
     return usersList.filter((u) => {
@@ -493,9 +526,34 @@ export default function AdminDashboard() {
         u.username.toLowerCase().includes(userSearchQuery.toLowerCase()) ||
         u.email.toLowerCase().includes(userSearchQuery.toLowerCase())
       const matchesRole = userRoleFilter === 'all' || u.role.toLowerCase() === userRoleFilter.toLowerCase()
-      return matchesSearch && matchesRole
+      const isVerified = Boolean(u.is_verified || u.email_verified || u.role === 'owner')
+      const matchesVerification =
+        userVerificationFilter === 'all' ||
+        (userVerificationFilter === 'verified' && isVerified) ||
+        (userVerificationFilter === 'pending' && !isVerified)
+      return matchesSearch && matchesRole && matchesVerification
     })
-  }, [usersList, userSearchQuery, userRoleFilter])
+  }, [usersList, userSearchQuery, userRoleFilter, userVerificationFilter])
+
+  // User Governance telemetry summary
+  const userMetrics = useMemo(() => {
+    const total = usersList.length
+    const students = usersList.filter((u) => u.role === 'student').length
+    const executives = usersList.filter(
+      (u) => u.role === 'owner' || u.role === 'cofounder' || u.role === 'admin'
+    ).length
+    const verified = usersList.filter((u) => u.is_verified || u.email_verified || u.role === 'owner').length
+    const pending = total - verified
+    return {
+      total,
+      students,
+      executives,
+      verified,
+      pending,
+      verifiedRate: total > 0 ? Math.round((verified / total) * 100) : 100,
+    }
+  }, [usersList])
+
 
   // ── Unauthorized View ──────────────────────────────────────────────────────
   if (!token || !hasAdminAccess) {
@@ -1371,9 +1429,77 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* ── TAB 4: User & Role Management ───────────────────────────────────── */}
+        {/* ── TAB 4: User & Role Governance ───────────────────────────────────── */}
         {activeTab === 'users' && (
           <div className="space-y-6">
+            {/* 1. Telemetry & User Breakdown Cards */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-3xl border border-violet-500/30 bg-gradient-to-br from-violet-500/10 via-slate-900/80 to-slate-950 p-5 shadow-lg backdrop-blur">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-violet-300">
+                    Total Registered
+                  </span>
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/20 text-violet-300">
+                    <Users size={18} />
+                  </div>
+                </div>
+                <div className="mt-3 flex items-baseline gap-2">
+                  <span className="text-3xl font-black text-white">{userMetrics.total}</span>
+                  <span className="text-xs text-slate-400">Total accounts</span>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-400">All registered student & staff records</p>
+              </div>
+
+              <div className="rounded-3xl border border-cyan-500/30 bg-gradient-to-br from-cyan-500/10 via-slate-900/80 to-slate-950 p-5 shadow-lg backdrop-blur">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-cyan-300">
+                    Vocational Students
+                  </span>
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/20 text-cyan-300">
+                    <BookOpen size={18} />
+                  </div>
+                </div>
+                <div className="mt-3 flex items-baseline gap-2">
+                  <span className="text-3xl font-black text-white">{userMetrics.students}</span>
+                  <span className="text-xs text-slate-400">Learners</span>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-400">Enrolled across 8 vocational skills</p>
+              </div>
+
+              <div className="rounded-3xl border border-amber-500/30 bg-gradient-to-br from-amber-500/10 via-slate-900/80 to-slate-950 p-5 shadow-lg backdrop-blur">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-amber-300">
+                    Executive Governance
+                  </span>
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/20 text-amber-300">
+                    <Crown size={18} />
+                  </div>
+                </div>
+                <div className="mt-3 flex items-baseline gap-2">
+                  <span className="text-3xl font-black text-white">{userMetrics.executives}</span>
+                  <span className="text-xs text-slate-400">Leaders</span>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-400">Platform owner, co-founders & admins</p>
+              </div>
+
+              <div className="rounded-3xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/10 via-slate-900/80 to-slate-950 p-5 shadow-lg backdrop-blur">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+                    Verified Identity Ratio
+                  </span>
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-300">
+                    <CheckCircle2 size={18} />
+                  </div>
+                </div>
+                <div className="mt-3 flex items-baseline gap-2">
+                  <span className="text-3xl font-black text-white">{userMetrics.verifiedRate}%</span>
+                  <span className="text-xs text-emerald-400 font-semibold">{userMetrics.verified} verified</span>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-400">{userMetrics.pending} verification pending</p>
+              </div>
+            </div>
+
+            {/* 2. Search, Filter & Privacy Reveal Control Bar */}
             <div className="rounded-3xl border border-white/10 bg-slate-900/80 p-5 backdrop-blur">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex flex-wrap items-center gap-3">
@@ -1399,126 +1525,264 @@ export default function AdminDashboard() {
                     <option value="admin">Admins</option>
                     <option value="owner">Owners</option>
                   </select>
+
+                  <select
+                    value={userVerificationFilter}
+                    onChange={(e) => setUserVerificationFilter(e.target.value)}
+                    className="rounded-xl border border-white/15 bg-slate-950 px-3 py-2 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                  >
+                    <option value="all">All Verification Statuses</option>
+                    <option value="verified">Verified Only</option>
+                    <option value="pending">Pending Verification</option>
+                  </select>
                 </div>
 
-                <div className="text-xs text-slate-400">
-                  Showing <span className="text-white font-bold">{filteredUsers.length}</span> platform users
+                <div className="flex flex-wrap items-center gap-3">
+                  {/* Interactive Reveal Toggle for Secure Fields */}
+                  <button
+                    type="button"
+                    onClick={() => setRevealAllEmails((prev) => !prev)}
+                    className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition border shadow-sm ${
+                      revealAllEmails
+                        ? 'border-amber-400/50 bg-amber-400/15 text-amber-300 hover:bg-amber-400/25'
+                        : 'border-white/10 bg-slate-800 text-slate-300 hover:bg-slate-700'
+                    }`}
+                    title={revealAllEmails ? 'Mask all secure email addresses' : 'Reveal all secure email addresses'}
+                  >
+                    {revealAllEmails ? (
+                      <>
+                        <EyeOff size={14} className="text-amber-400" />
+                        <span>Mask Secure Data</span>
+                      </>
+                    ) : (
+                      <>
+                        <Eye size={14} className="text-cyan-400" />
+                        <span>Reveal Secure Data</span>
+                      </>
+                    )}
+                  </button>
+
+                  <div className="text-xs text-slate-400">
+                    Showing <span className="text-white font-bold">{filteredUsers.length}</span> of{' '}
+                    <span className="text-slate-300 font-semibold">{usersList.length}</span> users
+                  </div>
                 </div>
               </div>
             </div>
 
+            {/* 3. User Governance & Verification Table */}
             <div className="overflow-hidden rounded-3xl border border-white/10 bg-slate-900/60 backdrop-blur">
-              <table className="w-full text-left text-sm text-slate-200">
-                <thead className="border-b border-white/10 bg-slate-950/60 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  <tr>
-                    <th className="py-3.5 px-4">User</th>
-                    <th className="py-3.5 px-4">Role</th>
-                    <th className="py-3.5 px-4">Email Verification</th>
-                    <th className="py-3.5 px-4 text-right">Governance & Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5">
-                  {filteredUsers.map((user) => {
-                    const userId = (user.id ?? user.user_id) as number
-                    const uname = user.username?.toLowerCase() || ''
-                    const uemail = user.email?.toLowerCase() || ''
-                    const isUserOwner =
-                      user.role === 'owner' ||
-                      uname === 'obumaniebisu' ||
-                      uemail === 'obumaebema@gmail.com' ||
-                      uemail === 'obumaniebisu@eduminds.com'
-                    const isDeletingThisUser = deletingUserId === userId
-                    return (
-                      <tr key={userId} className="hover:bg-white/5 transition">
-                        <td className="py-3.5 px-4">
-                          <div className="font-semibold text-white flex items-center gap-2">
-                            {isUserOwner ? <Crown size={14} className="text-amber-400" /> : <UserCheck size={14} className="text-slate-500" />}
-                            <span>{user.username}</span>
-                          </div>
-                          <p className="text-xs text-slate-400">{user.email}</p>
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <span
-                            className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider ${
-                              user.role === 'owner'
-                                ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30'
-                                : user.role === 'cofounder'
-                                ? 'bg-emerald-400/20 text-emerald-300 border border-emerald-400/30'
-                                : user.role === 'admin'
-                                ? 'bg-cyan-400/20 text-cyan-300 border border-cyan-400/30'
-                                : 'bg-slate-800 text-slate-300'
-                            }`}
-                          >
-                            {user.role}
-                          </span>
-                        </td>
-                        <td className="py-3.5 px-4 text-xs">
-                          {user.is_verified || isUserOwner ? (
-                            <span className="text-emerald-400 font-medium">✓ Verified</span>
-                          ) : (
-                            <span className="text-amber-400 font-medium">⏳ Pending</span>
-                          )}
-                        </td>
-                        <td className="py-3.5 px-4 text-right">
-                          {isUserOwner ? (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/10 border border-amber-400/30 px-2.5 py-1 text-xs font-bold text-amber-300">
-                              <Crown size={12} className="text-amber-400" /> Protected Founder
-                            </span>
-                          ) : (
-                            <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
-                              {user.role !== 'cofounder' && isOwner && (
-                                <button
-                                  onClick={() => void handleUpdateUserRole(userId, 'cofounder')}
-                                  className="rounded-lg bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25 transition"
-                                >
-                                  Make Co-Founder
-                                </button>
-                              )}
-                              {user.role !== 'admin' && (
-                                <button
-                                  onClick={() => void handleUpdateUserRole(userId, 'admin')}
-                                  className="rounded-lg bg-cyan-500/15 border border-cyan-500/30 px-2.5 py-1 text-[11px] font-semibold text-cyan-300 hover:bg-cyan-500/25 transition"
-                                >
-                                  Make Admin
-                                </button>
-                              )}
-                              {user.role !== 'student' && (
-                                <button
-                                  onClick={() => void handleUpdateUserRole(userId, 'student')}
-                                  className="rounded-lg bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:bg-slate-700 transition"
-                                >
-                                  Set Student
-                                </button>
-                              )}
-
-                              {/* Delete button: explicitly rendered for every non-owner user */}
-                              <button
-                                disabled={isDeletingThisUser}
-                                onClick={() => void handleDeleteUser(userId, user.username, user.role, user.email)}
-                                title={`Permanently delete user "${user.username}"`}
-                                className="inline-flex items-center gap-1 rounded-lg bg-rose-500/15 border border-rose-500/30 px-2.5 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/25 hover:border-rose-500/50 transition disabled:opacity-50 disabled:cursor-not-allowed"
-                              >
-                                {isDeletingThisUser ? (
-                                  <>
-                                    <RefreshCw size={11} className="animate-spin" /> Deleting...
-                                  </>
-                                ) : (
-                                  <>
-                                    <Trash2 size={11} /> Delete
-                                  </>
-                                )}
-                              </button>
-                            </div>
-                          )}
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm text-slate-200">
+                  <thead className="border-b border-white/10 bg-slate-950/80 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    <tr>
+                      <th className="py-3.5 px-4">User & Identity</th>
+                      <th className="py-3.5 px-4">Role & Access</th>
+                      <th className="py-3.5 px-4">Email Verification</th>
+                      <th className="py-3.5 px-4">Account Status</th>
+                      <th className="py-3.5 px-4 text-right">Governance Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5">
+                    {filteredUsers.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-8 text-center text-xs text-slate-400">
+                          No users found matching the current search and filter criteria.
                         </td>
                       </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
+                    ) : (
+                      filteredUsers.map((user) => {
+                        const userId = (user.id ?? user.user_id) as number
+                        const uname = user.username?.toLowerCase() || ''
+                        const uemail = user.email?.toLowerCase() || ''
+                        const isUserOwner =
+                          user.role === 'owner' ||
+                          uname === 'obumaniebisu' ||
+                          uemail === 'obumaebema@gmail.com' ||
+                          uemail === 'obumaniebisu@eduminds.com'
+                        const isDeletingThisUser = deletingUserId === userId
+                        const isEmailRevealed = revealAllEmails || revealedUserIds.has(userId)
+                        const isUserVerified = Boolean(user.is_verified || user.email_verified || isUserOwner)
+                        const displayStatus = user.status || (isUserVerified ? 'active' : 'pending')
+
+                        return (
+                          <tr key={userId} className="hover:bg-white/5 transition">
+                            {/* User & Identity */}
+                            <td className="py-3.5 px-4">
+                              <div className="flex items-start gap-3">
+                                <div
+                                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-bold text-xs ${
+                                    isUserOwner
+                                      ? 'bg-amber-400/20 text-amber-300 border border-amber-400/40 shadow-sm'
+                                      : user.role === 'cofounder'
+                                      ? 'bg-emerald-400/20 text-emerald-300 border border-emerald-400/30'
+                                      : user.role === 'admin'
+                                      ? 'bg-cyan-400/20 text-cyan-300 border border-cyan-400/30'
+                                      : 'bg-slate-800 text-slate-300 border border-white/5'
+                                  }`}
+                                >
+                                  {isUserOwner ? (
+                                    <Crown size={16} />
+                                  ) : (
+                                    user.username.slice(0, 2).toUpperCase()
+                                  )}
+                                </div>
+
+                                <div>
+                                  <div className="font-semibold text-white flex items-center gap-1.5">
+                                    <span>{user.username}</span>
+                                    <span className="text-[10px] text-slate-500 font-mono">#{userId}</span>
+                                  </div>
+
+                                  <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-400 font-mono">
+                                    <Mail size={12} className="text-slate-500 shrink-0" />
+                                    <span>{isEmailRevealed ? user.email : maskEmail(user.email)}</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleRevealUserEmail(userId)}
+                                      title={isEmailRevealed ? 'Mask email' : 'Reveal email'}
+                                      className="text-slate-500 hover:text-cyan-300 transition p-0.5"
+                                    >
+                                      {isEmailRevealed ? <EyeOff size={12} /> : <Eye size={12} />}
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+
+                            {/* Role & Access */}
+                            <td className="py-3.5 px-4">
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider ${
+                                  user.role === 'owner'
+                                    ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30'
+                                    : user.role === 'cofounder'
+                                    ? 'bg-emerald-400/20 text-emerald-300 border border-emerald-400/30'
+                                    : user.role === 'admin'
+                                    ? 'bg-cyan-400/20 text-cyan-300 border border-cyan-400/30'
+                                    : 'bg-slate-800 text-slate-300 border border-white/10'
+                                }`}
+                              >
+                                {isUserOwner ? (
+                                  <Crown size={10} className="text-amber-400" />
+                                ) : user.role === 'cofounder' ? (
+                                  <Sparkles size={10} className="text-emerald-400" />
+                                ) : user.role === 'admin' ? (
+                                  <ShieldCheck size={10} className="text-cyan-400" />
+                                ) : (
+                                  <BookOpen size={10} className="text-slate-400" />
+                                )}
+                                <span>{user.role}</span>
+                              </span>
+                            </td>
+
+                            {/* Email Verification */}
+                            <td className="py-3.5 px-4 text-xs">
+                              {isUserVerified ? (
+                                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-300">
+                                  <CheckCircle2 size={12} className="text-emerald-400" />
+                                  <span>Verified</span>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-300">
+                                  <Clock size={12} className="text-amber-400" />
+                                  <span>Pending</span>
+                                </span>
+                              )}
+                            </td>
+
+                            {/* Account Status */}
+                            <td className="py-3.5 px-4 text-xs">
+                              <span
+                                className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                                  displayStatus === 'active'
+                                    ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                                    : displayStatus === 'suspended'
+                                    ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                                    : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                                }`}
+                              >
+                                <span
+                                  className={`h-1.5 w-1.5 rounded-full ${
+                                    displayStatus === 'active'
+                                      ? 'bg-emerald-400 animate-pulse'
+                                      : displayStatus === 'suspended'
+                                      ? 'bg-rose-400'
+                                      : 'bg-amber-400'
+                                  }`}
+                                />
+                                <span>{displayStatus}</span>
+                              </span>
+                            </td>
+
+                            {/* Governance Actions */}
+                            <td className="py-3.5 px-4 text-right">
+                              {isUserOwner ? (
+                                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/10 border border-amber-400/30 px-2.5 py-1 text-xs font-bold text-amber-300">
+                                  <Crown size={12} className="text-amber-400" /> Protected Founder
+                                </span>
+                              ) : (
+                                <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
+                                  {user.role !== 'cofounder' && isOwner && (
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleUpdateUserRole(userId, 'cofounder')}
+                                      className="rounded-lg bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25 transition"
+                                    >
+                                      Make Co-Founder
+                                    </button>
+                                  )}
+                                  {user.role !== 'admin' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleUpdateUserRole(userId, 'admin')}
+                                      className="rounded-lg bg-cyan-500/15 border border-cyan-500/30 px-2.5 py-1 text-[11px] font-semibold text-cyan-300 hover:bg-cyan-500/25 transition"
+                                    >
+                                      Make Admin
+                                    </button>
+                                  )}
+                                  {user.role !== 'student' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleUpdateUserRole(userId, 'student')}
+                                      className="rounded-lg bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:bg-slate-700 transition"
+                                    >
+                                      Set Student
+                                    </button>
+                                  )}
+
+                                  {/* Delete button: explicitly rendered for every non-owner user */}
+                                  <button
+                                    type="button"
+                                    disabled={isDeletingThisUser}
+                                    onClick={() => void handleDeleteUser(userId, user.username, user.role, user.email)}
+                                    title={`Permanently delete user "${user.username}"`}
+                                    className="inline-flex items-center gap-1 rounded-lg bg-rose-500/15 border border-rose-500/30 px-2.5 py-1 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/25 hover:border-rose-500/50 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                                  >
+                                    {isDeletingThisUser ? (
+                                      <>
+                                        <RefreshCw size={11} className="animate-spin" /> Deleting...
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Trash2 size={11} /> Delete
+                                      </>
+                                    )}
+                                  </button>
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        )
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}
+
       </main>
 
       {/* ── Modal: Add Team Member / Equity ──────────────────────────────────── */}

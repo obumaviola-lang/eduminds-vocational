@@ -55,6 +55,15 @@ class User(Base):
     def current_streak(self, value: int):
         self.streak_days = value
 
+    @property
+    def email_verified(self) -> bool:
+        return bool(self.is_verified)
+
+    @property
+    def status(self) -> str:
+        return "active" if self.is_verified else "pending"
+
+
 class Skill(Base):
     __tablename__ = "skills"
     

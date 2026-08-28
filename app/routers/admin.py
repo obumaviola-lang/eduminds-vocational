@@ -646,17 +646,17 @@ def get_cofounder_summary(
     "/users",
     response_model=List[schemas.AdminUserOut],
     summary="List all registered users (Owner & Admin Governance)",
-    description="Owner-protected endpoint to view every registered user account, including emails, usernames, roles, and verification status.",
+    description="Owner and Admin protected endpoint to view every registered user account, including emails, usernames, roles, email_verified, and status.",
 )
 def get_all_registered_users(
     query: Optional[str] = Query(None, description="Search term for username or email"),
     role: Optional[str] = Query(None, description="Filter by role: student, cofounder, admin, owner"),
     db: Session = Depends(database.get_db),
-    current_owner: models.User = Depends(auth.get_current_active_owner),
+    current_user: models.User = Depends(auth.admin_required),
 ):
     """
-    Owner-protected endpoint to view every registered user account, 
-    including emails, usernames, roles, and verification status.
+    Owner & Admin protected endpoint to view every registered user account, 
+    including emails, usernames, roles, email_verified, and status.
     """
     user_query = db.query(models.User)
     if query:
@@ -665,11 +665,12 @@ def get_all_registered_users(
             (func.lower(models.User.username).like(term))
             | (func.lower(models.User.email).like(term))
         )
-    if role:
+    if role and role.lower().strip() != "all":
         user_query = user_query.filter(models.User.role == role.lower().strip())
 
     users = user_query.order_by(desc(models.User.created_at)).all()
     return [schemas.AdminUserOut.model_validate(u) for u in users]
+
 
 
 @router.put(
@@ -727,16 +728,16 @@ def update_user_role(
 def delete_user_account(
     user_id: int,
     db: Session = Depends(database.get_db),
-    current_owner: models.User = Depends(auth.get_current_active_owner),
+    current_user: models.User = Depends(auth.admin_required),
 ):
     """
-    Allows the owner to delete any registered user account instantly with complete cascade cleanup.
+    Allows the owner and authorized admins to delete user accounts with complete cascade cleanup.
     """
     target_user = db.query(models.User).filter(models.User.id == user_id).first()
     if not target_user:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"User {user_id} not found",
+            detail="User not found",
         )
 
     # 1. Protect Platform Owner (Obuma Ni-ebisu) from deletion
@@ -751,12 +752,19 @@ def delete_user_account(
             detail="Cannot delete the platform founder Obuma Ni-ebisu. Platform founder accounts are permanent and protected.",
         )
 
+    # 2. Only platform owner Obuma Ni-ebisu can delete Co-Founder / Admin accounts
+    if target_user.role in ["cofounder", "admin", "owner"] and not auth.is_owner_user(current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the platform founder Obuma Ni-ebisu can delete Co-Founder accounts.",
+        )
+
     username = target_user.username
     email = target_user.email
     role = target_user.role
 
     try:
-        # 2. Explicit cascade cleanup for relational safety across PostgreSQL & SQLite
+        # 3. Explicit cascade cleanup for relational safety across PostgreSQL & SQLite
         # Delete message entries
         db.query(models.Message).filter(
             (models.Message.sender_id == user_id) | (models.Message.receiver_id == user_id)
@@ -802,14 +810,15 @@ def delete_user_account(
         db.delete(target_user)
         db.commit()
 
-        logger.info("[USER-DELETE] User '%s' (ID %d, role '%s') deleted by %s", username, user_id, role, current_owner.username)
+        logger.info("[USER-DELETE] User '%s' (ID %d, role '%s') deleted by %s", username, user_id, role, current_user.username)
 
         return schemas.UserDeleteResponse(
-            message=f"User {user_id} deleted",
+            message=f"User {user_id} ({username}) permanently deleted.",
             deleted_user_id=user_id,
             username=username,
             role=role,
         )
+
     except HTTPException:
         db.rollback()
         raise
@@ -822,7 +831,12 @@ def delete_user_account(
         )
 
 
+# Alias for backward compatibility across routers and test harnesses
+delete_admin_user = delete_user_account
+
+
 # ── 5. Visitor Telemetry & Analytics Tracking ─────────────────────────────────
+
 
 @router.post(
     "/visitors/track",

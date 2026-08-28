@@ -160,9 +160,20 @@ def test_get_visitors_owner_protection(
 def test_get_all_registered_users_and_delete(
     client: TestClient, db: Session, owner_token_and_user, student_token_and_user
 ):
-    """Test owner viewing registered users and deleting an account."""
+    """Test owner & admin viewing registered users (with email, role, email_verified, status) and deleting an account."""
     owner_token, owner_user = owner_token_and_user
     student_token, student_user = student_token_and_user
+
+    # Create an admin user to test admin access
+    admin_user = models.User(
+        username="governance_admin_user",
+        email="gov_admin@example.com",
+        hashed_password=auth.get_password_hash("AdminPass123!"),
+        role="admin",
+        is_admin=True,
+        is_verified=True,
+    )
+    db.add(admin_user)
 
     # Create a disposable user to test deletion
     disposable_user = models.User(
@@ -175,10 +186,43 @@ def test_get_all_registered_users_and_delete(
     )
     db.add(disposable_user)
     db.commit()
+    db.refresh(admin_user)
     db.refresh(disposable_user)
     disp_id = disposable_user.id
 
-    # 1. List users as owner
+    admin_token = auth.create_access_token(
+        data={
+            "sub": admin_user.email,
+            "email": admin_user.email,
+            "username": admin_user.username,
+            "role": "admin",
+            "is_admin": True,
+            "tier": "cofounder",
+        },
+        expires_delta=timedelta(days=7),
+    )
+
+    # 1. Unauthenticated request -> 401
+    resp_unauth = client.get("/api/v1/admin/users")
+    assert resp_unauth.status_code == 401
+
+    # 2. Student request -> 403 Forbidden
+    resp_stu = client.get(
+        "/api/v1/admin/users",
+        headers={"Authorization": f"Bearer {student_token}"},
+    )
+    assert resp_stu.status_code == 403
+
+    # 3. Admin request -> 200 OK
+    resp_admin = client.get(
+        "/api/v1/admin/users",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert resp_admin.status_code == 200, resp_admin.text
+    admin_users = resp_admin.json()
+    assert isinstance(admin_users, list)
+
+    # 4. List users as owner & check required fields: email, role, email_verified, status
     resp = client.get(
         "/api/v1/admin/users",
         headers={"Authorization": f"Bearer {owner_token}"},
@@ -189,14 +233,32 @@ def test_get_all_registered_users_and_delete(
     user_ids = [u["id"] for u in users]
     assert disp_id in user_ids
 
-    # 2. Delete disposable user as student -> 403 Forbidden
+    # Verify payload format contains required governance attributes
+    target_entry = next(u for u in users if u["id"] == disp_id)
+    assert target_entry["email"] == "delete_me_99@example.com"
+    assert target_entry["role"] == "student"
+    assert target_entry["email_verified"] is True
+    assert target_entry["status"] == "active"
+    assert target_entry["is_verified"] is True
+
+    # 5. Search query filtering
+    resp_search = client.get(
+        "/api/v1/admin/users?query=user_to_delete_99",
+        headers={"Authorization": f"Bearer {owner_token}"},
+    )
+    assert resp_search.status_code == 200
+    search_results = resp_search.json()
+    assert len(search_results) == 1
+    assert search_results[0]["id"] == disp_id
+
+    # 6. Delete disposable user as student -> 403 Forbidden
     resp_del_stu = client.delete(
         f"/api/v1/admin/users/{disp_id}",
         headers={"Authorization": f"Bearer {student_token}"},
     )
     assert resp_del_stu.status_code == 403
 
-    # 3. Attempt to delete platform owner as owner -> 403 Forbidden
+    # 7. Attempt to delete platform owner as owner -> 403 Forbidden
     resp_del_owner = client.delete(
         f"/api/v1/admin/users/{owner_user.id}",
         headers={"Authorization": f"Bearer {owner_token}"},
@@ -204,7 +266,7 @@ def test_get_all_registered_users_and_delete(
     assert resp_del_owner.status_code == 403
     assert "platform founder" in resp_del_owner.json()["detail"].lower() or "owner" in resp_del_owner.json()["detail"].lower()
 
-    # 4. Delete disposable user as owner -> 200 OK
+    # 8. Delete disposable user as owner -> 200 OK
     resp_del_ok = client.delete(
         f"/api/v1/admin/users/{disp_id}",
         headers={"Authorization": f"Bearer {owner_token}"},
@@ -216,3 +278,4 @@ def test_get_all_registered_users_and_delete(
     # Verify user is gone from DB
     check_u = db.query(models.User).filter(models.User.id == disp_id).first()
     assert check_u is None
+
