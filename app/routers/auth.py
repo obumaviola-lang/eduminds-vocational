@@ -12,7 +12,7 @@ Student Authentication & Security Router for EduMinds:
 
 import logging
 from typing import List, Optional
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.security import OAuth2PasswordRequestForm
@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy import func
 
-from app import models, schemas, auth_utils
+from app import models, schemas, auth_utils, notifications
 from app.database import get_db
 
 logger = logging.getLogger(__name__)
@@ -490,13 +490,13 @@ def get_auth_tier(
     "/forgot-password",
     response_model=schemas.ForgotPasswordResponse,
     summary="Request password reset token",
-    description="Generates a 1-hour password reset token for registered student emails.",
+    description="Generates a 1-hour password reset token for registered student emails, stores it in the database, and dispatches a reset email.",
 )
 def forgot_password(
     payload: schemas.ForgotPasswordRequest,
     db: Session = Depends(get_db),
 ):
-    """Generate a 1-hour password reset token for valid registered user."""
+    """Generate a 1-hour password reset token for valid registered user, store in DB, and send email."""
     clean_email = payload.email.lower().strip()
     user = (
         db.query(models.User)
@@ -509,10 +509,46 @@ def forgot_password(
             detail="No account found with this email address.",
         )
 
+    # Invalidate any prior unused reset tokens for this user
+    try:
+        db.query(models.PasswordResetToken).filter(
+            models.PasswordResetToken.user_id == user.id,
+            models.PasswordResetToken.is_used == False,  # noqa: E712
+        ).update({"is_used": True})
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        logger.warning("Could not invalidate prior reset tokens: %s", e)
+
+    # Generate 1-hour cryptographically signed reset token
     reset_token = auth_utils.create_password_reset_token(user.email)
+    expires_at = datetime.now(timezone.utc) + timedelta(hours=auth_utils.PASSWORD_RESET_TOKEN_EXPIRE_HOURS)
+
+    # Store token in database
+    token_record = models.PasswordResetToken(
+        user_id=user.id,
+        email=user.email,
+        token=reset_token,
+        expires_at=expires_at,
+        is_used=False,
+    )
+    db.add(token_record)
+    db.commit()
+    db.refresh(token_record)
+
+    # Construct reset link
+    frontend_base_url = "https://eduminds.netlify.app"
+    reset_link = f"{frontend_base_url}/reset-password?token={reset_token}"
+
+    # Dispatch email
+    notifications.send_password_reset_email(
+        to_email=user.email,
+        reset_token=reset_token,
+        reset_link=reset_link,
+    )
 
     return schemas.ForgotPasswordResponse(
-        message="Password reset token generated. Use /reset-password with this token to update your password.",
+        message="Password reset link sent to your registered email address. Please check your inbox.",
         reset_token=reset_token,
     )
 
@@ -521,20 +557,33 @@ def forgot_password(
     "/reset-password",
     response_model=schemas.ResetPasswordResponse,
     summary="Reset student password with token",
-    description="Validates a 1-hour reset token and updates the user's password in the database.",
+    description="Validates a 1-hour reset token against the database, securely hashes the new password with bcrypt, and updates the user's record.",
 )
 def reset_password(
     payload: schemas.ResetPasswordRequest,
     db: Session = Depends(get_db),
 ):
-    """Validate 1-hour reset token and update user's hashed password."""
+    """Validate 1-hour reset token, check DB persistence & revocation, and update user's hashed password."""
     if not payload.new_password or len(payload.new_password) < 6:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="New password must be at least 6 characters.",
         )
 
+    # 1. Verify token signature and expiration cryptographically
     email = auth_utils.verify_password_reset_token(payload.token)
+
+    # 2. Verify token record in database (check if already used or revoked)
+    token_record = (
+        db.query(models.PasswordResetToken)
+        .filter(models.PasswordResetToken.token == payload.token)
+        .first()
+    )
+    if token_record and token_record.is_used:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password reset token is invalid, expired, or has already been used.",
+        )
 
     user = (
         db.query(models.User)
@@ -547,7 +596,13 @@ def reset_password(
             detail="User associated with this reset token was not found.",
         )
 
+    # 3. Securely hash new password using bcrypt and update database record
     user.hashed_password = auth_utils.get_password_hash(payload.new_password)
+
+    # 4. Mark token record as used
+    if token_record:
+        token_record.is_used = True
+
     db.commit()
     db.refresh(user)
 

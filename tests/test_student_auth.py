@@ -375,3 +375,140 @@ def test_student_kayode_and_chizoba_express_login_and_token_routes(client: TestC
         assert isinstance(tracks_res.json(), list)
 
 
+def test_forgot_password_and_reset_password_flow(client: TestClient, db: Session):
+    """Verify full Forgot Password -> DB persistence -> Reset Password -> Reuse Prevention -> Login with new credentials."""
+    user_creds = {
+        "username": "reset_user_test",
+        "email": "reset_user@eduminds.org",
+        "password": "InitialPassword123!",
+    }
+
+    # 1. Register & verify user
+    reg_resp = client.post("/api/v1/register", json=user_creds)
+    assert reg_resp.status_code == 201
+    verify_token = reg_resp.json()["verification_token"]
+    client.get(f"/api/v1/verify-email?token={verify_token}")
+
+    # 2. Forgot password for non-existent email returns 404
+    bad_forgot = client.post(
+        "/api/v1/auth/forgot-password",
+        json={"email": "non_existent_ghost@eduminds.org"},
+    )
+    assert bad_forgot.status_code == 404
+    assert "No account found" in bad_forgot.json()["detail"]
+
+    # 3. Forgot password for registered user returns 200 with reset_token
+    forgot_resp = client.post(
+        "/api/v1/auth/forgot-password",
+        json={"email": user_creds["email"]},
+    )
+    assert forgot_resp.status_code == 200, forgot_resp.text
+    forgot_data = forgot_resp.json()
+    assert "reset_token" in forgot_data
+    reset_token = forgot_data["reset_token"]
+
+    # 4. Verify token record exists in database
+    token_record = (
+        db.query(models.PasswordResetToken)
+        .filter(models.PasswordResetToken.token == reset_token)
+        .first()
+    )
+    assert token_record is not None
+    assert token_record.email == user_creds["email"]
+    assert token_record.is_used is False
+
+    # 5. Reset password with short password fails (400)
+    short_pass = client.post(
+        "/api/v1/auth/reset-password",
+        json={"token": reset_token, "new_password": "123"},
+    )
+    assert short_pass.status_code == 400
+    assert "at least 6 characters" in short_pass.json()["detail"]
+
+    # 6. Reset password with tampered token fails (400)
+    tampered_token = client.post(
+        "/api/v1/auth/reset-password",
+        json={"token": "tampered.jwt.reset.token", "new_password": "ValidNewPassword123!"},
+    )
+    assert tampered_token.status_code == 400
+
+    # 7. Reset password with valid token succeeds (200)
+    new_password = "BrandNewSuperPassword2026!"
+    reset_resp = client.post(
+        "/api/v1/auth/reset-password",
+        json={"token": reset_token, "new_password": new_password},
+    )
+    assert reset_resp.status_code == 200, reset_resp.text
+    assert "successfully" in reset_resp.json()["message"].lower()
+
+    # 8. Verify token is marked as used in DB
+    db.refresh(token_record)
+    assert token_record.is_used is True
+
+    # 9. Reusing the same token must now fail with 400 (Token reuse prevention)
+    reuse_resp = client.post(
+        "/api/v1/auth/reset-password",
+        json={"token": reset_token, "new_password": "YetAnotherPassword999!"},
+    )
+    assert reuse_resp.status_code == 400
+    assert "already been used" in reuse_resp.json()["detail"].lower()
+
+    # 10. Login with OLD password must now fail (401)
+    old_login = client.post(
+        "/api/v1/login",
+        data={"username": user_creds["email"], "password": user_creds["password"]},
+    )
+    assert old_login.status_code == 401
+
+    # 11. Login with NEW password succeeds (200)
+    new_login = client.post(
+        "/api/v1/login",
+        data={"username": user_creds["email"], "password": new_password},
+    )
+    assert new_login.status_code == 200
+    assert "access_token" in new_login.json()
+
+
+def test_forgot_password_invalidation_of_prior_tokens(client: TestClient, db: Session):
+    """Verify requesting a new reset token invalidates prior unused tokens for the same user."""
+    user_creds = {
+        "username": "multi_reset_user",
+        "email": "multi_reset@eduminds.org",
+        "password": "MultiPassword123!",
+    }
+
+    # Register & verify
+    reg = client.post("/api/v1/register", json=user_creds)
+    assert reg.status_code == 201
+    client.get(f"/api/v1/verify-email?token={reg.json()['verification_token']}")
+
+    # Request 1st reset token
+    resp1 = client.post("/forgot-password", json={"email": user_creds["email"]})
+    assert resp1.status_code == 200
+    token1 = resp1.json()["reset_token"]
+
+    # Request 2nd reset token
+    resp2 = client.post("/api/v1/forgot-password", json={"email": user_creds["email"]})
+    assert resp2.status_code == 200
+    token2 = resp2.json()["reset_token"]
+
+    # Token 1 should be marked as used/invalidated in DB
+    rec1 = db.query(models.PasswordResetToken).filter(models.PasswordResetToken.token == token1).first()
+    assert rec1 is not None
+    assert rec1.is_used is True
+
+    # Token 2 should be active
+    rec2 = db.query(models.PasswordResetToken).filter(models.PasswordResetToken.token == token2).first()
+    assert rec2 is not None
+    assert rec2.is_used is False
+
+    # Attempting to use Token 1 should fail
+    fail_reset = client.post("/reset-password", json={"token": token1, "new_password": "NewSecretPassword123!"})
+    assert fail_reset.status_code == 400
+
+    # Using Token 2 should succeed
+    ok_reset = client.post("/api/v1/reset-password", json={"token": token2, "new_password": "NewSecretPassword123!"})
+    assert ok_reset.status_code == 200
+
+
+

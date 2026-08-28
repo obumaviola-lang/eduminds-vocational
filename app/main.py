@@ -372,6 +372,9 @@ app.add_middleware(
 
 app.include_router(auth_router.router)
 app.include_router(auth_router.router, prefix="/api/v1")
+app.include_router(auth_router.router, prefix="/auth")
+app.include_router(auth_router.router, prefix="/api/v1/auth")
+
 app.include_router(ai_tutor_router.router)
 app.include_router(messages_router.router)
 app.include_router(progress_router.router)

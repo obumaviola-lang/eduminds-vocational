@@ -487,7 +487,21 @@ export default function Login({ onLoginSuccess }: LoginProps) {
           </label>
 
           <label>
-            <span>Password</span>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span>Password</span>
+              <Link
+                to="/forgot-password"
+                style={{
+                  fontSize: '0.78rem',
+                  color: '#f28925',
+                  textDecoration: 'none',
+                  fontWeight: 500,
+                  transition: 'opacity 150ms',
+                }}
+              >
+                Forgot password?
+              </Link>
+            </div>
             <input
               autoCapitalize="none"
               autoComplete="current-password"

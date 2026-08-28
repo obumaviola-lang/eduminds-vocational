@@ -38,6 +38,7 @@ class User(Base):
     showcase_upvotes = relationship("ShowcaseUpvote", back_populates="user", cascade="all, delete-orphan")
     showcase_comments = relationship("ShowcaseComment", back_populates="user", cascade="all, delete-orphan")
     xp_transactions = relationship("XPTransaction", back_populates="user", cascade="all, delete-orphan")
+    password_reset_tokens = relationship("PasswordResetToken", back_populates="user", cascade="all, delete-orphan")
 
     @property
     def total_xp(self) -> int:
@@ -813,3 +814,19 @@ class VisitorLog(Base):
     path = Column(String(255), nullable=True)
     referrer = Column(String(255), nullable=True)
     visited_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class PasswordResetToken(Base):
+    """Temporary storage for time-sensitive password reset tokens."""
+
+    __tablename__ = "password_reset_tokens"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    email = Column(String(150), nullable=False, index=True)
+    token = Column(String(512), unique=True, nullable=False, index=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    is_used = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    user = relationship("User", back_populates="password_reset_tokens")

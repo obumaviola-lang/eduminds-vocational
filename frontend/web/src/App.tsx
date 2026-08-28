@@ -10,6 +10,8 @@ import PublicLanding from './components/PublicLanding'
 
 
 import Signup from './components/Signup'
+import ForgotPassword from './components/ForgotPassword'
+import ResetPassword from './components/ResetPassword'
 import UploadPractical from './components/UploadPractical'
 import CateringSubmission from './components/CateringSubmission'
 import BarberAnalysis from './components/BarberAnalysis'
@@ -136,6 +138,8 @@ function App() {
         <Route path="/" element={<PublicLanding />} />
         <Route path="/login" element={<Login onLoginSuccess={() => window.location.replace('/dashboard')} />} />
         <Route path="/signup" element={<Signup />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
 
         {/* Private dashboard route */}
         <Route path="/dashboard" element={<DashboardShell />} />

@@ -10,6 +10,7 @@ Security & Cryptography module for EduMinds:
 """
 
 import os
+import uuid
 import logging
 from datetime import datetime, timedelta, timezone
 from typing import Optional, Dict, Any
@@ -160,6 +161,7 @@ def create_email_verification_token(email: str) -> str:
     payload = {
         "sub": email.lower().strip(),
         "type": "email_verification",
+        "jti": str(uuid.uuid4()),
         "exp": expire,
     }
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
@@ -195,9 +197,11 @@ def create_password_reset_token(email: str) -> str:
     payload = {
         "sub": email.lower().strip(),
         "type": "password_reset",
+        "jti": str(uuid.uuid4()),
         "exp": expire,
     }
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+
 
 
 def verify_password_reset_token(token: str) -> str:

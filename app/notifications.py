@@ -66,3 +66,32 @@ def send_submission_status_email(user_email: str, submission_id: int, status: st
     except Exception as e:
         # best effort, don't fail entire flow on email issue
         logger.error(f"Failed sending submission status email: {e}")
+
+
+def send_password_reset_email(to_email: str, reset_token: str, reset_link: str) -> bool:
+    """Dispatches a password reset email to the user with the 1-hour time-sensitive reset link."""
+    subject = "EduMinds - Password Reset Request"
+    body = (
+        f"Hello,\n\n"
+        f"We received a request to reset your password for your EduMinds vocational learning account.\n\n"
+        f"Click the link below to set a new password:\n"
+        f"{reset_link}\n\n"
+        f"Your reset token is:\n"
+        f"{reset_token}\n\n"
+        f"This link and token are time-sensitive and expire in 1 hour.\n"
+        f"If you did not request this password reset, please ignore this email; your account remains secure.\n\n"
+        f"Best regards,\n"
+        f"EduMinds Security Team\n"
+        f"https://eduminds.netlify.app"
+    )
+    try:
+        if all([SMTP_HOST, SMTP_USER, SMTP_PASSWORD, EMAIL_FROM]):
+            send_email(to_email, subject, body)
+            logger.info("Password reset email successfully dispatched to %s", to_email)
+        else:
+            logger.info("[DEV-EMAIL-DISPATCH] SMTP not configured. Password reset link for %s: %s", to_email, reset_link)
+        return True
+    except Exception as e:
+        logger.error("Failed sending password reset email to %s: %s", to_email, e)
+        return False
+
