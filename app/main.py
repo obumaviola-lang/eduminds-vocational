@@ -186,10 +186,12 @@ def _print_registered_routes(app_instance: FastAPI) -> None:
     """Print every registered route at startup for deployment debugging."""
     print("[STARTUP] Registered routes:")
     logger.info("[STARTUP] Registered routes:")
-    for route in sorted(app_instance.routes, key=lambda r: r.path):
+    for route in sorted(app_instance.routes, key=lambda r: getattr(r, "path", getattr(r, "prefix", str(r)))):
+        path = getattr(route, "path", getattr(route, "prefix", str(route)))
         methods = sorted(route.methods) if isinstance(route, APIRoute) and route.methods else []
         methods_text = ",".join(methods) if methods else "N/A"
-        route_line = f"[ROUTE] {methods_text} {route.path} -> {route.name}"
+        name = getattr(route, "name", type(route).__name__)
+        route_line = f"[ROUTE] {methods_text} {path} -> {name}"
         print(route_line)
         logger.info(route_line)
 
