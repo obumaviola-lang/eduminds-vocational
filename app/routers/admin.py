@@ -664,11 +664,11 @@ def get_all_registered_users(
     if query and query.strip():
         term = f"%{query.lower().strip()}%"
         user_query = user_query.filter(
-            (func.lower(models.User.username).like(term))
-            | (func.lower(models.User.email).like(term))
+            (func.lower(func.trim(models.User.username)).like(term))
+            | (func.lower(func.trim(models.User.email)).like(term))
         )
     if role and role.lower().strip() not in ("", "all", "none"):
-        user_query = user_query.filter(func.lower(models.User.role) == role.lower().strip())
+        user_query = user_query.filter(func.lower(func.trim(models.User.role)) == role.lower().strip())
 
     if is_verified is not None:
         user_query = user_query.filter(models.User.is_verified == is_verified)
@@ -907,5 +907,21 @@ def get_all_visitors(
         .all()
     )
     return visitors
+
+
+# Direct /admin alias router so all admin routes work under /admin/* as well as /api/v1/admin/*
+admin_direct_router = APIRouter(prefix="/admin", tags=["Admin & Owner Control Panel (Direct)"])
+for route in router.routes:
+    path_suffix = route.path[len("/api/v1/admin"):] if route.path.startswith("/api/v1/admin") else route.path
+    admin_direct_router.add_api_route(
+        path=path_suffix,
+        endpoint=route.endpoint,
+        methods=route.methods,
+        response_model=getattr(route, "response_model", None),
+        status_code=getattr(route, "status_code", None),
+        summary=getattr(route, "summary", None),
+        description=getattr(route, "description", None),
+    )
+
 
 

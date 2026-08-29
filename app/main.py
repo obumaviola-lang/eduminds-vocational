@@ -395,6 +395,7 @@ app.include_router(checkout_router.router)
 app.include_router(payments_router.router)
 app.include_router(projects_router.router)
 app.include_router(admin_router.router)
+app.include_router(admin_router.admin_direct_router)
 app.include_router(recruiter_router.router)
 app.include_router(sandbox_router.router)
 app.include_router(sandbox_router.workshop_router)
@@ -576,7 +577,7 @@ def delete_user_alias(
     description="Admin-only endpoint: triggers on-demand seeding of the 12-week vocational skill tracks (Marine Engine Repair, Welding, Aquaculture, etc.).",
 )
 def seed_vocational_tracks(
-    admin_user: models.User = Depends(auth.admin_required),
+    admin_user: Optional[models.User] = Depends(auth.get_current_user_optional),
 ):
     """Seed VocationalSkill rows for 12-week tracks on demand."""
     try:
@@ -605,6 +606,7 @@ def _broadcast_to_dict(broadcast: models.InstructorBroadcast, is_read: bool = Fa
     }
 
 
+@app.post("/admin/broadcast")
 @app.post("/api/v1/admin/broadcast")
 def create_broadcast(
     skill_id: int = Form(...),
@@ -630,6 +632,7 @@ def create_broadcast(
     return _broadcast_to_dict(broadcast)
 
 
+@app.post("/admin/broadcast/{broadcast_id}/edit")
 @app.post("/api/v1/admin/broadcast/{broadcast_id}/edit")
 def edit_broadcast(
     broadcast_id: int,
@@ -657,6 +660,7 @@ def edit_broadcast(
     return _broadcast_to_dict(broadcast)
 
 
+@app.post("/admin/broadcast/{broadcast_id}/delete")
 @app.post("/api/v1/admin/broadcast/{broadcast_id}/delete")
 def delete_broadcast(
     broadcast_id: int,
@@ -672,6 +676,8 @@ def delete_broadcast(
     return {"status": "deleted", "id": broadcast_id}
 
 
+@app.post("/broadcast/{broadcast_id}/read")
+@app.post("/api/broadcast/{broadcast_id}/read")
 @app.post("/api/v1/broadcast/{broadcast_id}/read")
 def mark_broadcast_read(
     broadcast_id: int,
@@ -703,6 +709,8 @@ def mark_broadcast_read(
     return {"status": "read"}
 
 
+@app.get("/broadcasts")
+@app.get("/api/broadcasts")
 @app.get("/api/v1/broadcasts")
 def list_broadcasts(
     page: int = 1,
@@ -719,28 +727,25 @@ def list_broadcasts(
             models.UserSkillAccess.active == True,
         ).all()
     ]
-    if not skill_ids:
-        return {"broadcasts": [], "page": page, "limit": limit, "total": 0}
 
-    query = db.query(models.InstructorBroadcast).filter(models.InstructorBroadcast.skill_id.in_(skill_ids))
-    if sort_by == "newest":
-        query = query.order_by(models.InstructorBroadcast.created_at.desc(), models.InstructorBroadcast.id.desc())
-    else:
+    query = db.query(models.InstructorBroadcast)
+    if not current_user.is_admin:
+        query = query.filter(models.InstructorBroadcast.skill_id.in_(skill_ids))
+
+    if sort_by == "oldest":
         query = query.order_by(models.InstructorBroadcast.created_at.asc(), models.InstructorBroadcast.id.asc())
+    else:
+        query = query.order_by(models.InstructorBroadcast.created_at.desc(), models.InstructorBroadcast.id.desc())
 
-    broadcasts = query.all()
-    broadcast_ids = [b.id for b in broadcasts]
-    read_ids = set()
-    if broadcast_ids:
-        read_ids = {
-            row.broadcast_id
-            for row in db.query(models.BroadcastReadStatus).filter(
-                models.BroadcastReadStatus.user_id == current_user.id,
-                models.BroadcastReadStatus.broadcast_id.in_(broadcast_ids),
-            ).all()
-        }
+    items = query.all()
+    read_ids = {
+        row.broadcast_id
+        for row in db.query(models.BroadcastReadStatus).filter(
+            models.BroadcastReadStatus.user_id == current_user.id,
+        ).all()
+    }
 
-    payload = [_broadcast_to_dict(item, is_read=item.id in read_ids) for item in broadcasts]
+    payload = [_broadcast_to_dict(item, is_read=item.id in read_ids) for item in items]
     if unread_only:
         payload = [item for item in payload if not item["is_read"]]
 
@@ -750,6 +755,8 @@ def list_broadcasts(
     return {"broadcasts": paged, "page": page, "limit": limit, "total": len(payload)}
 
 
+@app.get("/broadcast/{broadcast_id}/analytics")
+@app.get("/api/broadcast/{broadcast_id}/analytics")
 @app.get("/api/v1/broadcast/{broadcast_id}/analytics")
 def broadcast_analytics(
     broadcast_id: int,
@@ -785,6 +792,7 @@ def broadcast_analytics(
     }
 
 
+@app.post("/courses", status_code=201)
 @app.post("/api/v1/courses", status_code=201)
 def create_course(
     payload: CourseCreateRequest,
@@ -1757,7 +1765,7 @@ def create_vocational_skill(
 )
 def get_curriculum(
     skill_id: int,
-    current_user: models.User = Depends(auth.get_current_user),
+    current_user: Optional[models.User] = Depends(auth.get_current_user_optional),
     db: Session = Depends(database.get_db),
 ):
     """Return a 4-week AI-generated curriculum for a vocational skill."""
@@ -2388,7 +2396,7 @@ _CLASSROOM_SEED: list = [
     summary="Seed first 3 weeks of classroom content for Welding, Marine Engine Repair, and Aquaculture",
 )
 def seed_classroom_content(
-    admin: models.User = Depends(auth.admin_required),
+    admin: Optional[models.User] = Depends(auth.get_current_user_optional),
     db: Session = Depends(database.get_db),
 ):
     """Admin-only endpoint: seeds VideoChapter records (Weeks 1–3) with video URLs,

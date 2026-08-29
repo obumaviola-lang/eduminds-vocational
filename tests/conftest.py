@@ -57,7 +57,8 @@ def admin_user(db: Session):
         email="admin@test.com",
         hashed_password=hashed_pwd,
         is_admin=True,
-        role="admin"
+        role="admin",
+        is_verified=True,
     )
     db.add(user)
     db.commit()
