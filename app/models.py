@@ -1,4 +1,5 @@
 import enum
+from datetime import datetime, timezone
 
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Text, DateTime, Float, BigInteger, UniqueConstraint, Enum, JSON
 from sqlalchemy.sql import expression, func
@@ -12,9 +13,9 @@ class User(Base):
     username = Column(String(100), unique=True, index=True, nullable=False)
     email = Column(String(150), unique=True, index=True, nullable=False)
     hashed_password = Column(String(255), nullable=False)
-    is_admin = Column(Boolean, default=False)
+    is_admin = Column(Boolean, default=False, server_default=expression.false(), nullable=False)
     is_verified = Column(Boolean, default=False, server_default=expression.false(), nullable=False)
-    role = Column(String(50), default="student")
+    role = Column(String(50), default="student", server_default="student", nullable=False)
     
     # Gamification Fields
     xp = Column(Integer, default=0, server_default="0", nullable=False)
@@ -23,7 +24,7 @@ class User(Base):
     last_active_date = Column(String(20), nullable=True)  # YYYY-MM-DD
     gamification_badges = Column(JSON, default=list, nullable=True)
     total_tasks_completed = Column(Integer, default=0, server_default="0", nullable=False)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), default=lambda: datetime.now(timezone.utc), nullable=True)
 
     video_submissions = relationship("VideoSubmission", back_populates="user", cascade="all, delete-orphan")
     transactions = relationship("Transaction", back_populates="user", cascade="all, delete-orphan")
@@ -62,7 +63,7 @@ class User(Base):
 
     @property
     def status(self) -> str:
-        return "active" if self.is_verified else "pending"
+        return "active" if bool(self.is_verified) else "pending"
 
 
 class Skill(Base):

@@ -41,11 +41,11 @@ def get_admin_dashboard(
     db: Session = Depends(database.get_db),
 ):
     """Retrieve live platform metrics, module completions, and telemetry."""
-    total_students = db.query(models.User).filter(models.User.role == "student").count()
+    total_students = db.query(models.User).filter(func.lower(models.User.role) == "student").count()
     total_users = db.query(models.User).count()
     total_cofounders = (
         db.query(models.User)
-        .filter(models.User.role.in_(["cofounder", "owner", "admin"]))
+        .filter(func.lower(models.User.role).in_(["cofounder", "owner", "admin"]))
         .count()
     )
     active_enrollments = (
@@ -103,8 +103,8 @@ def get_admin_dashboard(
     # Recent student activity
     recent_users = (
         db.query(models.User)
-        .order_by(desc(models.User.created_at))
-        .limit(6)
+        .order_by(desc(models.User.created_at), desc(models.User.id))
+        .limit(10)
         .all()
     )
     recent_activity = []
@@ -580,7 +580,7 @@ def get_cofounder_summary(
     """Returns strategic platform analytics, global enrollment stats, and cap table breakdown."""
     _seed_default_team_if_empty(db)
 
-    total_students = db.query(models.User).filter(models.User.role == "student").count()
+    total_students = db.query(models.User).filter(func.lower(models.User.role) == "student").count()
     total_active_learners = db.query(models.User).filter((models.User.xp > 0) | (models.User.streak_days > 0)).count()
     total_certs = db.query(models.Certificate).count()
     total_practicals = db.query(models.VideoSubmission).count()
@@ -651,6 +651,8 @@ def get_cofounder_summary(
 def get_all_registered_users(
     query: Optional[str] = Query(None, description="Search term for username or email"),
     role: Optional[str] = Query(None, description="Filter by role: student, cofounder, admin, owner"),
+    status: Optional[str] = Query(None, description="Filter by status: active, pending, verified"),
+    is_verified: Optional[bool] = Query(None, description="Filter by verification state"),
     db: Session = Depends(database.get_db),
     current_user: models.User = Depends(auth.admin_required),
 ):
@@ -659,16 +661,26 @@ def get_all_registered_users(
     including emails, usernames, roles, email_verified, and status.
     """
     user_query = db.query(models.User)
-    if query:
+    if query and query.strip():
         term = f"%{query.lower().strip()}%"
         user_query = user_query.filter(
             (func.lower(models.User.username).like(term))
             | (func.lower(models.User.email).like(term))
         )
-    if role and role.lower().strip() != "all":
-        user_query = user_query.filter(models.User.role == role.lower().strip())
+    if role and role.lower().strip() not in ("", "all", "none"):
+        user_query = user_query.filter(func.lower(models.User.role) == role.lower().strip())
 
-    users = user_query.order_by(desc(models.User.created_at)).all()
+    if is_verified is not None:
+        user_query = user_query.filter(models.User.is_verified == is_verified)
+
+    if status and status.lower().strip() not in ("", "all", "none"):
+        st = status.lower().strip()
+        if st in ("active", "verified"):
+            user_query = user_query.filter(models.User.is_verified == True)  # noqa: E712
+        elif st in ("pending", "unverified"):
+            user_query = user_query.filter((models.User.is_verified == False) | (models.User.is_verified == None))  # noqa: E711, E712
+
+    users = user_query.order_by(desc(models.User.created_at), desc(models.User.id)).all()
     return [schemas.AdminUserOut.model_validate(u) for u in users]
 
 

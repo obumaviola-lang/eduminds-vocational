@@ -68,6 +68,18 @@ def _create_engine(db_url: str):
     return engine_instance
 
 
+def _normalize_sqlite_url(url: str) -> str:
+    """Normalize relative SQLite URL to an absolute path rooted at the project directory."""
+    if url.startswith("sqlite:///") and url != "sqlite:///:memory:":
+        raw_path = url[len("sqlite:///"):]
+        # Check if already an absolute Windows path (e.g. C:/...) or absolute Unix path (/...)
+        if not (len(raw_path) > 2 and raw_path[1] == ":") and not raw_path.startswith("/"):
+            project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+            abs_path = os.path.abspath(os.path.join(project_root, raw_path))
+            return f"sqlite:///{abs_path.replace(os.sep, '/')}"
+    return url
+
+
 def _resolve_database_url() -> str:
     database_url = os.getenv("DATABASE_URL", "").strip()
     if not database_url:
@@ -87,7 +99,7 @@ def _resolve_database_url() -> str:
             "This runtime requires DATABASE_URL to target PostgreSQL; SQLite is not allowed."
         )
 
-    return database_url
+    return _normalize_sqlite_url(database_url)
 
 
 def get_engine():

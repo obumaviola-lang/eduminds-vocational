@@ -521,12 +521,18 @@ export default function AdminDashboard() {
 
   // Filtered users
   const filteredUsers = useMemo(() => {
+    const cleanSearch = userSearchQuery.toLowerCase().trim()
+    const cleanRoleFilter = userRoleFilter.toLowerCase().trim()
     return usersList.filter((u) => {
+      const uname = (u.username || '').toLowerCase()
+      const uemail = (u.email || '').toLowerCase()
+      const urole = (u.role || 'student').toLowerCase()
       const matchesSearch =
-        u.username.toLowerCase().includes(userSearchQuery.toLowerCase()) ||
-        u.email.toLowerCase().includes(userSearchQuery.toLowerCase())
-      const matchesRole = userRoleFilter === 'all' || u.role.toLowerCase() === userRoleFilter.toLowerCase()
-      const isVerified = Boolean(u.is_verified || u.email_verified || u.role === 'owner')
+        !cleanSearch ||
+        uname.includes(cleanSearch) ||
+        uemail.includes(cleanSearch)
+      const matchesRole = cleanRoleFilter === 'all' || urole === cleanRoleFilter
+      const isVerified = Boolean(u.is_verified || u.email_verified || urole === 'owner')
       const matchesVerification =
         userVerificationFilter === 'all' ||
         (userVerificationFilter === 'verified' && isVerified) ||
@@ -538,11 +544,12 @@ export default function AdminDashboard() {
   // User Governance telemetry summary
   const userMetrics = useMemo(() => {
     const total = usersList.length
-    const students = usersList.filter((u) => u.role === 'student').length
-    const executives = usersList.filter(
-      (u) => u.role === 'owner' || u.role === 'cofounder' || u.role === 'admin'
-    ).length
-    const verified = usersList.filter((u) => u.is_verified || u.email_verified || u.role === 'owner').length
+    const students = usersList.filter((u) => (u.role || 'student').toLowerCase() === 'student').length
+    const executives = usersList.filter((u) => {
+      const r = (u.role || '').toLowerCase()
+      return r === 'owner' || r === 'cofounder' || r === 'admin'
+    }).length
+    const verified = usersList.filter((u) => Boolean(u.is_verified || u.email_verified || (u.role || '').toLowerCase() === 'owner')).length
     const pending = total - verified
     return {
       total,

@@ -97,6 +97,7 @@ def register_student(
         role=assigned_role,
         is_admin=assigned_is_admin,
         is_verified=assigned_is_verified,
+        created_at=datetime.now(timezone.utc),
     )
 
     try:
