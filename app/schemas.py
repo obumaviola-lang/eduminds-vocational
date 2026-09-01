@@ -633,6 +633,8 @@ class VideoChapterOut(BaseModel):
     thumbnail_url: Optional[str] = None
     duration_seconds: Optional[float] = 0.0
     reading_material: Optional[str] = None
+    sop: Optional[str] = None
+    diagram_url: Optional[str] = None
     start_time: float
     order_index: int
     is_completed: bool = False
@@ -650,6 +652,8 @@ class VideoChapterCreate(BaseModel):
     thumbnail_url: Optional[str] = None
     duration_seconds: Optional[float] = 0.0
     reading_material: Optional[str] = None
+    sop: Optional[str] = None
+    diagram_url: Optional[str] = None
     start_time: float = 0.0
     order_index: int = 0
     checklist_items: List[ChecklistItemCreate] = []
@@ -662,6 +666,8 @@ class VideoChapterUpdate(BaseModel):
     thumbnail_url: Optional[str] = None
     duration_seconds: Optional[float] = None
     reading_material: Optional[str] = None
+    sop: Optional[str] = None
+    diagram_url: Optional[str] = None
     start_time: Optional[float] = None
     order_index: Optional[int] = None
 

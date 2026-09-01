@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bg4" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0b132b"/><stop offset="100%" stop-color="#1e1b4b"/></linearGradient>
+    <linearGradient id="c4" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient>
+  </defs>
+  <rect width="800" height="480" rx="16" fill="url(#bg4)" stroke="#334155" stroke-width="1.5"/>
+  <rect x="24" y="20" width="752" height="56" rx="10" fill="#0f172a" stroke="#ec4899" stroke-width="1"/>
+  <text x="40" y="44" fill="#f472b6" font-family="system-ui, sans-serif" font-size="12" font-weight="700" letter-spacing="1.5">WEEK 4 PRECISION FADE ARCHITECTURE</text>
+  <text x="40" y="64" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="16" font-weight="700">Low, Mid &amp; High Skin Fade Guidelines &amp; Corner-Blending Mechanics</text>
+
+  <!-- Left: Fade Zones -->
+  <g transform="translate(30, 96)">
+    <rect width="360" height="360" rx="12" fill="url(#c4)" stroke="#334155" stroke-width="1"/>
+    <text x="24" y="32" fill="#38bdf8" font-family="system-ui, sans-serif" font-size="14" font-weight="700">4-Tier Fade Gradient Zones</text>
+    
+    <g transform="translate(20, 50)">
+      <rect width="320" height="50" rx="6" fill="#1e1b4b" stroke="#818cf8"/>
+      <text x="15" y="25" fill="#a5b4fc" font-family="system-ui, sans-serif" font-size="12" font-weight="800">Zone 4: Crown Debulk</text>
+      <text x="15" y="40" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="10">Guard #2 to #3 (6mm–10mm) • Blend into top length</text>
+    </g>
+    <g transform="translate(20, 110)">
+      <rect width="320" height="50" rx="6" fill="#0f2942" stroke="#38bdf8"/>
+      <text x="15" y="25" fill="#38bdf8" font-family="system-ui, sans-serif" font-size="12" font-weight="800">Zone 3: Mid-Transition (Grey Line)</text>
+      <text x="15" y="40" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="10">Guard #1 Open / Half-Open • Remove weight shadows</text>
+    </g>
+    <g transform="translate(20, 170)">
+      <rect width="320" height="50" rx="6" fill="#063e3b" stroke="#34d399"/>
+      <text x="15" y="25" fill="#34d399" font-family="system-ui, sans-serif" font-size="12" font-weight="800">Zone 2: Soft Blend Baseline</text>
+      <text x="15" y="40" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="10">Guard #0 Open (1.2mm) to Closed (0.5mm)</text>
+    </g>
+    <g transform="translate(20, 230)">
+      <rect width="320" height="50" rx="6" fill="#3f1325" stroke="#f472b6"/>
+      <text x="15" y="25" fill="#f472b6" font-family="system-ui, sans-serif" font-size="12" font-weight="800">Zone 1: True Bald Exposure</text>
+      <text x="15" y="40" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="10">Trimmer outline + Foil Shaver down to 0.0mm skin</text>
+    </g>
+    <rect x="20" y="295" width="320" height="45" rx="6" fill="#0b1120" stroke="#f472b6" stroke-dasharray="3,3"/>
+    <text x="180" y="322" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="10.5" text-anchor="middle">Low Fade: 0.5" above ear • Mid: 1" above • High: Temple line</text>
+  </g>
+
+  <!-- Right: Corner Blending Technique -->
+  <g transform="translate(410, 96)">
+    <rect width="360" height="360" rx="12" fill="url(#c4)" stroke="#ec4899" stroke-width="1.5"/>
+    <text x="24" y="32" fill="#f472b6" font-family="system-ui, sans-serif" font-size="14" font-weight="700">Corner-Blending Mechanics</text>
+    
+    <rect x="20" y="55" width="320" height="150" rx="8" fill="#080e1a"/>
+    <!-- Blade Graphic -->
+    <rect x="50" y="80" width="220" height="50" rx="6" fill="#334155" stroke="#64748b"/>
+    <!-- Corner Active -->
+    <rect x="50" y="80" width="45" height="50" rx="6" fill="#ec4899" opacity="0.8"/>
+    <text x="72" y="110" fill="#ffffff" font-family="system-ui, sans-serif" font-size="10" font-weight="800" text-anchor="middle">ACTIVE</text>
+    <text x="175" y="110" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="10" text-anchor="middle">REST OF BLADE FLOATING</text>
+    <text x="160" y="165" fill="#f472b6" font-family="system-ui, sans-serif" font-size="11" font-weight="700" text-anchor="middle">Only use the outer 3-4 teeth for shadow spot-blending</text>
+
+    <!-- SOP Box -->
+    <rect x="20" y="220" width="320" height="120" rx="8" fill="#0b1120" stroke="#06d6a0"/>
+    <text x="35" y="242" fill="#06d6a0" font-family="system-ui, sans-serif" font-size="11" font-weight="800">STANDARD OPERATING PROCEDURE</text>
+    <text x="35" y="262" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">Never press the entire flat of the blade into dark spots. Tilt clipper on a 20° corner axis to erase individual shadow pixels without creating new lines.</text>
+    <text x="35" y="315" fill="#38bdf8" font-family="system-ui, sans-serif" font-size="10" font-weight="700">Foil shaver must stop 1/4" below trimmer bald line.</text>
+  </g>
+</svg>

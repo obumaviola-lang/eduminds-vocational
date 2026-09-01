@@ -97,6 +97,8 @@ def _build_chapter_out(
         thumbnail_url=ch.thumbnail_url or f"/static/thumbnails/ch_{ch.id}.jpg",
         duration_seconds=ch.duration_seconds or 180.0,
         reading_material=ch.reading_material,
+        sop=ch.sop,
+        diagram_url=ch.diagram_url,
         start_time=ch.start_time,
         order_index=ch.order_index,
         is_completed=(ch.id in completed_ids),
@@ -169,6 +171,8 @@ def create_chapter(
         thumbnail_url=payload.thumbnail_url,
         duration_seconds=payload.duration_seconds or 0.0,
         reading_material=payload.reading_material,
+        sop=payload.sop,
+        diagram_url=payload.diagram_url,
         start_time=payload.start_time,
         order_index=payload.order_index,
     )
@@ -209,6 +213,10 @@ def update_chapter(
         chapter.duration_seconds = payload.duration_seconds
     if payload.reading_material is not None:
         chapter.reading_material = payload.reading_material
+    if payload.sop is not None:
+        chapter.sop = payload.sop
+    if payload.diagram_url is not None:
+        chapter.diagram_url = payload.diagram_url
     if payload.start_time is not None:
         chapter.start_time = payload.start_time
     if payload.order_index is not None:

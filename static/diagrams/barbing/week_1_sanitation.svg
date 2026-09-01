@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0b132b"/><stop offset="100%" stop-color="#1c2541"/></linearGradient>
+    <linearGradient id="c1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient>
+  </defs>
+  <rect width="800" height="480" rx="16" fill="url(#bg1)" stroke="#334155" stroke-width="1.5"/>
+  <rect x="24" y="20" width="752" height="56" rx="10" fill="#0f172a" stroke="#22d3ee" stroke-width="1"/>
+  <text x="40" y="44" fill="#22d3ee" font-family="system-ui, sans-serif" font-size="12" font-weight="700" letter-spacing="1.5">WEEK 1 STANDARD OPERATING PROCEDURE</text>
+  <text x="40" y="64" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="16" font-weight="700">Tool Sanitation, Disinfection &amp; Sterilization Workflow</text>
+  <rect x="670" y="32" width="90" height="28" rx="6" fill="#06d6a0" opacity="0.2"/>
+  <text x="715" y="51" fill="#06d6a0" font-family="system-ui, sans-serif" font-size="11" font-weight="700" text-anchor="middle">SOP ACTIVE</text>
+  <g transform="translate(30, 96)">
+    <rect width="220" height="240" rx="12" fill="url(#c1)" stroke="#334155" stroke-width="1"/>
+    <circle cx="36" cy="34" r="16" fill="#0284c7"/><text x="36" y="40" fill="#ffffff" font-family="system-ui, sans-serif" font-size="13" font-weight="800" text-anchor="middle">1</text>
+    <text x="64" y="38" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="14" font-weight="700">Mechanical Cleaning</text>
+    <rect x="20" y="65" width="180" height="75" rx="8" fill="#0b1120" stroke="#1e293b"/>
+    <path d="M 40 105 L 140 105" stroke="#94a3b8" stroke-width="8" stroke-linecap="round"/>
+    <path d="M 45 95 L 45 105 M 65 95 L 65 105 M 85 95 L 85 105 M 105 95 L 105 105 M 125 95 L 125 105" stroke="#38bdf8" stroke-width="3"/>
+    <text x="20" y="160" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="11" font-weight="600">• Clear all bulk hair from teeth</text>
+    <text x="20" y="180" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="11" font-weight="600">• Use stiff nylon cleaning brush</text>
+    <text x="20" y="200" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="11" font-weight="600">• Inspect cutting edges for chips</text>
+    <text x="20" y="222" fill="#38bdf8" font-family="system-ui, sans-serif" font-size="11" font-weight="700">Duration: 30-45 seconds</text>
+  </g>
+  <polygon points="280,216 272,211 272,221" fill="#22d3ee"/>
+  <g transform="translate(290, 96)">
+    <rect width="220" height="240" rx="12" fill="url(#c1)" stroke="#06d6a0" stroke-width="1.5"/>
+    <circle cx="36" cy="34" r="16" fill="#059669"/><text x="36" y="40" fill="#ffffff" font-family="system-ui, sans-serif" font-size="13" font-weight="800" text-anchor="middle">2</text>
+    <text x="64" y="38" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="14" font-weight="700">10-Min Immersion</text>
+    <rect x="20" y="65" width="180" height="75" rx="8" fill="#0b1120" stroke="#06d6a0" stroke-opacity="0.4"/>
+    <text x="110" y="98" fill="#67e8f9" font-family="system-ui, sans-serif" font-size="11" font-weight="800" text-anchor="middle">HOSPITAL-GRADE</text>
+    <text x="110" y="115" fill="#34d399" font-family="system-ui, sans-serif" font-size="10" font-weight="700" text-anchor="middle">Bactericidal Submersion</text>
+    <text x="20" y="160" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="11" font-weight="600">• Full submersion of metal blades</text>
+    <text x="20" y="180" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="11" font-weight="600">• Mandatory 10 min contact time</text>
+    <text x="20" y="200" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="11" font-weight="600">• Eliminates bloodborne microbes</text>
+    <text x="20" y="222" fill="#34d399" font-family="system-ui, sans-serif" font-size="11" font-weight="700">Minimum Time: 10:00 Mins</text>
+  </g>
+  <polygon points="540,216 532,211 532,221" fill="#22d3ee"/>
+  <g transform="translate(550, 96)">
+    <rect width="220" height="240" rx="12" fill="url(#c1)" stroke="#334155" stroke-width="1"/>
+    <circle cx="36" cy="34" r="16" fill="#7c3aed"/><text x="36" y="40" fill="#ffffff" font-family="system-ui, sans-serif" font-size="13" font-weight="800" text-anchor="middle">3</text>
+    <text x="64" y="38" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="14" font-weight="700">5-Point Oiling</text>
+    <rect x="20" y="65" width="180" height="75" rx="8" fill="#0b1120" stroke="#1e293b"/>
+    <rect x="40" y="85" width="140" height="30" rx="4" fill="#334155"/>
+    <circle cx="55" cy="100" r="4" fill="#fbbf24"/><circle cx="82" cy="100" r="4" fill="#fbbf24"/><circle cx="110" cy="100" r="4" fill="#fbbf24"/><circle cx="138" cy="100" r="4" fill="#fbbf24"/><circle cx="165" cy="100" r="4" fill="#fbbf24"/>
+    <text x="110" y="128" fill="#fbbf24" font-family="system-ui, sans-serif" font-size="9" font-weight="700" text-anchor="middle">5 Drops (Left, Right, 3 Across Teeth)</text>
+    <text x="20" y="160" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="11" font-weight="600">• Check parallel blade alignment</text>
+    <text x="20" y="180" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="11" font-weight="600">• Prevent skin bite / zero-gap cut</text>
+    <text x="20" y="200" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="11" font-weight="600">• Run motor 10s to spread oil</text>
+    <text x="20" y="222" fill="#c084fc" font-family="system-ui, sans-serif" font-size="11" font-weight="700">Status: Ready for Service</text>
+  </g>
+  <rect x="24" y="354" width="752" height="106" rx="10" fill="#0f172a" stroke="#e11d48" stroke-width="1"/>
+  <text x="40" y="381" fill="#fb7185" font-family="system-ui, sans-serif" font-size="12" font-weight="700">MANDATORY SHARPS &amp; BIOHAZARD PROTOCOL</text>
+  <text x="40" y="404" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11.5">All single-use straight razor blades must be disposed into a puncture-resistant OSHA sharps container immediately after one client.</text>
+  <text x="40" y="424" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="11">Never store clippers or cords in wet disinfectant trays. Disinfect station counters between clients with fresh 10% sanitizing spray.</text>
+</svg>

@@ -21,6 +21,8 @@ export interface ChapterData {
   thumbnail_url?: string | null
   duration_seconds?: number | null
   reading_material?: string | null
+  sop?: string | null
+  diagram_url?: string | null
   technical_segment?: string | null
   is_completed?: boolean
   checklist_items: ChecklistItemData[]

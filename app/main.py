@@ -51,7 +51,8 @@ from app.routers import showcase as showcase_router
 from app.routers import gamification as gamification_router
 from app.services.storage_service import LOCAL_UPLOADS_DIR
 from fastapi.staticfiles import StaticFiles
-from app.ai_service import evaluate_submission, generate_skill_roadmap, generate_4week_curriculum
+from app.ai_service import evaluate_submission, generate_skill_roadmap, generate_4week_curriculum, _bayelsa_workshops_for
+from app.routers.handbooks import SLUG_ALIASES, TRACK_META
 from app.certificates import email_certificate, generate_skill_certificate, generate_student_certificate
 from app.payments import initialize_payment
 from app.weather_service import fetch_bayelsa_weather
@@ -392,6 +393,7 @@ app.include_router(chapters_router.router)
 app.include_router(telemetry_router.router)
 app.include_router(certificates_router.router)
 app.include_router(handbooks_router.router)
+app.include_router(handbooks_router.direct_router)
 app.include_router(sync_router.router)
 app.include_router(checkout_router.router)
 app.include_router(payments_router.router)
@@ -407,6 +409,10 @@ app.include_router(gamification_router.router)
 # Mount local uploads directory for served showcase images / media
 os.makedirs(LOCAL_UPLOADS_DIR, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=LOCAL_UPLOADS_DIR), name="uploads")
+
+STATIC_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "static"))
+os.makedirs(STATIC_DIR, exist_ok=True)
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 
@@ -1759,30 +1765,124 @@ def create_vocational_skill(
     "/api/v1/curriculum/{skill_id}",
     response_model=schemas.CurriculumResponse,
     tags=["Vocational Skills"],
-    summary="Get 4-week curriculum for a vocational skill",
+    summary="Get structured curriculum for a vocational skill",
     description=(
-        "Uses AI agent logic to fetch or generate a 4-week structured curriculum for the "
-        "given vocational track, including a Bayelsa Focus section with local workshops."
+        "Fetches or generates a structured curriculum for the given vocational track "
+        "(supports numeric skill ID or slug like 'barbing'), including weekly objectives, "
+        "activities, and a Bayelsa Focus section."
     ),
 )
+@app.get(
+    "/curriculum/{skill_id}",
+    response_model=schemas.CurriculumResponse,
+    tags=["Vocational Skills"],
+    include_in_schema=False,
+)
 def get_curriculum(
-    skill_id: int,
+    skill_id: str,
     current_user: Optional[models.User] = Depends(auth.get_current_user_optional),
     db: Session = Depends(database.get_db),
 ):
-    """Return a 4-week AI-generated curriculum for a vocational skill."""
-    skill = db.query(models.VocationalSkill).filter(models.VocationalSkill.id == skill_id).first()
+    """Return structured curriculum for a vocational skill by ID or slug."""
+    skill = None
+    skill_id_str = str(skill_id).strip()
+
+    if skill_id_str.isdigit():
+        skill = db.query(models.VocationalSkill).filter(models.VocationalSkill.id == int(skill_id_str)).first()
+        if not skill:
+            raise HTTPException(status_code=404, detail="Vocational skill not found.")
+
     if not skill:
-        raise HTTPException(status_code=404, detail="Vocational skill not found.")
+        slug_raw = skill_id_str.lower()
+        normalized_slug = SLUG_ALIASES.get(slug_raw, slug_raw)
+        meta = TRACK_META.get(normalized_slug)
+        if not meta and normalized_slug not in SLUG_ALIASES:
+            raise HTTPException(status_code=404, detail=f"Vocational track '{skill_id}' not found.")
+
+        target_title = meta["title"] if meta else skill_id_str
+        keyword = target_title.split()[0] if target_title else slug_raw
+
+        try:
+            skill = (
+                db.query(models.VocationalSkill)
+                .filter(
+                    (models.VocationalSkill.title.ilike(f"%{slug_raw}%"))
+                    | (models.VocationalSkill.title.ilike(f"%{target_title}%"))
+                    | (models.VocationalSkill.title.ilike(f"%{keyword}%"))
+                    | (models.VocationalSkill.category.ilike(f"%{slug_raw}%"))
+                )
+                .first()
+            )
+        except Exception:
+            skill = None
+
+    if skill:
+        resolved_skill_id = skill.id
+        skill_title = skill.title
+        category = skill.category
+        bayelsa_focus = skill.bayelsa_focus
+
+        # Check for DB-backed CurriculumMatrix
+        try:
+            matrix = (
+                db.query(models.CurriculumMatrix)
+                .filter(models.CurriculumMatrix.vocational_skill_id == skill.id)
+                .order_by(models.CurriculumMatrix.updated_at.desc(), models.CurriculumMatrix.id.desc())
+                .first()
+            )
+        except Exception:
+            matrix = None
+
+        if matrix and matrix.weeks:
+            sorted_weeks = sorted(matrix.weeks, key=lambda w: w.week_number)
+            db_weeks = []
+            for w in sorted_weeks:
+                def _parse_list(val):
+                    try:
+                        res = json.loads(val) if val else []
+                        return res if isinstance(res, list) else []
+                    except Exception:
+                        return [str(val)] if val else []
+
+                db_weeks.append({
+                    "week": w.week_number,
+                    "title": w.title or f"Week {w.week_number}",
+                    "objectives": _parse_list(w.objectives),
+                    "activities": _parse_list(w.activities),
+                    "resource": w.resource or f"EduMinds {skill_title} Standard Guide",
+                })
+
+            curriculum = {
+                "skill_id": resolved_skill_id,
+                "skill_title": skill_title,
+                "category": category,
+                "bayelsa_focus": bayelsa_focus,
+                "total_weeks": len(db_weeks),
+                "weeks": db_weeks,
+                "bayelsa_section": {
+                    "headline": f"Bayelsa Resources for {skill_title}",
+                    "description": f"Local workshops, institutes, and programmes in Bayelsa State for {skill_title}.",
+                    "workshops": _bayelsa_workshops_for(category),
+                    "tip": "Visit the Bayelsa State Vocational & Enterprise Development Agency (VEDA) in Yenagoa for tool grants.",
+                },
+                "generated_by": "database",
+            }
+            return curriculum
+    else:
+        slug_raw = skill_id_str.lower()
+        normalized_slug = SLUG_ALIASES.get(slug_raw, slug_raw)
+        meta = TRACK_META.get(normalized_slug, {"title": skill_id_str.replace("-", " ").title(), "category": "Technical"})
+        skill_title = meta["title"]
+        category = meta["category"]
+        bayelsa_focus = True
+        resolved_skill_id = 4 if any(k in slug_raw for k in ("barb", "groom")) else 1
 
     curriculum = generate_4week_curriculum(
-        skill_title=skill.title,
-        category=skill.category,
-        bayelsa_focus=skill.bayelsa_focus,
+        skill_title=skill_title,
+        category=category,
+        bayelsa_focus=bayelsa_focus,
     )
-
-    # Inject the database skill_id so the response schema is satisfied
-    curriculum["skill_id"] = skill.id
+    curriculum["skill_id"] = resolved_skill_id
     return curriculum
 
 

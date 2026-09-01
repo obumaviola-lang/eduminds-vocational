@@ -1,18 +1,18 @@
 /**
  * Classroom.tsx
  *
- * Unified Vocational Learning Experience & Interactive Workshop Classroom
+ * Fully Unified Vocational Platform Classroom & Interactive Workshop
  *
- * Features:
- *  1. Immersive dark glassmorphic layout with responsive video player and technical segments.
- *  2. Real-time track completion progress bar with week-by-week badges and checkmarks.
- *  3. Tabbed learning pane:
- *     - "Lesson & Reading": Markdown reader, weekly objectives, activities, and Bayelsa insights.
- *     - "Practical Checklist": Interactive task list with optimistic offline sync.
- *     - "AI Study Assistant": Specialized troubleshooting assistant with diagnostic mode and preset symptom pills.
- *     - "Resources & Downloads": Schematics and offline PDF lesson handbook download.
- *  4. Offline caching & sync status indicator with pending count and manual flush.
- *  5. Automated Certificate Completion celebration modal upon reaching 100% track progress.
+ * Core Capabilities:
+ *  1. Collapsible 8-Week Timeline Sidebar: Allows students to jump instantly
+ *     between weeks (e.g., Barbing Weeks 1-8) without returning to the main dashboard.
+ *  2. Tabbed Content View: Clear tabs for "Modules & Text", "Technical Schematics",
+ *     "Video Chapters", "Workshop Checklist", "Field Reference Card", and "AI Diagnostics".
+ *  3. Synchronized Media & Text: Seamlessly connects text SOPs, embedded schematics,
+ *     and interactive video player with clickable chapter timestamps.
+ *  4. Persistent Offline Fallback: PDF practical handbook download card in the sidebar.
+ *  5. Dynamic Curriculum & Field-Guide Engine: Powered by GET /api/v1/curriculum/{skill_id},
+ *     GET /api/v1/tracks/{track_slug}/field-guide, and GET /api/v1/chapters/{skill_id}.
  */
 
 import { useEffect, useState, useMemo, type ReactElement } from 'react'
@@ -26,8 +26,6 @@ import {
   PlayCircle,
   Lightbulb,
   CheckSquare,
-  ChevronLeft,
-  ChevronRight,
   Sparkles,
   FileText,
   CheckCircle2,
@@ -40,10 +38,27 @@ import {
   RefreshCw,
   Wrench,
   AlertTriangle,
-  HelpCircle,
   ExternalLink,
   X,
   Layers,
+  Search,
+  Grid,
+  ArrowRight,
+  Flame,
+  Sun,
+  Anchor,
+  Scissors,
+  Droplets,
+  Fish,
+  UtensilsCrossed,
+  Maximize2,
+  Minimize2,
+  CheckCheck,
+  Video,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Image as ImageIcon,
+  Compass,
 } from 'lucide-react'
 import VideoPlayer from './VideoPlayer'
 import type { ChapterData, ChecklistItemData } from './VideoPlayer'
@@ -60,7 +75,7 @@ import {
   type ProgressTrackKey,
 } from '../services/offlineSync'
 
-// ── Types ─────────────────────────────────────────────────────────────────────
+// ── Interfaces ────────────────────────────────────────────────────────────────
 
 interface VocationalSkill {
   id: number
@@ -87,6 +102,39 @@ interface RoadmapData {
   bayelsa_insights: string[]
 }
 
+interface CurriculumWeek {
+  week: number
+  title: string
+  objectives: string[]
+  activities: string[]
+  resource: string
+}
+
+interface CurriculumData {
+  skill_id: number
+  skill_title: string
+  category: string
+  bayelsa_focus: boolean
+  total_weeks: number
+  weeks: CurriculumWeek[]
+  bayelsa_section?: {
+    headline: string
+    description: string
+    workshops: { name: string; type: string; location: string }[]
+    tip: string
+  }
+  generated_by?: string
+}
+
+interface FieldGuideData {
+  track_slug: string
+  id?: string
+  title: string
+  description: string
+  steps: string[]
+  available?: boolean
+}
+
 interface AITutorState {
   question: string
   loading: boolean
@@ -110,9 +158,9 @@ interface CertificateInfo {
   download_url?: string
 }
 
-type ActiveTab = 'reading' | 'checklist' | 'ai_tutor' | 'resources'
+type ActiveTab = 'modules' | 'schematics' | 'video' | 'checklist' | 'field_guide' | 'ai_tutor'
 
-// ── Simple Markdown renderer ──────────────────────────────────────────────────
+// ── Markdown Parser ───────────────────────────────────────────────────────────
 
 function renderMarkdown(md: string): ReactElement[] {
   const lines = md.split('\n')
@@ -128,13 +176,14 @@ function renderMarkdown(md: string): ReactElement[] {
         <h2
           key={key++}
           style={{
-            fontSize: '1.05rem',
-            fontWeight: 700,
-            color: '#f4efe4',
-            marginTop: '18px',
-            marginBottom: '8px',
-            borderLeft: '3px solid #22d3ee',
-            paddingLeft: '10px',
+            fontSize: '1.2rem',
+            fontWeight: 800,
+            color: '#f8fafc',
+            marginTop: '22px',
+            marginBottom: '10px',
+            borderLeft: '4px solid #22d3ee',
+            paddingLeft: '12px',
+            letterSpacing: '-0.01em',
           }}
         >
           {line.slice(3)}
@@ -149,15 +198,40 @@ function renderMarkdown(md: string): ReactElement[] {
         <h3
           key={key++}
           style={{
-            fontSize: '0.92rem',
-            fontWeight: 600,
-            color: '#e2d9c8',
-            marginTop: '14px',
-            marginBottom: '6px',
+            fontSize: '1rem',
+            fontWeight: 700,
+            color: '#38bdf8',
+            marginTop: '16px',
+            marginBottom: '8px',
           }}
         >
           {line.slice(4)}
         </h3>
+      )
+      i++
+      continue
+    }
+
+    if (line.startsWith('> ')) {
+      elements.push(
+        <div
+          key={key++}
+          style={{
+            margin: '14px 0',
+            padding: '14px 18px',
+            borderRadius: '12px',
+            background: 'rgba(6, 214, 160, 0.09)',
+            borderLeft: '4px solid #06d6a0',
+            borderTop: '1px solid rgba(6, 214, 160, 0.2)',
+            borderRight: '1px solid rgba(6, 214, 160, 0.1)',
+            borderBottom: '1px solid rgba(6, 214, 160, 0.1)',
+            color: '#e2e8f0',
+            fontSize: '0.9rem',
+            lineHeight: 1.6,
+          }}
+        >
+          {formatInline(line.slice(2))}
+        </div>
       )
       i++
       continue
@@ -181,18 +255,18 @@ function renderMarkdown(md: string): ReactElement[] {
             display: 'flex',
             gap: '0',
             borderBottom: '1px solid rgba(244,239,228,0.1)',
-            background: isHeader ? 'rgba(34,211,238,0.06)' : 'transparent',
+            background: isHeader ? 'rgba(34,211,238,0.08)' : 'transparent',
           }}
         >
           {cells.map((cell, ci) => (
             <div
               key={ci}
               style={{
-                flex: ci === 0 ? '0 0 40%' : 1,
-                padding: '6px 10px',
-                fontSize: '0.82rem',
+                flex: ci === 0 ? '0 0 35%' : 1,
+                padding: '8px 12px',
+                fontSize: '0.84rem',
                 color: isHeader ? '#22d3ee' : 'rgba(244,239,228,0.85)',
-                fontWeight: isHeader ? 600 : 400,
+                fontWeight: isHeader ? 700 : 400,
               }}
             >
               {formatInline(cell)}
@@ -204,20 +278,20 @@ function renderMarkdown(md: string): ReactElement[] {
       continue
     }
 
-    if (line.trimStart().startsWith('- ')) {
+    if (line.trimStart().startsWith('- ') || line.trimStart().startsWith('* ')) {
       elements.push(
         <div
           key={key++}
           style={{
             display: 'flex',
-            gap: '8px',
+            gap: '10px',
             alignItems: 'flex-start',
-            marginBottom: '5px',
+            marginBottom: '8px',
           }}
         >
-          <span style={{ color: '#f28925', flexShrink: 0, marginTop: '2px', fontWeight: 'bold' }}>•</span>
-          <span style={{ fontSize: '0.86rem', color: 'rgba(244,239,228,0.82)', lineHeight: 1.55 }}>
-            {formatInline(line.replace(/^[ \t]*- /, ''))}
+          <span style={{ color: '#06d6a0', flexShrink: 0, marginTop: '2px', fontWeight: 'bold' }}>•</span>
+          <span style={{ fontSize: '0.9rem', color: 'rgba(244,239,228,0.9)', lineHeight: 1.6 }}>
+            {formatInline(line.replace(/^[ \t]*[-*] /, ''))}
           </span>
         </div>
       )
@@ -232,25 +306,25 @@ function renderMarkdown(md: string): ReactElement[] {
           key={key++}
           style={{
             display: 'flex',
-            gap: '8px',
+            gap: '10px',
             alignItems: 'flex-start',
-            marginBottom: '5px',
+            marginBottom: '8px',
           }}
         >
           <span
             style={{
               color: '#22d3ee',
               flexShrink: 0,
-              fontSize: '0.8rem',
-              fontWeight: 700,
-              minWidth: '20px',
+              fontSize: '0.84rem',
+              fontWeight: 800,
+              minWidth: '22px',
               textAlign: 'right',
               marginTop: '2px',
             }}
           >
             {numberedMatch[1]}.
           </span>
-          <span style={{ fontSize: '0.86rem', color: 'rgba(244,239,228,0.82)', lineHeight: 1.55 }}>
+          <span style={{ fontSize: '0.9rem', color: 'rgba(244,239,228,0.9)', lineHeight: 1.6 }}>
             {formatInline(numberedMatch[2])}
           </span>
         </div>
@@ -269,10 +343,10 @@ function renderMarkdown(md: string): ReactElement[] {
       <p
         key={key++}
         style={{
-          fontSize: '0.88rem',
-          color: 'rgba(244,239,228,0.8)',
-          lineHeight: 1.6,
-          margin: '0 0 8px',
+          fontSize: '0.92rem',
+          color: 'rgba(244,239,228,0.86)',
+          lineHeight: 1.7,
+          margin: '0 0 12px',
         }}
       >
         {formatInline(line)}
@@ -290,17 +364,17 @@ function formatInline(text: string): ReactElement {
     <>
       {parts.map((part, i) => {
         if (part.startsWith('**') && part.endsWith('**')) {
-          return <strong key={i} style={{ color: '#fff', fontWeight: 600 }}>{part.slice(2, -2)}</strong>
+          return <strong key={i} style={{ color: '#fff', fontWeight: 700 }}>{part.slice(2, -2)}</strong>
         }
         if (part.startsWith('`') && part.endsWith('`')) {
           return (
             <code
               key={i}
               style={{
-                background: 'rgba(34,211,238,0.12)',
+                background: 'rgba(34,211,238,0.14)',
                 borderRadius: '4px',
-                padding: '1px 5px',
-                fontSize: '0.82em',
+                padding: '2px 6px',
+                fontSize: '0.84em',
                 fontFamily: 'monospace',
                 color: '#38bdf8',
               }}
@@ -329,15 +403,29 @@ export default function Classroom() {
     skillId ? Number(skillId) : null
   )
 
+  // Sync skillId from URL params if route changes
+  useEffect(() => {
+    if (skillId) {
+      setSelectedSkillId(Number(skillId))
+    }
+  }, [skillId])
+
   const [chapters, setChapters] = useState<ChapterData[]>([])
   const [chaptersLoading, setChaptersLoading] = useState(false)
   const [roadmap, setRoadmap] = useState<RoadmapData | null>(null)
+  const [curriculum, setCurriculum] = useState<CurriculumData | null>(null)
+  const [fieldGuide, setFieldGuide] = useState<FieldGuideData | null>(null)
 
   const [selectedWeek, setSelectedWeek] = useState<number>(
     weekParam ? Number(weekParam) : 1
   )
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>('reading')
+  const [searchQuery, setSearchQuery] = useState<string>('')
+  const [categoryFilter, setCategoryFilter] = useState<string>('All')
+  const [activeTab, setActiveTab] = useState<ActiveTab>('modules')
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(true)
+  const [diagramExpanded, setDiagramExpanded] = useState<boolean>(false)
+  const [readingExpanded, setReadingExpanded] = useState<boolean>(true)
   const [isOnline, setIsOnline] = useState(navigator.onLine)
   const [pendingSyncCount, setPendingSyncCount] = useState(0)
   const [isSyncing, setIsSyncing] = useState(false)
@@ -361,7 +449,7 @@ export default function Classroom() {
     mode: 'general',
   })
 
-  // Check online status and pending queue
+  // Track online/offline status
   useEffect(() => {
     const handleOnline = () => {
       setIsOnline(true)
@@ -404,23 +492,34 @@ export default function Classroom() {
       .then((res) => {
         const list = (res.data ?? []).map(normalizeSkillOption).filter((s) => s.title)
         setSkills(list)
-        if (!selectedSkillId && list.length > 0) {
-          setSelectedSkillId(list[0].id)
-        }
       })
       .catch(() => {
         // offline fallback
       })
       .finally(() => setSkillsLoading(false))
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [])
 
-  // Load chapters & roadmap when track changes
+  // Helper to map skill title to track slug
+  function resolveTrackSlug(title?: string): string {
+    const t = (title || '').toLowerCase()
+    if (t.includes('barb') || t.includes('groom')) return 'modern-grooming'
+    if (t.includes('tailor') || t.includes('fashion') || t.includes('sew')) return 'fashion'
+    if (t.includes('cater') || t.includes('cook') || t.includes('culinary')) return 'catering'
+    if (t.includes('marine') || t.includes('engine') || t.includes('outboard')) return 'marine-engine'
+    if (t.includes('aqua') || t.includes('fish')) return 'aquaculture'
+    if (t.includes('weld') || t.includes('fabricat')) return 'welding'
+    if (t.includes('solar') || t.includes('inverter')) return 'solar'
+    if (t.includes('plumb') || t.includes('pipe')) return 'plumbing'
+    return 'general'
+  }
+
+  // Load chapters, curriculum, roadmap & field-guide when track changes
   useEffect(() => {
     if (!selectedSkillId) return
     setChaptersLoading(true)
     const token = getStoredToken()
 
-    // 1. Try fetching online
+    // 1. Fetch Chapters
     axios
       .get<ChapterData[]>(`${API_ORIGIN}/api/v1/chapters/${selectedSkillId}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -432,13 +531,25 @@ export default function Classroom() {
         void cacheTrackChapters(selectedSkillId, data)
       })
       .catch(async () => {
-        // 2. Offline fallback from IndexedDB
         const cached = await getCachedTrackChapters<ChapterData>(selectedSkillId)
         if (cached) setChapters(cached)
       })
       .finally(() => setChaptersLoading(false))
 
-    // Roadmap
+    // 2. Fetch Curriculum (GET /api/v1/curriculum/{skill_id})
+    axios
+      .get<CurriculumData>(`${API_ORIGIN}/api/v1/curriculum/${selectedSkillId}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        timeout: 12000,
+      })
+      .then((res) => {
+        setCurriculum(res.data)
+      })
+      .catch(() => {
+        // graceful fallback
+      })
+
+    // 3. Fetch Roadmap (GET /api/v1/roadmap/{skill_id})
     axios
       .get<RoadmapData>(`${API_ORIGIN}/api/v1/roadmap/${selectedSkillId}`, {
         timeout: 10000,
@@ -452,7 +563,21 @@ export default function Classroom() {
         if (cached) setRoadmap(cached)
       })
 
-    // Check certificate status for track
+    // 4. Fetch Field Guide for track slug (GET /api/v1/tracks/{track_slug}/field-guide)
+    const matchedSkill = skills.find((s) => s.id === selectedSkillId)
+    const slug = resolveTrackSlug(matchedSkill?.title)
+    axios
+      .get<FieldGuideData>(`${API_ORIGIN}/api/v1/tracks/${slug}/field-guide`, {
+        timeout: 10000,
+      })
+      .then((res) => {
+        setFieldGuide(res.data)
+      })
+      .catch(() => {
+        // fallback
+      })
+
+    // 5. Check certificate status for track
     if (token) {
       axios
         .get(`${API_ORIGIN}/api/v1/certificates/track/${selectedSkillId}`, {
@@ -468,7 +593,7 @@ export default function Classroom() {
           // ignore
         })
     }
-  }, [selectedSkillId])
+  }, [selectedSkillId, skills])
 
   // Sync URL week param
   useEffect(() => {
@@ -477,6 +602,16 @@ export default function Classroom() {
       return prev
     }, { replace: true })
   }, [selectedWeek, setSearchParams])
+
+  const selectedSkill = useMemo(
+    () => skills.find((s) => s.id === selectedSkillId) ?? null,
+    [skills, selectedSkillId]
+  )
+
+  const trackSlug = useMemo(
+    () => resolveTrackSlug(selectedSkill?.title),
+    [selectedSkill]
+  )
 
   // Progress computations
   const totalChaptersCount = chapters.length
@@ -497,23 +632,55 @@ export default function Classroom() {
     [roadmap, selectedWeek]
   )
 
-  const availableWeeks = useMemo(() => {
-    const weeks = chapters
-      .filter((ch) => ch.week_number != null)
-      .map((ch) => ch.week_number as number)
-    return Array.from(new Set(weeks)).sort((a, b) => a - b)
-  }, [chapters])
-
-  const selectedSkill = useMemo(
-    () => skills.find((s) => s.id === selectedSkillId) ?? null,
-    [skills, selectedSkillId]
+  const curriculumWeek = useMemo(
+    () => curriculum?.weeks.find((w) => w.week === selectedWeek) ?? null,
+    [curriculum, selectedWeek]
   )
 
-  const readingMaterial: string | null =
-    (activeChapter as (ChapterData & { reading_material?: string }) | null)
-      ?.reading_material ?? null
+  const availableWeeks = useMemo(() => {
+    const fromChapters = chapters
+      .filter((ch) => ch.week_number != null)
+      .map((ch) => ch.week_number as number)
+    const fromRoadmap = roadmap?.weeks?.map((w) => w.week) || []
+    const fromCurriculum = curriculum?.weeks?.map((w) => w.week) || []
+    const combined = Array.from(new Set([...fromChapters, ...fromRoadmap, ...fromCurriculum])).sort((a, b) => a - b)
+    
+    if (combined.length > 0) return combined
+    // Default to 8 weeks if barbing, else 4 or 12
+    const t = (selectedSkill?.title || '').toLowerCase()
+    if (t.includes('barb') || t.includes('groom')) return [1, 2, 3, 4, 5, 6, 7, 8]
+    return [1, 2, 3, 4]
+  }, [chapters, roadmap, curriculum, selectedSkill])
 
-  // Map skill name to track key for offline telemetry
+  const readingMaterial: string | null =
+    (activeChapter as (ChapterData & { reading_material?: string }) | null)?.reading_material ?? null
+
+  const sopText: string | null =
+    (activeChapter as (ChapterData & { sop?: string }) | null)?.sop ?? null
+
+  // Resolve diagram SVG or schematic URL
+  const diagramUrl: string | null = useMemo(() => {
+    if ((activeChapter as (ChapterData & { diagram_url?: string }) | null)?.diagram_url) {
+      return (activeChapter as (ChapterData & { diagram_url?: string })).diagram_url!
+    }
+    const t = (selectedSkill?.title || '').toLowerCase()
+    if (t.includes('barb') || t.includes('groom')) {
+      const barbingNames = [
+        'sanitation',
+        'head_anatomy',
+        'clipper_tapering',
+        'fade_technique',
+        'scissor_texturizing',
+        'lineup_razor',
+        'advanced_styling',
+        'shop_management',
+      ]
+      const name = barbingNames[selectedWeek - 1] || 'sanitation'
+      return `/diagrams/barbing/week_${selectedWeek}_${name}.svg`
+    }
+    return null
+  }, [activeChapter, selectedSkill, selectedWeek])
+
   function mapToTrackKey(name?: string): ProgressTrackKey {
     const n = (name || '').toLowerCase()
     if (n.includes('marine') || n.includes('engine')) return 'marine-engine'
@@ -530,14 +697,12 @@ export default function Classroom() {
   async function handleProgressMilestone(chapterId: number, completed: boolean) {
     if (!selectedSkillId) return
 
-    // 1. Optimistic UI update
     setChapters((prev) => {
       const updated = prev.map((ch) => (ch.id === chapterId ? { ...ch, is_completed: completed } : ch))
       void cacheTrackChapters(selectedSkillId, updated)
       return updated
     })
 
-    // 2. Queue for offline sync
     await queueProgressUpdate({
       trackKey: mapToTrackKey(selectedSkill?.title),
       eventType: 'CHAPTER_COMPLETE',
@@ -548,7 +713,6 @@ export default function Classroom() {
     })
     getQueuedProgressCount().then(setPendingSyncCount)
 
-    // 3. Send to backend if online
     const token = getStoredToken()
     if (token && navigator.onLine) {
       try {
@@ -564,53 +728,54 @@ export default function Classroom() {
             timeout: 10000,
           }
         )
-
-        // Check if certificate was issued!
-        if (res.data?.certificate_issued && res.data?.certificate_id) {
+        if (res.data?.is_track_completed && res.data?.certificate_id) {
           setCelebrationCert({
             cert_id: res.data.certificate_id,
-            student_name: 'You',
-            course_name: selectedSkill?.title || 'Vocational Track',
-            issue_date: new Date().toISOString(),
+            student_name: 'Vocational Scholar',
+            course_name: selectedSkill?.title ?? 'Vocational Master Track',
+            issue_date: new Date().toLocaleDateString(),
             download_url: res.data.certificate_url,
           })
           setShowCelebrationModal(true)
         }
       } catch {
-        // Will sync later via queue
+        // Buffered
       }
     }
   }
 
-  // Handle checklist item toggle
+  // Handle toggle checklist item
   async function handleToggleChecklist(item: ChecklistItemData) {
-    if (!selectedSkillId) return
+    if (!selectedSkillId || !activeChapter) return
+
     const newChecked = !item.is_checked
 
-    // 1. Optimistic UI update
     setChapters((prev) => {
-      const updated = prev.map((ch) => ({
-        ...ch,
-        checklist_items: ch.checklist_items.map((ci) =>
-          ci.id === item.id ? { ...ci, is_checked: newChecked } : ci
-        ),
-      }))
+      const updated = prev.map((ch) => {
+        if (ch.id === activeChapter.id) {
+          return {
+            ...ch,
+            checklist_items: ch.checklist_items.map((ci) =>
+              ci.id === item.id ? { ...ci, is_checked: newChecked } : ci
+            ),
+          }
+        }
+        return ch
+      })
       void cacheTrackChapters(selectedSkillId, updated)
       return updated
     })
 
-    // 2. Queue for offline sync
     await queueProgressUpdate({
       trackKey: mapToTrackKey(selectedSkill?.title),
       eventType: 'CHECKLIST_ITEM',
-      checklistItem: item.text,
+      chapterId: activeChapter.id,
       weekNumber: selectedWeek,
       timestamp: Date.now(),
       metadata: { checklist_item_id: item.id, is_checked: newChecked },
     })
     getQueuedProgressCount().then(setPendingSyncCount)
 
-    // 3. Post online
     const token = getStoredToken()
     if (token && navigator.onLine) {
       try {
@@ -632,7 +797,7 @@ export default function Classroom() {
     }
   }
 
-  // Ask AI Tutor / Troubleshooter
+  // AI Assistant Request
   async function handleAskAiTutor(overrideQuestion?: string, overrideMode?: 'general' | 'troubleshoot') {
     const q = (overrideQuestion || aiTutor.question).trim()
     if (!q) return
@@ -678,476 +843,761 @@ export default function Classroom() {
     }
   }
 
-  async function handleDownloadPdf() {
+  // Low-Bandwidth PDF Handbook Download
+  async function handleDownloadPdf(fullTrack = false) {
     if (!selectedSkillId) return
     setPdfLoading(true)
     setPdfError(null)
     try {
       const token = getStoredToken()
-      const res = await axios.get(
-        `${API_ORIGIN}/api/v1/handbook/${selectedSkillId}/pdf?week=${selectedWeek}`,
-        {
-          responseType: 'blob',
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-          timeout: 30000,
-        }
-      )
+      const urlEndpoint = fullTrack
+        ? `${API_ORIGIN}/api/v1/tracks/${trackSlug}/handbook.pdf`
+        : `${API_ORIGIN}/api/v1/handbook/${selectedSkillId}/pdf?week=${selectedWeek}`
+
+      const res = await axios.get(urlEndpoint, {
+        responseType: 'blob',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        timeout: 30000,
+      })
       const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }))
       const a = document.createElement('a')
       a.href = url
-      a.download = `${selectedSkill?.title ?? 'Lesson'}_Week${selectedWeek}.pdf`
+      a.download = fullTrack
+        ? `${selectedSkill?.title ?? 'Track'}_Practical_Handbook.pdf`
+        : `${selectedSkill?.title ?? 'Lesson'}_Week${selectedWeek}.pdf`
       document.body.appendChild(a)
       a.click()
       document.body.removeChild(a)
       window.URL.revokeObjectURL(url)
     } catch {
-      setPdfError('PDF download failed — check your connection.')
+      setPdfError('PDF download failed — check your connection or retry shortly.')
     } finally {
       setPdfLoading(false)
     }
   }
 
+  const filteredSkills = useMemo(() => {
+    return skills.filter((s) => {
+      const q = searchQuery.toLowerCase().trim()
+      const matchSearch =
+        q === '' ||
+        s.title.toLowerCase().includes(q) ||
+        s.category.toLowerCase().includes(q)
+
+      const cat = categoryFilter.toLowerCase()
+      const matchCategory =
+        categoryFilter === 'All' ||
+        s.category.toLowerCase().includes(cat) ||
+        (categoryFilter === 'Bayelsa Focus' && s.bayelsa_focus)
+
+      return matchSearch && matchCategory
+    })
+  }, [skills, searchQuery, categoryFilter])
+
+  function getSkillDirectoryMeta(title: string) {
+    const t = title.toLowerCase()
+    if (t.includes('barb') || t.includes('groom')) {
+      return {
+        weeksCount: 8,
+        badge: 'Featured 8-Week Track • Bayelsa Focus',
+        description: 'Comprehensive technical training in hospital-grade sanitation, clipper fading mechanics, scissor texturizing, straight razor edging, and shop enterprise ethics.',
+        highlights: ['Hospital Disinfection SOP', 'Head Anatomy & 4C Texture', 'Low, Mid & High Fades', 'Straight Razor Safety', 'Bayelsa ₦ Pricing & Ethics'],
+        accentColor: '#06d6a0',
+        gradient: 'linear-gradient(135deg, rgba(6,214,160,0.18) 0%, rgba(34,211,238,0.08) 100%)',
+        borderColor: 'rgba(6,214,160,0.35)',
+        icon: Scissors,
+        isFeatured: true,
+      }
+    }
+    if (t.includes('tailor') || t.includes('fashion') || t.includes('sew')) {
+      return {
+        weeksCount: 12,
+        badge: 'Creative & Textile Industry',
+        description: 'Industrial machine maintenance, pattern drafting, French curves, bespoke seam engineering, and commercial garment assembly.',
+        highlights: ['Lockstitch Tension Calibration', 'Bodice & Skirt Block Drafting', 'Bespoke Seam Construction', 'Steam Pressing & Finishing'],
+        accentColor: '#c084fc',
+        gradient: 'linear-gradient(135deg, rgba(168,85,247,0.16) 0%, rgba(236,72,153,0.08) 100%)',
+        borderColor: 'rgba(168,85,247,0.35)',
+        icon: Layers,
+        isFeatured: false,
+      }
+    }
+    if (t.includes('cater') || t.includes('cook') || t.includes('culinary')) {
+      return {
+        weeksCount: 12,
+        badge: 'Hospitality & Culinary Arts',
+        description: 'HACCP food safety, temperature logging, master knife skills, authentic Nigerian culinary preparations, banquet plating, and catering logistics.',
+        highlights: ['HACCP Food Safety Standards', 'Mirepoix Precision Knife Cuts', 'Regional Soup & Jollof Mastery', '50-Cover Banquet Catering'],
+        accentColor: '#f59e0b',
+        gradient: 'linear-gradient(135deg, rgba(245,158,11,0.16) 0%, rgba(239,68,68,0.08) 100%)',
+        borderColor: 'rgba(245,158,11,0.35)',
+        icon: UtensilsCrossed,
+        isFeatured: false,
+      }
+    }
+    if (t.includes('weld') || t.includes('fabricat')) {
+      return {
+        weeksCount: 12,
+        badge: 'Heavy Industrial Track',
+        description: 'Shielded metal arc welding (SMAW/MMAW), electrode moisture control, groove joint beveling, and oxy-fuel cutting safety.',
+        highlights: ['SMAW Inverter Calibration', 'E6013 & E7018 Electrode Metallurgy', 'Pipe Joint Beveling (30°)', 'Hot Work & PPE Protocols'],
+        accentColor: '#f87171',
+        gradient: 'linear-gradient(135deg, rgba(239,68,68,0.16) 0%, rgba(245,158,11,0.08) 100%)',
+        borderColor: 'rgba(239,68,68,0.35)',
+        icon: Flame,
+        isFeatured: false,
+      }
+    }
+    if (t.includes('marine') || t.includes('engine') || t.includes('outboard')) {
+      return {
+        weeksCount: 12,
+        badge: 'Maritime & Riverine Transit',
+        description: 'Two-stroke outboard powerhead overhaul, multi-carburetor vacuum synchronization, and lower unit water pump diagnostics for Bayelsa waterways.',
+        highlights: ['Powerhead Compression Testing', 'Multi-Carburetor Synchronization', 'Lower Unit Impeller Rebuild', 'CDI Ignition Diagnostics'],
+        accentColor: '#38bdf8',
+        gradient: 'linear-gradient(135deg, rgba(56,189,248,0.16) 0%, rgba(34,211,238,0.08) 100%)',
+        borderColor: 'rgba(56,189,248,0.35)',
+        icon: Anchor,
+        isFeatured: false,
+      }
+    }
+    if (t.includes('aqua') || t.includes('fish')) {
+      return {
+        weeksCount: 12,
+        badge: 'Sustainable Agriculture',
+        description: 'Water quality management (DO, pH, Ammonia), fingerling conditioning, feed conversion ratios (FCR), and post-harvest kiln smoking.',
+        highlights: ['Water Quality Parameter Testing', 'Fingerling Stocking Protocols', 'Disease Diagnosis & Sampling', 'Eco-Kiln Fish Smoking & Sales'],
+        accentColor: '#34d399',
+        gradient: 'linear-gradient(135deg, rgba(52,211,153,0.16) 0%, rgba(14,165,233,0.08) 100%)',
+        borderColor: 'rgba(52,211,153,0.35)',
+        icon: Fish,
+        isFeatured: false,
+      }
+    }
+    if (t.includes('solar') || t.includes('inverter') || t.includes('renew')) {
+      return {
+        weeksCount: 12,
+        badge: 'Clean Energy & Power',
+        description: 'Photovoltaic array sizing, MPPT charge controllers, lithium battery banks, and hybrid inverter wiring for tropical conditions.',
+        highlights: ['PV Array Sizing', 'MPPT Controllers', 'Lithium Battery Banking', 'AC/DC Distribution'],
+        accentColor: '#fbbf24',
+        gradient: 'linear-gradient(135deg, rgba(251,191,36,0.16) 0%, rgba(249,115,22,0.08) 100%)',
+        borderColor: 'rgba(251,191,36,0.35)',
+        icon: Sun,
+        isFeatured: false,
+      }
+    }
+    if (t.includes('plumb') || t.includes('pipe')) {
+      return {
+        weeksCount: 12,
+        badge: 'Building Infrastructure',
+        description: 'PPR heat fusion, hydrostatic pressure testing, copper soldering, and sanitary drainage ventilation installation.',
+        highlights: ['PPR Heat Fusion (260°C)', 'Hydrostatic Pressure Testing (10 Bar)', 'Drainage Slope & Venting', 'Sanitary Fixtures'],
+        accentColor: '#38bdf8',
+        gradient: 'linear-gradient(135deg, rgba(14,165,233,0.16) 0%, rgba(99,102,241,0.08) 100%)',
+        borderColor: 'rgba(14,165,233,0.35)',
+        icon: Droplets,
+        isFeatured: false,
+      }
+    }
+    return {
+      weeksCount: 12,
+      badge: 'Vocational Mastery',
+      description: 'Comprehensive practical training, hands-on workshop procedures, and enterprise management.',
+      highlights: ['Practical Workshop Training', 'Safety & PPE Compliance', 'Diagnostic Troubleshooting', 'Local Enterprise Development'],
+      accentColor: '#22d3ee',
+      gradient: 'linear-gradient(135deg, rgba(34,211,238,0.16) 0%, rgba(59,130,246,0.08) 100%)',
+      borderColor: 'rgba(34,211,238,0.35)',
+      icon: BookOpen,
+      isFeatured: false,
+    }
+  }
+
+  // Helper to get week title across sources
+  function getWeekTitle(wk: number): string {
+    const ch = chapters.find((c) => c.week_number === wk)
+    if (ch?.title) return ch.title
+    const rw = roadmap?.weeks.find((w) => w.week === wk)
+    if (rw?.title) return rw.title
+    const cw = curriculum?.weeks.find((w) => w.week === wk)
+    if (cw?.title) return cw.title
+    return `Week ${wk} Module`
+  }
+
+  // ── Render ───────────────────────────────────────────────────────────────────
+
   return (
     <div
       style={{
-        minHeight: '100dvh',
-        background: 'linear-gradient(145deg, #060d13 0%, #0c1822 50%, #081118 100%)',
+        minHeight: '100vh',
+        background: '#060d13',
         color: '#f4efe4',
-        fontFamily: "'Inter', system-ui, sans-serif",
+        fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
       }}
     >
-      {/* ── Top Header Navigation & Status Bar ── */}
-      <div
-        style={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 50,
-          background: 'rgba(6, 13, 19, 0.94)',
-          backdropFilter: 'blur(16px)',
-          borderBottom: '1px solid rgba(244, 239, 228, 0.08)',
-          padding: '10px 16px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '10px',
-        }}
-      >
-        {/* Top row: Back to Dashboard, Track Select, Offline Status & Certificate Badge */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <Link
-              to="/dashboard"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '5px',
-                color: 'rgba(244,239,228,0.6)',
-                textDecoration: 'none',
-                fontSize: '0.8rem',
-                padding: '5px 10px',
-                borderRadius: '8px',
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.06)',
-              }}
-            >
-              <ArrowLeft size={14} />
-              <span>Dashboard</span>
-            </Link>
-
-            {/* Track Selector */}
-            <select
-              value={selectedSkillId ?? ''}
-              onChange={(e) => {
-                setSelectedSkillId(Number(e.target.value))
-                setSelectedWeek(1)
-              }}
-              disabled={skillsLoading}
-              style={{
-                padding: '6px 12px',
-                borderRadius: '10px',
-                border: '1px solid rgba(34,211,238,0.25)',
-                background: 'rgba(34,211,238,0.06)',
-                color: '#22d3ee',
-                fontSize: '0.85rem',
-                fontWeight: 600,
-                outline: 'none',
-                maxWidth: '280px',
-              }}
-              aria-label="Select vocational track"
-            >
-              {skillsLoading && <option value="">Loading tracks…</option>}
-              {!skillsLoading && <option value="">Choose a track…</option>}
-              {skills.map((s) => (
-                <option key={s.id} value={s.id} style={{ background: '#0c1822', color: '#f4efe4' }}>
-                  {s.title}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Right Status Group: Offline Indicator & Certificate Button */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            {/* Sync & Connectivity Badge */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '4px 10px',
-                borderRadius: '20px',
-                fontSize: '0.72rem',
-                background: isOnline ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)',
-                border: `1px solid ${isOnline ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.3)'}`,
-                color: isOnline ? '#4ade80' : '#f87171',
-              }}
-            >
-              {isOnline ? <Wifi size={12} /> : <WifiOff size={12} />}
-              <span>{isOnline ? 'Online' : 'Offline Mode'}</span>
-              {pendingSyncCount > 0 && (
-                <button
-                  onClick={handleManualSync}
-                  disabled={isSyncing}
-                  style={{
-                    marginLeft: '4px',
-                    padding: '2px 6px',
-                    borderRadius: '10px',
-                    border: 'none',
-                    background: '#f28925',
-                    color: '#fff',
-                    fontSize: '0.68rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '3px',
-                  }}
-                  title="Unsynced progress items buffered locally"
-                >
-                  <RefreshCw size={10} className={isSyncing ? 'spin' : ''} />
-                  <span>{pendingSyncCount} to sync</span>
-                </button>
-              )}
-            </div>
-
-            {/* Certificate Award Button if completed */}
-            {celebrationCert && (
-              <button
-                onClick={() => setShowCelebrationModal(true)}
+      {/* ── COURSE DIRECTORY VIEW (When no track is chosen) ── */}
+      {!selectedSkillId ? (
+        <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '32px 16px 80px' }}>
+          {/* Header */}
+          <div style={{ marginBottom: '28px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+              <span
                 style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  padding: '4px 12px',
-                  borderRadius: '20px',
-                  border: '1px solid rgba(245,158,11,0.4)',
-                  background: 'linear-gradient(135deg, rgba(245,158,11,0.2) 0%, rgba(217,119,6,0.25) 100%)',
-                  color: '#fbbf24',
                   fontSize: '0.75rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  boxShadow: '0 0 12px rgba(245,158,11,0.2)',
+                  fontWeight: 800,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.1em',
+                  color: '#06d6a0',
+                  background: 'rgba(6,214,160,0.12)',
+                  padding: '4px 10px',
+                  borderRadius: '20px',
+                  border: '1px solid rgba(6,214,160,0.3)',
                 }}
               >
-                <Award size={14} />
-                <span>Certificate Verified</span>
-              </button>
-            )}
+                EduMinds Interactive Workshop Platform
+              </span>
+            </div>
+            <h1 style={{ margin: '4px 0 8px', fontSize: '2rem', fontWeight: 900, color: '#f8fafc', letterSpacing: '-0.02em' }}>
+              Vocational Training Curriculum &amp; Workshop Reader
+            </h1>
+            <p style={{ margin: 0, fontSize: '0.94rem', color: 'rgba(244,239,228,0.7)', maxWidth: '720px', lineHeight: 1.6 }}>
+              Select a specialized trade track below to access the unified classroom, weekly module breakdown, technical schematics, synchronous video demonstrations, and practical checklists.
+            </p>
           </div>
-        </div>
 
-        {/* Track Completion Progress Bar */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem' }}>
-            <span style={{ color: 'rgba(244,239,228,0.6)' }}>
-              Track Progress: <strong style={{ color: '#22d3ee' }}>{trackProgressPercent}% Completed</strong>
-            </span>
-            <span style={{ color: 'rgba(244,239,228,0.5)' }}>
-              {completedChaptersCount} of {totalChaptersCount} Weeks Mastered
-            </span>
-          </div>
-          <div
-            style={{
-              height: '4px',
-              width: '100%',
-              borderRadius: '2px',
-              background: 'rgba(255,255,255,0.08)',
-              overflow: 'hidden',
-            }}
-          >
-            <div
-              style={{
-                width: `${trackProgressPercent}%`,
-                height: '100%',
-                background: 'linear-gradient(90deg, #22d3ee 0%, #a855f7 50%, #4ade80 100%)',
-                borderRadius: '2px',
-                transition: 'width 0.4s ease',
-              }}
-            />
-          </div>
-        </div>
-
-        {/* Week Picker Pills */}
-        {availableWeeks.length > 0 && (
+          {/* Search & Filter Bar */}
           <div
             style={{
               display: 'flex',
-              gap: '6px',
-              overflowX: 'auto',
-              paddingBottom: '2px',
-              WebkitOverflowScrolling: 'touch',
+              gap: '12px',
+              flexWrap: 'wrap',
+              marginBottom: '28px',
+              background: 'rgba(15,23,42,0.65)',
+              padding: '12px 16px',
+              borderRadius: '16px',
+              border: '1px solid rgba(255,255,255,0.08)',
             }}
-            role="tablist"
-            aria-label="Select week"
           >
-            {availableWeeks.map((wk) => {
-              const ch = chapters.find((c) => c.week_number === wk)
-              const rw = roadmap?.weeks.find((w) => w.week === wk)
-              const isActive = wk === selectedWeek
-              const isDone = ch?.is_completed
+            <div style={{ position: 'relative', flex: '1 1 280px' }}>
+              <Search
+                size={16}
+                style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'rgba(244,239,228,0.4)' }}
+              />
+              <input
+                type="text"
+                placeholder="Search vocational tracks (e.g., Barbing, Sewing, Catering, Marine, Welding)..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '9px 12px 9px 36px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(255,255,255,0.12)',
+                  background: 'rgba(0,0,0,0.4)',
+                  color: '#f4efe4',
+                  fontSize: '0.86rem',
+                  outline: 'none',
+                }}
+              />
+            </div>
 
-              return (
+            <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+              {['All', 'Personal Services', 'Creative', 'Hospitality', 'Technical', 'Agriculture', 'Energy', 'Bayelsa Focus'].map((cat) => (
                 <button
-                  key={wk}
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => setSelectedWeek(wk)}
+                  key={cat}
+                  onClick={() => setCategoryFilter(cat)}
                   style={{
-                    flexShrink: 0,
-                    padding: '5px 12px',
-                    borderRadius: '16px',
-                    border: `1px solid ${
-                      isActive
-                        ? 'rgba(34,211,238,0.6)'
-                        : isDone
-                        ? 'rgba(34,197,94,0.35)'
-                        : 'rgba(244,239,228,0.1)'
-                    }`,
-                    background: isActive
-                      ? 'rgba(34,211,238,0.15)'
-                      : isDone
-                      ? 'rgba(34,197,94,0.08)'
-                      : 'rgba(244,239,228,0.03)',
-                    color: isActive ? '#22d3ee' : isDone ? '#4ade80' : 'rgba(244,239,228,0.6)',
-                    fontSize: '0.74rem',
-                    fontWeight: isActive ? 700 : 500,
+                    padding: '8px 14px',
+                    borderRadius: '10px',
+                    border: categoryFilter === cat ? '1px solid #22d3ee' : '1px solid rgba(255,255,255,0.08)',
+                    background: categoryFilter === cat ? 'rgba(34,211,238,0.15)' : 'rgba(255,255,255,0.03)',
+                    color: categoryFilter === cat ? '#22d3ee' : 'rgba(244,239,228,0.7)',
+                    fontSize: '0.78rem',
+                    fontWeight: categoryFilter === cat ? 700 : 500,
                     cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {isDone && <Check size={12} strokeWidth={3} />}
-                  <span>Wk {wk}</span>
-                  {rw && (
-                    <span style={{ opacity: 0.7, fontSize: '0.68rem' }}>
-                      · {rw.title.slice(0, 16)}{rw.title.length > 16 ? '…' : ''}
-                    </span>
-                  )}
+                  {cat}
                 </button>
-              )
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* ── Main Workspace Container ── */}
-      <div
-        style={{
-          maxWidth: '960px',
-          margin: '0 auto',
-          padding: '0 16px 80px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '16px',
-        }}
-      >
-        {/* ── Video Player & Chapter Overview ── */}
-        <div
-          style={{
-            marginTop: '12px',
-            borderRadius: '16px',
-            overflow: 'hidden',
-            background: '#000',
-            border: '1px solid rgba(255,255,255,0.1)',
-            boxShadow: '0 8px 30px rgba(0,0,0,0.4)',
-          }}
-        >
-          {chaptersLoading ? (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                height: '240px',
-                gap: '10px',
-                color: 'rgba(244,239,228,0.5)',
-              }}
-            >
-              <Loader2 size={22} className="spin" />
-              <span style={{ fontSize: '0.85rem' }}>Loading vocational lesson video…</span>
+              ))}
             </div>
-          ) : activeChapter && (activeChapter.stream_url || activeChapter.video_url) ? (
-            <VideoPlayer
-              src={activeChapter.stream_url || activeChapter.video_url || undefined}
-              chapters={chapters}
-              transcript={activeChapter.transcript}
-              onProgressMilestone={handleProgressMilestone}
-              title={
-                selectedSkill
-                  ? `${selectedSkill.title} — Week ${selectedWeek}`
-                  : `Week ${selectedWeek}`
-              }
-            />
+          </div>
+
+          {/* Tracks Grid */}
+          {skillsLoading ? (
+            <div style={{ padding: '60px 20px', textAlign: 'center', color: 'rgba(244,239,228,0.5)' }}>
+              <Loader2 size={28} className="spin" style={{ margin: '0 auto 12px', display: 'block', color: '#22d3ee' }} />
+              <span style={{ fontSize: '0.9rem' }}>Loading vocational trade curriculums…</span>
+            </div>
           ) : (
             <div
               style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                height: '220px',
-                gap: '8px',
-                color: 'rgba(244,239,228,0.4)',
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+                gap: '20px',
               }}
             >
-              <PlayCircle size={40} style={{ opacity: 0.5 }} />
-              <span style={{ fontSize: '0.85rem' }}>
-                {selectedSkillId
-                  ? `Interactive video for Week ${selectedWeek} ready for in-person and offline training.`
-                  : 'Select a vocational track to start learning.'}
-              </span>
+              {filteredSkills.map((s) => {
+              const meta = getSkillDirectoryMeta(s.title)
+              const IconComp = meta.icon
+
+              return (
+                <div
+                  key={s.id}
+                  onClick={() => {
+                    setSelectedSkillId(s.id)
+                    setSelectedWeek(1)
+                  }}
+                  style={{
+                    borderRadius: '18px',
+                    padding: '22px',
+                    background: meta.gradient,
+                    border: `1px solid ${meta.borderColor}`,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    gap: '16px',
+                    transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+                    boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
+                    position: 'relative',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <div>
+                    {/* Top Row: Icon & Badge */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
+                      <div
+                        style={{
+                          width: '44px',
+                          height: '44px',
+                          borderRadius: '12px',
+                          background: 'rgba(0,0,0,0.35)',
+                          border: `1px solid ${meta.accentColor}55`,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          color: meta.accentColor,
+                        }}
+                      >
+                        <IconComp size={22} />
+                      </div>
+
+                      <span
+                        style={{
+                          fontSize: '0.7rem',
+                          fontWeight: 800,
+                          padding: '4px 9px',
+                          borderRadius: '12px',
+                          background: 'rgba(0,0,0,0.4)',
+                          color: meta.accentColor,
+                          border: `1px solid ${meta.accentColor}44`,
+                        }}
+                      >
+                        {meta.badge}
+                      </span>
+                    </div>
+
+                    <h3 style={{ margin: '0 0 6px', fontSize: '1.2rem', fontWeight: 800, color: '#f8fafc' }}>
+                      {s.title}
+                    </h3>
+                    <p style={{ margin: '0 0 14px', fontSize: '0.84rem', color: 'rgba(244,239,228,0.7)', lineHeight: 1.5 }}>
+                      {meta.description}
+                    </p>
+
+                    {/* Highlights */}
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                      {meta.highlights.slice(0, 3).map((h, i) => (
+                        <span
+                          key={i}
+                          style={{
+                            fontSize: '0.72rem',
+                            padding: '3px 8px',
+                            borderRadius: '8px',
+                            background: 'rgba(0,0,0,0.3)',
+                            color: 'rgba(244,239,228,0.85)',
+                            border: '1px solid rgba(255,255,255,0.06)',
+                          }}
+                        >
+                          {h}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Enter Button */}
+                  <button
+                    style={{
+                      width: '100%',
+                      padding: '11px 16px',
+                      borderRadius: '12px',
+                      border: 'none',
+                      background: meta.isFeatured
+                        ? 'linear-gradient(135deg, #06d6a0 0%, #22d3ee 100%)'
+                        : 'linear-gradient(135deg, #22d3ee 0%, #3b82f6 100%)',
+                      color: meta.isFeatured ? '#042f2e' : '#0c1822',
+                      fontSize: '0.86rem',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px',
+                      boxShadow: '0 4px 14px rgba(0,0,0,0.25)',
+                    }}
+                  >
+                    <span>Enter Unified Classroom (Module 1)</span>
+                    <ArrowRight size={16} />
+                  </button>
+                </div>
+              )
+            })}
             </div>
           )}
         </div>
-
-        {/* ── Navigation Tabs ── */}
-        <div
-          style={{
-            display: 'flex',
-            gap: '8px',
-            borderBottom: '1px solid rgba(244,239,228,0.1)',
-            paddingBottom: '8px',
-            overflowX: 'auto',
-          }}
-        >
-          <button
-            onClick={() => setActiveTab('reading')}
+      ) : (
+        /* ── ACTIVE UNIFIED CLASSROOM WITH COLLAPSIBLE SIDEBAR & TABS ── */
+        <div style={{ display: 'flex', minHeight: '100vh', position: 'relative' }}>
+          {/* ── 1. COLLAPSIBLE 8-WEEK TIMELINE SIDEBAR ── */}
+          <aside
             style={{
+              width: sidebarOpen ? '300px' : '0px',
+              minWidth: sidebarOpen ? '300px' : '0px',
+              background: 'rgba(10, 18, 26, 0.98)',
+              borderRight: sidebarOpen ? '1px solid rgba(255,255,255,0.08)' : 'none',
               display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '8px 16px',
-              borderRadius: '10px',
-              border: 'none',
-              background: activeTab === 'reading' ? 'rgba(34,211,238,0.15)' : 'transparent',
-              color: activeTab === 'reading' ? '#22d3ee' : 'rgba(244,239,228,0.6)',
-              fontSize: '0.82rem',
-              fontWeight: activeTab === 'reading' ? 700 : 500,
-              cursor: 'pointer',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              transition: 'width 0.25s ease, min-width 0.25s ease',
+              overflow: 'hidden',
+              position: 'sticky',
+              top: 0,
+              height: '100vh',
+              zIndex: 40,
             }}
           >
-            <BookOpen size={15} />
-            <span>Lesson & Reading</span>
-          </button>
+            {sidebarOpen && (
+              <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflowY: 'auto' }}>
+                {/* Sidebar Header */}
+                <div style={{ padding: '18px 16px 14px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                    <button
+                      onClick={() => setSelectedSkillId(null)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        color: '#22d3ee',
+                        background: 'transparent',
+                        border: 'none',
+                        fontSize: '0.78rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        padding: 0,
+                      }}
+                    >
+                      <Grid size={14} />
+                      <span>All Tracks</span>
+                    </button>
 
-          <button
-            onClick={() => setActiveTab('checklist')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '8px 16px',
-              borderRadius: '10px',
-              border: 'none',
-              background: activeTab === 'checklist' ? 'rgba(34,197,94,0.15)' : 'transparent',
-              color: activeTab === 'checklist' ? '#4ade80' : 'rgba(244,239,228,0.6)',
-              fontSize: '0.82rem',
-              fontWeight: activeTab === 'checklist' ? 700 : 500,
-              cursor: 'pointer',
-            }}
-          >
-            <CheckSquare size={15} />
-            <span>Workshop Checklist</span>
-            {activeChapter?.checklist_items && (
-              <span
-                style={{
-                  fontSize: '0.7rem',
-                  padding: '1px 6px',
-                  borderRadius: '10px',
-                  background: 'rgba(34,197,94,0.2)',
-                  color: '#4ade80',
-                }}
-              >
-                {activeChapter.checklist_items.filter((c) => c.is_checked).length}/
-                {activeChapter.checklist_items.length}
-              </span>
-            )}
-          </button>
+                    <button
+                      onClick={() => setSidebarOpen(false)}
+                      style={{
+                        background: 'rgba(255,255,255,0.06)',
+                        border: 'none',
+                        borderRadius: '6px',
+                        padding: '4px',
+                        color: 'rgba(244,239,228,0.6)',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                      }}
+                      title="Collapse timeline sidebar"
+                    >
+                      <PanelLeftClose size={16} />
+                    </button>
+                  </div>
 
-          <button
-            onClick={() => setActiveTab('ai_tutor')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '8px 16px',
-              borderRadius: '10px',
-              border: 'none',
-              background: activeTab === 'ai_tutor' ? 'rgba(168,85,247,0.2)' : 'transparent',
-              color: activeTab === 'ai_tutor' ? '#c084fc' : 'rgba(244,239,228,0.6)',
-              fontSize: '0.82rem',
-              fontWeight: activeTab === 'ai_tutor' ? 700 : 500,
-              cursor: 'pointer',
-            }}
-          >
-            <Sparkles size={15} />
-            <span>AI Study & Troubleshooting</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('resources')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '8px 16px',
-              borderRadius: '10px',
-              border: 'none',
-              background: activeTab === 'resources' ? 'rgba(245,158,11,0.15)' : 'transparent',
-              color: activeTab === 'resources' ? '#fbbf24' : 'rgba(244,239,228,0.6)',
-              fontSize: '0.82rem',
-              fontWeight: activeTab === 'resources' ? 700 : 500,
-              cursor: 'pointer',
-            }}
-          >
-            <Layers size={15} />
-            <span>Resources & Schematics</span>
-          </button>
-        </div>
-
-        {/* ── TAB 1: LESSON & READING ── */}
-        {activeTab === 'reading' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            {/* Header & Objectives */}
-            <div
-              style={{
-                padding: '18px',
-                borderRadius: '16px',
-                background: 'rgba(12, 24, 34, 0.7)',
-                border: '1px solid rgba(255,255,255,0.08)',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
-                <div>
-                  <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: '#f28925', letterSpacing: '0.08em' }}>
-                    Week {selectedWeek} Technical Curriculum
-                  </span>
-                  <h2 style={{ margin: '4px 0 0', fontSize: '1.2rem', fontWeight: 700, color: '#f4efe4' }}>
-                    {roadmapWeek?.title ?? activeChapter?.title ?? `Week ${selectedWeek} Practical Module`}
+                  <h2 style={{ margin: '0 0 4px', fontSize: '1.05rem', fontWeight: 800, color: '#f8fafc', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {selectedSkill?.title}
                   </h2>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <span style={{ fontSize: '0.72rem', color: '#06d6a0', fontWeight: 700 }}>
+                      {trackProgressPercent}% Mastered
+                    </span>
+                    <span style={{ fontSize: '0.7rem', color: 'rgba(244,239,228,0.4)' }}>
+                      • {completedChaptersCount}/{availableWeeks.length} Modules
+                    </span>
+                  </div>
                 </div>
 
-                {/* Mark Completed Button */}
+                {/* Timeline Weeks Navigation */}
+                <div style={{ padding: '12px 10px', flex: 1, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <span style={{ fontSize: '0.68rem', fontWeight: 800, textTransform: 'uppercase', color: 'rgba(244,239,228,0.45)', letterSpacing: '0.08em', padding: '0 8px 4px' }}>
+                    Curriculum Timeline ({availableWeeks.length} Weeks)
+                  </span>
+
+                  {availableWeeks.map((wk) => {
+                    const isActive = wk === selectedWeek
+                    const ch = chapters.find((c) => c.week_number === wk)
+                    const isDone = ch?.is_completed
+                    const title = getWeekTitle(wk)
+
+                    return (
+                      <button
+                        key={wk}
+                        onClick={() => setSelectedWeek(wk)}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: '10px',
+                          padding: '10px 12px',
+                          borderRadius: '12px',
+                          border: `1px solid ${
+                            isActive
+                              ? 'rgba(34,211,238,0.5)'
+                              : isDone
+                              ? 'rgba(34,197,94,0.3)'
+                              : 'transparent'
+                          }`,
+                          background: isActive
+                            ? 'rgba(34,211,238,0.12)'
+                            : isDone
+                            ? 'rgba(34,197,94,0.06)'
+                            : 'rgba(255,255,255,0.02)',
+                          color: isActive ? '#22d3ee' : isDone ? '#4ade80' : 'rgba(244,239,228,0.75)',
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                          transition: 'all 0.15s ease',
+                          width: '100%',
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: '24px',
+                            height: '24px',
+                            borderRadius: '8px',
+                            background: isActive
+                              ? '#22d3ee'
+                              : isDone
+                              ? '#4ade80'
+                              : 'rgba(255,255,255,0.08)',
+                            color: isActive || isDone ? '#060d13' : '#f4efe4',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: '0.72rem',
+                            fontWeight: 800,
+                            flexShrink: 0,
+                            marginTop: '1px',
+                          }}
+                        >
+                          {isDone ? <Check size={14} strokeWidth={3} /> : wk}
+                        </div>
+
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: '0.78rem', fontWeight: isActive ? 800 : 600, color: isActive ? '#f8fafc' : 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            Week {wk}
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: 'rgba(244,239,228,0.6)', lineHeight: 1.3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {title}
+                          </div>
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {/* Persistent Offline PDF Handbook Card in Sidebar */}
+                <div style={{ padding: '14px', borderTop: '1px solid rgba(255,255,255,0.08)', background: 'rgba(0,0,0,0.3)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                    <Download size={15} style={{ color: '#22d3ee' }} />
+                    <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#f8fafc' }}>
+                      Offline Practical PDF Handbook
+                    </span>
+                  </div>
+                  <p style={{ margin: '0 0 10px', fontSize: '0.7rem', color: 'rgba(244,239,228,0.6)', lineHeight: 1.4 }}>
+                    Lightweight offline guide for remote field study in Bayelsa &amp; riverine communities.
+                  </p>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <button
+                      onClick={() => handleDownloadPdf(false)}
+                      disabled={pdfLoading}
+                      style={{
+                        padding: '7px 10px',
+                        borderRadius: '8px',
+                        border: '1px solid rgba(34,211,238,0.3)',
+                        background: 'rgba(34,211,238,0.08)',
+                        color: '#22d3ee',
+                        fontSize: '0.74rem',
+                        fontWeight: 700,
+                        cursor: pdfLoading ? 'wait' : 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '6px',
+                      }}
+                    >
+                      {pdfLoading ? <Loader2 size={12} className="spin" /> : <FileText size={12} />}
+                      <span>Week {selectedWeek} Guide (PDF)</span>
+                    </button>
+                    <button
+                      onClick={() => handleDownloadPdf(true)}
+                      disabled={pdfLoading}
+                      style={{
+                        padding: '7px 10px',
+                        borderRadius: '8px',
+                        border: '1px solid rgba(255,255,255,0.1)',
+                        background: 'rgba(255,255,255,0.04)',
+                        color: '#f4efe4',
+                        fontSize: '0.74rem',
+                        fontWeight: 600,
+                        cursor: pdfLoading ? 'wait' : 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '6px',
+                      }}
+                    >
+                      <BookOpen size={12} />
+                      <span>Full 8-Week Handbook (PDF)</span>
+                    </button>
+                    {pdfError && (
+                      <span style={{ fontSize: '0.68rem', color: '#f87171', marginTop: '2px', display: 'block', textAlign: 'center' }}>
+                        {pdfError}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+          </aside>
+
+          {/* ── 2. MAIN CONTENT AREA WITH UNIFIED TABS ── */}
+          <main style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+            {/* Sticky Top Header with Sidebar Toggle & Track Info */}
+            <div
+              style={{
+                position: 'sticky',
+                top: 0,
+                zIndex: 30,
+                background: 'rgba(6, 13, 19, 0.96)',
+                backdropFilter: 'blur(16px)',
+                borderBottom: '1px solid rgba(244, 239, 228, 0.08)',
+                padding: '10px 18px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                {!sidebarOpen && (
+                  <button
+                    onClick={() => setSidebarOpen(true)}
+                    style={{
+                      background: 'rgba(34,211,238,0.1)',
+                      border: '1px solid rgba(34,211,238,0.3)',
+                      borderRadius: '8px',
+                      padding: '6px 10px',
+                      color: '#22d3ee',
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                    }}
+                    title="Open 8-week timeline sidebar"
+                  >
+                    <PanelLeftOpen size={16} />
+                    <span>Timeline (Week {selectedWeek})</span>
+                  </button>
+                )}
+
+                <Link
+                  to="/dashboard"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    color: 'rgba(244,239,228,0.6)',
+                    textDecoration: 'none',
+                    fontSize: '0.78rem',
+                    padding: '6px 10px',
+                    borderRadius: '8px',
+                    background: 'rgba(255,255,255,0.04)',
+                    border: '1px solid rgba(255,255,255,0.06)',
+                  }}
+                >
+                  <ArrowLeft size={14} />
+                  <span>Dashboard</span>
+                </Link>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <span
+                    style={{
+                      fontSize: '0.72rem',
+                      fontWeight: 800,
+                      color: '#06d6a0',
+                      background: 'rgba(6,214,160,0.12)',
+                      padding: '3px 8px',
+                      borderRadius: '6px',
+                      border: '1px solid rgba(6,214,160,0.3)',
+                    }}
+                  >
+                    Week {selectedWeek} of {availableWeeks.length}
+                  </span>
+                  <span style={{ fontSize: '0.88rem', fontWeight: 800, color: '#f8fafc' }}>
+                    {getWeekTitle(selectedWeek)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Top Right Status & Action */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '4px 10px',
+                    borderRadius: '20px',
+                    fontSize: '0.72rem',
+                    background: isOnline ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)',
+                    border: `1px solid ${isOnline ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.3)'}`,
+                    color: isOnline ? '#4ade80' : '#f87171',
+                  }}
+                >
+                  {isOnline ? <Wifi size={12} /> : <WifiOff size={12} />}
+                  <span>{isOnline ? 'Online' : 'Offline Mode'}</span>
+                  {pendingSyncCount > 0 && (
+                    <button
+                      onClick={handleManualSync}
+                      disabled={isSyncing}
+                      style={{
+                        marginLeft: '4px',
+                        padding: '2px 6px',
+                        borderRadius: '10px',
+                        border: 'none',
+                        background: '#f28925',
+                        color: '#fff',
+                        fontSize: '0.68rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '3px',
+                      }}
+                    >
+                      <RefreshCw size={10} className={isSyncing ? 'spin' : ''} />
+                      <span>{pendingSyncCount}</span>
+                    </button>
+                  )}
+                </div>
+
                 <button
                   onClick={() => {
                     if (activeChapter) {
@@ -1158,690 +1608,1037 @@ export default function Classroom() {
                     display: 'flex',
                     alignItems: 'center',
                     gap: '6px',
-                    padding: '8px 14px',
-                    borderRadius: '12px',
-                    border: `1px solid ${activeChapter?.is_completed ? 'rgba(34,197,94,0.4)' : 'rgba(34,211,238,0.3)'}`,
-                    background: activeChapter?.is_completed ? 'rgba(34,197,94,0.15)' : 'rgba(34,211,238,0.1)',
+                    padding: '6px 12px',
+                    borderRadius: '10px',
+                    border: `1px solid ${activeChapter?.is_completed ? 'rgba(34,197,94,0.4)' : 'rgba(34,211,238,0.4)'}`,
+                    background: activeChapter?.is_completed ? 'rgba(34,197,94,0.18)' : 'rgba(34,211,238,0.12)',
                     color: activeChapter?.is_completed ? '#4ade80' : '#22d3ee',
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
                     cursor: 'pointer',
                   }}
                 >
-                  {activeChapter?.is_completed ? <CheckCircle2 size={16} /> : <CheckSquare size={16} />}
-                  <span>{activeChapter?.is_completed ? 'Week Completed' : 'Mark Week Complete'}</span>
+                  {activeChapter?.is_completed ? <CheckCircle2 size={15} /> : <CheckSquare size={15} />}
+                  <span>{activeChapter?.is_completed ? 'Completed' : 'Mark Complete'}</span>
                 </button>
               </div>
-
-              {/* Learning Objectives */}
-              {roadmapWeek?.objectives && roadmapWeek.objectives.length > 0 && (
-                <div style={{ marginTop: '16px', paddingTop: '14px', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-                  <p style={{ margin: '0 0 8px', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: '#818cf8' }}>
-                    Core Learning Objectives
-                  </p>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '8px' }}>
-                    {roadmapWeek.objectives.map((obj, i) => (
-                      <div key={i} style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
-                        <CheckSquare size={14} style={{ color: '#818cf8', flexShrink: 0, marginTop: '2px' }} />
-                        <span style={{ fontSize: '0.84rem', color: 'rgba(244,239,228,0.8)' }}>{obj}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
 
-            {/* Reading Material Markdown */}
-            {readingMaterial ? (
-              <div
-                style={{
-                  padding: '20px',
-                  borderRadius: '16px',
-                  background: 'rgba(12, 24, 34, 0.5)',
-                  border: '1px solid rgba(255,255,255,0.06)',
-                }}
-              >
-                {renderMarkdown(readingMaterial)}
-              </div>
-            ) : (
-              <div
-                style={{
-                  padding: '24px',
-                  borderRadius: '16px',
-                  border: '1px dashed rgba(255,255,255,0.1)',
-                  textAlign: 'center',
-                  color: 'rgba(244,239,228,0.4)',
-                  fontSize: '0.85rem',
-                }}
-              >
-                Reading material for this week is accessible via the offline PDF handbook.
-              </div>
-            )}
-
-            {/* Bayelsa Industry Insight */}
-            {roadmapWeek?.bayelsa_insight && (
-              <div
+            {/* ── UNIFIED TAB BAR (Modules & Text | Technical Schematics | Video Chapters | Checklists) ── */}
+            <div
+              style={{
+                background: 'rgba(12, 22, 32, 0.95)',
+                borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+                padding: '8px 18px',
+                display: 'flex',
+                gap: '8px',
+                overflowX: 'auto',
+                WebkitOverflowScrolling: 'touch',
+              }}
+            >
+              <button
+                onClick={() => setActiveTab('modules')}
                 style={{
                   display: 'flex',
-                  gap: '12px',
-                  padding: '16px',
-                  borderRadius: '16px',
-                  background: 'rgba(242,137,37,0.08)',
-                  border: '1px solid rgba(242,137,37,0.3)',
+                  alignItems: 'center',
+                  gap: '7px',
+                  padding: '9px 16px',
+                  borderRadius: '10px',
+                  border: activeTab === 'modules' ? '1px solid #22d3ee' : '1px solid transparent',
+                  background: activeTab === 'modules' ? 'rgba(34,211,238,0.16)' : 'rgba(255,255,255,0.03)',
+                  color: activeTab === 'modules' ? '#22d3ee' : 'rgba(244,239,228,0.7)',
+                  fontSize: '0.84rem',
+                  fontWeight: activeTab === 'modules' ? 800 : 500,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
                 }}
               >
-                <Lightbulb size={20} style={{ color: '#f28925', flexShrink: 0, marginTop: '2px' }} />
-                <div>
-                  <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: '#f28925', letterSpacing: '0.06em', display: 'block', marginBottom: '4px' }}>
-                    Bayelsa & Niger Delta Industry Insight
-                  </span>
-                  <p style={{ margin: 0, fontSize: '0.86rem', color: 'rgba(242,137,37,0.92)', lineHeight: 1.6 }}>
-                    {roadmapWeek.bayelsa_insight}
-                  </p>
-                </div>
-              </div>
-            )}
+                <BookOpen size={16} />
+                <span>Modules &amp; Text</span>
+              </button>
 
-            {/* Weekly Activities */}
-            {roadmapWeek?.activities && roadmapWeek.activities.length > 0 && (
-              <div
+              <button
+                onClick={() => setActiveTab('schematics')}
                 style={{
-                  padding: '18px',
-                  borderRadius: '16px',
-                  background: 'rgba(34,211,238,0.04)',
-                  border: '1px solid rgba(34,211,238,0.15)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  padding: '9px 16px',
+                  borderRadius: '10px',
+                  border: activeTab === 'schematics' ? '1px solid #38bdf8' : '1px solid transparent',
+                  background: activeTab === 'schematics' ? 'rgba(56,189,248,0.16)' : 'rgba(255,255,255,0.03)',
+                  color: activeTab === 'schematics' ? '#38bdf8' : 'rgba(244,239,228,0.7)',
+                  fontSize: '0.84rem',
+                  fontWeight: activeTab === 'schematics' ? 800 : 500,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
                 }}
               >
-                <p style={{ margin: '0 0 10px', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: '#22d3ee' }}>
-                  Weekly Practical Exercises
-                </p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  {roadmapWeek.activities.map((act, idx) => (
-                    <div key={idx} style={{ display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
-                      <span style={{ color: '#22d3ee', fontWeight: 700, fontSize: '0.8rem', minWidth: '18px', marginTop: '2px' }}>
-                        {idx + 1}.
-                      </span>
-                      <span style={{ fontSize: '0.85rem', color: 'rgba(244,239,228,0.8)' }}>{act}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+                <ImageIcon size={16} />
+                <span>Technical Schematics</span>
+                {diagramUrl && (
+                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#38bdf8' }} />
+                )}
+              </button>
 
-            {/* Navigation Arrows */}
-            {availableWeeks.length > 1 && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px' }}>
-                <button
-                  onClick={() => {
-                    const idx = availableWeeks.indexOf(selectedWeek)
-                    if (idx > 0) setSelectedWeek(availableWeeks[idx - 1])
-                  }}
-                  disabled={availableWeeks.indexOf(selectedWeek) === 0}
+              <button
+                onClick={() => setActiveTab('video')}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  padding: '9px 16px',
+                  borderRadius: '10px',
+                  border: activeTab === 'video' ? '1px solid #06d6a0' : '1px solid transparent',
+                  background: activeTab === 'video' ? 'rgba(6,214,160,0.16)' : 'rgba(255,255,255,0.03)',
+                  color: activeTab === 'video' ? '#06d6a0' : 'rgba(244,239,228,0.7)',
+                  fontSize: '0.84rem',
+                  fontWeight: activeTab === 'video' ? 800 : 500,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Video size={16} />
+                <span>Video Chapters</span>
+                <span
                   style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    padding: '8px 16px',
-                    borderRadius: '10px',
-                    border: '1px solid rgba(255,255,255,0.1)',
-                    background: 'rgba(255,255,255,0.04)',
-                    color: '#f4efe4',
-                    fontSize: '0.8rem',
-                    cursor: 'pointer',
-                    opacity: availableWeeks.indexOf(selectedWeek) === 0 ? 0.3 : 1,
+                    fontSize: '0.68rem',
+                    padding: '1px 6px',
+                    borderRadius: '8px',
+                    background: 'rgba(6,214,160,0.2)',
+                    color: '#06d6a0',
+                    fontWeight: 700,
                   }}
                 >
-                  <ChevronLeft size={16} /> Prev Week
-                </button>
-                <button
-                  onClick={() => {
-                    const idx = availableWeeks.indexOf(selectedWeek)
-                    if (idx < availableWeeks.length - 1) setSelectedWeek(availableWeeks[idx + 1])
-                  }}
-                  disabled={availableWeeks.indexOf(selectedWeek) === availableWeeks.length - 1}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    padding: '8px 16px',
-                    borderRadius: '10px',
-                    border: '1px solid rgba(34,211,238,0.3)',
-                    background: 'rgba(34,211,238,0.1)',
-                    color: '#22d3ee',
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    opacity: availableWeeks.indexOf(selectedWeek) === availableWeeks.length - 1 ? 0.3 : 1,
-                  }}
-                >
-                  Next Week <ChevronRight size={16} />
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ── TAB 2: PRACTICAL WORKSHOP CHECKLIST ── */}
-        {activeTab === 'checklist' && (
-          <div
-            style={{
-              padding: '20px',
-              borderRadius: '16px',
-              background: 'rgba(12, 24, 34, 0.7)',
-              border: '1px solid rgba(34,197,94,0.2)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '16px',
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: '#4ade80' }}>
-                  Hands-On Verification
+                  HD
                 </span>
-                <h3 style={{ margin: '2px 0 0', fontSize: '1.1rem', fontWeight: 700, color: '#f4efe4' }}>
-                  Practical Workshop Checklist
-                </h3>
-              </div>
-              <span style={{ fontSize: '0.8rem', color: '#4ade80', fontWeight: 600 }}>
-                {activeChapter?.checklist_items?.filter((c) => c.is_checked).length || 0} /{' '}
-                {activeChapter?.checklist_items?.length || 0} Done
-              </span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('checklist')}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  padding: '9px 16px',
+                  borderRadius: '10px',
+                  border: activeTab === 'checklist' ? '1px solid #4ade80' : '1px solid transparent',
+                  background: activeTab === 'checklist' ? 'rgba(34,197,94,0.16)' : 'rgba(255,255,255,0.03)',
+                  color: activeTab === 'checklist' ? '#4ade80' : 'rgba(244,239,228,0.7)',
+                  fontSize: '0.84rem',
+                  fontWeight: activeTab === 'checklist' ? 800 : 500,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <CheckSquare size={16} />
+                <span>Workshop Checklist</span>
+                {activeChapter?.checklist_items && (
+                  <span
+                    style={{
+                      fontSize: '0.7rem',
+                      padding: '1px 6px',
+                      borderRadius: '10px',
+                      background: 'rgba(34,197,94,0.2)',
+                      color: '#4ade80',
+                    }}
+                  >
+                    {activeChapter.checklist_items.filter((c) => c.is_checked).length}/
+                    {activeChapter.checklist_items.length}
+                  </span>
+                )}
+              </button>
+
+              <button
+                onClick={() => setActiveTab('field_guide')}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  padding: '9px 16px',
+                  borderRadius: '10px',
+                  border: activeTab === 'field_guide' ? '1px solid #fbbf24' : '1px solid transparent',
+                  background: activeTab === 'field_guide' ? 'rgba(245,158,11,0.16)' : 'rgba(255,255,255,0.03)',
+                  color: activeTab === 'field_guide' ? '#fbbf24' : 'rgba(244,239,228,0.7)',
+                  fontSize: '0.84rem',
+                  fontWeight: activeTab === 'field_guide' ? 800 : 500,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Compass size={16} />
+                <span>Field Reference Card</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('ai_tutor')}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  padding: '9px 16px',
+                  borderRadius: '10px',
+                  border: activeTab === 'ai_tutor' ? '1px solid #c084fc' : '1px solid transparent',
+                  background: activeTab === 'ai_tutor' ? 'rgba(168,85,247,0.18)' : 'rgba(255,255,255,0.03)',
+                  color: activeTab === 'ai_tutor' ? '#c084fc' : 'rgba(244,239,228,0.7)',
+                  fontSize: '0.84rem',
+                  fontWeight: activeTab === 'ai_tutor' ? 800 : 500,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Sparkles size={16} />
+                <span>AI Diagnostics</span>
+              </button>
             </div>
 
-            <p style={{ margin: 0, fontSize: '0.84rem', color: 'rgba(244,239,228,0.65)' }}>
-              Complete each physical task in your workshop and check the item below. Progress saves immediately to your device and syncs automatically.
-            </p>
+            {/* ── TAB PANES CONTAINER ── */}
+            <div style={{ padding: '24px 20px 80px', maxWidth: '1080px', width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              {/* ── TAB 1: MODULES & TEXT (COMPREHENSIVE THEORY & STEP-BY-STEP) ── */}
+              {activeTab === 'modules' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                  {/* Standard Operating Procedure (SOP) Callout */}
+                  {sopText && (
+                    <div
+                      style={{
+                        padding: '16px 20px',
+                        borderRadius: '14px',
+                        background: 'linear-gradient(90deg, rgba(6,214,160,0.1) 0%, rgba(34,211,238,0.07) 100%)',
+                        borderLeft: '4px solid #06d6a0',
+                        borderTop: '1px solid rgba(6,214,160,0.25)',
+                        borderRight: '1px solid rgba(6,214,160,0.12)',
+                        borderBottom: '1px solid rgba(6,214,160,0.12)',
+                        display: 'flex',
+                        gap: '14px',
+                        alignItems: 'flex-start',
+                      }}
+                    >
+                      <ShieldAlert size={22} style={{ color: '#06d6a0', flexShrink: 0, marginTop: '2px' }} />
+                      <div>
+                        <span style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', color: '#06d6a0', letterSpacing: '0.08em', display: 'block', marginBottom: '4px' }}>
+                          Standard Operating Procedure (SOP Standard)
+                        </span>
+                        <p style={{ margin: 0, fontSize: '0.92rem', color: '#f1f5f9', lineHeight: 1.6, fontWeight: 500 }}>
+                          {sopText}
+                        </p>
+                      </div>
+                    </div>
+                  )}
 
-            {activeChapter && activeChapter.checklist_items && activeChapter.checklist_items.length > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {activeChapter.checklist_items.map((item) => (
-                  <button
-                    key={item.id}
-                    onClick={() => handleToggleChecklist(item)}
+                  {/* Core Learning Objectives Card */}
+                  {(roadmapWeek?.objectives || curriculumWeek?.objectives) && (
+                    <div
+                      style={{
+                        padding: '20px',
+                        borderRadius: '16px',
+                        background: 'rgba(15, 23, 42, 0.75)',
+                        border: '1px solid rgba(99,102,241,0.25)',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+                        <CheckCheck size={18} style={{ color: '#818cf8' }} />
+                        <span style={{ fontSize: '0.82rem', fontWeight: 800, textTransform: 'uppercase', color: '#818cf8', letterSpacing: '0.06em' }}>
+                          Core Learning Objectives
+                        </span>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '10px' }}>
+                        {(roadmapWeek?.objectives || curriculumWeek?.objectives || []).map((obj, i) => (
+                          <div key={i} style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+                            <span style={{ color: '#818cf8', fontWeight: 800, fontSize: '0.88rem' }}>{i + 1}.</span>
+                            <span style={{ fontSize: '0.88rem', color: 'rgba(244,239,228,0.88)', lineHeight: 1.55 }}>{obj}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Structured Markdown Reading Material */}
+                  {readingMaterial ? (
+                    <div
+                      style={{
+                        padding: '26px',
+                        borderRadius: '16px',
+                        background: 'rgba(12, 24, 34, 0.75)',
+                        border: '1px solid rgba(255,255,255,0.08)',
+                        boxShadow: '0 6px 24px rgba(0,0,0,0.3)',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '10px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <BookOpen size={18} style={{ color: '#22d3ee' }} />
+                          <span style={{ fontSize: '1rem', fontWeight: 800, color: '#f8fafc' }}>
+                            Comprehensive Technical Study Guide &amp; Instructions
+                          </span>
+                        </div>
+                        <button
+                          onClick={() => setReadingExpanded((p) => !p)}
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            color: '#38bdf8',
+                            fontSize: '0.8rem',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {readingExpanded ? 'Collapse' : 'Expand'}
+                        </button>
+                      </div>
+
+                      {readingExpanded && (
+                        <div style={{ fontSize: '0.92rem', lineHeight: 1.7 }}>
+                          {renderMarkdown(readingMaterial)}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        padding: '36px',
+                        borderRadius: '16px',
+                        background: 'rgba(12, 24, 34, 0.5)',
+                        border: '1px dashed rgba(255,255,255,0.12)',
+                        textAlign: 'center',
+                        color: 'rgba(244,239,228,0.6)',
+                      }}
+                    >
+                      <p style={{ margin: '0 0 12px', fontSize: '0.92rem' }}>
+                        Module text for Week {selectedWeek} is loaded. Switch to Technical Schematics or Video Chapters above to explore interactive media.
+                      </p>
+                      <button
+                        onClick={() => setActiveTab('schematics')}
+                        style={{
+                          padding: '8px 16px',
+                          borderRadius: '10px',
+                          border: '1px solid rgba(56,189,248,0.4)',
+                          background: 'rgba(56,189,248,0.12)',
+                          color: '#38bdf8',
+                          fontSize: '0.84rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Inspect Technical Schematic
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Practical Exercises */}
+                  {(roadmapWeek?.activities || curriculumWeek?.activities) && (
+                    <div
+                      style={{
+                        padding: '20px',
+                        borderRadius: '16px',
+                        background: 'rgba(34,211,238,0.04)',
+                        border: '1px solid rgba(34,211,238,0.18)',
+                      }}
+                    >
+                      <span style={{ fontSize: '0.74rem', fontWeight: 800, textTransform: 'uppercase', color: '#22d3ee', letterSpacing: '0.06em', display: 'block', marginBottom: '10px' }}>
+                        Weekly Practical Exercises &amp; Tool Activities
+                      </span>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        {(roadmapWeek?.activities || curriculumWeek?.activities || []).map((act, idx) => (
+                          <div key={idx} style={{ display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
+                            <span style={{ color: '#22d3ee', fontWeight: 800, fontSize: '0.84rem', minWidth: '18px', marginTop: '2px' }}>
+                              {idx + 1}.
+                            </span>
+                            <span style={{ fontSize: '0.88rem', color: 'rgba(244,239,228,0.88)', lineHeight: 1.5 }}>{act}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Bayelsa & Niger Delta Industry Insight */}
+                  {(roadmapWeek?.bayelsa_insight || curriculum?.bayelsa_section?.tip) && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        gap: '12px',
+                        padding: '18px 20px',
+                        borderRadius: '16px',
+                        background: 'rgba(242,137,37,0.08)',
+                        border: '1px solid rgba(242,137,37,0.3)',
+                      }}
+                    >
+                      <Lightbulb size={22} style={{ color: '#f28925', flexShrink: 0, marginTop: '2px' }} />
+                      <div>
+                        <span style={{ fontSize: '0.74rem', fontWeight: 800, textTransform: 'uppercase', color: '#f28925', letterSpacing: '0.06em', display: 'block', marginBottom: '4px' }}>
+                          Bayelsa &amp; Niger Delta Industry Insight 🇳🇬
+                        </span>
+                        <p style={{ margin: 0, fontSize: '0.88rem', color: 'rgba(242,137,37,0.95)', lineHeight: 1.6 }}>
+                          {roadmapWeek?.bayelsa_insight ?? curriculum?.bayelsa_section?.tip}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ── TAB 2: TECHNICAL SCHEMATICS & PROCESS BLUEPRINTS ── */}
+              {activeTab === 'schematics' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                  <div
                     style={{
+                      borderRadius: '16px',
+                      overflow: 'hidden',
+                      background: '#090d16',
+                      border: '1px solid rgba(56,189,248,0.3)',
+                      boxShadow: '0 10px 36px rgba(0,0,0,0.5)',
                       display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: '12px',
-                      padding: '12px 14px',
-                      borderRadius: '12px',
-                      border: `1px solid ${item.is_checked ? 'rgba(34,197,94,0.4)' : 'rgba(255,255,255,0.08)'}`,
-                      background: item.is_checked ? 'rgba(34,197,94,0.1)' : 'rgba(255,255,255,0.02)',
-                      textAlign: 'left',
-                      cursor: 'pointer',
-                      width: '100%',
-                      transition: 'all 0.2s',
+                      flexDirection: 'column',
                     }}
                   >
                     <div
                       style={{
-                        width: '20px',
-                        height: '20px',
-                        borderRadius: '6px',
-                        border: `1.5px solid ${item.is_checked ? '#4ade80' : 'rgba(244,239,228,0.3)'}`,
-                        background: item.is_checked ? '#4ade80' : 'transparent',
+                        padding: '12px 18px',
+                        background: 'rgba(15,23,42,0.95)',
+                        borderBottom: '1px solid rgba(255,255,255,0.08)',
                         display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                        marginTop: '2px',
-                      }}
-                    >
-                      {item.is_checked && <Check size={14} color="#060d13" strokeWidth={3} />}
-                    </div>
-                    <span
-                      style={{
-                        fontSize: '0.88rem',
-                        color: item.is_checked ? 'rgba(244,239,228,0.95)' : 'rgba(244,239,228,0.7)',
-                        textDecoration: item.is_checked ? 'line-through' : 'none',
-                        lineHeight: 1.5,
-                      }}
-                    >
-                      {item.text}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div style={{ textAlign: 'center', padding: '30px', color: 'rgba(244,239,228,0.4)', fontSize: '0.85rem' }}>
-                No checklist items assigned for this week yet.
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ── TAB 3: GEMINI AI STUDY & TROUBLESHOOTING ── */}
-        {activeTab === 'ai_tutor' && (
-          <div
-            style={{
-              padding: '20px',
-              borderRadius: '16px',
-              background: 'linear-gradient(180deg, rgba(168,85,247,0.08) 0%, rgba(12,24,34,0.8) 100%)',
-              border: '1px solid rgba(168,85,247,0.3)',
-              boxShadow: '0 8px 30px rgba(0,0,0,0.3)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '14px',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Sparkles size={20} style={{ color: '#c084fc' }} />
-                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#f4efe4' }}>
-                  Gemini AI Vocational Assistant & Diagnostic Engine
-                </h3>
-              </div>
-
-              {/* Mode Toggle: General Question vs Troubleshooting */}
-              <div style={{ display: 'flex', background: 'rgba(0,0,0,0.4)', borderRadius: '10px', padding: '2px', border: '1px solid rgba(255,255,255,0.08)' }}>
-                <button
-                  onClick={() => setAiTutor((p) => ({ ...p, mode: 'general' }))}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: aiTutor.mode === 'general' ? '#9333ea' : 'transparent',
-                    color: aiTutor.mode === 'general' ? '#fff' : 'rgba(244,239,228,0.6)',
-                    fontSize: '0.72rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                  }}
-                >
-                  <HelpCircle size={12} />
-                  <span>Theory & Prep</span>
-                </button>
-                <button
-                  onClick={() => setAiTutor((p) => ({ ...p, mode: 'troubleshoot' }))}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: aiTutor.mode === 'troubleshoot' ? '#f59e0b' : 'transparent',
-                    color: aiTutor.mode === 'troubleshoot' ? '#000' : 'rgba(244,239,228,0.6)',
-                    fontSize: '0.72rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                  }}
-                >
-                  <Wrench size={12} />
-                  <span>Troubleshoot Fault</span>
-                </button>
-              </div>
-            </div>
-
-            <p style={{ margin: 0, fontSize: '0.82rem', color: 'rgba(244,239,228,0.65)' }}>
-              Ask anything about {activeChapter?.title || 'this module'}, tool tolerances, machine maintenance, or diagnostic steps for faulty workshop equipment.
-            </p>
-
-            {/* Quick Diagnostic Preset Pills */}
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-              <button
-                onClick={() => {
-                  const q = `Why is equipment overheating or making unusual noise during ${activeChapter?.title || 'this task'}?`
-                  setAiTutor((p) => ({ ...p, question: q, mode: 'troubleshoot' }))
-                  handleAskAiTutor(q, 'troubleshoot')
-                }}
-                style={{
-                  fontSize: '0.72rem',
-                  padding: '4px 10px',
-                  borderRadius: '16px',
-                  border: '1px solid rgba(245,158,11,0.3)',
-                  background: 'rgba(245,158,11,0.08)',
-                  color: '#fbbf24',
-                  cursor: 'pointer',
-                }}
-              >
-                ⚙️ Overheating & Mechanical Noise
-              </button>
-              <button
-                onClick={() => {
-                  const q = `What are the most common beginner mistakes and defect causes in ${activeChapter?.title || 'this module'}?`
-                  setAiTutor((p) => ({ ...p, question: q, mode: 'troubleshoot' }))
-                  handleAskAiTutor(q, 'troubleshoot')
-                }}
-                style={{
-                  fontSize: '0.72rem',
-                  padding: '4px 10px',
-                  borderRadius: '16px',
-                  border: '1px solid rgba(168,85,247,0.3)',
-                  background: 'rgba(168,85,247,0.08)',
-                  color: '#e9d5ff',
-                  cursor: 'pointer',
-                }}
-              >
-                💡 Common Defect Fixes
-              </button>
-              <button
-                onClick={() => {
-                  const q = `What exact tools, PPE, and measurements are needed for ${activeChapter?.title || 'this week'}?`
-                  setAiTutor((p) => ({ ...p, question: q, mode: 'general' }))
-                  handleAskAiTutor(q, 'general')
-                }}
-                style={{
-                  fontSize: '0.72rem',
-                  padding: '4px 10px',
-                  borderRadius: '16px',
-                  border: '1px solid rgba(34,211,238,0.3)',
-                  background: 'rgba(34,211,238,0.08)',
-                  color: '#38bdf8',
-                  cursor: 'pointer',
-                }}
-              >
-                🔧 Tools, Specs & PPE Setup
-              </button>
-            </div>
-
-            {/* Input Row */}
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <input
-                type="text"
-                placeholder={
-                  aiTutor.mode === 'troubleshoot'
-                    ? 'Describe equipment symptom or error (e.g., clipper pulling hair, inverter overload)...'
-                    : `Ask about ${activeChapter?.title || 'trade techniques'}...`
-                }
-                value={aiTutor.question}
-                onChange={(e) => setAiTutor((p) => ({ ...p, question: e.target.value }))}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleAskAiTutor()
-                }}
-                disabled={aiTutor.loading}
-                style={{
-                  flex: 1,
-                  padding: '10px 14px',
-                  borderRadius: '12px',
-                  border: '1px solid rgba(255,255,255,0.15)',
-                  background: 'rgba(0,0,0,0.5)',
-                  color: '#f4efe4',
-                  fontSize: '0.86rem',
-                  outline: 'none',
-                }}
-              />
-              <button
-                onClick={() => handleAskAiTutor()}
-                disabled={aiTutor.loading || !aiTutor.question.trim()}
-                style={{
-                  padding: '10px 18px',
-                  borderRadius: '12px',
-                  border: 'none',
-                  background: 'linear-gradient(135deg, #a855f7 0%, #7c3aed 100%)',
-                  color: '#fff',
-                  fontSize: '0.86rem',
-                  fontWeight: 600,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  cursor: aiTutor.loading ? 'wait' : 'pointer',
-                  opacity: aiTutor.loading || !aiTutor.question.trim() ? 0.5 : 1,
-                }}
-              >
-                {aiTutor.loading ? <Loader2 size={16} className="spin" /> : <Send size={16} />}
-                <span>Ask</span>
-              </button>
-            </div>
-
-            {aiTutor.error && (
-              <p style={{ margin: '4px 0 0', fontSize: '0.78rem', color: '#fca5a5' }}>
-                {aiTutor.error}
-              </p>
-            )}
-
-            {/* AI Assistant Answer Card */}
-            {aiTutor.answer && (
-              <div
-                style={{
-                  marginTop: '10px',
-                  padding: '16px',
-                  borderRadius: '14px',
-                  background: 'rgba(8,17,24,0.92)',
-                  border: '1px solid rgba(168,85,247,0.25)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '12px',
-                }}
-              >
-                {/* Probable Root Cause Badge */}
-                {aiTutor.rootCause && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      padding: '8px 12px',
-                      borderRadius: '8px',
-                      background: 'rgba(245,158,11,0.1)',
-                      border: '1px solid rgba(245,158,11,0.3)',
-                    }}
-                  >
-                    <AlertTriangle size={15} style={{ color: '#fbbf24', flexShrink: 0 }} />
-                    <span style={{ fontSize: '0.82rem', color: '#fbbf24', fontWeight: 600 }}>
-                      Probable Root Cause: {aiTutor.rootCause}
-                    </span>
-                  </div>
-                )}
-
-                {/* Explanation */}
-                <div>
-                  <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: '#c084fc', display: 'block', marginBottom: '4px' }}>
-                    Master Instructor Explanation
-                  </span>
-                  <p style={{ margin: 0, fontSize: '0.86rem', color: 'rgba(244,239,228,0.9)', lineHeight: 1.6 }}>
-                    {aiTutor.answer}
-                  </p>
-                </div>
-
-                {/* Step-by-Step Diagnostic Steps */}
-                {aiTutor.diagnosticSteps && aiTutor.diagnosticSteps.length > 0 && (
-                  <div
-                    style={{
-                      padding: '12px',
-                      borderRadius: '10px',
-                      background: 'rgba(34,211,238,0.06)',
-                      border: '1px solid rgba(34,211,238,0.18)',
-                    }}
-                  >
-                    <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: '#22d3ee', display: 'block', marginBottom: '6px' }}>
-                      Step-by-Step Diagnostic & Repair Procedure
-                    </span>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      {aiTutor.diagnosticSteps.map((step, idx) => (
-                        <div key={idx} style={{ display: 'flex', gap: '8px', fontSize: '0.82rem', color: 'rgba(244,239,228,0.85)', lineHeight: 1.45 }}>
-                          <span style={{ color: '#22d3ee', fontWeight: 700 }}>•</span>
-                          <span>{step}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Required Tools & Parts */}
-                {aiTutor.toolsRequired && aiTutor.toolsRequired.length > 0 && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'rgba(244,239,228,0.5)', marginRight: '4px' }}>
-                      Tools & Parts Needed:
-                    </span>
-                    {aiTutor.toolsRequired.map((t, idx) => (
-                      <span
-                        key={idx}
-                        style={{
-                          fontSize: '0.72rem',
-                          padding: '2px 8px',
-                          borderRadius: '6px',
-                          background: 'rgba(255,255,255,0.06)',
-                          border: '1px solid rgba(255,255,255,0.1)',
-                          color: '#e2d9c8',
-                        }}
-                      >
-                        {t}
-                      </span>
-                    ))}
-                  </div>
-                )}
-
-                {/* Practical Shop Tips */}
-                {aiTutor.practicalTips && aiTutor.practicalTips.length > 0 && (
-                  <div
-                    style={{
-                      padding: '10px 12px',
-                      borderRadius: '10px',
-                      background: 'rgba(34,197,94,0.05)',
-                      border: '1px solid rgba(34,197,94,0.15)',
-                    }}
-                  >
-                    <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: '#4ade80', display: 'block', marginBottom: '6px' }}>
-                      Field-Tested Pro Tips
-                    </span>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                      {aiTutor.practicalTips.map((tip, idx) => (
-                        <div key={idx} style={{ display: 'flex', gap: '6px', fontSize: '0.8rem', color: 'rgba(244,239,228,0.85)' }}>
-                          <CheckCircle2 size={14} style={{ color: '#4ade80', flexShrink: 0, marginTop: '2px' }} />
-                          <span>{tip}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Safety Warning */}
-                {aiTutor.safetyWarning && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      gap: '8px',
-                      padding: '10px 12px',
-                      borderRadius: '10px',
-                      background: 'rgba(239,68,68,0.08)',
-                      border: '1px solid rgba(239,68,68,0.3)',
-                    }}
-                  >
-                    <ShieldAlert size={16} style={{ color: '#f87171', flexShrink: 0, marginTop: '2px' }} />
-                    <div>
-                      <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: '#f87171', display: 'block', marginBottom: '2px' }}>
-                        Safety & Hazard Precaution
-                      </span>
-                      <span style={{ fontSize: '0.8rem', color: 'rgba(244,239,228,0.9)', lineHeight: 1.4 }}>
-                        {aiTutor.safetyWarning}
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ── TAB 4: RESOURCES & DOWNLOADS ── */}
-        {activeTab === 'resources' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            {/* Download Full Lesson PDF */}
-            <div
-              style={{
-                padding: '20px',
-                borderRadius: '16px',
-                background: 'rgba(12, 24, 34, 0.7)',
-                border: '1px solid rgba(34,211,238,0.2)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '14px',
-              }}
-            >
-              <div>
-                <span style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: '#22d3ee' }}>
-                  Offline Field Manual
-                </span>
-                <h4 style={{ margin: '2px 0 4px', fontSize: '1rem', fontWeight: 700, color: '#f4efe4' }}>
-                  Week {selectedWeek} Complete Lesson Handbook (PDF)
-                </h4>
-                <p style={{ margin: 0, fontSize: '0.82rem', color: 'rgba(244,239,228,0.6)' }}>
-                  Compressed, multi-page practical guide formatted for offline smartphone study in riverine communities.
-                </p>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
-                <button
-                  onClick={handleDownloadPdf}
-                  disabled={pdfLoading}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    padding: '10px 18px',
-                    borderRadius: '12px',
-                    border: '1px solid rgba(34,211,238,0.4)',
-                    background: 'rgba(34,211,238,0.12)',
-                    color: '#22d3ee',
-                    fontSize: '0.86rem',
-                    fontWeight: 600,
-                    cursor: pdfLoading ? 'wait' : 'pointer',
-                  }}
-                >
-                  {pdfLoading ? <Loader2 size={16} className="spin" /> : <Download size={16} />}
-                  <span>{pdfLoading ? 'Generating…' : 'Download PDF'}</span>
-                </button>
-                {pdfError && (
-                  <span style={{ fontSize: '0.74rem', color: '#f87171' }}>{pdfError}</span>
-                )}
-              </div>
-            </div>
-
-            {/* Media Schematics & Workshop Attachments */}
-            {activeChapter?.resources && activeChapter.resources.length > 0 && (
-              <div
-                style={{
-                  padding: '18px',
-                  borderRadius: '16px',
-                  background: 'rgba(12, 24, 34, 0.5)',
-                  border: '1px solid rgba(255,255,255,0.06)',
-                }}
-              >
-                <p style={{ margin: '0 0 10px', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: 'rgba(244,239,228,0.6)' }}>
-                  Workshop Diagrams & Schematics
-                </p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  {activeChapter.resources.map((res, i) => (
-                    <a
-                      key={i}
-                      href={res.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
                         justifyContent: 'space-between',
-                        padding: '10px 14px',
-                        borderRadius: '10px',
-                        border: '1px solid rgba(255,255,255,0.08)',
-                        background: 'rgba(255,255,255,0.02)',
-                        color: '#f4efe4',
-                        textDecoration: 'none',
-                        fontSize: '0.84rem',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '10px',
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <FileText size={16} style={{ color: '#22d3ee' }} />
-                        <span>{res.title}</span>
-                      </div>
-                      {res.size_kb && (
-                        <span style={{ fontSize: '0.72rem', color: 'rgba(244,239,228,0.4)' }}>
-                          {res.size_kb} KB
+                        <Wrench size={18} style={{ color: '#38bdf8' }} />
+                        <span style={{ fontSize: '0.92rem', fontWeight: 800, color: '#f8fafc' }}>
+                          Week {selectedWeek} Process Blueprint &amp; Technical Diagram
                         </span>
+                      </div>
+                      <button
+                        onClick={() => setDiagramExpanded((prev) => !prev)}
+                        style={{
+                          background: 'rgba(255,255,255,0.08)',
+                          border: '1px solid rgba(255,255,255,0.12)',
+                          borderRadius: '8px',
+                          padding: '4px 10px',
+                          color: '#cbd5e1',
+                          fontSize: '0.75rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                        }}
+                      >
+                        {diagramExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+                        <span>{diagramExpanded ? 'Standard View' : 'Full Screen Zoom'}</span>
+                      </button>
+                    </div>
+
+                    <div
+                      style={{
+                        padding: '20px',
+                        display: 'flex',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        background: '#090d16',
+                        minHeight: '380px',
+                      }}
+                    >
+                      {diagramUrl ? (
+                        <img
+                          src={diagramUrl}
+                          alt={`Technical diagram for Week ${selectedWeek}`}
+                          style={{
+                            width: '100%',
+                            maxWidth: diagramExpanded ? '100%' : '840px',
+                            height: 'auto',
+                            borderRadius: '10px',
+                            display: 'block',
+                            boxShadow: '0 4px 20px rgba(0,0,0,0.4)',
+                          }}
+                        />
+                      ) : (
+                        <div style={{ textAlign: 'center', color: 'rgba(244,239,228,0.5)', padding: '40px' }}>
+                          <ImageIcon size={40} style={{ opacity: 0.3, margin: '0 auto 10px', display: 'block' }} />
+                          <span>Schematic illustration is active for in-person workshop demonstrations.</span>
+                        </div>
                       )}
-                    </a>
-                  ))}
+                    </div>
+                  </div>
+
+                  {/* Technical Notes & Safety Rules */}
+                  <div
+                    style={{
+                      padding: '20px',
+                      borderRadius: '16px',
+                      background: 'rgba(15, 23, 42, 0.7)',
+                      border: '1px solid rgba(255,255,255,0.08)',
+                    }}
+                  >
+                    <h4 style={{ margin: '0 0 10px', fontSize: '0.95rem', fontWeight: 800, color: '#f8fafc' }}>
+                      Diagram Methodology &amp; Quality Checkpoints
+                    </h4>
+                    <p style={{ margin: '0 0 12px', fontSize: '0.88rem', color: 'rgba(244,239,228,0.8)', lineHeight: 1.6 }}>
+                      Review each numbered step on the schematic above before initiating practical tool operations. Follow calibrated tolerances to ensure compliance with professional workshop standards.
+                    </p>
+                    <button
+                      onClick={() => setActiveTab('video')}
+                      style={{
+                        padding: '8px 16px',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(6,214,160,0.35)',
+                        background: 'rgba(6,214,160,0.12)',
+                        color: '#06d6a0',
+                        fontSize: '0.82rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                      }}
+                    >
+                      <PlayCircle size={15} />
+                      <span>Watch Synchronous Video Demonstration</span>
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+              )}
+
+              {/* ── TAB 3: VIDEO CHAPTERS & SYNCHRONOUS DEMONSTRATIONS ── */}
+              {activeTab === 'video' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                  <div
+                    style={{
+                      borderRadius: '16px',
+                      overflow: 'hidden',
+                      background: '#000',
+                      border: '1px solid rgba(6,214,160,0.3)',
+                      boxShadow: '0 10px 36px rgba(0,0,0,0.5)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                    }}
+                  >
+                    <div
+                      style={{
+                        padding: '12px 18px',
+                        background: 'rgba(15,23,42,0.95)',
+                        borderBottom: '1px solid rgba(255,255,255,0.08)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <PlayCircle size={18} style={{ color: '#06d6a0' }} />
+                        <span style={{ fontSize: '0.92rem', fontWeight: 800, color: '#f8fafc' }}>
+                          Week {selectedWeek} Video Demonstration &amp; Chapters
+                        </span>
+                      </div>
+                      <span style={{ fontSize: '0.74rem', color: '#06d6a0', fontWeight: 700, background: 'rgba(6,214,160,0.15)', padding: '3px 8px', borderRadius: '6px' }}>
+                        Synchronized Player
+                      </span>
+                    </div>
+
+                    <div style={{ background: '#05090e', minHeight: '360px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      {chaptersLoading ? (
+                        <div style={{ padding: '60px 20px', display: 'flex', alignItems: 'center', gap: '10px', color: 'rgba(244,239,228,0.5)' }}>
+                          <Loader2 size={20} className="spin" />
+                          <span style={{ fontSize: '0.85rem' }}>Loading video chapter…</span>
+                        </div>
+                      ) : activeChapter && (activeChapter.stream_url || activeChapter.video_url) ? (
+                        <VideoPlayer
+                          src={activeChapter.stream_url || activeChapter.video_url || undefined}
+                          chapters={chapters}
+                          transcript={activeChapter.transcript}
+                          onProgressMilestone={handleProgressMilestone}
+                          title={
+                            selectedSkill
+                              ? `${selectedSkill.title} — Week ${selectedWeek}`
+                              : `Week ${selectedWeek}`
+                          }
+                        />
+                      ) : (
+                        <div style={{ padding: '50px 20px', textAlign: 'center', color: 'rgba(244,239,228,0.45)' }}>
+                          <PlayCircle size={40} style={{ opacity: 0.35, margin: '0 auto 10px', display: 'block' }} />
+                          <span style={{ fontSize: '0.88rem' }}>
+                            Video demonstration active for in-person masterclass sessions.
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Video Transcript & Chapters Navigator */}
+                  {activeChapter?.transcript && (
+                    <div
+                      style={{
+                        padding: '20px',
+                        borderRadius: '16px',
+                        background: 'rgba(15, 23, 42, 0.7)',
+                        border: '1px solid rgba(255,255,255,0.08)',
+                      }}
+                    >
+                      <h4 style={{ margin: '0 0 10px', fontSize: '0.95rem', fontWeight: 800, color: '#f8fafc' }}>
+                        Lesson Transcript &amp; Instruction Audio
+                      </h4>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        {Array.isArray(activeChapter.transcript) ? (
+                          activeChapter.transcript.map((seg, idx) => {
+                            const timeSec = (seg as unknown as { startSec?: number; start?: number }).startSec ?? (seg as unknown as { startSec?: number; start?: number }).start ?? 0
+                            return (
+                              <div key={idx} style={{ display: 'flex', gap: '10px', fontSize: '0.86rem', color: 'rgba(244,239,228,0.85)', lineHeight: 1.5 }}>
+                                <span style={{ color: '#22d3ee', fontWeight: 700, minWidth: '45px', flexShrink: 0 }}>
+                                  {Math.floor(timeSec / 60)}:{String(Math.floor(timeSec % 60)).padStart(2, '0')}
+                                </span>
+                                <span>{seg.text}</span>
+                              </div>
+                            )
+                          })
+                        ) : (
+                          <p style={{ margin: 0, fontSize: '0.88rem', color: 'rgba(244,239,228,0.85)', lineHeight: 1.6 }}>
+                            {String(activeChapter.transcript)}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ── TAB 4: WORKSHOP CHECKLIST ── */}
+              {activeTab === 'checklist' && (
+                <div
+                  style={{
+                    padding: '24px',
+                    borderRadius: '16px',
+                    background: 'rgba(12, 24, 34, 0.75)',
+                    border: '1px solid rgba(34,197,94,0.25)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '16px',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                    <div>
+                      <span style={{ fontSize: '0.74rem', fontWeight: 800, textTransform: 'uppercase', color: '#4ade80' }}>
+                        Hands-On Quality Verification
+                      </span>
+                      <h3 style={{ margin: '2px 0 0', fontSize: '1.25rem', fontWeight: 800, color: '#f8fafc' }}>
+                        Week {selectedWeek} Practical Workshop Task Checklist
+                      </h3>
+                    </div>
+                    <span style={{ fontSize: '0.84rem', color: '#4ade80', fontWeight: 700, background: 'rgba(34,197,94,0.12)', padding: '4px 12px', borderRadius: '12px' }}>
+                      {activeChapter?.checklist_items?.filter((c) => c.is_checked).length || 0} /{' '}
+                      {activeChapter?.checklist_items?.length || 0} Verified
+                    </span>
+                  </div>
+
+                  <p style={{ margin: 0, fontSize: '0.88rem', color: 'rgba(244,239,228,0.7)', lineHeight: 1.55 }}>
+                    Execute each hands-on step in your workshop and check the item below. Your progress saves instantly to your device and syncs automatically when online.
+                  </p>
+
+                  {activeChapter && activeChapter.checklist_items && activeChapter.checklist_items.length > 0 ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '6px' }}>
+                      {activeChapter.checklist_items.map((item) => (
+                        <button
+                          key={item.id}
+                          onClick={() => handleToggleChecklist(item)}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'flex-start',
+                            gap: '14px',
+                            padding: '14px 16px',
+                            borderRadius: '12px',
+                            border: `1px solid ${item.is_checked ? 'rgba(34,197,94,0.45)' : 'rgba(255,255,255,0.08)'}`,
+                            background: item.is_checked ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.02)',
+                            textAlign: 'left',
+                            cursor: 'pointer',
+                            width: '100%',
+                            transition: 'all 0.2s ease',
+                          }}
+                        >
+                          <div
+                            style={{
+                              width: '22px',
+                              height: '22px',
+                              borderRadius: '6px',
+                              border: `2px solid ${item.is_checked ? '#4ade80' : 'rgba(244,239,228,0.3)'}`,
+                              background: item.is_checked ? '#4ade80' : 'transparent',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                              marginTop: '2px',
+                            }}
+                          >
+                            {item.is_checked && <Check size={14} color="#060d13" strokeWidth={3.5} />}
+                          </div>
+                          <span
+                            style={{
+                              fontSize: '0.92rem',
+                              color: item.is_checked ? 'rgba(244,239,228,0.95)' : 'rgba(244,239,228,0.8)',
+                              textDecoration: item.is_checked ? 'line-through' : 'none',
+                              lineHeight: 1.5,
+                            }}
+                          >
+                            {item.text}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div style={{ textAlign: 'center', padding: '32px', color: 'rgba(244,239,228,0.4)', fontSize: '0.86rem' }}>
+                      Checklist items for Week {selectedWeek} will appear here.
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ── TAB 5: FIELD REFERENCE CARD ── */}
+              {activeTab === 'field_guide' && (
+                <div
+                  style={{
+                    padding: '24px',
+                    borderRadius: '16px',
+                    background: 'rgba(12, 24, 34, 0.75)',
+                    border: '1px solid rgba(245,158,11,0.25)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '16px',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '8px' }}>
+                    <div>
+                      <span style={{ fontSize: '0.74rem', fontWeight: 800, textTransform: 'uppercase', color: '#fbbf24' }}>
+                        On-The-Job Field Quick Reference
+                      </span>
+                      <h3 style={{ margin: '2px 0 4px', fontSize: '1.25rem', fontWeight: 800, color: '#f8fafc' }}>
+                        {fieldGuide?.title ?? `${selectedSkill?.title ?? 'Trade'} Field Reference Card`}
+                      </h3>
+                      <p style={{ margin: 0, fontSize: '0.86rem', color: 'rgba(244,239,228,0.7)' }}>
+                        {fieldGuide?.description ?? 'Actionable safety and execution checklist for on-site workshop operations.'}
+                      </p>
+                    </div>
+                    <span
+                      style={{
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        color: '#fbbf24',
+                        background: 'rgba(245,158,11,0.12)',
+                        padding: '4px 10px',
+                        borderRadius: '8px',
+                        border: '1px solid rgba(245,158,11,0.3)',
+                      }}
+                    >
+                      Offline Ready
+                    </span>
+                  </div>
+
+                  {fieldGuide && fieldGuide.steps && fieldGuide.steps.length > 0 ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '6px' }}>
+                      {fieldGuide.steps.map((step, idx) => (
+                        <div
+                          key={idx}
+                          style={{
+                            padding: '14px 16px',
+                            borderRadius: '12px',
+                            background: 'rgba(255,255,255,0.03)',
+                            border: '1px solid rgba(255,255,255,0.08)',
+                            display: 'flex',
+                            alignItems: 'flex-start',
+                            gap: '12px',
+                          }}
+                        >
+                          <div
+                            style={{
+                              width: '24px',
+                              height: '24px',
+                              borderRadius: '50%',
+                              background: 'rgba(245,158,11,0.15)',
+                              border: '1px solid rgba(245,158,11,0.4)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              color: '#fbbf24',
+                              fontSize: '0.78rem',
+                              fontWeight: 800,
+                              flexShrink: 0,
+                              marginTop: '1px',
+                            }}
+                          >
+                            {idx + 1}
+                          </div>
+                          <span style={{ fontSize: '0.9rem', color: '#f4efe4', lineHeight: 1.55 }}>
+                            {step}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div style={{ textAlign: 'center', padding: '30px', color: 'rgba(244,239,228,0.5)' }}>
+                      Loading field reference card…
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ── TAB 6: AI DIAGNOSTICS & TROUBLESHOOTER ── */}
+              {activeTab === 'ai_tutor' && (
+                <div
+                  style={{
+                    padding: '24px',
+                    borderRadius: '16px',
+                    background: 'linear-gradient(180deg, rgba(168,85,247,0.08) 0%, rgba(12,24,34,0.85) 100%)',
+                    border: '1px solid rgba(168,85,247,0.3)',
+                    boxShadow: '0 8px 30px rgba(0,0,0,0.3)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '16px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Sparkles size={20} style={{ color: '#c084fc' }} />
+                      <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#f8fafc' }}>
+                        Gemini AI Vocational Assistant &amp; Diagnostic Engine
+                      </h3>
+                    </div>
+
+                    <div style={{ display: 'flex', background: 'rgba(0,0,0,0.4)', borderRadius: '10px', padding: '2px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                      <button
+                        onClick={() => setAiTutor((p) => ({ ...p, mode: 'general' }))}
+                        style={{
+                          padding: '5px 12px',
+                          borderRadius: '8px',
+                          border: 'none',
+                          background: aiTutor.mode === 'general' ? '#9333ea' : 'transparent',
+                          color: aiTutor.mode === 'general' ? '#fff' : 'rgba(244,239,228,0.6)',
+                          fontSize: '0.74rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Theory &amp; Prep
+                      </button>
+                      <button
+                        onClick={() => setAiTutor((p) => ({ ...p, mode: 'troubleshoot' }))}
+                        style={{
+                          padding: '5px 12px',
+                          borderRadius: '8px',
+                          border: 'none',
+                          background: aiTutor.mode === 'troubleshoot' ? '#f59e0b' : 'transparent',
+                          color: aiTutor.mode === 'troubleshoot' ? '#000' : 'rgba(244,239,228,0.6)',
+                          fontSize: '0.74rem',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Troubleshoot Fault
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Preset Symptom Pills */}
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                    <button
+                      onClick={() => {
+                        const q = `Why is equipment overheating or making vibration noise during ${activeChapter?.title || 'this task'}?`
+                        setAiTutor((p) => ({ ...p, question: q, mode: 'troubleshoot' }))
+                        handleAskAiTutor(q, 'troubleshoot')
+                      }}
+                      style={{
+                        fontSize: '0.74rem',
+                        padding: '5px 12px',
+                        borderRadius: '16px',
+                        border: '1px solid rgba(245,158,11,0.3)',
+                        background: 'rgba(245,158,11,0.08)',
+                        color: '#fbbf24',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      ⚙️ Overheating &amp; Vibration Noise
+                    </button>
+                    <button
+                      onClick={() => {
+                        const q = `What are the most common beginner defects and errors in ${activeChapter?.title || 'this module'}?`
+                        setAiTutor((p) => ({ ...p, question: q, mode: 'troubleshoot' }))
+                        handleAskAiTutor(q, 'troubleshoot')
+                      }}
+                      style={{
+                        fontSize: '0.74rem',
+                        padding: '5px 12px',
+                        borderRadius: '16px',
+                        border: '1px solid rgba(168,85,247,0.3)',
+                        background: 'rgba(168,85,247,0.08)',
+                        color: '#e9d5ff',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      💡 Defect Root Cause Fixes
+                    </button>
+                    <button
+                      onClick={() => {
+                        const q = `What exact tools, PPE, and tolerances are required for ${activeChapter?.title || 'this week'}?`
+                        setAiTutor((p) => ({ ...p, question: q, mode: 'general' }))
+                        handleAskAiTutor(q, 'general')
+                      }}
+                      style={{
+                        fontSize: '0.74rem',
+                        padding: '5px 12px',
+                        borderRadius: '16px',
+                        border: '1px solid rgba(34,211,238,0.3)',
+                        background: 'rgba(34,211,238,0.08)',
+                        color: '#38bdf8',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      🔧 Tools, PPE &amp; Setup
+                    </button>
+                  </div>
+
+                  {/* Input Row */}
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <input
+                      type="text"
+                      placeholder={
+                        aiTutor.mode === 'troubleshoot'
+                          ? 'Describe equipment symptom or error (e.g. clipper pulling hair, arc blow in welding, uneven stitch)...'
+                          : `Ask anything about ${activeChapter?.title || 'trade techniques'}...`
+                      }
+                      value={aiTutor.question}
+                      onChange={(e) => setAiTutor((p) => ({ ...p, question: e.target.value }))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleAskAiTutor()
+                      }}
+                      disabled={aiTutor.loading}
+                      style={{
+                        flex: 1,
+                        padding: '11px 16px',
+                        borderRadius: '12px',
+                        border: '1px solid rgba(255,255,255,0.15)',
+                        background: 'rgba(0,0,0,0.5)',
+                        color: '#f4efe4',
+                        fontSize: '0.88rem',
+                        outline: 'none',
+                      }}
+                    />
+                    <button
+                      onClick={() => handleAskAiTutor()}
+                      disabled={aiTutor.loading || !aiTutor.question.trim()}
+                      style={{
+                        padding: '11px 20px',
+                        borderRadius: '12px',
+                        border: 'none',
+                        background: 'linear-gradient(135deg, #a855f7 0%, #7c3aed 100%)',
+                        color: '#fff',
+                        fontSize: '0.88rem',
+                        fontWeight: 700,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        cursor: aiTutor.loading ? 'wait' : 'pointer',
+                        opacity: aiTutor.loading || !aiTutor.question.trim() ? 0.5 : 1,
+                      }}
+                    >
+                      {aiTutor.loading ? <Loader2 size={16} className="spin" /> : <Send size={16} />}
+                      <span>Ask AI</span>
+                    </button>
+                  </div>
+
+                  {aiTutor.error && (
+                    <p style={{ margin: 0, fontSize: '0.8rem', color: '#fca5a5' }}>
+                      {aiTutor.error}
+                    </p>
+                  )}
+
+                  {/* AI Tutor Response Card */}
+                  {aiTutor.answer && (
+                    <div
+                      style={{
+                        padding: '18px',
+                        borderRadius: '14px',
+                        background: 'rgba(8,17,24,0.92)',
+                        border: '1px solid rgba(168,85,247,0.25)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '12px',
+                      }}
+                    >
+                      {aiTutor.rootCause && (
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            padding: '8px 12px',
+                            borderRadius: '8px',
+                            background: 'rgba(245,158,11,0.1)',
+                            border: '1px solid rgba(245,158,11,0.3)',
+                          }}
+                        >
+                          <AlertTriangle size={16} style={{ color: '#fbbf24', flexShrink: 0 }} />
+                          <span style={{ fontSize: '0.84rem', color: '#fbbf24', fontWeight: 700 }}>
+                            Probable Root Cause: {aiTutor.rootCause}
+                          </span>
+                        </div>
+                      )}
+
+                      <div>
+                        <span style={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', color: '#c084fc', display: 'block', marginBottom: '4px' }}>
+                          Master Instructor Explanation
+                        </span>
+                        <p style={{ margin: 0, fontSize: '0.88rem', color: 'rgba(244,239,228,0.92)', lineHeight: 1.6 }}>
+                          {aiTutor.answer}
+                        </p>
+                      </div>
+
+                      {aiTutor.diagnosticSteps && aiTutor.diagnosticSteps.length > 0 && (
+                        <div
+                          style={{
+                            padding: '12px 14px',
+                            borderRadius: '10px',
+                            background: 'rgba(34,211,238,0.06)',
+                            border: '1px solid rgba(34,211,238,0.18)',
+                          }}
+                        >
+                          <span style={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', color: '#22d3ee', display: 'block', marginBottom: '6px' }}>
+                            Step-by-Step Diagnostic &amp; Repair Procedure
+                          </span>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                            {aiTutor.diagnosticSteps.map((step, idx) => (
+                              <div key={idx} style={{ display: 'flex', gap: '8px', fontSize: '0.84rem', color: 'rgba(244,239,228,0.85)', lineHeight: 1.45 }}>
+                                <span style={{ color: '#22d3ee', fontWeight: 800 }}>•</span>
+                                <span>{step}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {aiTutor.practicalTips && aiTutor.practicalTips.length > 0 && (
+                        <div
+                          style={{
+                            padding: '10px 14px',
+                            borderRadius: '10px',
+                            background: 'rgba(34,197,94,0.06)',
+                            border: '1px solid rgba(34,197,94,0.2)',
+                          }}
+                        >
+                          <span style={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', color: '#4ade80', display: 'block', marginBottom: '6px' }}>
+                            Field-Tested Pro Tips
+                          </span>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                            {aiTutor.practicalTips.map((tip, idx) => (
+                              <div key={idx} style={{ display: 'flex', gap: '6px', fontSize: '0.82rem', color: 'rgba(244,239,228,0.88)' }}>
+                                <CheckCircle2 size={14} style={{ color: '#4ade80', flexShrink: 0, marginTop: '2px' }} />
+                                <span>{tip}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </main>
+        </div>
+      )}
 
       {/* ── TRACK COMPLETION CELEBRATION MODAL ── */}
       {showCelebrationModal && celebrationCert && (
@@ -1866,7 +2663,7 @@ export default function Classroom() {
               background: 'linear-gradient(145deg, #0f172a 0%, #060d13 100%)',
               border: '2px solid rgba(245,158,11,0.5)',
               boxShadow: '0 20px 60px rgba(0,0,0,0.7), 0 0 30px rgba(245,158,11,0.2)',
-              padding: '24px',
+              padding: '26px',
               display: 'flex',
               flexDirection: 'column',
               gap: '16px',
@@ -1894,7 +2691,6 @@ export default function Classroom() {
               <X size={18} />
             </button>
 
-            {/* Trophy & Congratulatory Header */}
             <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
               <div
                 style={{
@@ -1911,15 +2707,14 @@ export default function Classroom() {
               >
                 <Award size={32} />
               </div>
-              <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 800, color: '#f4efe4' }}>
+              <h3 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800, color: '#f8fafc' }}>
                 Track Completed! 🎉
               </h3>
-              <p style={{ margin: 0, fontSize: '0.84rem', color: '#fbbf24' }}>
+              <p style={{ margin: 0, fontSize: '0.86rem', color: '#fbbf24' }}>
                 Congratulations! You have mastered 100% of the curriculum for {selectedSkill?.title}.
               </p>
             </div>
 
-            {/* Certificate Preview Card */}
             <div
               style={{
                 padding: '16px',
@@ -1935,7 +2730,7 @@ export default function Classroom() {
               <span style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.1em' }}>
                 Official Certificate of Professional Proficiency
               </span>
-              <p style={{ margin: '2px 0', fontSize: '1.1rem', fontWeight: 700, color: '#22d3ee' }}>
+              <p style={{ margin: '2px 0', fontSize: '1.15rem', fontWeight: 800, color: '#22d3ee' }}>
                 {selectedSkill?.title}
               </p>
               <div style={{ display: 'flex', justifyContent: 'center', gap: '16px', fontSize: '0.78rem', color: 'rgba(244,239,228,0.6)' }}>
@@ -1944,7 +2739,6 @@ export default function Classroom() {
               </div>
             </div>
 
-            {/* Action Buttons */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <a
                 href={`${API_ORIGIN}/api/v1/certificates/download/${celebrationCert.cert_id}`}
@@ -1960,7 +2754,7 @@ export default function Classroom() {
                   background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
                   color: '#000',
                   fontSize: '0.88rem',
-                  fontWeight: 700,
+                  fontWeight: 800,
                   textDecoration: 'none',
                   boxShadow: '0 4px 15px rgba(245,158,11,0.3)',
                 }}

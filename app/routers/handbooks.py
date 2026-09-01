@@ -33,8 +33,36 @@ TRACK_META: Dict[str, Dict[str, str]] = {
     "marine-engine": {"title": "Marine Engine Repair", "category": "Technical"},
     "aquaculture": {"title": "Sustainable Aquaculture", "category": "Agriculture"},
     "welding": {"title": "Welding", "category": "Technical"},
-    "modern-grooming": {"title": "Modern Grooming & Professional Barber Arts", "category": "Personal Services"},
+    "modern-grooming": {"title": "Professional Barbing & Modern Grooming", "category": "Personal Services"},
+    "catering": {"title": "Professional Catering & Culinary Arts", "category": "Hospitality"},
+    "fashion": {"title": "Tailoring & Fashion Design", "category": "Creative"},
+    "solar": {"title": "Solar Power Installation & Maintenance", "category": "Energy"},
+    "plumbing": {"title": "Plumbing & Irrigation Systems", "category": "Technical"},
     "general": {"title": "General Vocational Skills", "category": "General"},
+}
+
+SLUG_ALIASES: Dict[str, str] = {
+    "barbing": "modern-grooming",
+    "grooming": "modern-grooming",
+    "barbering": "modern-grooming",
+    "modern-grooming": "modern-grooming",
+    "marine": "marine-engine",
+    "marine-engine": "marine-engine",
+    "aquaculture": "aquaculture",
+    "fish-farming": "aquaculture",
+    "welding": "welding",
+    "fabrication": "welding",
+    "catering": "catering",
+    "culinary": "catering",
+    "cooking": "catering",
+    "sewing": "fashion",
+    "tailoring": "fashion",
+    "fashion": "fashion",
+    "fashion-design": "fashion",
+    "solar": "solar",
+    "solar-installation": "solar",
+    "plumbing": "plumbing",
+    "general": "general",
 }
 
 # ── Online field-guide content (also embedded in the mobile app for offline use)
@@ -42,62 +70,110 @@ TRACK_META: Dict[str, Dict[str, str]] = {
 TRACK_FIELD_GUIDES: Dict[str, Dict[str, object]] = {
     "marine-engine": {
         "id": "marine-field",
-        "title": "Field Reference Card: Pre-Start Inspection",
-        "description": "Pocket checklist for battery, fuel, oil, and cooling checks.",
+        "title": "Field Reference Card: Marine Outboard & Pre-Start Inspection",
+        "description": "Pocket checklist for battery, fuel, 2-stroke oil mix, cooling stream, and lower unit checks.",
         "steps": [
             "Battery: confirm charge and secure terminals; disconnect negative before work.",
             "Fuel: check tank level, shut-off valve closed, and lines free of leaks.",
-            "Oil: verify level with dipstick; top up 2-stroke mix if required.",
-            "Cooling: confirm water intake is clear and tell-tale streams.",
+            "Oil: verify level with dipstick; top up 50:1 2-stroke TC-W3 mix if required.",
+            "Cooling: confirm water intake is clear and tell-tale stream flows strongly.",
             "Belts & fittings: inspect throttle cable and drive belt tension.",
         ],
     },
     "aquaculture": {
         "id": "aqua-field",
-        "title": "Water Quality Field Card",
-        "description": "pH, DO, ammonia, and temperature ranges for catfish & tilapia.",
+        "title": "Field Reference Card: Water Quality & Fish Health Card",
+        "description": "pH, DO, ammonia, and temperature ranges for catfish & tilapia culture.",
         "steps": [
-            "Temperature: 25–30 °C for optimal catfish growth.",
-            "pH: maintain 6.5–8.0; test twice daily.",
-            "Dissolved oxygen: keep above 5 mg/L with aeration.",
-            "Ammonia (NH₃): keep below 0.02 mg/L — do partial water changes.",
-            "Turbidity: keep below 30 NTU to avoid stressing fish.",
+            "Temperature: maintain 25–30 °C for optimal catfish growth.",
+            "pH: maintain 6.5–8.0; test twice daily before first feeding.",
+            "Dissolved oxygen: keep above 5 mg/L with active aeration or paddlewheels.",
+            "Ammonia (NH₃): keep below 0.02 mg/L — perform partial water changes if elevated.",
+            "Turbidity: keep Secchi disk visibility around 30 cm to avoid stressing fingerlings.",
         ],
     },
     "welding": {
         "id": "welding-field",
-        "title": "Welding Safety Field Card",
-        "description": "PPE and workspace safety checklist for reliable execution.",
+        "title": "Field Reference Card: Welding & Hot Work Safety Card",
+        "description": "PPE, arc polarity, ground clamp, and workspace ventilation checklist.",
         "steps": [
-            "Helmet: auto-darkening shade 9–13 for SMAW.",
-            "Gloves: flame-resistant leather, no synthetic fibres.",
-            "Protection: FR apron/coverall, steel-toed boots, ear protection.",
-            "Ventilation: confirm at least 10 ACH before starting.",
-            "Housekeeping: clear flammables, secure earth clamp near weld zone.",
+            "Helmet: auto-darkening shade DIN 10–12 for SMAW stick welding.",
+            "Gloves: flame-resistant heavy leather, no synthetic fibres.",
+            "Protection: leather apron, steel-toed boots, and ear plugs.",
+            "Ground clamp: attach directly to clean bare metal within 2m of weld joint.",
+            "Ventilation: ensure adequate air exchange and keep ABC fire extinguisher within reach.",
         ],
     },
     "modern-grooming": {
         "id": "grooming-field",
-        "title": "Client Consultation Field Card",
-        "description": "Pocket checklist for scalp prep, sanitation, and finishing.",
+        "title": "Field Reference Card: Professional Barbing & Sanitation Card",
+        "description": "Hospital-grade sterilization, blade alignment, fade guidelines, and straight razor safety.",
         "steps": [
-            "Consultation: confirm cut style, fade height, and aftercare budget.",
-            "Sanitation: sanitise tools and workspace; wash hands before touching hair.",
-            "Prep: section hair, apply holding agent, and confirm clipper guard.",
-            "Execution: work centre-out for symmetry; check both sides as you go.",
-            "Finish: toner, balm, and a final mirror check with the client.",
+            "Sanitation: 10-minute bactericidal immersion for clippers, shears, and guards between clients.",
+            "Lubrication: 5-point clipper blade oiling (1 drop each rail, 3 drops cutting teeth).",
+            "Consultation: drape client, evaluate scalp anatomy and growth whorls before cutting.",
+            "Fading & Tapering: use scooping wrist motion with proper guard progression (No. 0 to 4).",
+            "Razor & Sharps: stretch skin taut with non-dominant hand; dispose of single-use blade immediately in sharps box.",
+        ],
+    },
+    "catering": {
+        "id": "catering-field",
+        "title": "Field Reference Card: Culinary Sanitation & Food Safety Card",
+        "description": "HACCP temperature logs, cross-contamination prevention, knife safety, and plating rules.",
+        "steps": [
+            "Hand Hygiene: 20-second warm soapy handwash before handling raw or cooked foods.",
+            "Cross-Contamination: use separate colour-coded cutting boards (red for meat, green for produce).",
+            "Temperature Control: keep cold food below 4°C and hot held foods above 60°C.",
+            "Knife Safety: maintain claw grip on food item and hone chef knife angle at 20 degrees.",
+            "Plating: wipe all plate rims clean with sanitized single-use cloth before dining room service.",
+        ],
+    },
+    "fashion": {
+        "id": "fashion-field",
+        "title": "Field Reference Card: Industrial Garment Construction Card",
+        "description": "Machine threading, tension balancing, accurate body measurements, and seam allowances.",
+        "steps": [
+            "Machine Check: verify needle size (Size 14/90 for cotton, Size 16 for denim) and sharp tip.",
+            "Tension Calibration: sew scrap fabric swatch to verify balanced upper and lower lockstitch.",
+            "Measurement Protocol: keep measuring tape snug without pulling tight over apex, waist, and hips.",
+            "Grainline Alignment: align pattern pieces parallel to fabric selvage before cutting.",
+            "Ironing & Pressing: press every seam open immediately after stitching before cross-seam assembly.",
+        ],
+    },
+    "solar": {
+        "id": "solar-field",
+        "title": "Field Reference Card: Solar PV & Inverter Installation Card",
+        "description": "DC disconnect safety, battery polarity, MPPT configuration, and grounding protocols.",
+        "steps": [
+            "Isolation: turn DC isolator switch OFF before connecting or disconnecting PV strings.",
+            "Polarity Check: verify positive and negative terminal voltages with calibrated multimeter.",
+            "Battery Safety: torque lithium/gel battery lug connections to manufacturer spec.",
+            "Inverter Setup: configure charging voltage profiles and battery cutoff thresholds.",
+            "Grounding: verify earth rod resistance is below 5 ohms for lightning protection.",
+        ],
+    },
+    "plumbing": {
+        "id": "plumbing-field",
+        "title": "Field Reference Card: Pipe Fusion & Pressure Testing Card",
+        "description": "PPR heat fusion times, solvent cement joints, and hydrostatic testing.",
+        "steps": [
+            "PPR Fusion: heat welding die to 260°C; adhere strictly to insertion depth and hold times.",
+            "Deburring: ream inside pipe edges to remove burrs and prevent turbulence/sediment buildup.",
+            "Slope & Fall: maintain 1:50 (2cm per meter) slope on all gravity drainage pipes.",
+            "Pressure Test: cap system and test to 10 bar for 30 minutes to check for joint leaks.",
+            "Support Brackets: space pipe hangers every 1.0m horizontally and 1.5m vertically.",
         ],
     },
     "general": {
         "id": "general-field",
-        "title": "Start-a-Business Field Card",
-        "description": "Pocket checklist for pricing, budgeting, and client records.",
+        "title": "Field Reference Card: SME Vocational Business Starter Card",
+        "description": "Pocket checklist for pricing, budgeting, client recordkeeping, and growth.",
         "steps": [
-            "Pricing: research local rates and set a profitable daily price.",
-            "Budget: track startup costs, tools, materials, and savings.",
-            "Brand: define your service name, logo, and phone/WhatsApp line.",
-            "Records: keep a simple ledger of clients, jobs, and payments.",
-            "Growth: reinvest a share of profit into better tools and training.",
+            "Pricing: research local Yenagoa rates and set a transparent, profitable service price.",
+            "Budget: track daily material overhead, tool amortisation, and net daily income.",
+            "Client Record: maintain simple client cards with contact, preferences, and service history.",
+            "Quality Assurance: inspect finished work with the customer before concluding service.",
+            "Reinvestment: allocate 15% of profits toward professional tool upgrades and training.",
         ],
     },
 }
@@ -105,9 +181,17 @@ TRACK_FIELD_GUIDES: Dict[str, Dict[str, object]] = {
 # Map slug → roadmap key in the static JSON file (when present).
 _SLUG_TO_ROADMAP_KEY: Dict[str, str] = {
     "marine-engine": "marine",
+    "marine": "marine",
     "aquaculture": "aquaculture",
     "welding": "welding",
     "modern-grooming": "barbing",
+    "barbing": "barbing",
+    "catering": "catering",
+    "fashion": "fashion",
+    "sewing": "fashion",
+    "tailoring": "fashion",
+    "solar": "solar",
+    "plumbing": "plumbing",
 }
 
 _ROADMAPS_PATH = os.path.join(
@@ -134,21 +218,24 @@ def _resolve_track(db: Session, slug: str) -> Optional[models.VocationalSkill]:
     meta = TRACK_META.get(slug)
     if not meta:
         return None
-    # Try an exact title match first, then a lenient keyword match.
-    title = meta["title"]
-    skill = (
-        db.query(models.VocationalSkill)
-        .filter(models.VocationalSkill.title == title)
-        .first()
-    )
-    if skill:
-        return skill
-    first_word = title.lower().split()[0]
-    return (
-        db.query(models.VocationalSkill)
-        .filter(models.VocationalSkill.title.ilike(f"%{first_word}%"))
-        .first()
-    )
+    try:
+        title = meta["title"]
+        skill = (
+            db.query(models.VocationalSkill)
+            .filter(models.VocationalSkill.title == title)
+            .first()
+        )
+        if skill:
+            return skill
+        first_word = title.lower().split()[0]
+        return (
+            db.query(models.VocationalSkill)
+            .filter(models.VocationalSkill.title.ilike(f"%{first_word}%"))
+            .first()
+        )
+    except Exception as exc:
+        logger.warning("Could not resolve track '%s' from database: %s", slug, exc)
+        return None
 
 
 def _roadmap_payload_for_slug(db: Session, slug: str) -> dict:
@@ -225,16 +312,19 @@ def _reading_by_week(db: Session, slug: str) -> Dict[int, str]:
     skill = _resolve_track(db, slug)
     if not skill:
         return {}
-    chapters = (
-        db.query(models.VideoChapter)
-        .filter(models.VideoChapter.vocational_skill_id == skill.id)
-        .all()
-    )
-    return {
-        ch.week_number: ch.reading_material
-        for ch in chapters
-        if ch.week_number is not None and ch.reading_material
-    }
+    try:
+        chapters = (
+            db.query(models.VideoChapter)
+            .filter(models.VideoChapter.vocational_skill_id == skill.id)
+            .all()
+        )
+        return {
+            ch.week_number: ch.reading_material
+            for ch in chapters
+            if ch.week_number is not None and ch.reading_material
+        }
+    except Exception:
+        return {}
 
 
 @router.get(
@@ -253,22 +343,23 @@ def download_track_handbook(
     db: Session = Depends(get_db),
 ) -> StreamingResponse:
     """Generate and stream a track handbook PDF."""
-    meta = TRACK_META.get(track_slug)
+    normalized_slug = SLUG_ALIASES.get(track_slug.lower().strip(), track_slug.lower().strip())
+    meta = TRACK_META.get(normalized_slug)
     if not meta:
         raise HTTPException(
             status_code=404,
             detail=(
                 f"Unknown track slug '{track_slug}'. "
-                "Valid slugs: marine-engine, aquaculture, welding, modern-grooming, general."
+                f"Valid slugs: {', '.join(TRACK_META.keys())}."
             ),
         )
 
-    roadmap_data = _roadmap_payload_for_slug(db, track_slug)
-    reading_by_week = _reading_by_week(db, track_slug)
+    roadmap_data = _roadmap_payload_for_slug(db, normalized_slug)
+    reading_by_week = _reading_by_week(db, normalized_slug)
 
     try:
         buffer, filename = build_track_handbook_pdf(
-            track_slug=track_slug,
+            track_slug=normalized_slug,
             track_title=meta["title"],
             category=meta["category"],
             roadmap_data=roadmap_data,
@@ -326,18 +417,61 @@ def list_field_guides() -> dict:
 )
 def get_field_guide(track_slug: str) -> dict:
     """Return the full field-guide card for a single track slug."""
-    if track_slug not in TRACK_META:
-        raise HTTPException(
-            status_code=404,
-            detail=(
-                f"Unknown track slug '{track_slug}'. "
-                "Valid slugs: marine-engine, aquaculture, welding, modern-grooming, general."
-            ),
-        )
-    guide = TRACK_FIELD_GUIDES.get(track_slug)
+    clean_slug = track_slug.lower().strip()
+    normalized_slug = SLUG_ALIASES.get(clean_slug, clean_slug)
+    
+    # Check if direct match or normalized match in TRACK_FIELD_GUIDES
+    guide = TRACK_FIELD_GUIDES.get(normalized_slug) or TRACK_FIELD_GUIDES.get(clean_slug)
+    
     if guide is None:
-        raise HTTPException(
-            status_code=404,
-            detail=f"No field guide available for track '{track_slug}'.",
-        )
-    return {"track_slug": track_slug, **guide, "available": True}
+        if normalized_slug in TRACK_META:
+            meta = TRACK_META[normalized_slug]
+            guide = {
+                "id": f"{normalized_slug}-field",
+                "title": f"Field Reference Card: {meta['title']}",
+                "description": f"Standard operational checklist and safety guidelines for {meta['title']}.",
+                "steps": [
+                    "Sanitation & PPE: Inspect all equipment and verify personal protective gear.",
+                    "Workspace Setup: Ensure clean, organized, well-ventilated work environment.",
+                    "Standard Operation: Follow manufacturer specs and workshop tolerance parameters.",
+                    "Quality Verification: Inspect finished task against professional standards.",
+                    "Maintenance & Cleanup: Disinfect, lubricate tools, and record work in shop logbook.",
+                ],
+            }
+        else:
+            raise HTTPException(
+                status_code=404,
+                detail=(
+                    f"Unknown track slug '{track_slug}'. "
+                    f"Valid slugs: {', '.join(TRACK_META.keys())}."
+                ),
+            )
+            
+    return {"track_slug": normalized_slug, **guide, "available": True}
+
+
+# ── Direct Router without /api/v1 prefix ─────────────────────────────────────
+direct_router = APIRouter(prefix="/tracks", tags=["Handbooks Direct"])
+
+direct_router.add_api_route(
+    "/{track_slug}/handbook.pdf",
+    download_track_handbook,
+    methods=["GET"],
+    summary="Download a practical handbook PDF for a track (direct)",
+    include_in_schema=False,
+)
+direct_router.add_api_route(
+    "/field-guides",
+    list_field_guides,
+    methods=["GET"],
+    summary="List all online field-guide cards (direct)",
+    include_in_schema=False,
+)
+direct_router.add_api_route(
+    "/{track_slug}/field-guide",
+    get_field_guide,
+    methods=["GET"],
+    summary="Get the online field guide for a track (direct)",
+    include_in_schema=False,
+)
+
