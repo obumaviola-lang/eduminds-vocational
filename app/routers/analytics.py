@@ -221,6 +221,32 @@ def get_progress(
             )
         )
 
+    # ── Project / step submissions ───────────────────────────────────────────
+    project_rows = (
+        db.query(models.ProjectSubmission)
+        .filter(
+            models.ProjectSubmission.user_id == uid,
+            models.ProjectSubmission.ai_score.isnot(None),
+        )
+        .order_by(models.ProjectSubmission.created_at.asc())
+        .all()
+    )
+    for row in project_rows:
+        skill_name = "Practical Project"
+        if row.track_id:
+            v_skill = db.query(models.VocationalSkill).filter(models.VocationalSkill.id == row.track_id).first()
+            if v_skill and v_skill.title:
+                skill_name = v_skill.title
+        normalised_score = round(row.ai_score / 10.0, 1) if row.ai_score > 10.0 else round(row.ai_score, 1)
+        points.append(
+            schemas.ProgressDataPoint(
+                skill=skill_name,
+                score=normalised_score,
+                graded_at=row.created_at,
+                source="project",
+            )
+        )
+
     # Sort all points chronologically
     points.sort(key=lambda p: p.graded_at)
 

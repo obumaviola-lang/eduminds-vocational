@@ -20,6 +20,7 @@ import SolarCalculator from './components/SolarCalculator'
 import StudentProgress from './components/StudentProgress'
 import ProfessionalPortfolio from './components/ProfessionalPortfolio'
 import ResourceHub from './components/ResourceHub'
+import StepByStepPracticalWorkflow from './components/StepByStepPracticalWorkflow'
 
 // Note: VideoPlayer is an named export (to avoid default-export conflicts)
 
@@ -157,6 +158,9 @@ function App() {
 
         {/* Other routes (kept as-is, they already perform their own guards) */}
         <Route path="/upload-practical" element={<UploadPractical />} />
+        <Route path="/practical-workflow" element={<StepByStepPracticalWorkflow />} />
+        <Route path="/practical-workflow/:trackKey" element={<StepByStepPracticalWorkflow />} />
+        <Route path="/step-practical" element={<StepByStepPracticalWorkflow />} />
 
         <Route path="/catering" element={<CateringSubmission />} />
         <Route path="/barbing" element={<BarberAnalysis />} />

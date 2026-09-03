@@ -21,7 +21,15 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/mentor-reviews", tags=["Mentorship"])
 
-_ALLOWED_SUBMISSION_TYPES = {"barbing", "catering", "tailoring", "video"}
+_ALLOWED_SUBMISSION_TYPES = {
+    "barbing",
+    "catering",
+    "tailoring",
+    "video",
+    "project",
+    "hairdressing",
+    "solar",
+}
 
 
 @router.post(

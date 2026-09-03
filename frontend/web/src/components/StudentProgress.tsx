@@ -24,12 +24,26 @@ interface DataPoint {
 }
 
 const SKILL_COLOURS: Record<string, string> = {
-  Barbing:   '#6366f1',
-  Catering:  '#f28925',
+  Barbing: '#6366f1',
+  Catering: '#f28925',
   Tailoring: '#10b981',
+  Hairdressing: '#ec4899',
+  'Hairdressing & Braiding': '#ec4899',
+  Solar: '#eab308',
+  'Solar Power Installation': '#eab308',
+  'Solar Installation & Maintenance': '#eab308',
+  Welding: '#f43f5e',
+  Marine: '#06b6d4',
+  Aquaculture: '#14b8a6',
+  'Practical Project': '#8b5cf6',
 }
 
 function colourFor(skill: string): string {
+  for (const [key, val] of Object.entries(SKILL_COLOURS)) {
+    if (skill.toLowerCase().includes(key.toLowerCase())) {
+      return val
+    }
+  }
   return SKILL_COLOURS[skill] ?? '#22d3ee'
 }
 
@@ -411,14 +425,26 @@ export default function StudentProgress() {
           </>
         )}
 
-        <Link
-          to="/dashboard"
-          className="ghost-button"
-          style={{ display: 'inline-flex', textDecoration: 'none', width: 'fit-content' }}
-        >
-          <ArrowLeft size={16} />
-          <span>Back to Dashboard</span>
-        </Link>
+        {/* Quick Actions */}
+        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', borderTop: '1px solid rgba(244, 239, 228, 0.08)', paddingTop: '20px' }}>
+          <Link
+            to="/practical-workflow"
+            className="primary-button"
+            style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+          >
+            <TrendingUp size={16} />
+            <span>Launch Step-by-Step Practical</span>
+          </Link>
+
+          <Link
+            to="/dashboard"
+            className="ghost-button"
+            style={{ display: 'inline-flex', textDecoration: 'none', width: 'fit-content' }}
+          >
+            <ArrowLeft size={16} />
+            <span>Back to Dashboard</span>
+          </Link>
+        </div>
       </div>
     </section>
   )

@@ -3,7 +3,17 @@ import { ArrowLeft, BookOpen, Download, ExternalLink, FileText, Globe, Loader2, 
 import { Link } from 'react-router-dom'
 import { API_ORIGIN } from '../api/config'
 
-export type TrackKey = 'marine-engine' | 'aquaculture' | 'welding' | 'modern-grooming' | 'general'
+export type TrackKey =
+  | 'marine-engine'
+  | 'aquaculture'
+  | 'welding'
+  | 'plumbing'
+  | 'fashion'
+  | 'solar'
+  | 'modern-grooming'
+  | 'catering'
+  | 'general'
+
 export type AssetType = 'pdf' | 'schematic' | 'field' | 'video'
 
 /** Offline-capable Markdown study guide rendered in an embedded module reader. */
@@ -83,8 +93,8 @@ type DownloadState = 'idle' | 'loading' | 'done' | 'error'
 const TRACKS: TrackResource[] = [
   {
     key: 'marine-engine',
-    title: 'Marine Engine',
-    subtitle: 'Outboard & inboard diagnostics, fuel systems, and preventive maintenance',
+    title: 'Marine Engine Repair',
+    subtitle: 'Outboard & inboard diagnostics, fuel systems, impeller rebuilds, and preventive maintenance',
     color: '#22d3ee',
     borderColor: '#22d3ee',
     bgColor: '#22d3ee',
@@ -93,40 +103,41 @@ const TRACKS: TrackResource[] = [
         id: 'marine-handbook',
         type: 'pdf',
         label: 'Marine Engine Practical Handbook (Offline PDF)',
-        description: '12-week study guide with weekly objectives, activities, and checklists.',
+        description: 'Comprehensive 8-week study guide with weekly objectives, activities, and checklists.',
       },
       {
         id: 'marine-schematic',
         type: 'schematic',
-        label: 'Outboard Fuel System Schematic',
-        description: 'Quick-reference diagram of fuel flow and carburettor components.',
+        label: 'Outboard Fuel System & Powerhead Schematic',
+        description: 'Quick-reference diagram of fuel flow, carburetor jets, and lower unit components.',
       },
-{
+      {
         id: 'marine-field',
         type: 'field',
-        label: 'Field Reference Card: Pre-Start Inspection',
-        description: 'Pocket checklist for battery, fuel, oil, and cooling checks.',
+        label: 'Field Reference Card: Pre-Start Marine Inspection',
+        description: 'Pocket checklist for battery terminals, fuel lines, oil levels, and cooling tell-tale streams.',
         content: [
           'Battery: confirm charge and secure terminals; disconnect negative before work.',
-          'Fuel: check tank level, shut-off valve closed, and lines free of leaks.',
-          'Oil: verify level with dipstick; top up 2-stroke mix if required.',
-          'Cooling: confirm water intake is clear and tell-tale streams.',
-          'Belts & fittings: inspect throttle cable and drive belt tension.',
+          'Fuel: check tank level, water separator filter, shut-off valve, and lines free of leaks.',
+          'Oil: verify 2-stroke TC-W3 oil-fuel mix (50:1) or crankcase dipstick level.',
+          'Cooling: confirm water intake screen is clear and tell-tale stream flows strongly.',
+          'Belts & linkages: inspect throttle cable play and drive belt tension.',
+          'Emergency: verify kill-switch lanyard clip functions immediately before departure.',
         ],
       },
       {
         id: 'marine-link',
         type: 'field',
-        label: 'Masterclass Reference: Marine Diagnostics',
-        description: 'External reference to deepen fault-finding knowledge.',
+        label: 'Masterclass Reference: Outboard Diagnostics',
+        description: 'External reference video for marine powerhead overhaul and troubleshooting.',
         url: 'https://www.youtube.com/',
       },
     ],
   },
   {
     key: 'aquaculture',
-    title: 'Aquaculture',
-    subtitle: 'Pond & cage farming, water quality, nutrition, and feed management',
+    title: 'Sustainable Aquaculture',
+    subtitle: 'Earthen and tarpaulin farming, water chemistry, high-FCR nutrition, and eco-kiln smoking',
     color: '#86efac',
     borderColor: '#86efac',
     bgColor: '#86efac',
@@ -134,41 +145,41 @@ const TRACKS: TrackResource[] = [
       {
         id: 'aqua-handbook',
         type: 'pdf',
-        label: 'Aquaculture Practical Handbook (Offline PDF)',
-        description: '12-week study guide with weekly objectives, activities, and checklists.',
+        label: 'Sustainable Aquaculture Practical Handbook (Offline PDF)',
+        description: 'Comprehensive 8-week study guide with weekly objectives, activities, and checklists.',
       },
       {
         id: 'aqua-schematic',
         type: 'schematic',
-        label: 'Pond Setup & Water Flow Schematic',
-        description: 'Layout diagram for pond, inlet, and aeration setup.',
+        label: 'Pond Layout, Aeration & Drainage Blueprint',
+        description: 'Layout diagram for pond slope, inlet monk drain, and aeration venturi systems.',
       },
-{
+      {
         id: 'aqua-field',
         type: 'field',
-        label: 'Water Quality Field Card',
-        description: 'pH, DO, ammonia, and temperature ranges for catfish & tilapia.',
+        label: 'Field Reference Card: Water Quality Monitoring',
+        description: 'Daily operational thresholds for DO, pH, ammonia, temperature, and feeding ratios.',
         content: [
-          'Temperature: 25–30 °C for optimal catfish growth.',
-          'pH: maintain 6.5–8.0; test twice daily.',
-          'Dissolved oxygen: keep above 5 mg/L with aeration.',
-          'Ammonia (NH₃): keep below 0.02 mg/L — do partial water changes.',
-          'Turbidity: keep below 30 NTU to avoid stressing fish.',
+          'Temperature: keep between 26–30 °C for optimal Clarias catfish metabolism.',
+          'pH: test twice daily at 6 AM and 4 PM; maintain within 6.5–8.0.',
+          'Dissolved Oxygen (DO): keep above 5.0 mg/L using aeration manifolds.',
+          'Ammonia (NH3): keep below 0.02 mg/L; perform partial bottom drain water exchange.',
+          'Feeding: feed 3–5% body weight twice daily based on response feeding to avoid waste.',
         ],
       },
       {
         id: 'aqua-link',
         type: 'field',
-        label: 'Masterclass Reference: Aquaculture Operations',
-        description: 'External reference for feeding and pond management.',
+        label: 'Masterclass Reference: Fish Farm Operations',
+        description: 'External reference for hatchery breeding, fingerling grading, and feed formulation.',
         url: 'https://www.youtube.com/',
       },
     ],
   },
   {
     key: 'welding',
-    title: 'Welding',
-    subtitle: 'SMAW/MIG/TIG fundamentals, joint preparation, and inspection quality',
+    title: 'Welding & Fabrication',
+    subtitle: 'SMAW/MMAW fundamentals, electrode moisture control, joint preparation, and hot work safety',
     color: '#f97316',
     borderColor: '#f97316',
     bgColor: '#f97316',
@@ -176,75 +187,201 @@ const TRACKS: TrackResource[] = [
       {
         id: 'welding-handbook',
         type: 'pdf',
-        label: 'Welding Practical Handbook (Offline PDF)',
-        description: '12-week study guide with weekly objectives, activities, and checklists.',
+        label: 'Welding & Fabrication Practical Handbook (Offline PDF)',
+        description: 'Comprehensive 8-week study guide with weekly objectives, activities, and checklists.',
       },
       {
         id: 'welding-schematic',
         type: 'schematic',
-        label: 'Weld Joint Preparation Schematic',
-        description: 'Butt, fillet, lap, edge, and corner joint preparation guide.',
+        label: 'Weld Joint Beveling & Pass Progression Schematic',
+        description: '30° V-groove preparation, root land, keyhole root pass, and multi-pass weave sequence.',
       },
-{
+      {
         id: 'welding-field',
         type: 'field',
-        label: 'Welding Safety Field Card',
-        description: 'PPE and workspace safety checklist for reliable execution.',
+        label: 'Field Reference Card: Hot Work Safety & Setup',
+        description: 'Essential PPE, inverter calibration, polarity selection, and defect checks.',
         content: [
-          'Helmet: auto-darkening shade 9–13 for SMAW.',
-          'Gloves: flame-resistant leather, no synthetic fibres.',
-          'Protection: FR apron/coverall, steel-toed boots, ear protection.',
-          'Ventilation: confirm at least 10 ACH before starting.',
-          'Housekeeping: clear flammables, secure earth clamp near weld zone.',
+          'PPE: auto-darkening shade 10–12 helmet, fire-resistant leather gauntlets, spats, earplugs.',
+          'Work Area: clear flammables in 10m radius; secure ground clamp directly to clean bare metal.',
+          'Electrode Care: store E7018 low-hydrogen rods in portable holding oven at 120 °C.',
+          'Settings: set DCEP polarity and calibrate amperage (~30-40A per mm electrode diameter).',
+          'Inspection: chip slag thoroughly and inspect for undercut, porosity, or cold lap.',
         ],
       },
       {
         id: 'welding-link',
         type: 'field',
-        label: 'Masterclass Reference: Weld Quality Control',
-        description: 'External reference for inspection approaches.',
+        label: 'Masterclass Reference: Industrial Weld Quality',
+        description: 'External reference for ASME/AWS standard pipe welding and NDT inspection.',
         url: 'https://www.youtube.com/',
       },
     ],
   },
-{
+  {
+    key: 'plumbing',
+    title: 'Plumbing & Irrigation Systems',
+    subtitle: 'PPR heat fusion, drainage gradients, hydrostatic pressure tests, and booster pumps',
+    color: '#38bdf8',
+    borderColor: '#38bdf8',
+    bgColor: '#38bdf8',
+    assets: [
+      {
+        id: 'plumbing-handbook',
+        type: 'pdf',
+        label: 'Plumbing & Irrigation Practical Handbook (Offline PDF)',
+        description: 'Comprehensive 8-week study guide covering PPR fusion, pressure testing, and booster pumps.',
+      },
+      {
+        id: 'plumbing-schematic',
+        type: 'schematic',
+        label: 'Building Water Distribution & Drainage Loop Schematic',
+        description: 'Schematic layout for cold/hot water distribution, P-traps, vents, and 1:40 drainage fall.',
+      },
+      {
+        id: 'plumbing-field',
+        type: 'field',
+        label: 'Field Reference Card: PPR Heat Fusion & Pressure Test',
+        description: 'Step-by-step instructions for 260°C fusion welding and 10 Bar hydrostatic testing.',
+        content: [
+          'Fusion Machine: heat polyfusion tool to 260 °C (green indicator on).',
+          'Pipe Prep: square-cut pipe with ratchet shears; mark insertion depth with pencil.',
+          'Heating: insert pipe and fitting into dies simultaneously without twisting; count dwell time.',
+          'Joining: push joint firmly together within 4 seconds; hold steady for cooling duration.',
+          'Pressure Test: fill line, bleed all air, pressurize to 10 Bar, and monitor gauge for 60 min.',
+        ],
+      },
+      {
+        id: 'plumbing-link',
+        type: 'field',
+        label: 'Masterclass Reference: Modern Plumbing & Pumps',
+        description: 'External reference for automatic booster pump calibration and drip irrigation.',
+        url: 'https://www.youtube.com/',
+      },
+    ],
+  },
+  {
+    key: 'fashion',
+    title: 'Fashion Design & Garment Production',
+    subtitle: 'Industrial lockstitch machines, pattern drafting, bespoke seams, and African wax print matching',
+    color: '#c084fc',
+    borderColor: '#c084fc',
+    bgColor: '#c084fc',
+    assets: [
+      {
+        id: 'fashion-handbook',
+        type: 'pdf',
+        label: 'Fashion Design & Garment Production Handbook (Offline PDF)',
+        description: 'Comprehensive 8-week study guide covering sloper drafting, seam engineering, and tailoring.',
+      },
+      {
+        id: 'fashion-schematic',
+        type: 'schematic',
+        label: 'Master Bodice & Trouser Pattern Block Schematic',
+        description: 'Drafting proportions, grainlines, dart manipulation, and French curve layout guides.',
+      },
+      {
+        id: 'fashion-field',
+        type: 'field',
+        label: 'Field Reference Card: Atelier Quality Checklist',
+        description: 'Machine tension balancing, fabric cutting accuracy, and bespoke press-as-you-sew SOP.',
+        content: [
+          'Machine Check: test bobbin drop suspension (2cm drop under gentle jerk); check needle sharpness.',
+          'Grainline: align pattern grainline arrow parallel to fabric selvedge before pinning.',
+          'Motif Match: verify prominent African wax prints match symmetrically across center seams.',
+          'Pressing: press every seam open or flat with tailor\'s ham immediately after stitching.',
+          'Quality Audit: trim loose thread ends, check invisible zipper smoothness, and inspect hem level.',
+        ],
+      },
+      {
+        id: 'fashion-link',
+        type: 'field',
+        label: 'Masterclass Reference: Bespoke Tailoring & Slopers',
+        description: 'External reference for professional pattern cutting and couture finishing.',
+        url: 'https://www.youtube.com/',
+      },
+    ],
+  },
+  {
+    key: 'solar',
+    title: 'Solar Energy & Inverter Systems',
+    subtitle: 'PV array sizing, MPPT charge controllers, lithium battery banks, and hybrid inverter wiring',
+    color: '#fbbf24',
+    borderColor: '#fbbf24',
+    bgColor: '#fbbf24',
+    assets: [
+      {
+        id: 'solar-handbook',
+        type: 'pdf',
+        label: 'Solar Energy & Inverter Systems Handbook (Offline PDF)',
+        description: 'Comprehensive 8-week study guide covering load sizing, MPPT setup, and battery banks.',
+      },
+      {
+        id: 'solar-schematic',
+        type: 'schematic',
+        label: 'Hybrid Solar PV & Battery System Single-Line Diagram',
+        description: 'Complete wiring schematic showing PV strings, DC combiner, MPPT, battery bank, and AC ATS.',
+      },
+      {
+        id: 'solar-field',
+        type: 'field',
+        label: 'Field Reference Card: Solar Commissioning & Safety',
+        description: 'Connection sequences, torque standards, surge arrestor placement, and earthing audits.',
+        content: [
+          'Sequence: always connect Battery bank FIRST, PV array SECOND, and AC loads LAST.',
+          'Safety PPE: wear 1000V rated insulated gloves and use CAT III/IV multimeters.',
+          'Torque: tighten battery terminal bolts to 9–11 Nm with torque wrench; apply terminal grease.',
+          'Earthing: drive copper earth rod into moist soil; verify ground resistance is under 5 Ohms.',
+          'Surge Protection: install Type 2 DC surge arrestor before MPPT and AC surge arrestor on main board.',
+        ],
+      },
+      {
+        id: 'solar-link',
+        type: 'field',
+        label: 'Masterclass Reference: Solar Inverter Installation',
+        description: 'External reference for pure sine wave inverter commissioning and battery bank balancing.',
+        url: 'https://www.youtube.com/',
+      },
+    ],
+  },
+  {
     key: 'modern-grooming',
-    title: 'Modern Grooming',
-    subtitle: 'Professional barber arts — fades, clipper work, beard sculpting, and client care',
-    color: '#f472b6',
-    borderColor: '#f472b6',
-    bgColor: '#f472b6',
+    title: 'Professional Barbing & Modern Grooming',
+    subtitle: 'Hospital-grade sanitation, clipper fading mechanics, razor line-ups, and barbershop enterprise',
+    color: '#06d6a0',
+    borderColor: '#06d6a0',
+    bgColor: '#06d6a0',
     assets: [
       {
         id: 'grooming-handbook',
         type: 'pdf',
         label: 'Modern Grooming Practical Handbook (Offline PDF)',
-        description: '12-week study guide with weekly objectives, activities, and checklists.',
+        description: 'Complete 8-week masterclass study guide with weekly objectives, activities, and checklists.',
       },
       {
         id: 'grooming-schematic',
         type: 'schematic',
-        label: 'Fade & Clipper Guide Schematic',
-        description: 'Guard-number and fade-transition reference for consistent cuts.',
+        label: 'Fade Transition & Clipper Guard Guide Schematic',
+        description: 'Guard numbers, open/closed lever positions, and 30° straight razor angle reference.',
       },
-{
+      {
         id: 'grooming-field',
         type: 'field',
-        label: 'Client Consultation Field Card',
-        description: 'Pocket checklist for scalp prep, sanitation, and finishing.',
+        label: 'Field Reference Card: Station Prep & Sanitation',
+        description: 'Hospital-grade sanitation protocol, clipper oiling, and razor-sharp edging rules.',
         content: [
-          'Consultation: confirm cut style, fade height, and aftercare budget.',
-          'Sanitation: sanitise tools and workspace; wash hands before touching hair.',
-          'Prep: section hair, apply holding agent, and confirm clipper guard.',
-          'Execution: work centre-out for symmetry; check both sides as you go.',
-          'Finish: toner, balm, and a final mirror check with the client.',
+          'Disinfection: submerge non-porous tools in 1:16 Barbicide for 10 minutes between clients.',
+          'Clippers: spray 5-in-1 coolant with motor running; oil blades with 3 drops along teeth.',
+          'Skin Inspection: check scalp for abrasions or moles; consult client on preferred fade height.',
+          'Fading: establish parallel guidelines; blend upward with C-scoop motion and lever adjustments.',
+          'Razor Finish: use single-use disposable blade at 30° on taut skin; apply soothing aftershave balm.',
         ],
       },
-{
+      {
         id: 'grooming-link',
         type: 'field',
         label: 'Week 7 Tutorial: Precision Framing, Edge-Ups & Fading Mechanics',
-        description: 'Watch the step-by-step tutorial video for Week 7.',
+        description: 'Watch the step-by-step masterclass tutorial video for Week 7.',
         url: 'https://www.youtube.com/watch?v=TFOutBiXvFI',
       },
       {
@@ -256,9 +393,51 @@ const TRACKS: TrackResource[] = [
     ],
   },
   {
+    key: 'catering',
+    title: 'Catering & Culinary Arts',
+    subtitle: 'HACCP food safety, precision knife mechanics, authentic Nigerian regional cuisine, and banquet catering',
+    color: '#f59e0b',
+    borderColor: '#f59e0b',
+    bgColor: '#f59e0b',
+    assets: [
+      {
+        id: 'catering-handbook',
+        type: 'pdf',
+        label: 'Catering & Culinary Arts Practical Handbook (Offline PDF)',
+        description: 'Comprehensive 8-week study guide with weekly culinary recipes, knife skills, and HACCP logs.',
+      },
+      {
+        id: 'catering-schematic',
+        type: 'schematic',
+        label: 'Commercial Kitchen HACCP Flow & Prep Station Blueprint',
+        description: 'Color-coded station layout, food temperature danger zones, and banquet plating line setup.',
+      },
+      {
+        id: 'catering-field',
+        type: 'field',
+        label: 'Field Reference Card: Kitchen Hygiene & Food Safety',
+        description: 'Temperature thresholds, sanitizer concentrations, claw grip knife technique, and holding SOP.',
+        content: [
+          'Danger Zone: keep perishable food strictly out of the 5°C to 63°C temperature danger zone.',
+          'Refrigeration: maintain cold storage below 4°C; store raw meats on lowest shelf below cooked food.',
+          'Knife Safety: use pinch grip on blade and curl guide fingers into protective claw at all times.',
+          'Sanitization: clean all food-contact surfaces with 100 ppm food-safe chlorine sanitizer.',
+          'Buffet Holding: keep hot banquet dishes in water-pan chafing dishes above 63°C throughout service.',
+        ],
+      },
+      {
+        id: 'catering-link',
+        type: 'field',
+        label: 'Masterclass Reference: Commercial Banquet Catering',
+        description: 'External reference for large-scale Nigerian event cooking and banquet logistics.',
+        url: 'https://www.youtube.com/',
+      },
+    ],
+  },
+  {
     key: 'general',
-    title: 'General',
-    subtitle: 'Foundational vocational skills, safety, and entrepreneurship',
+    title: 'General Vocational & Business Essentials',
+    subtitle: 'Foundational vocational skills, jobsite safety, quality control, and trade entrepreneurship',
     color: '#a78bfa',
     borderColor: '#a78bfa',
     bgColor: '#a78bfa',
@@ -266,33 +445,33 @@ const TRACKS: TrackResource[] = [
       {
         id: 'general-handbook',
         type: 'pdf',
-        label: 'General Vocational Handbook (Offline PDF)',
-        description: 'Foundational study guide covering safety and career readiness.',
+        label: 'General Vocational & Business Handbook (Offline PDF)',
+        description: 'Foundational study guide covering workplace safety, accounting, and business registration.',
       },
       {
         id: 'general-schematic',
         type: 'schematic',
-        label: 'Workplace Safety Flowchart',
-        description: 'Hazard identification and safe-workflow diagram.',
+        label: 'Workplace Safety & Diagnostic Troubleshooting Flowchart',
+        description: 'Hazard identification flowchart, systematic 5-step fault isolation, and quality audits.',
       },
-{
+      {
         id: 'general-field',
         type: 'field',
         label: 'Start-a-Business Field Card',
-        description: 'Pocket checklist for pricing, budgeting, and client records.',
+        description: 'Pocket checklist for pricing, budgeting, client records, and service warranty agreements.',
         content: [
-          'Pricing: research local rates and set a profitable daily price.',
-          'Budget: track startup costs, tools, materials, and savings.',
-          'Brand: define your service name, logo, and phone/WhatsApp line.',
-          'Records: keep a simple ledger of clients, jobs, and payments.',
-          'Growth: reinvest a share of profit into better tools and training.',
+          'Pricing: calculate direct materials, labor hours, overhead, and set minimum 30% profit margin.',
+          'Ledger: record daily gross receipts, fuel expenses, and supplier purchases in business cashbook.',
+          'Brand: establish professional brand identity, clean shopfront signage, and active WhatsApp booking.',
+          'Client Care: follow up with every client within 7 days; request reviews and referrals.',
+          'Growth: reinvest 15% of monthly net income into higher-precision tools and technician training.',
         ],
       },
       {
         id: 'general-link',
         type: 'field',
-        label: 'Masterclass Reference: Entrepreneurship',
-        description: 'External reference to build your trade business.',
+        label: 'Masterclass Reference: Trade Enterprise Growth',
+        description: 'External reference for scaling vocational repair shops and commercial contract bidding.',
         url: 'https://www.youtube.com/',
       },
     ],
@@ -470,7 +649,18 @@ function onOpenAsset(t: TrackResource, a: ResourceAsset) {
     }
   }
 
-const trackKeys: Array<TrackKey | 'all'> = ['all', 'marine-engine', 'aquaculture', 'welding', 'modern-grooming', 'general']
+const trackKeys: Array<TrackKey | 'all'> = [
+    'all',
+    'marine-engine',
+    'aquaculture',
+    'welding',
+    'plumbing',
+    'fashion',
+    'solar',
+    'modern-grooming',
+    'catering',
+    'general',
+  ]
   const assetKinds: Array<AssetType | 'all'> = ['all', 'pdf', 'schematic', 'field']
 
   return (

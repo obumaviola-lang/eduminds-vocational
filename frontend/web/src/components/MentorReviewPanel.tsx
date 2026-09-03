@@ -31,7 +31,7 @@ interface MentorReview {
 
 interface Props {
   submissionId: number
-  submissionType: 'barbing' | 'catering' | 'tailoring' | 'video'
+  submissionType: 'barbing' | 'catering' | 'tailoring' | 'video' | 'project' | 'hairdressing' | 'solar' | string
   aiSummary?: string
 }
 

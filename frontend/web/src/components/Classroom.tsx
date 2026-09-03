@@ -40,17 +40,9 @@ import {
   AlertTriangle,
   ExternalLink,
   X,
-  Layers,
   Search,
   Grid,
   ArrowRight,
-  Flame,
-  Sun,
-  Anchor,
-  Scissors,
-  Droplets,
-  Fish,
-  UtensilsCrossed,
   Maximize2,
   Minimize2,
   CheckCheck,
@@ -74,66 +66,105 @@ import {
   getCachedTrackRoadmap,
   type ProgressTrackKey,
 } from '../services/offlineSync'
+import {
+  DEFAULT_VOCATIONAL_TRACKS,
+  BARBING_FULL_CHAPTERS,
+  getStructuredTrackSyllabus,
+  getTrackDirectoryMeta,
+  resolveCanonicalTrackSlug,
+  type VocationalSkill,
+  type RoadmapData,
+  type CurriculumData,
+  type FieldGuideData,
+} from '../data/vocationalCurricula'
+
+// ── Skeletons ─────────────────────────────────────────────────────────────────
+
+function TrackCardSkeleton() {
+  return (
+    <div
+      style={{
+        borderRadius: '18px',
+        padding: '22px',
+        background: 'linear-gradient(135deg, rgba(15,23,42,0.8) 0%, rgba(30,41,59,0.5) 100%)',
+        border: '1px solid rgba(255,255,255,0.08)',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        gap: '16px',
+        minHeight: '270px',
+        position: 'relative',
+        overflow: 'hidden',
+      }}
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div
+            style={{
+              width: '44px',
+              height: '44px',
+              borderRadius: '12px',
+              background: 'rgba(255,255,255,0.07)',
+              animation: 'pulse 1.5s infinite ease-in-out',
+            }}
+          />
+          <div
+            style={{
+              width: '130px',
+              height: '22px',
+              borderRadius: '12px',
+              background: 'rgba(255,255,255,0.07)',
+              animation: 'pulse 1.5s infinite ease-in-out',
+            }}
+          />
+        </div>
+        <div
+          style={{
+            width: '80%',
+            height: '24px',
+            borderRadius: '6px',
+            background: 'rgba(255,255,255,0.09)',
+            animation: 'pulse 1.5s infinite ease-in-out',
+          }}
+        />
+        <div
+          style={{
+            width: '100%',
+            height: '14px',
+            borderRadius: '4px',
+            background: 'rgba(255,255,255,0.05)',
+            animation: 'pulse 1.5s infinite ease-in-out',
+          }}
+        />
+        <div
+          style={{
+            width: '90%',
+            height: '14px',
+            borderRadius: '4px',
+            background: 'rgba(255,255,255,0.05)',
+            animation: 'pulse 1.5s infinite ease-in-out',
+          }}
+        />
+        <div style={{ display: 'flex', gap: '6px', marginTop: '4px' }}>
+          <div style={{ width: '85px', height: '22px', borderRadius: '8px', background: 'rgba(255,255,255,0.06)' }} />
+          <div style={{ width: '95px', height: '22px', borderRadius: '8px', background: 'rgba(255,255,255,0.06)' }} />
+          <div style={{ width: '75px', height: '22px', borderRadius: '8px', background: 'rgba(255,255,255,0.06)' }} />
+        </div>
+      </div>
+      <div
+        style={{
+          width: '100%',
+          height: '42px',
+          borderRadius: '12px',
+          background: 'rgba(255,255,255,0.08)',
+          animation: 'pulse 1.5s infinite ease-in-out',
+        }}
+      />
+    </div>
+  )
+}
 
 // ── Interfaces ────────────────────────────────────────────────────────────────
-
-interface VocationalSkill {
-  id: number
-  title: string
-  category: string
-  bayelsa_focus: boolean
-}
-
-interface RoadmapWeek {
-  week: number
-  title: string
-  objectives: string[]
-  activities: string[]
-  resource: string
-  bayelsa_insight?: string
-}
-
-interface RoadmapData {
-  skill_id: number
-  skill_title: string
-  category: string
-  total_weeks: number
-  weeks: RoadmapWeek[]
-  bayelsa_insights: string[]
-}
-
-interface CurriculumWeek {
-  week: number
-  title: string
-  objectives: string[]
-  activities: string[]
-  resource: string
-}
-
-interface CurriculumData {
-  skill_id: number
-  skill_title: string
-  category: string
-  bayelsa_focus: boolean
-  total_weeks: number
-  weeks: CurriculumWeek[]
-  bayelsa_section?: {
-    headline: string
-    description: string
-    workshops: { name: string; type: string; location: string }[]
-    tip: string
-  }
-  generated_by?: string
-}
-
-interface FieldGuideData {
-  track_slug: string
-  id?: string
-  title: string
-  description: string
-  steps: string[]
-  available?: boolean
-}
 
 interface AITutorState {
   question: string
@@ -481,37 +512,40 @@ export default function Classroom() {
     }
   }
 
-  // Load skills list
+  // Load skills list with robust fallback and merging
   useEffect(() => {
     const token = getStoredToken()
     axios
       .get<VocationalSkill[]>(`${API_ORIGIN}/api/v1/skills`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
-        timeout: 15000,
+        timeout: 10000,
       })
       .then((res) => {
-        const list = (res.data ?? []).map(normalizeSkillOption).filter((s) => s.title)
-        setSkills(list)
+        const serverList = (res.data ?? []).map(normalizeSkillOption).filter((s) => s.title)
+        if (serverList.length > 0) {
+          // Merge server skills with any missing default canonical skills
+          const merged = [...serverList]
+          for (const def of DEFAULT_VOCATIONAL_TRACKS) {
+            const exists = merged.some(
+              (m) =>
+                m.id === def.id ||
+                resolveCanonicalTrackSlug(m.title) === resolveCanonicalTrackSlug(def.title)
+            )
+            if (!exists) {
+              merged.push(def)
+            }
+          }
+          setSkills(merged)
+        } else {
+          setSkills(DEFAULT_VOCATIONAL_TRACKS)
+        }
       })
       .catch(() => {
-        // offline fallback
+        // Robust offline & error fallback: Ensure all 8 Control Panel tracks are present
+        setSkills(DEFAULT_VOCATIONAL_TRACKS)
       })
       .finally(() => setSkillsLoading(false))
   }, [])
-
-  // Helper to map skill title to track slug
-  function resolveTrackSlug(title?: string): string {
-    const t = (title || '').toLowerCase()
-    if (t.includes('barb') || t.includes('groom')) return 'modern-grooming'
-    if (t.includes('tailor') || t.includes('fashion') || t.includes('sew')) return 'fashion'
-    if (t.includes('cater') || t.includes('cook') || t.includes('culinary')) return 'catering'
-    if (t.includes('marine') || t.includes('engine') || t.includes('outboard')) return 'marine-engine'
-    if (t.includes('aqua') || t.includes('fish')) return 'aquaculture'
-    if (t.includes('weld') || t.includes('fabricat')) return 'welding'
-    if (t.includes('solar') || t.includes('inverter')) return 'solar'
-    if (t.includes('plumb') || t.includes('pipe')) return 'plumbing'
-    return 'general'
-  }
 
   // Load chapters, curriculum, roadmap & field-guide when track changes
   useEffect(() => {
@@ -519,20 +553,101 @@ export default function Classroom() {
     setChaptersLoading(true)
     const token = getStoredToken()
 
-    // 1. Fetch Chapters
+    const matchedSkill =
+      skills.find((s) => s.id === selectedSkillId) ||
+      DEFAULT_VOCATIONAL_TRACKS.find((s) => s.id === selectedSkillId)
+    const slug = resolveCanonicalTrackSlug(matchedSkill?.title)
+    const isBarbing = slug === 'modern-grooming'
+
+    // Structured fallback initialization ensures Barbing has complete 8 weeks and all other tracks have structured 8-week syllabi
+    const structuredFallback = isBarbing
+      ? {
+          slug: 'modern-grooming',
+          title: matchedSkill?.title || 'Professional Barbing & Modern Grooming',
+          category: 'Personal Services',
+          chapters: BARBING_FULL_CHAPTERS,
+          roadmap: {
+            skill_id: selectedSkillId,
+            skill_title: matchedSkill?.title || 'Professional Barbing & Modern Grooming',
+            category: 'Personal Services',
+            total_weeks: 8,
+            weeks: BARBING_FULL_CHAPTERS.map((ch) => ({
+              week: ch.week_number || 1,
+              title: ch.title,
+              objectives: [
+                'Master clinical tool sterilization and infection prevention protocols',
+                'Calibrate zero-gap blades and execute symmetrical guideline fades',
+                'Master 30° straight razor safety edging and Bayelsa enterprise pricing',
+              ],
+              activities: ch.checklist_items?.map((c: ChecklistItemData) => c.text) || [],
+              resource: `Week ${ch.week_number} Masterclass Handbook`,
+              bayelsa_insight: 'Signature fades and crisp line-ups command premium service rates in Yenagoa salons.',
+            })),
+            bayelsa_insights: ['Signature fades and crisp line-ups command premium service rates in Yenagoa salons.'],
+          },
+          curriculum: {
+            skill_id: selectedSkillId,
+            skill_title: matchedSkill?.title || 'Professional Barbing & Modern Grooming',
+            category: 'Personal Services',
+            bayelsa_focus: true,
+            total_weeks: 8,
+            weeks: BARBING_FULL_CHAPTERS.map((ch) => ({
+              week: ch.week_number || 1,
+              title: ch.title,
+              objectives: [
+                'Master clinical tool sterilization and infection prevention protocols',
+                'Calibrate zero-gap blades and execute symmetrical guideline fades',
+                'Master 30° straight razor safety edging and Bayelsa enterprise pricing',
+              ],
+              activities: ch.checklist_items?.map((c: ChecklistItemData) => c.text) || [],
+              resource: `Week ${ch.week_number} Masterclass Handbook`,
+            })),
+            bayelsa_section: {
+              headline: 'Modern Grooming in Bayelsa State',
+              description: 'Professional barber arts and salon enterprise training in the Niger Delta.',
+              workshops: [{ name: 'Yenagoa Grooming Studio', type: 'Practical Workshop', location: 'Yenagoa, Bayelsa' }],
+              tip: 'Disinfect tools between every client to build lasting reputation and repeat business.',
+            },
+          },
+          fieldGuide: {
+            track_slug: 'modern-grooming',
+            title: 'Modern Grooming & Barber Field Reference Card',
+            description: 'Essential checklist for tool sanitation, scalp consultation, fading guidelines, and razor edging.',
+            steps: [
+              'Consultation: confirm desired cut style, fade height, and hair texture with client.',
+              'Sanitation: spray clippers with 5-in-1 disinfectant; immerse combs and shears in Barbicide for 10 minutes.',
+              'Prep: inspect scalp for skin tags or moles; apply light holding spray or hair tonic.',
+              'Fading Execution: establish bottom bald guide; blend upward using C-scoop motion and lever positions.',
+              'Razor Edging: use a single-use disposable blade at 30° angle on tautly stretched skin.',
+              'Finish: apply soothing alcohol-free antiseptic aftershave and client mirror review.',
+            ],
+            available: true,
+          },
+        }
+      : getStructuredTrackSyllabus(slug, selectedSkillId, matchedSkill?.title || 'Vocational Track')
+
+    // Set fallback immediately so content renders smoothly even if API is slow
+    setChapters(structuredFallback.chapters)
+    setRoadmap(structuredFallback.roadmap)
+    setCurriculum(structuredFallback.curriculum)
+    setFieldGuide(structuredFallback.fieldGuide)
+
+    // 1. Fetch Chapters (GET /api/v1/chapters/{skill_id})
     axios
       .get<ChapterData[]>(`${API_ORIGIN}/api/v1/chapters/${selectedSkillId}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
-        timeout: 10000,
+        timeout: 8000,
       })
       .then((res) => {
         const data = res.data ?? []
-        setChapters(data)
-        void cacheTrackChapters(selectedSkillId, data)
+        if (data.length > 0) {
+          setChapters(data)
+          void cacheTrackChapters(selectedSkillId, data)
+        }
       })
       .catch(async () => {
         const cached = await getCachedTrackChapters<ChapterData>(selectedSkillId)
-        if (cached) setChapters(cached)
+        if (cached && cached.length > 0) setChapters(cached)
       })
       .finally(() => setChaptersLoading(false))
 
@@ -540,23 +655,27 @@ export default function Classroom() {
     axios
       .get<CurriculumData>(`${API_ORIGIN}/api/v1/curriculum/${selectedSkillId}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
-        timeout: 12000,
+        timeout: 8000,
       })
       .then((res) => {
-        setCurriculum(res.data)
+        if (res.data && res.data.weeks && res.data.weeks.length > 0) {
+          setCurriculum(res.data)
+        }
       })
       .catch(() => {
-        // graceful fallback
+        // Keep structured fallback
       })
 
     // 3. Fetch Roadmap (GET /api/v1/roadmap/{skill_id})
     axios
       .get<RoadmapData>(`${API_ORIGIN}/api/v1/roadmap/${selectedSkillId}`, {
-        timeout: 10000,
+        timeout: 8000,
       })
       .then((res) => {
-        setRoadmap(res.data)
-        void cacheTrackRoadmap(selectedSkillId, res.data)
+        if (res.data && res.data.weeks && res.data.weeks.length > 0) {
+          setRoadmap(res.data)
+          void cacheTrackRoadmap(selectedSkillId, res.data)
+        }
       })
       .catch(async () => {
         const cached = await getCachedTrackRoadmap<RoadmapData>(selectedSkillId)
@@ -564,17 +683,17 @@ export default function Classroom() {
       })
 
     // 4. Fetch Field Guide for track slug (GET /api/v1/tracks/{track_slug}/field-guide)
-    const matchedSkill = skills.find((s) => s.id === selectedSkillId)
-    const slug = resolveTrackSlug(matchedSkill?.title)
     axios
       .get<FieldGuideData>(`${API_ORIGIN}/api/v1/tracks/${slug}/field-guide`, {
-        timeout: 10000,
+        timeout: 8000,
       })
       .then((res) => {
-        setFieldGuide(res.data)
+        if (res.data && res.data.steps && res.data.steps.length > 0) {
+          setFieldGuide(res.data)
+        }
       })
       .catch(() => {
-        // fallback
+        // Keep structured fallback
       })
 
     // 5. Check certificate status for track
@@ -582,7 +701,7 @@ export default function Classroom() {
       axios
         .get(`${API_ORIGIN}/api/v1/certificates/track/${selectedSkillId}`, {
           headers: { Authorization: `Bearer ${token}` },
-          timeout: 10000,
+          timeout: 8000,
         })
         .then((res) => {
           if (res.data?.completed && res.data?.certificate) {
@@ -604,12 +723,15 @@ export default function Classroom() {
   }, [selectedWeek, setSearchParams])
 
   const selectedSkill = useMemo(
-    () => skills.find((s) => s.id === selectedSkillId) ?? null,
+    () =>
+      skills.find((s) => s.id === selectedSkillId) ||
+      DEFAULT_VOCATIONAL_TRACKS.find((s) => s.id === selectedSkillId) ||
+      null,
     [skills, selectedSkillId]
   )
 
   const trackSlug = useMemo(
-    () => resolveTrackSlug(selectedSkill?.title),
+    () => resolveCanonicalTrackSlug(selectedSkill?.title),
     [selectedSkill]
   )
 
@@ -646,11 +768,8 @@ export default function Classroom() {
     const combined = Array.from(new Set([...fromChapters, ...fromRoadmap, ...fromCurriculum])).sort((a, b) => a - b)
     
     if (combined.length > 0) return combined
-    // Default to 8 weeks if barbing, else 4 or 12
-    const t = (selectedSkill?.title || '').toLowerCase()
-    if (t.includes('barb') || t.includes('groom')) return [1, 2, 3, 4, 5, 6, 7, 8]
-    return [1, 2, 3, 4]
-  }, [chapters, roadmap, curriculum, selectedSkill])
+    return [1, 2, 3, 4, 5, 6, 7, 8]
+  }, [chapters, roadmap, curriculum])
 
   const readingMaterial: string | null =
     (activeChapter as (ChapterData & { reading_material?: string }) | null)?.reading_material ?? null
@@ -748,20 +867,14 @@ export default function Classroom() {
   async function handleToggleChecklist(item: ChecklistItemData) {
     if (!selectedSkillId || !activeChapter) return
 
-    const newChecked = !item.is_checked
+    const updatedChecklist = (activeChapter.checklist_items || []).map((ci) =>
+      ci.id === item.id ? { ...ci, is_checked: !ci.is_checked } : ci
+    )
 
     setChapters((prev) => {
-      const updated = prev.map((ch) => {
-        if (ch.id === activeChapter.id) {
-          return {
-            ...ch,
-            checklist_items: ch.checklist_items.map((ci) =>
-              ci.id === item.id ? { ...ci, is_checked: newChecked } : ci
-            ),
-          }
-        }
-        return ch
-      })
+      const updated = prev.map((ch) =>
+        ch.id === activeChapter.id ? { ...ch, checklist_items: updatedChecklist } : ch
+      )
       void cacheTrackChapters(selectedSkillId, updated)
       return updated
     })
@@ -772,28 +885,13 @@ export default function Classroom() {
       chapterId: activeChapter.id,
       weekNumber: selectedWeek,
       timestamp: Date.now(),
-      metadata: { checklist_item_id: item.id, is_checked: newChecked },
+      metadata: { checklist_item_id: item.id, is_checked: !item.is_checked },
     })
     getQueuedProgressCount().then(setPendingSyncCount)
 
-    const token = getStoredToken()
-    if (token && navigator.onLine) {
-      try {
-        await axios.post(
-          `${API_ORIGIN}/api/v1/progress/update`,
-          {
-            skill_id: selectedSkillId,
-            checklist_item_id: item.id,
-            checklist_checked: newChecked,
-          },
-          {
-            headers: { Authorization: `Bearer ${token}` },
-            timeout: 10000,
-          }
-        )
-      } catch {
-        // Buffered
-      }
+    const allChecked = updatedChecklist.length > 0 && updatedChecklist.every((c) => c.is_checked)
+    if (allChecked && !activeChapter.is_completed) {
+      handleProgressMilestone(activeChapter.id, true)
     }
   }
 
@@ -876,8 +974,12 @@ export default function Classroom() {
     }
   }
 
+  const effectiveSkillsList = useMemo(() => {
+    return skills.length > 0 ? skills : DEFAULT_VOCATIONAL_TRACKS
+  }, [skills])
+
   const filteredSkills = useMemo(() => {
-    return skills.filter((s) => {
+    return effectiveSkillsList.filter((s) => {
       const q = searchQuery.toLowerCase().trim()
       const matchSearch =
         q === '' ||
@@ -888,130 +990,13 @@ export default function Classroom() {
       const matchCategory =
         categoryFilter === 'All' ||
         s.category.toLowerCase().includes(cat) ||
-        (categoryFilter === 'Bayelsa Focus' && s.bayelsa_focus)
+        (categoryFilter === 'Bayelsa Focus' && s.bayelsa_focus) ||
+        (categoryFilter === 'Personal Services' && (s.category.includes('Personal') || s.category.includes('Service'))) ||
+        (categoryFilter === 'Energy' && (s.category.includes('Energy') || s.title.includes('Solar')))
 
       return matchSearch && matchCategory
     })
-  }, [skills, searchQuery, categoryFilter])
-
-  function getSkillDirectoryMeta(title: string) {
-    const t = title.toLowerCase()
-    if (t.includes('barb') || t.includes('groom')) {
-      return {
-        weeksCount: 8,
-        badge: 'Featured 8-Week Track • Bayelsa Focus',
-        description: 'Comprehensive technical training in hospital-grade sanitation, clipper fading mechanics, scissor texturizing, straight razor edging, and shop enterprise ethics.',
-        highlights: ['Hospital Disinfection SOP', 'Head Anatomy & 4C Texture', 'Low, Mid & High Fades', 'Straight Razor Safety', 'Bayelsa ₦ Pricing & Ethics'],
-        accentColor: '#06d6a0',
-        gradient: 'linear-gradient(135deg, rgba(6,214,160,0.18) 0%, rgba(34,211,238,0.08) 100%)',
-        borderColor: 'rgba(6,214,160,0.35)',
-        icon: Scissors,
-        isFeatured: true,
-      }
-    }
-    if (t.includes('tailor') || t.includes('fashion') || t.includes('sew')) {
-      return {
-        weeksCount: 12,
-        badge: 'Creative & Textile Industry',
-        description: 'Industrial machine maintenance, pattern drafting, French curves, bespoke seam engineering, and commercial garment assembly.',
-        highlights: ['Lockstitch Tension Calibration', 'Bodice & Skirt Block Drafting', 'Bespoke Seam Construction', 'Steam Pressing & Finishing'],
-        accentColor: '#c084fc',
-        gradient: 'linear-gradient(135deg, rgba(168,85,247,0.16) 0%, rgba(236,72,153,0.08) 100%)',
-        borderColor: 'rgba(168,85,247,0.35)',
-        icon: Layers,
-        isFeatured: false,
-      }
-    }
-    if (t.includes('cater') || t.includes('cook') || t.includes('culinary')) {
-      return {
-        weeksCount: 12,
-        badge: 'Hospitality & Culinary Arts',
-        description: 'HACCP food safety, temperature logging, master knife skills, authentic Nigerian culinary preparations, banquet plating, and catering logistics.',
-        highlights: ['HACCP Food Safety Standards', 'Mirepoix Precision Knife Cuts', 'Regional Soup & Jollof Mastery', '50-Cover Banquet Catering'],
-        accentColor: '#f59e0b',
-        gradient: 'linear-gradient(135deg, rgba(245,158,11,0.16) 0%, rgba(239,68,68,0.08) 100%)',
-        borderColor: 'rgba(245,158,11,0.35)',
-        icon: UtensilsCrossed,
-        isFeatured: false,
-      }
-    }
-    if (t.includes('weld') || t.includes('fabricat')) {
-      return {
-        weeksCount: 12,
-        badge: 'Heavy Industrial Track',
-        description: 'Shielded metal arc welding (SMAW/MMAW), electrode moisture control, groove joint beveling, and oxy-fuel cutting safety.',
-        highlights: ['SMAW Inverter Calibration', 'E6013 & E7018 Electrode Metallurgy', 'Pipe Joint Beveling (30°)', 'Hot Work & PPE Protocols'],
-        accentColor: '#f87171',
-        gradient: 'linear-gradient(135deg, rgba(239,68,68,0.16) 0%, rgba(245,158,11,0.08) 100%)',
-        borderColor: 'rgba(239,68,68,0.35)',
-        icon: Flame,
-        isFeatured: false,
-      }
-    }
-    if (t.includes('marine') || t.includes('engine') || t.includes('outboard')) {
-      return {
-        weeksCount: 12,
-        badge: 'Maritime & Riverine Transit',
-        description: 'Two-stroke outboard powerhead overhaul, multi-carburetor vacuum synchronization, and lower unit water pump diagnostics for Bayelsa waterways.',
-        highlights: ['Powerhead Compression Testing', 'Multi-Carburetor Synchronization', 'Lower Unit Impeller Rebuild', 'CDI Ignition Diagnostics'],
-        accentColor: '#38bdf8',
-        gradient: 'linear-gradient(135deg, rgba(56,189,248,0.16) 0%, rgba(34,211,238,0.08) 100%)',
-        borderColor: 'rgba(56,189,248,0.35)',
-        icon: Anchor,
-        isFeatured: false,
-      }
-    }
-    if (t.includes('aqua') || t.includes('fish')) {
-      return {
-        weeksCount: 12,
-        badge: 'Sustainable Agriculture',
-        description: 'Water quality management (DO, pH, Ammonia), fingerling conditioning, feed conversion ratios (FCR), and post-harvest kiln smoking.',
-        highlights: ['Water Quality Parameter Testing', 'Fingerling Stocking Protocols', 'Disease Diagnosis & Sampling', 'Eco-Kiln Fish Smoking & Sales'],
-        accentColor: '#34d399',
-        gradient: 'linear-gradient(135deg, rgba(52,211,153,0.16) 0%, rgba(14,165,233,0.08) 100%)',
-        borderColor: 'rgba(52,211,153,0.35)',
-        icon: Fish,
-        isFeatured: false,
-      }
-    }
-    if (t.includes('solar') || t.includes('inverter') || t.includes('renew')) {
-      return {
-        weeksCount: 12,
-        badge: 'Clean Energy & Power',
-        description: 'Photovoltaic array sizing, MPPT charge controllers, lithium battery banks, and hybrid inverter wiring for tropical conditions.',
-        highlights: ['PV Array Sizing', 'MPPT Controllers', 'Lithium Battery Banking', 'AC/DC Distribution'],
-        accentColor: '#fbbf24',
-        gradient: 'linear-gradient(135deg, rgba(251,191,36,0.16) 0%, rgba(249,115,22,0.08) 100%)',
-        borderColor: 'rgba(251,191,36,0.35)',
-        icon: Sun,
-        isFeatured: false,
-      }
-    }
-    if (t.includes('plumb') || t.includes('pipe')) {
-      return {
-        weeksCount: 12,
-        badge: 'Building Infrastructure',
-        description: 'PPR heat fusion, hydrostatic pressure testing, copper soldering, and sanitary drainage ventilation installation.',
-        highlights: ['PPR Heat Fusion (260°C)', 'Hydrostatic Pressure Testing (10 Bar)', 'Drainage Slope & Venting', 'Sanitary Fixtures'],
-        accentColor: '#38bdf8',
-        gradient: 'linear-gradient(135deg, rgba(14,165,233,0.16) 0%, rgba(99,102,241,0.08) 100%)',
-        borderColor: 'rgba(14,165,233,0.35)',
-        icon: Droplets,
-        isFeatured: false,
-      }
-    }
-    return {
-      weeksCount: 12,
-      badge: 'Vocational Mastery',
-      description: 'Comprehensive practical training, hands-on workshop procedures, and enterprise management.',
-      highlights: ['Practical Workshop Training', 'Safety & PPE Compliance', 'Diagnostic Troubleshooting', 'Local Enterprise Development'],
-      accentColor: '#22d3ee',
-      gradient: 'linear-gradient(135deg, rgba(34,211,238,0.16) 0%, rgba(59,130,246,0.08) 100%)',
-      borderColor: 'rgba(34,211,238,0.35)',
-      icon: BookOpen,
-      isFeatured: false,
-    }
-  }
+  }, [effectiveSkillsList, searchQuery, categoryFilter])
 
   // Helper to get week title across sources
   function getWeekTitle(wk: number): string {
@@ -1061,7 +1046,7 @@ export default function Classroom() {
               Vocational Training Curriculum &amp; Workshop Reader
             </h1>
             <p style={{ margin: 0, fontSize: '0.94rem', color: 'rgba(244,239,228,0.7)', maxWidth: '720px', lineHeight: 1.6 }}>
-              Select a specialized trade track below to access the unified classroom, weekly module breakdown, technical schematics, synchronous video demonstrations, and practical checklists.
+              Select any of the specialized trade tracks listed in the Control Panel to access the unified classroom, weekly 8-week module breakdown, technical schematics, synchronous video demonstrations, and practical checklists.
             </p>
           </div>
 
@@ -1085,7 +1070,7 @@ export default function Classroom() {
               />
               <input
                 type="text"
-                placeholder="Search vocational tracks (e.g., Barbing, Sewing, Catering, Marine, Welding)..."
+                placeholder="Search vocational tracks (e.g., Marine, Barbing, Welding, Plumbing, Fashion, Solar, Catering)..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 style={{
@@ -1124,11 +1109,18 @@ export default function Classroom() {
             </div>
           </div>
 
-          {/* Tracks Grid */}
+          {/* Tracks Grid with Loading Skeletons */}
           {skillsLoading ? (
-            <div style={{ padding: '60px 20px', textAlign: 'center', color: 'rgba(244,239,228,0.5)' }}>
-              <Loader2 size={28} className="spin" style={{ margin: '0 auto 12px', display: 'block', color: '#22d3ee' }} />
-              <span style={{ fontSize: '0.9rem' }}>Loading vocational trade curriculums…</span>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+                gap: '20px',
+              }}
+            >
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+                <TrackCardSkeleton key={i} />
+              ))}
             </div>
           ) : (
             <div
@@ -1139,120 +1131,124 @@ export default function Classroom() {
               }}
             >
               {filteredSkills.map((s) => {
-              const meta = getSkillDirectoryMeta(s.title)
-              const IconComp = meta.icon
+                const meta = getTrackDirectoryMeta(s.title)
+                const IconComp = meta.icon
 
-              return (
-                <div
-                  key={s.id}
-                  onClick={() => {
-                    setSelectedSkillId(s.id)
-                    setSelectedWeek(1)
-                  }}
-                  style={{
-                    borderRadius: '18px',
-                    padding: '22px',
-                    background: meta.gradient,
-                    border: `1px solid ${meta.borderColor}`,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    gap: '16px',
-                    transition: 'transform 0.2s ease, box-shadow 0.2s ease',
-                    boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
-                    position: 'relative',
-                    overflow: 'hidden',
-                  }}
-                >
-                  <div>
-                    {/* Top Row: Icon & Badge */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
-                      <div
-                        style={{
-                          width: '44px',
-                          height: '44px',
-                          borderRadius: '12px',
-                          background: 'rgba(0,0,0,0.35)',
-                          border: `1px solid ${meta.accentColor}55`,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          color: meta.accentColor,
-                        }}
-                      >
-                        <IconComp size={22} />
-                      </div>
-
-                      <span
-                        style={{
-                          fontSize: '0.7rem',
-                          fontWeight: 800,
-                          padding: '4px 9px',
-                          borderRadius: '12px',
-                          background: 'rgba(0,0,0,0.4)',
-                          color: meta.accentColor,
-                          border: `1px solid ${meta.accentColor}44`,
-                        }}
-                      >
-                        {meta.badge}
-                      </span>
-                    </div>
-
-                    <h3 style={{ margin: '0 0 6px', fontSize: '1.2rem', fontWeight: 800, color: '#f8fafc' }}>
-                      {s.title}
-                    </h3>
-                    <p style={{ margin: '0 0 14px', fontSize: '0.84rem', color: 'rgba(244,239,228,0.7)', lineHeight: 1.5 }}>
-                      {meta.description}
-                    </p>
-
-                    {/* Highlights */}
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                      {meta.highlights.slice(0, 3).map((h, i) => (
-                        <span
-                          key={i}
-                          style={{
-                            fontSize: '0.72rem',
-                            padding: '3px 8px',
-                            borderRadius: '8px',
-                            background: 'rgba(0,0,0,0.3)',
-                            color: 'rgba(244,239,228,0.85)',
-                            border: '1px solid rgba(255,255,255,0.06)',
-                          }}
-                        >
-                          {h}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Enter Button */}
-                  <button
+                return (
+                  <div
+                    key={s.id}
+                    onClick={() => {
+                      setSelectedSkillId(s.id)
+                      setSelectedWeek(1)
+                    }}
                     style={{
-                      width: '100%',
-                      padding: '11px 16px',
-                      borderRadius: '12px',
-                      border: 'none',
-                      background: meta.isFeatured
-                        ? 'linear-gradient(135deg, #06d6a0 0%, #22d3ee 100%)'
-                        : 'linear-gradient(135deg, #22d3ee 0%, #3b82f6 100%)',
-                      color: meta.isFeatured ? '#042f2e' : '#0c1822',
-                      fontSize: '0.86rem',
-                      fontWeight: 800,
+                      borderRadius: '18px',
+                      padding: '22px',
+                      background: meta.gradient,
+                      border: `1px solid ${meta.borderColor}`,
                       cursor: 'pointer',
                       display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '8px',
-                      boxShadow: '0 4px 14px rgba(0,0,0,0.25)',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      gap: '16px',
+                      transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+                      boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
+                      position: 'relative',
+                      overflow: 'hidden',
                     }}
                   >
-                    <span>Enter Unified Classroom (Module 1)</span>
-                    <ArrowRight size={16} />
-                  </button>
-                </div>
-              )
-            })}
+                    <div>
+                      {/* Top Row: Icon & Badge */}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
+                        <div
+                          style={{
+                            width: '44px',
+                            height: '44px',
+                            borderRadius: '12px',
+                            background: 'rgba(0,0,0,0.35)',
+                            border: `1px solid ${meta.accentColor}55`,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            color: meta.accentColor,
+                          }}
+                        >
+                          <IconComp size={22} />
+                        </div>
+
+                        <span
+                          style={{
+                            fontSize: '0.7rem',
+                            fontWeight: 800,
+                            padding: '4px 9px',
+                            borderRadius: '12px',
+                            background: 'rgba(0,0,0,0.4)',
+                            color: meta.accentColor,
+                            border: `1px solid ${meta.accentColor}44`,
+                          }}
+                        >
+                          {meta.badge}
+                        </span>
+                      </div>
+
+                      <h3 style={{ margin: '0 0 6px', fontSize: '1.2rem', fontWeight: 800, color: '#f8fafc' }}>
+                        {s.title}
+                      </h3>
+                      <p style={{ margin: '0 0 14px', fontSize: '0.84rem', color: 'rgba(244,239,228,0.7)', lineHeight: 1.5 }}>
+                        {meta.description}
+                      </p>
+
+                      {/* Highlights */}
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                        {meta.highlights.slice(0, 3).map((h, i) => (
+                          <span
+                            key={i}
+                            style={{
+                              fontSize: '0.72rem',
+                              padding: '3px 8px',
+                              borderRadius: '8px',
+                              background: 'rgba(0,0,0,0.3)',
+                              color: 'rgba(244,239,228,0.85)',
+                              border: '1px solid rgba(255,255,255,0.06)',
+                            }}
+                          >
+                            {h}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Enter Button */}
+                    <button
+                      style={{
+                        width: '100%',
+                        padding: '11px 16px',
+                        borderRadius: '12px',
+                        border: 'none',
+                        background: meta.isFeatured
+                          ? 'linear-gradient(135deg, #06d6a0 0%, #22d3ee 100%)'
+                          : 'linear-gradient(135deg, #22d3ee 0%, #3b82f6 100%)',
+                        color: meta.isFeatured ? '#042f2e' : '#0c1822',
+                        fontSize: '0.86rem',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '8px',
+                        boxShadow: '0 4px 14px rgba(0,0,0,0.25)',
+                      }}
+                    >
+                      <span>
+                        {meta.isFeatured
+                          ? 'Enter 8-Week Masterclass (Module 1)'
+                          : 'Enter Unified Classroom (Module 1)'}
+                      </span>
+                      <ArrowRight size={16} />
+                    </button>
+                  </div>
+                )
+              })}
             </div>
           )}
         </div>
@@ -1794,6 +1790,62 @@ export default function Classroom() {
 
             {/* ── TAB PANES CONTAINER ── */}
             <div style={{ padding: '24px 20px 80px', maxWidth: '1080px', width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              {/* Track Status Banner */}
+              <div
+                style={{
+                  padding: '14px 18px',
+                  borderRadius: '14px',
+                  background: trackSlug === 'modern-grooming'
+                    ? 'linear-gradient(90deg, rgba(6,214,160,0.12) 0%, rgba(34,211,238,0.06) 100%)'
+                    : 'linear-gradient(90deg, rgba(56,189,248,0.12) 0%, rgba(99,102,241,0.06) 100%)',
+                  border: `1px solid ${trackSlug === 'modern-grooming' ? 'rgba(6,214,160,0.3)' : 'rgba(56,189,248,0.3)'}`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <Sparkles
+                    size={20}
+                    style={{ color: trackSlug === 'modern-grooming' ? '#06d6a0' : '#38bdf8', flexShrink: 0 }}
+                  />
+                  <div>
+                    <span
+                      style={{
+                        fontSize: '0.84rem',
+                        fontWeight: 800,
+                        color: trackSlug === 'modern-grooming' ? '#06d6a0' : '#38bdf8',
+                        display: 'block',
+                      }}
+                    >
+                      {trackSlug === 'modern-grooming'
+                        ? 'Featured 8-Week Masterclass Track • Complete Digital Curriculum Active'
+                        : `${selectedSkill?.title ?? 'Vocational Track'} • Structured 8-Week Syllabus Active`}
+                    </span>
+                    <span style={{ fontSize: '0.78rem', color: 'rgba(244,239,228,0.75)' }}>
+                      {trackSlug === 'modern-grooming'
+                        ? 'Full interactive multimedia lessons, video timestamps, tool calibrations, and clinical sanitation checklists.'
+                        : 'Week-by-week learning objectives, workshop practical tasks, Standard Operating Procedures (SOP), and field guides.'}
+                    </span>
+                  </div>
+                </div>
+
+                <span
+                  style={{
+                    fontSize: '0.72rem',
+                    fontWeight: 800,
+                    color: trackSlug === 'modern-grooming' ? '#06d6a0' : '#38bdf8',
+                    background: 'rgba(0,0,0,0.35)',
+                    padding: '4px 12px',
+                    borderRadius: '20px',
+                    border: `1px solid ${trackSlug === 'modern-grooming' ? 'rgba(6,214,160,0.35)' : 'rgba(56,189,248,0.35)'}`,
+                  }}
+                >
+                  {trackSlug === 'modern-grooming' ? '8 / 8 Weeks Complete' : '8-Week Structured Syllabus'}
+                </span>
+              </div>
               {/* ── TAB 1: MODULES & TEXT (COMPREHENSIVE THEORY & STEP-BY-STEP) ── */}
               {activeTab === 'modules' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>

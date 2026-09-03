@@ -14,8 +14,10 @@ export interface ChecklistItemData {
 export interface ChapterData {
   id: number
   title: string
+  description?: string | null
   start_time: number
   week_number?: number | null
+  skill_id?: number
   video_url?: string | null
   stream_url?: string | null
   thumbnail_url?: string | null

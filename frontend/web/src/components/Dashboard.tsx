@@ -240,6 +240,14 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
               <span>Classroom</span>
             </Link>
             <Link
+              to="/practical-workflow"
+              className="ghost-button"
+              style={{ display: 'inline-flex', textDecoration: 'none', border: '1px solid rgba(99,102,241,0.3)', color: '#818cf8' }}
+            >
+              <Sparkles size={16} />
+              <span>Practical Studio</span>
+            </Link>
+            <Link
               to="/resource-hub"
               className="ghost-button"
               style={{ display: 'inline-flex', textDecoration: 'none' }}
