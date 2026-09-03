@@ -337,7 +337,12 @@ _DEFAULT_CORS_ORIGINS = [
     "https://www.eduminds.netlify.app",
     "https://eduminds-vocational.netlify.app",
     "https://www.eduminds-vocational.netlify.app",
-    # Production API backend (Render)
+    # Live Production Backend (DigitalOcean Droplet)
+    "http://67.205.146.185:8000",
+    "http://67.205.146.185:5173",
+    "http://67.205.146.185:3000",
+    "http://67.205.146.185",
+    # Legacy / Staging API backends
     "https://eduminds-vocational-2.onrender.com",
     "https://eduminds-app-1.onrender.com",
     # Permissive fallback for mobile/offline app clients (Capacitor, Cordova,

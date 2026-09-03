@@ -90,17 +90,22 @@ function SystemStatus() {
 
   const indicatorClass =
     apiStatus === 'online'
-      ? 'bg-emerald-400'
+      ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)] animate-pulse'
       : apiStatus === 'offline'
         ? 'bg-rose-400'
         : 'bg-amber-300'
 
-  const label = apiStatus === 'online' ? 'Render API online' : apiStatus === 'offline' ? 'Render API offline' : 'Checking API'
+  const label =
+    apiStatus === 'online'
+      ? 'DigitalOcean Droplet Live'
+      : apiStatus === 'offline'
+        ? 'DigitalOcean Droplet Offline'
+        : 'Checking Droplet Status...'
 
   return (
     <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-white/10 bg-slate-900/60 px-3 py-1 text-xs font-medium text-slate-200">
-      <span className={`h-2 w-2 rounded-full ${indicatorClass}`} aria-hidden="true" />
-      <span>{label}</span>
+      <span className={`h-2.5 w-2.5 rounded-full ${indicatorClass}`} aria-hidden="true" />
+      <span className={apiStatus === 'online' ? 'font-semibold text-emerald-300' : ''}>{label}</span>
     </div>
   )
 }
@@ -169,7 +174,7 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
               </p>
               <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">Your Learning Momentum</h1>
               <p className="max-w-xl text-sm text-slate-300 sm:text-base">
-                Live performance telemetry from Render API, tuned for mobile students and low-bandwidth sessions.
+                Live performance telemetry from DigitalOcean Droplet, tuned for mobile students and low-bandwidth sessions.
               </p>
               <p className="text-sm text-slate-300">
                 Role: <span className="font-semibold text-white">{currentRole}</span>

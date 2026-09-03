@@ -36,7 +36,7 @@ function resolveApiOrigin(): string {
       return `http://${host}:8000`
     }
   }
-  return 'https://eduminds-app-1.onrender.com'
+  return 'http://67.205.146.185:8000'
 }
 
 export const API_ORIGIN = resolveApiOrigin()
