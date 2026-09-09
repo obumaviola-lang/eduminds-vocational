@@ -330,6 +330,7 @@ export default function CateringSubmission() {
                   <img
                     src={preview}
                     alt="Dish preview"
+                    className="w-full max-w-full h-auto"
                     style={{
                       width: '100%',
                       height: '100%',

@@ -250,21 +250,32 @@ input:focus {
 
 @media (max-width: 900px) {
   .app-shell {
-    padding: 18px;
+    padding: 12px;
   }
 
   .login-shell,
   .dashboard-shell {
-    min-height: calc(100vh - 36px);
+    min-height: calc(100vh - 24px);
+    padding: 12px;
   }
 
   .login-panel {
     grid-template-columns: 1fr;
+    border-radius: 20px;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .dashboard-card {
+    padding: 16px;
+    border-radius: 20px;
+    width: 100%;
+    max-width: 100%;
   }
 
   .login-copy,
   .login-card {
-    padding: 28px;
+    padding: 24px 16px;
   }
 
   .login-copy::after {
@@ -275,6 +286,35 @@ input:focus {
 
   .dashboard-header {
     flex-direction: column;
+  }
+}
+
+@media (max-width: 640px) {
+  .app-shell {
+    padding: 8px;
+  }
+
+  .login-shell,
+  .dashboard-shell {
+    min-height: 100vh;
+    padding: 8px;
+  }
+
+  .login-copy,
+  .login-card {
+    padding: 18px 12px;
+  }
+
+  .signal-list div,
+  .status-tile {
+    padding: 10px 12px;
+    font-size: 0.84rem;
+  }
+
+  .system-status-bar {
+    margin: -16px -16px -16px;
+    border-radius: 0 0 18px 18px;
+    padding: 8px 12px;
   }
 }
 

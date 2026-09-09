@@ -34,22 +34,23 @@ export default function PublicLanding() {
   const tracks = useMemo(() => TRACKS, [])
 
   return (
-    <main className="min-h-screen px-4 py-10 md:px-12">
+    <main className="min-h-screen p-3 md:p-8 lg:p-12">
       <div className="mx-auto max-w-6xl">
         <section className="mb-10">
           <div className="flex flex-col gap-6 md:flex-row md:items-center md:gap-10">
-            <div className="shrink-0 md:w-[45%]">
+            <div className="shrink-0 w-full md:w-[45%]">
               <img
                 src="https://images.unsplash.com/photo-1590674899484-d5640e854abe?auto=format&fit=crop&q=80&w=800"
                 alt="Vocational learner in a practical session"
-                style={{ borderRadius: '20px', width: '100%', objectFit: 'cover', maxHeight: '320px' }}
+                className="w-full max-w-full h-auto rounded-[20px] object-cover"
+                style={{ maxHeight: '320px' }}
               />
             </div>
 
             <div className="flex flex-1 flex-col gap-4">
               <div>
                 <p className="mb-2 text-xs font-semibold uppercase tracking-[0.24em] text-amber-400">EduMinds</p>
-                <h1 className="text-4xl font-extrabold leading-tight tracking-tight md:text-5xl lg:text-6xl">
+                <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl md:text-5xl lg:text-6xl">
                   Build your
                   <span className="bg-gradient-to-r from-amber-400 to-cyan-400 bg-clip-text text-transparent">{' '}vocational mastery</span>
                   {' '}with AI guidance.
@@ -91,10 +92,10 @@ export default function PublicLanding() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-4">
+              <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 sm:gap-4">
                 <button
                   onClick={() => navigate('/login')}
-                  className="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 px-7 py-4 font-bold text-[#101820] shadow-lg transition hover:-translate-y-0.5"
+                  className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 px-7 py-4 font-bold text-[#101820] shadow-lg transition hover:-translate-y-0.5 min-h-[48px]"
                 >
                   <span>Sign In / Get Started</span>
                   <ArrowRight size={18} />
@@ -102,7 +103,7 @@ export default function PublicLanding() {
 
                 <button
                   onClick={() => navigate('/recruiter')}
-                  className="flex items-center gap-2 rounded-2xl border border-cyan-400/40 bg-cyan-500/10 px-6 py-4 font-bold text-cyan-300 shadow-lg backdrop-blur-sm transition hover:bg-cyan-500/20 hover:-translate-y-0.5"
+                  className="flex items-center justify-center gap-2 rounded-2xl border border-cyan-400/40 bg-cyan-500/10 px-6 py-4 font-bold text-cyan-300 shadow-lg backdrop-blur-sm transition hover:bg-cyan-500/20 hover:-translate-y-0.5 min-h-[48px]"
                 >
                   <ShieldCheck size={18} className="text-cyan-400" />
                   <span>Employer & Recruiter Portal</span>
@@ -121,7 +122,7 @@ export default function PublicLanding() {
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {tracks.map((t) => (
               <div
                 key={t.id}

@@ -15,8 +15,8 @@
         </div>
     </header>
 
-    <main class="max-w-6xl mx-auto px-5 py-12">
-        <section class="bg-white rounded-2xl p-8 shadow-sm">
+    <main class="max-w-6xl mx-auto p-3 md:p-8 lg:p-12">
+        <section class="bg-white rounded-2xl p-4 sm:p-6 md:p-8 shadow-sm">
             <div class="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
                 <div class="lg:w-2/3">
                     <div class="mb-4 flex items-center gap-3">
@@ -27,15 +27,15 @@
                             <span class="rounded-full bg-emerald-100 px-3 py-1 text-sm font-bold text-emerald-700">FREE</span>
                         {% endif %}
                     </div>
-                    <h1 class="text-3xl font-extrabold text-slate-900">{{ skill.name }}</h1>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900">{{ skill.name }}</h1>
                     <p class="mt-4 text-slate-600">{{ skill.description or 'Get the practical knowledge you need to launch a career.' }}</p>
-                    <ul class="mt-6 grid gap-3 sm:grid-cols-3">
+                    <ul class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
                         <li class="rounded-lg border border-slate-200 bg-slate-50 p-4">AI-Verified grading</li>
                         <li class="rounded-lg border border-slate-200 bg-slate-50 p-4">Professional certificate</li>
                         <li class="rounded-lg border border-slate-200 bg-slate-50 p-4">Hands-on projects</li>
                     </ul>
                 </div>
-                <div class="lg:w-1/3 space-y-4 text-right">
+                <div class="lg:w-1/3 space-y-4 text-left sm:text-right">
                     <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
                         <p class="text-sm text-slate-500">Price</p>
                         {% if skill.is_free %}
@@ -54,7 +54,7 @@
             </div>
         </section>
 
-        <section class="mt-8 bg-white rounded-2xl p-8 shadow-sm">
+        <section class="mt-8 bg-white rounded-2xl p-4 sm:p-6 md:p-8 shadow-sm">
             <h2 class="text-2xl font-bold text-slate-900 mb-4">Course Syllabus</h2>
             <ul class="space-y-3">
                 <li class="rounded-lg border border-slate-200 p-4">
@@ -72,9 +72,9 @@
             </ul>
         </section>
 
-        <section class="mt-8 bg-white rounded-2xl p-8 shadow-sm">
+        <section class="mt-8 bg-white rounded-2xl p-4 sm:p-6 md:p-8 shadow-sm">
             <h2 class="text-2xl font-bold text-slate-900 mb-4">AI Grading Criteria</h2>
-            <div class="grid gap-4 sm:grid-cols-2">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div class="rounded-lg border border-slate-200 p-4">
                     <h3 class="font-semibold text-emerald-700">Technique (40%)</h3>
                     <p class="text-sm text-slate-600">Accuracy and precision in execution.</p>

@@ -219,13 +219,13 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
   }, [tradeSearch, tradeCategory])
 
   return (
-    <section className="relative min-h-screen overflow-hidden bg-slate-950 px-4 pb-12 pt-6 text-slate-100 sm:px-6 lg:px-8">
+    <section className="relative min-h-screen overflow-x-hidden bg-slate-950 p-3 pb-12 pt-4 text-slate-100 sm:p-6 lg:p-8">
       <div className="pointer-events-none absolute -left-20 top-0 h-60 w-60 rounded-full bg-cyan-400/20 blur-3xl" aria-hidden="true" />
       <div className="pointer-events-none absolute right-0 top-20 h-72 w-72 rounded-full bg-orange-400/20 blur-3xl" aria-hidden="true" />
       <div className="pointer-events-none absolute bottom-0 left-1/3 h-52 w-52 rounded-full bg-emerald-400/20 blur-3xl" aria-hidden="true" />
 
       <div className="relative mx-auto flex w-full max-w-5xl flex-col gap-6">
-        <header className="rounded-3xl border border-white/10 bg-gradient-to-br from-slate-900/85 via-slate-900/70 to-slate-800/80 p-5 shadow-[0_24px_55px_-35px_rgba(45,212,191,0.55)] backdrop-blur">
+        <header className="rounded-3xl border border-white/10 bg-gradient-to-br from-slate-900/85 via-slate-900/70 to-slate-800/80 p-4 sm:p-5 shadow-[0_24px_55px_-35px_rgba(45,212,191,0.55)] backdrop-blur">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-2">
               <p className="inline-flex items-center gap-2 rounded-full border border-cyan-200/30 bg-cyan-300/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-cyan-200">
@@ -357,7 +357,7 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
         </header>
 
         {/* Analytics Metric Cards */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <DashboardMetric
             label="Course Completion"
             value={loading ? '...' : formatPercent(completionPercent)}

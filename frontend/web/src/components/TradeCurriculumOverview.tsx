@@ -741,7 +741,7 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
                       borderTop: '1px solid rgba(255, 255, 255, 0.06)',
                     }}
                   >
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '16px' }}>
                       <div>
                         <div style={{ fontSize: '0.74rem', fontWeight: 800, textTransform: 'uppercase', color: '#38bdf8', marginBottom: '8px' }}>
                           Core Learning Objectives
@@ -817,7 +817,7 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
             {syllabus.curriculum.bayelsa_section.description}
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '12px' }}>
             {syllabus.curriculum.bayelsa_section.workshops.map((w: { name: string; type: string; location: string }, wIdx: number) => (
               <div
                 key={wIdx}

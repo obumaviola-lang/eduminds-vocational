@@ -665,7 +665,7 @@ const trackKeys: Array<TrackKey | 'all'> = [
 
   return (
     <section className="login-shell">
-      <div className="flex w-full max-w-[1100px] flex-col gap-6 rounded-3xl border border-[rgba(244,239,228,0.12)] bg-[rgba(8,17,24,0.72)] p-4 shadow-[0_30px_80px_rgba(0,0,0,0.28)] backdrop-blur-[16px] sm:p-7 lg:p-10">
+      <div className="flex w-full max-w-[1100px] flex-col gap-6 rounded-3xl border border-[rgba(244,239,228,0.12)] bg-[rgba(8,17,24,0.72)] p-3 sm:p-6 lg:p-10 shadow-[0_30px_80px_rgba(0,0,0,0.28)] backdrop-blur-[16px]">
         <header>
           <div className="flex items-center justify-between gap-4">
             <div>
@@ -876,7 +876,7 @@ const trackKeys: Array<TrackKey | 'all'> = [
             <img
               src={schematicPreview.src}
               alt={schematicPreview.title}
-              className="w-full rounded-[10px] border border-[rgba(244,239,228,0.1)]"
+              className="w-full max-w-full h-auto rounded-[10px] border border-[rgba(244,239,228,0.1)]"
               loading="lazy"
               decoding="async"
             />
@@ -962,7 +962,7 @@ const trackKeys: Array<TrackKey | 'all'> = [
               <iframe
                 src={videoAsset.url}
                 title={videoAsset.title}
-                className="h-full w-full border-0"
+                className="h-full w-full max-w-full border-0"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
               />

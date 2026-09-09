@@ -508,7 +508,7 @@ export default function ShowcaseGallery() {
             </p>
           </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '20px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: '20px' }}>
             {posts.map((post) => (
               <article
                 key={post.id}
@@ -530,6 +530,7 @@ export default function ShowcaseGallery() {
                   <img
                     src={post.image_url.startsWith('/') ? `${API_ORIGIN}${post.image_url}` : post.image_url}
                     alt={post.title}
+                    className="w-full max-w-full h-auto"
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     onError={(e) => {
                       // Fallback placeholder if image fails
@@ -803,7 +804,7 @@ export default function ShowcaseGallery() {
                   />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '10px' }}>
                   <div>
                     <label style={{ fontSize: '0.72rem', color: 'rgba(244,239,228,0.6)', display: 'block', marginBottom: '3px' }}>Vocational Trade</label>
                     <select
@@ -930,6 +931,7 @@ export default function ShowcaseGallery() {
                 <img
                   src={selectedPost.image_url.startsWith('/') ? `${API_ORIGIN}${selectedPost.image_url}` : selectedPost.image_url}
                   alt={selectedPost.title}
+                  className="w-full max-w-full h-auto"
                   style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                 />
               </div>

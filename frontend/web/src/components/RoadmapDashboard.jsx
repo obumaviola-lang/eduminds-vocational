@@ -172,7 +172,7 @@ export default function RoadmapDashboard({ role }) {
   }
 
   return (
-    <div className="min-h-screen px-4 py-10 md:px-12">
+    <div className="min-h-screen p-3 md:p-8 lg:p-12">
       {/* Weather Widget */}
       <div className="mb-6 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-5 py-3 backdrop-blur-sm w-fit">
         <CloudSun className="text-amber-400 shrink-0" size={22} />
@@ -202,11 +202,12 @@ export default function RoadmapDashboard({ role }) {
       <section className="mb-10">
         <div className="flex flex-col gap-6 md:flex-row md:items-center md:gap-10">
           {/* Left: hero image */}
-          <div className="shrink-0 md:w-[45%]">
+          <div className="shrink-0 w-full md:w-[45%]">
             <img
               src="https://images.unsplash.com/photo-1590674899484-d5640e854abe?auto=format&fit=crop&q=80&w=800"
               alt="Vocational learner in a practical session"
-              style={{ borderRadius: '20px', width: '100%', objectFit: 'cover', maxHeight: '320px' }}
+              className="w-full max-w-full h-auto rounded-[20px] object-cover"
+              style={{ maxHeight: '320px' }}
             />
           </div>
 
@@ -216,7 +217,7 @@ export default function RoadmapDashboard({ role }) {
               <p className="mb-2 text-xs font-semibold uppercase tracking-[0.24em] text-amber-400">
                 EduMinds Dashboard
               </p>
-              <h1 className="text-4xl font-extrabold leading-tight tracking-tight md:text-5xl lg:text-6xl">
+              <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl md:text-5xl lg:text-6xl">
                 Welcome,{' '}
                 <span className="bg-gradient-to-r from-amber-400 to-cyan-400 bg-clip-text text-transparent">
                   Learning Architect.
@@ -344,7 +345,7 @@ export default function RoadmapDashboard({ role }) {
           )}
 
           {!recommendedMentorsLoading && recommendedMentors.length > 0 && (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {recommendedMentors.map((mentor) => (
                 <MentorCard key={mentor.id} mentor={mentor} />
               ))}
@@ -392,7 +393,7 @@ export default function RoadmapDashboard({ role }) {
         )}
 
         {!tracksLoading && tracks.length > 0 && (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {tracks.map((track) => {
               const solar = isSolarTrack(track.title)
               const barbing = isBarbingTrack(track.title)
@@ -406,7 +407,7 @@ export default function RoadmapDashboard({ role }) {
                     <img
                       src={SOLAR_IMAGE_URL}
                       alt="Solar Power Installation"
-                      className="w-full rounded-xl object-cover"
+                      className="w-full max-w-full h-auto rounded-xl object-cover"
                       style={{ maxHeight: '120px' }}
                       loading="lazy"
                     />
@@ -416,7 +417,7 @@ export default function RoadmapDashboard({ role }) {
                     <img
                       src={BARBING_IMAGE_URL}
                       alt="Professional Barbing"
-                      className="w-full rounded-xl object-cover"
+                      className="w-full max-w-full h-auto rounded-xl object-cover"
                       style={{ maxHeight: '120px' }}
                       loading="lazy"
                     />

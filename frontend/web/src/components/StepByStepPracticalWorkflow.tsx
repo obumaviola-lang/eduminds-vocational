@@ -535,7 +535,7 @@ export default function StepByStepPracticalWorkflow() {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(3, 1fr)',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))',
             gap: '12px',
             padding: '16px',
             borderRadius: '20px',
@@ -888,6 +888,7 @@ export default function StepByStepPracticalWorkflow() {
                   <img
                     src={preview}
                     alt="Practical preview"
+                    className="w-full max-w-full h-auto"
                     style={{
                       width: '100%',
                       height: '100%',

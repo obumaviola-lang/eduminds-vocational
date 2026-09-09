@@ -606,6 +606,7 @@ export default function PracticalSubmissionPortal() {
                       <img
                         src={img.previewUrl}
                         alt="Work evidence"
+                        className="w-full max-w-full h-auto"
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       />
                       <button

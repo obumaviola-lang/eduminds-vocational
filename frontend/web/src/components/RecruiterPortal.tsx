@@ -733,7 +733,7 @@ export default function RecruiterPortal() {
                 </p>
               </div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: '16px' }}>
                 {talents.map((talent) => (
                   <article
                     key={talent.user_id}
@@ -1231,7 +1231,7 @@ export default function RecruiterPortal() {
                   </div>
                 )}
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '10px' }}>
                   <div>
                     <label style={{ fontSize: '0.72rem', color: 'rgba(244,239,228,0.6)', display: 'block', marginBottom: '3px' }}>Your Full Name *</label>
                     <input
@@ -1257,7 +1257,7 @@ export default function RecruiterPortal() {
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '10px' }}>
                   <div>
                     <label style={{ fontSize: '0.72rem', color: 'rgba(244,239,228,0.6)', display: 'block', marginBottom: '3px' }}>Company / Organization *</label>
                     <input
@@ -1283,7 +1283,7 @@ export default function RecruiterPortal() {
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '10px' }}>
                   <div>
                     <label style={{ fontSize: '0.72rem', color: 'rgba(244,239,228,0.6)', display: 'block', marginBottom: '3px' }}>Job Type</label>
                     <select
@@ -1458,7 +1458,7 @@ export default function RecruiterPortal() {
                   />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '10px' }}>
                   <div>
                     <label style={{ fontSize: '0.72rem', color: 'rgba(244,239,228,0.6)', display: 'block', marginBottom: '3px' }}>Location (City/State)</label>
                     <input
@@ -1485,7 +1485,7 @@ export default function RecruiterPortal() {
                   </div>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '10px' }}>
                   <div>
                     <label style={{ fontSize: '0.72rem', color: 'rgba(244,239,228,0.6)', display: 'block', marginBottom: '3px' }}>WhatsApp / Phone</label>
                     <input

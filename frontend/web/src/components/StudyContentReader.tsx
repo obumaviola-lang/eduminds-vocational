@@ -186,7 +186,7 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
         <div
           style={{
             display: reading.imageUrl ? 'grid' : 'block',
-            gridTemplateColumns: reading.imageUrl ? 'repeat(auto-fit, minmax(320px, 1fr))' : '1fr',
+            gridTemplateColumns: reading.imageUrl ? 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))' : '1fr',
             gap: '24px',
             alignItems: 'start',
           }}
@@ -343,6 +343,7 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
                 <img
                   src={reading.imageUrl}
                   alt={reading.title}
+                  className="w-full max-w-full h-auto"
                   loading="lazy"
                   onError={(e) => {
                     e.currentTarget.style.display = 'none'
@@ -1194,6 +1195,7 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
               <img
                 src={previewImage.url}
                 alt={previewImage.title || 'Diagram'}
+                className="w-full max-w-full h-auto"
                 style={{ maxWidth: '100%', maxHeight: '60vh', objectFit: 'contain' }}
               />
             </div>

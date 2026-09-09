@@ -716,7 +716,7 @@ export default function AdminDashboard() {
       </header>
 
       {/* Main Content Area */}
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-7xl p-3 py-6 sm:p-6 lg:p-8">
         {/* Banner Alerts */}
         {errorBanner && (
           <div className="mb-6 flex items-center justify-between rounded-2xl border border-rose-500/40 bg-rose-950/40 p-4 text-sm text-rose-200 backdrop-blur">
@@ -746,7 +746,7 @@ export default function AdminDashboard() {
         {activeTab === 'overview' && (
           <div className="space-y-6">
             {/* Top Metric Cards */}
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="rounded-3xl border border-cyan-500/20 bg-gradient-to-br from-slate-900/90 to-cyan-950/20 p-5 shadow-xl backdrop-blur">
                 <div className="flex items-center justify-between text-cyan-300">
                   <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">Total Students</span>
@@ -1393,7 +1393,7 @@ export default function AdminDashboard() {
                       </span>
                     </div>
 
-                    <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/5 pt-3 text-[11px] text-slate-400">
+                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 border-t border-white/5 pt-3 text-[11px] text-slate-400">
                       <div>
                         <span className="block text-slate-500">Vesting Schedule</span>
                         <span className="font-semibold text-slate-200">{member.vesting_months} months</span>
@@ -1850,7 +1850,7 @@ export default function AdminDashboard() {
               </div>
 
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="text-xs font-semibold text-slate-300">Equity (%) *</label>
                   <input
