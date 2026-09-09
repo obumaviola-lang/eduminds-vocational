@@ -130,7 +130,7 @@ export function getTrackDirectoryMeta(title: string): TrackMeta {
           'Bayelsa ₦ Pricing & Ethics',
         ],
         accentColor: '#06d6a0',
-        gradient: 'linear-gradient(135deg, rgba(6,214,160,0.18) 0%, rgba(34,211,238,0.08) 100%)',
+        gradient: 'linear-gradient(145deg, rgba(6,214,160,0.16) 0%, rgba(15,23,42,0.92) 100%)',
         borderColor: 'rgba(6,214,160,0.35)',
         icon: Scissors,
         isFeatured: true,
@@ -145,12 +145,12 @@ export function getTrackDirectoryMeta(title: string): TrackMeta {
           'Two-stroke and four-stroke outboard powerhead overhaul, multi-carburetor vacuum synchronization, water pump rebuild, and ignition troubleshooting for Niger Delta waterways.',
         highlights: [
           'Powerhead Compression Testing',
-          'Multi-Carburetor Synchronization',
+          'Multi-Carb Vacuum Sync',
           'Lower Unit Impeller Rebuild',
-          'CDI Ignition & Emergency Recovery',
+          'CDI Ignition Recovery',
         ],
         accentColor: '#38bdf8',
-        gradient: 'linear-gradient(135deg, rgba(56,189,248,0.16) 0%, rgba(34,211,238,0.08) 100%)',
+        gradient: 'linear-gradient(145deg, rgba(56,189,248,0.16) 0%, rgba(15,23,42,0.92) 100%)',
         borderColor: 'rgba(56,189,248,0.35)',
         icon: Anchor,
         isFeatured: false,
@@ -165,12 +165,12 @@ export function getTrackDirectoryMeta(title: string): TrackMeta {
           'Earthen and tarpaulin pond management, dissolved oxygen and pH water quality control, high-FCR feed protocols, parasite bath biosecurity, and eco-kiln fish smoking.',
         highlights: [
           'Water Quality Parameter Testing',
-          'Fingerling Stocking & Acclimatization',
+          'Fingerling Stocking SOP',
           'High-FCR Feed Formulations',
-          'Eco-Kiln Smoked Catfish Processing',
+          'Eco-Kiln Smoked Catfish',
         ],
         accentColor: '#34d399',
-        gradient: 'linear-gradient(135deg, rgba(52,211,153,0.16) 0%, rgba(14,165,233,0.08) 100%)',
+        gradient: 'linear-gradient(145deg, rgba(52,211,153,0.16) 0%, rgba(15,23,42,0.92) 100%)',
         borderColor: 'rgba(52,211,153,0.35)',
         icon: Fish,
         isFeatured: false,
@@ -180,17 +180,17 @@ export function getTrackDirectoryMeta(title: string): TrackMeta {
       return {
         slug: 'welding',
         weeksCount: 8,
-        badge: 'Heavy Industrial & Energy Sector',
+        badge: 'Heavy Industrial & Energy • Bayelsa Focus',
         description:
           'Shielded metal arc welding (SMAW/MMAW), electrode moisture control (E6013, E7018), groove joint beveling (30°), pipe fabrication, and oxy-fuel torch cutting safety.',
         highlights: [
           'SMAW Inverter Calibration',
           'Electrode Metallurgy & Polarity',
           '30° Beveled Pipe Joints',
-          'Hot Work PPE & Slag Inspection',
+          'Slag Inspection & Hot Work PPE',
         ],
         accentColor: '#f87171',
-        gradient: 'linear-gradient(135deg, rgba(239,68,68,0.16) 0%, rgba(245,158,11,0.08) 100%)',
+        gradient: 'linear-gradient(145deg, rgba(239,68,68,0.16) 0%, rgba(15,23,42,0.92) 100%)',
         borderColor: 'rgba(239,68,68,0.35)',
         icon: Flame,
         isFeatured: false,
@@ -200,18 +200,18 @@ export function getTrackDirectoryMeta(title: string): TrackMeta {
       return {
         slug: 'plumbing',
         weeksCount: 8,
-        badge: 'Building Infrastructure & Water Systems',
+        badge: 'Building Infrastructure • Bayelsa Focus',
         description:
           'Polypropylene Random (PPR) 260°C heat fusion, PVC drainage slope gradient (1:40), hydrostatic pressure testing (10 Bar), booster pumps, and agricultural irrigation skids.',
         highlights: [
           'PPR Heat Fusion (260°C)',
-          'Hydrostatic Pressure Testing (10 Bar)',
+          'Hydrostatic Testing (10 Bar)',
           'Sanitary Drainage & Soil Vents',
-          'Booster Pump & Drip Irrigation',
+          'Booster Pumps & Drip Skids',
         ],
-        accentColor: '#38bdf8',
-        gradient: 'linear-gradient(135deg, rgba(14,165,233,0.16) 0%, rgba(99,102,241,0.08) 100%)',
-        borderColor: 'rgba(14,165,233,0.35)',
+        accentColor: '#60a5fa',
+        gradient: 'linear-gradient(145deg, rgba(96,165,250,0.16) 0%, rgba(15,23,42,0.92) 100%)',
+        borderColor: 'rgba(96,165,250,0.35)',
         icon: Droplets,
         isFeatured: false,
       }
@@ -220,18 +220,18 @@ export function getTrackDirectoryMeta(title: string): TrackMeta {
       return {
         slug: 'fashion',
         weeksCount: 8,
-        badge: 'Creative Industry & Textile Production',
+        badge: 'Creative Industry & Textile • Bayelsa Focus',
         description:
           'Industrial lockstitch machine calibration, anthropometric body measurement, flat pattern drafting (slopers), bespoke French and flat-fell seams, and African wax print matching.',
         highlights: [
           'Lockstitch Tension Calibration',
-          'Bodice & Trouser Block Drafting',
+          'Bodice & Trouser Slopers',
           'Bespoke Seam Construction',
           'African Wax Pattern Matching',
         ],
         accentColor: '#c084fc',
-        gradient: 'linear-gradient(135deg, rgba(168,85,247,0.16) 0%, rgba(236,72,153,0.08) 100%)',
-        borderColor: 'rgba(168,85,247,0.35)',
+        gradient: 'linear-gradient(145deg, rgba(192,132,252,0.16) 0%, rgba(15,23,42,0.92) 100%)',
+        borderColor: 'rgba(192,132,252,0.35)',
         icon: Layers,
         isFeatured: false,
       }
@@ -240,17 +240,17 @@ export function getTrackDirectoryMeta(title: string): TrackMeta {
       return {
         slug: 'solar',
         weeksCount: 8,
-        badge: 'Clean Energy & Inverter Engineering',
+        badge: 'Clean Energy & Inverters • Bayelsa Focus',
         description:
           'Photovoltaic array sizing, MPPT charge controllers, LiFePO4 battery bank calculation, pure sine wave hybrid inverters, AC/DC surge protection, and tropical grounding.',
         highlights: [
           'Daily Watt-Hour Load Sizing',
           'MPPT Controller Calibration',
           'LiFePO4 & Gel Battery Banks',
-          'Surge Arrestors & Grounding Rods',
+          'Surge Arrestors & Grounding',
         ],
         accentColor: '#fbbf24',
-        gradient: 'linear-gradient(135deg, rgba(251,191,36,0.16) 0%, rgba(249,115,22,0.08) 100%)',
+        gradient: 'linear-gradient(145deg, rgba(251,191,36,0.16) 0%, rgba(15,23,42,0.92) 100%)',
         borderColor: 'rgba(251,191,36,0.35)',
         icon: Sun,
         isFeatured: false,
@@ -260,18 +260,18 @@ export function getTrackDirectoryMeta(title: string): TrackMeta {
       return {
         slug: 'catering',
         weeksCount: 8,
-        badge: 'Hospitality & Culinary Arts',
+        badge: 'Hospitality & Culinary Arts • Bayelsa Focus',
         description:
           'HACCP food safety and temperature control, master knife cuts (julienne, brunoise), authentic Nigerian regional soups and party jollof scaling (50–200 covers), and commercial bakery.',
         highlights: [
           'HACCP Food Safety Standards',
-          'Precision Chef Knife Mechanics',
-          'Regional Soup & Jollof Mastery',
-          'Banquet Catering & Food Costing',
+          'Master Knife Cuts (Julienne)',
+          'Regional Soups & Party Jollof',
+          'Banquet Scaling (50-200 Covers)',
         ],
-        accentColor: '#f59e0b',
-        gradient: 'linear-gradient(135deg, rgba(245,158,11,0.16) 0%, rgba(239,68,68,0.08) 100%)',
-        borderColor: 'rgba(245,158,11,0.35)',
+        accentColor: '#fb923c',
+        gradient: 'linear-gradient(145deg, rgba(251,146,60,0.16) 0%, rgba(15,23,42,0.92) 100%)',
+        borderColor: 'rgba(251,146,60,0.35)',
         icon: UtensilsCrossed,
         isFeatured: false,
       }
@@ -610,7 +610,7 @@ Technical excellence paired with disciplined business management creates lifelon
 
 // ── Structured 8-Week Syllabi for Other 7 Tracks ─────────────────────────────
 
-interface StructuredTrackData {
+export interface StructuredTrackData {
   slug: string
   title: string
   category: string

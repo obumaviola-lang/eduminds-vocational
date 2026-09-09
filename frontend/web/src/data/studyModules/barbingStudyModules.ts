@@ -6,118 +6,408 @@ export const BARBING_STUDY_MODULES: StudyModuleData[] = [
     trackSlug: 'barbing',
     skillId: 7,
     weekNumber: 1,
-    title: 'Hospital-Grade Sanitation, Infection Control & Blade Disinfection',
-    subtitle: 'Mastering Barbicide immersion protocols, UV sterilizers, and bloodborne pathogen prevention.',
-    estimatedReadTimeMinutes: 6,
-    heroImageUrl: '/diagrams/barbing/week_1_sanitation.svg',
-    heroImageCaption: 'Clinical 3-Stage Decontamination Workflow: Mechanical debris brushing, 1:16 chemical immersion, and 5-in-1 aerosol coolant lubrication.',
+    title: 'Sanitation, Sterilization & Infection Control',
+    subtitle: 'Why sanitation matters, Barbicide non-porous disinfection, clipper maintenance & cross-contamination prevention.',
+    estimatedReadTimeMinutes: 30,
+    heroImageUrl: '/images/barbing/week1_sanitation_overview.jpg',
+    heroImageCaption: 'Official EduMinds Vocational Sanitation Blueprint: 5-Stage Decontamination, Surface Care, Hand Hygiene, and Blood Spill Safety Protocols.',
     videoDuration: '14:20',
     videoTimestamps: [
-      { timestamp: '00:00', title: 'Introduction & Clinical Decontamination Protocols', seconds: 0, description: 'Overview of clinical sterilization standards for professional barbering workstations.' },
-      { timestamp: '02:30', title: 'Barbicide 1:16 Chemical Immersion & Contact Timing', seconds: 150, description: 'Proper mixing of 60ml concentrate per 940ml water and 10-minute immersion verification.' },
-      { timestamp: '06:15', title: 'Clipper Blade Debris Sweeping & 5-in-1 Aerosol Flushing', seconds: 375, description: 'Using nylon bristle sweeps and running motors to flush out trapped hair.' },
-      { timestamp: '09:45', title: '3-Drop Lubrication Formula & Rear Rail Oiling', seconds: 585, description: 'Applying mineral-grade clipper oil across upper and lower teeth.' },
-      { timestamp: '12:10', title: 'UV Sterilization Cabinet Maintenance & Tool Storage', seconds: 730, description: 'Storing dry implements in UV-C chambers and sharp blade disposal safety.' },
+      { timestamp: '00:00', title: 'Reading 1: Why Sanitation Matters & Key Definitions', seconds: 0, description: 'Cleaning vs. Disinfection vs. Sterilization concepts and professional responsibilities.' },
+      { timestamp: '02:30', title: 'Reading 2: Barbicide & Non-Porous Tool Disinfection', seconds: 150, description: '5-step chemical immersion workflow and manufacturer label contact time.' },
+      { timestamp: '06:15', title: 'Reading 3: Clipper Cleaning, Disinfection & Lubrication', seconds: 375, description: 'Dry brushing, aerosol disinfectant application, and 3-drop mineral oil formula.' },
+      { timestamp: '09:45', title: 'Reading 4: Preventing Cross-Contamination & Blood Procedures', seconds: 585, description: 'Single-use items, hand hygiene, and blood exposure safety protocols.' },
+      { timestamp: '12:10', title: 'Reading 5: 4-Zone Sanitation Station Setup & Bayelsa Insights', seconds: 730, description: 'Setting up used tools, cleaning, disinfection, and clean storage zones in humid climates.' },
     ],
     overview:
-      'Sanitation is the foundation of professional barbering. Protecting clients from folliculitis, ringworm, and bloodborne cross-contamination elevates your service into a healthcare-grade practice.',
+      'Sanitation is the foundation of professional barbering. Every barber works with tools that come into contact with hair, skin, oils, sweat and, occasionally, blood. If tools and work surfaces are not properly cleaned and disinfected, microorganisms can be transferred from one client to another.',
     keyTakeaways: [
-      'Submerge clean non-porous tools in 1:16 Barbicide solution for a minimum of 10 full minutes.',
-      'Always oil clipper blades with 3 drops across the teeth and 1 on each rear guide after cooling spray.',
-      'Never reuse single-use razor blades or disposable neck strips between different clients.',
+      'Understand the three core levels: Cleaning (visible debris removal), Disinfection (chemical destruction of microbes on non-porous surfaces), and Sterilization (eliminating all microbial life).',
+      'Follow the non-porous disinfection workflow: Clean first → Prepare disinfectant accurately → Complete immersion → Observe contact time → Dry and store safely.',
+      'Never submerge electric clippers in liquid disinfectant; clean via dry brushing, spray disinfectant, correct contact timing, and precision lubrication.',
+      'Maintain strict cross-contamination barriers: Never reuse single-use razor blades, and organize your station into 4 segregated functional zones.',
+    ],
+    readings: [
+      {
+        id: 'barbing-w1-r1',
+        readingNumber: 1,
+        title: 'Why Sanitation Matters & Professional Infection Control',
+        estimatedTimeMinutes: 5,
+        imageUrl: '/images/barbing/week1_sanitation_overview.jpg',
+        imageCaption: 'Official Multi-Panel Barbering Sanitation Blueprint: Clean & Disinfect, Tools & Surfaces, Hygiene & Handwashing, Disposables, and Blood Spill Safety.',
+        paragraphs: [
+          'Sanitation is the foundation of professional barbering. Every barber works with tools that come into direct contact with scalp hair, skin, sebaceous oils, sweat, and occasionally blood or bodily fluids. If tools, implements, and work surfaces are not rigorously cleaned and disinfected between clients, pathogenic microorganisms can easily be transferred from one client to another.',
+          'A certified professional barber must understand and differentiate between three core levels of decontamination:',
+          '• **Cleaning (Sanitizing):** The mechanical removal of visible hair, organic matter, skin flakes, dirt, and excess oil using soap, water, and cleaning brushes. Cleaning does not kill microbes, but it is the mandatory prerequisite before disinfection.',
+          '• **Disinfection:** The chemical process of destroying 99.9% of harmful bacteria, viruses, and fungi on non-porous surfaces and implements using EPA-registered hospital-grade disinfectants.',
+          '• **Sterilization:** The absolute destruction and elimination of ALL microbial life, including highly resistant bacterial spores. Sterilization requires specialized autoclave steam chambers or dry heat ovens, primarily utilized in surgical settings.',
+          'For commercial barbershop operations, **thorough mechanical cleaning followed by hospital-grade chemical disinfection** is the mandatory clinical standard before serving every single client.',
+        ],
+        keyTakeaway: 'A tool that looks clean is not necessarily disinfected. Cleaning removes visible debris; chemical disinfection destroys invisible pathogens.',
+      },
+      {
+        id: 'barbing-w1-r2',
+        readingNumber: 2,
+        title: 'Barbicide & Non-Porous Tool Disinfection Protocols',
+        estimatedTimeMinutes: 6,
+        imageUrl: '/images/barbing/week1_barbicide_immersion.jpg',
+        imageCaption: 'Primary Non-Porous Tool Disinfection Blueprint: Calibrated Barbicide glass immersion jar with self-draining stainless steel basket.',
+        paragraphs: [
+          'Barbicide (quaternary ammonium germicide) is the globally accredited gold standard for liquid immersion disinfection of non-porous implements including stainless steel shears, carbon-fiber cutting combs, plastic clipper guards, and metal sectioning clips.',
+          '### The 5-Stage Liquid Immersion Workflow:',
+          '• **Stage 1 — Mechanical Pre-Clean:** Wash hair, oil, and visible residue off shears and combs under warm running water with liquid antibacterial soap. Rinse and wipe dry.',
+          '• **Stage 2 — Accurate Dilution Formulation:** Calibrate the glass immersion jar with cold water. Add Barbicide concentrate precisely at the manufacturer ratio (60ml / 2 oz concentrate per 946ml / 32 oz cold water). Never use warm or boiling water, which degrades quaternary ammonium compounds.',
+          '• **Stage 3 — Full Implement Immersion:** Submerge clean tools entirely into the self-draining stainless steel basket, ensuring all cutting edges, shear pivot screws, and comb teeth are completely bathed in the blue germicide solution.',
+          '• **Stage 4 — Observe Mandatory Contact Time:** Allow implements to soak undisturbed for the full label-specified contact time (10 full minutes). Never pull tools out prematurely.',
+          '• **Stage 5 — Rinse, Dry & Clean Storage:** Lift the self-draining basket, rinse tools thoroughly under clean water to remove chemical residue, dry completely with a clean lint-free towel, and place in a covered clean storage cabinet.',
+          '### Crucial Safety Rules:',
+          '⚠️ **Never place visibly dirty tools directly into disinfectant** — organic matter instantly deactivates germicides.',
+          '⚠️ **Replace solution daily** or immediately whenever the liquid becomes cloudy, discolored, or contaminated with floating debris.',
+          '⚠️ **Never mix different chemical brands** together to avoid hazardous toxic gas emissions.',
+        ],
+        keyTakeaway: 'Clean First → Calibrate Dilution (60ml : 946ml) → Complete Immersion (10 Mins) → Rinse & Dry → Covered Storage.',
+      },
+      {
+        id: 'barbing-w1-r3',
+        readingNumber: 3,
+        title: 'Clipper Cleaning, Disinfection & 3-Drop Precision Oiling',
+        estimatedTimeMinutes: 7,
+        imageUrl: '/images/barbing/week1_clipper_maintenance.jpg',
+        imageCaption: 'Clipper Maintenance & Oiling Blueprint: Nylon bristle dry sweeping, aerosol coolant flush, and 3-point mineral oil formula.',
+        paragraphs: [
+          'Electric clippers, magnetic trimmers, and foil shavers require a specialized dry-cleaning and aerosol disinfection procedure because electrical motor housings, internal wiring, and magnetic armatures must NEVER be submerged in liquid chemicals.',
+          '### Step-by-Step Clipper Maintenance Procedure:',
+          '• **Step 1 — Nylon Bristle Dry Sweep:** Switch off and unplug the clipper. Use a firm nylon bristle brush to sweep away trapped hair follicles and skin flakes from blade teeth, blade bed, and motor air vents.',
+          '• **Step 2 — Aerosol Coolant & Disinfectant Flush:** Hold the clipper with blade teeth angled downward over a waste receptacle. Spray an EPA-registered 5-in-1 clipper spray directly through the moving teeth for 3 to 5 seconds while running. The high-pressure spray dislodges microscopic debris and cools the heated blade metal.',
+          '• **Step 3 — Observe Wet Contact Time:** Allow the disinfectant film to sit on the blade surface for the manufacturer-mandated contact time (2 to 5 minutes) to destroy viruses and fungal spores.',
+          '• **Step 4 — 3-Drop Precision Mineral Oiling:** With the clipper running, apply exactly 3 small drops of pure mineral clipper oil along the top cutting teeth (left corner, center, right corner). Apply 1 drop to each rear guide rail contact point.',
+          '• **Step 5 — Disperse & Wipe Excess:** Allow the motor to run for 5 to 10 seconds to distribute a uniform microscopic lubricating film across the blade friction surfaces. Wipe away all excess oil from the clipper body with a clean microfiber cloth.',
+          '### Dangerous Mistakes to Avoid:',
+          '❌ **Never submerge an electric clipper in liquid disinfectant or Barbicide.**',
+          '❌ **Never lubricate clippers with motor oil, kerosene, WD-40, or cooking oils.**',
+          '❌ **Never use chipped, rusted, or misaligned blades on client skin.**',
+        ],
+        keyTakeaway: 'Dry Brush Hair → Aerosol Coolant Flush → 2-Min Contact Time → 3 Drops Clipper Oil → Wipe Surplus.',
+      },
+      {
+        id: 'barbing-w1-r4',
+        readingNumber: 4,
+        title: 'Cross-Contamination Prevention & Blood Exposure Protocols',
+        estimatedTimeMinutes: 6,
+        imageUrl: '/images/barbing/week1_cross_contamination.jpg',
+        imageCaption: 'Biohazard & Cross-Contamination Blueprint: Puncture-proof sharps container, single-use neck strips, and gloved emergency response.',
+        paragraphs: [
+          'Cross-contamination is the accidental transfer of infectious pathogens (including Hepatitis B, Hepatitis C, HIV, and Tinea Capitis/Ringworm) between clients through contaminated clippers, combs, razor blades, capes, or hands.',
+          '### Universal Clinical Precautions:',
+          '• **Single-Use Consumables Policy:** Disposable razor blades, paper neck strips, cotton rounds, and wooden spatulas are strictly single-use. Double-edge razor blades must be snapped fresh from the wrapper in front of the client and discarded immediately into a puncture-proof sharps container.',
+          '• **Sanitary Neck Strip Barrier:** Always wrap a clean, disposable sanitary neck strip around the client\'s neck before fastening the cutting cape to ensure the cape never makes direct contact with the client\'s skin.',
+          '• **Clinical Hand Hygiene:** Wash hands with antibacterial soap and warm water for at least 20 seconds, or rub thoroughly with 70% isopropyl hand sanitizer before and after every client service.',
+          '### Blood Spill & Accidental Nick Emergency Protocol:',
+          '1. **Stop service immediately** and maintain a calm, reassuring composure.',
+          '2. **Put on disposable nitrile gloves** before touching or examining the affected skin.',
+          '3. **Apply gentle direct pressure** using a sterile cotton pad to arrest bleeding.',
+          '4. **Apply liquid styptic spray or single-use styptic powder** using a clean disposable cotton swab (NEVER touch a shared styptic pencil directly to client skin).',
+          '5. **Cover the cut with a sterile adhesive bandage** once bleeding has stopped.',
+          '6. **Double-bag all contaminated cotton and disposables** in marked biohazard waste.',
+          '7. **Disinfect all station surfaces and tools** with hospital-grade disinfectant before resuming service.',
+        ],
+        keyTakeaway: 'Single-Use Blades in Puncture-Proof Sharps Bins • Clean Neck Strips Every Client • Gloved Blood Response.',
+      },
+      {
+        id: 'barbing-w1-r5',
+        readingNumber: 5,
+        title: '4-Zone Sanitation Station Setup & Bayelsa Climate Insights',
+        estimatedTimeMinutes: 6,
+        imageUrl: '/images/barbing/week1_masterclass_5step.jpg',
+        imageCaption: 'Master Infection Control Blueprint: 4-zone workstation layout, covered dry storage, and humidity protection.',
+        paragraphs: [
+          'An ergonomically structured, clinically clean workstation eliminates tool mix-ups, speeds up client turnaround, and builds immediate consumer trust.',
+          '### The 4 Segregated Functional Workstation Zones:',
+          '1. **Zone 1: Used Implement Reception Tray** — A color-coded red tray where soiled combs, used guards, and unsanitized clippers are isolated immediately after client service.',
+          '2. **Zone 2: Mechanical Debris Cleaning Area** — Sink and wash station equipped with nylon cleaning brushes, liquid soap, and running water for mechanical pre-immersion scrubbing.',
+          '3. **Zone 3: Chemical Disinfection Center** — Calibrated glass Barbicide immersion jars, implement soaking trays, and aerosol clipper disinfectant sprays.',
+          '4. **Zone 4: Clean Protected Storage** — Covered ultraviolet (UV) sanitizer cabinet, clean white towel-lined drawers, or airtight acrylic bins holding 100% disinfected, dry implements ready for client deployment.',
+          '### Daily Operating Sanitation Schedule:',
+          '• **Morning Opening (10 Mins):** Disinfect all station counters, mirrors, and styling chairs; mix fresh Barbicide solution; verify clipper blade teeth alignment.',
+          '• **Between Clients (3 Mins):** Discard neck strips into covered bin; sweep hair from floor; spray and oil clipper blades; immerse shears/combs in Barbicide; wipe chair armrests.',
+          '• **Evening Closing (15 Mins):** Empty and clean Barbicide jars; dry all metal implements completely; remove all waste from shop; mop floors with broad-spectrum disinfectant solution.',
+          '### Bayelsa Practical Market Insight 🇳🇬:',
+          'In the tropical riverine humidity of Bayelsa State (Yenagoa, Swali Market, Mbiama Link, Tombia Roundabout), elevated ambient moisture accelerates metal oxidation and clipper blade rusting. Never store damp tools in sealed dark drawers. Keep silica gel packs in toolboxes, maintain a consistent mineral oil protective barrier on all carbon-steel blades, and purchase certified Barbicide concentrate and cooling sprays from verified beauty supply distributors near Swali Ultra-Modern Market.',
+        ],
+        keyTakeaway: 'Segregate your station into 4 zones (Used → Cleaning → Disinfection → Clean Storage) to guarantee zero cross-contamination.',
+      },
     ],
     equipmentDiagrams: [
       {
-        id: 'barbicide-jar-schematic',
-        title: 'Barbicide Immersion Station & Immersion Timing',
-        category: 'Disinfection Apparatus',
-        description: 'Standard heavy glass immersion jar with stainless steel self-draining basket and 1:16 crystal blue hospital-grade solution.',
-        diagramUrl: '/diagrams/barbing/week_1_sanitation.svg',
-        caption: 'Jar must be filled with 60ml concentrate per 940ml cold water; solutions replaced daily.',
+        id: 'week1-masterclass-5step',
+        title: '5-Stage Clinical Infection Control Masterclass',
+        category: 'Master Operational Blueprint',
+        description: 'Comprehensive 5-step operational blueprint covering station hygiene, Barbicide tool immersion, clipper maintenance, cross-contamination biohazard protocols, and station layout.',
+        diagramUrl: '/images/barbing/week1_masterclass_5step.jpg',
+        caption: 'Master technical reference for all routine and hospital-grade barbering sanitation protocols.',
         annotations: [
-          { label: 'Stainless Steel Lift Basket', description: 'Allows safe extraction of shears and guards without touching chemical solution.', badge: 'Non-Corrosive' },
-          { label: '10-Minute Minimum Immersion Zone', description: 'Destroys HIV-1, Hepatitis B/C, Staphylococcus, and fungal spores.', badge: 'Hospital-Grade' },
-          { label: 'Air-Drying Station', description: 'Clean microfiber towel or vertical wire drying rack.', badge: 'Contamination-Free' },
+          { label: 'Stage 1: Sanitation & Hygiene', description: 'Countertop disinfection, antiseptic preparation, and nitrile glove application.', badge: 'Foundation' },
+          { label: 'Stage 2: Tool Disinfection', description: 'Full immersion cylinder and stainless steel non-porous implement soaking tray.', badge: 'Hospital-Grade' },
+          { label: 'Stage 3: Clipper Maintenance', description: 'Dry hair bristle sweeping, aerosol coolant flushing, and 3-point oiling.', badge: 'Motor Care' },
+          { label: 'Stage 4: Cross-Contamination Prevention', description: 'Puncture-proof sharps disposal, single-use neck strips, and blood spill containment.', badge: 'Biohazard Safety' },
+          { label: 'Stage 5: Station Layout Setup', description: '4-zone physical workstation segregation with covered dry storage.', badge: 'Workflow' },
+        ],
+      },
+      {
+        id: 'week1-barbicide-blueprint',
+        title: 'Primary Non-Porous Tool Disinfection Blueprint',
+        category: 'Immersion Chemistry',
+        description: 'Standard heavy glass Barbicide immersion jar with stainless steel self-draining basket, immersion cylinder, surface disinfectant spray, and metal tool tray.',
+        diagramUrl: '/images/barbing/week1_barbicide_immersion.jpg',
+        caption: 'Full immersion of clean shears, combs, and non-porous guards for manufacturer label-specified contact time.',
+        annotations: [
+          { label: 'Barbicide Glass Cylinder', description: 'Submerges shears and combs in quaternary ammonium germicide solution.', badge: '10-Min Immersion' },
+          { label: 'Stainless Steel Implement Tray', description: 'Holding area for clipper blade attachments and metal guards.', badge: 'Non-Porous' },
+          { label: 'Surface Disinfectant Spray', description: 'Aerosol/liquid surface sanitizer for styling chairs, armrests, and counter mats.', badge: 'Surface Care' },
+        ],
+      },
+      {
+        id: 'week1-sanitation-overview-infographic',
+        title: 'Multi-Panel Barbering Sanitation Blueprint',
+        category: 'Visual Infographic',
+        description: 'Visual 5-panel blueprint detailing Clean & Disinfect, Tools & Surfaces, Hygiene & Handwashing, Disposables, and Blood Spill Safety.',
+        diagramUrl: '/images/barbing/week1_sanitation_overview.jpg',
+        caption: 'The fundamental hygiene barriers required for every client service.',
+        annotations: [
+          { label: 'Clean & Disinfect', description: 'Mechanical brushing followed by hospital-grade chemical disinfection.', badge: 'Rule #1' },
+          { label: 'Tools & Surfaces', description: 'Regular wiping of contact surfaces with disinfectant between clients.', badge: 'Sanitation' },
+          { label: 'Hand Hygiene', description: 'Thorough handwashing with antibacterial soap or hospital-grade hand sanitizer.', badge: 'Hygiene' },
+          { label: 'Disposables Policy', description: 'Neck strips, cotton pads, and double-edge blades used once only.', badge: 'Single-Use' },
+          { label: 'Blood Spill Safety', description: 'Puncture-resistant biohazard sharps disposal container.', badge: 'Safety' },
+        ],
+      },
+      {
+        id: 'week1-clipper-maintenance-diagram',
+        title: 'Clipper Maintenance & 3-Drop Oiling Protocol',
+        category: 'Mechanical Maintenance',
+        description: 'Demonstrating aerosol disinfectant & coolant spraying, hair removal bristle sweeping, and 3-drop precision mineral oil application.',
+        diagramUrl: '/images/barbing/week1_clipper_maintenance.jpg',
+        caption: 'Essential 5-step maintenance for electric clippers: never submerge motor in liquid.',
+        annotations: [
+          { label: 'Clipper Disinfectant & Coolant', description: 'High-pressure aerosol spray to dislodge trapped hair and cool heated blade teeth.', badge: 'Coolant Flush' },
+          { label: 'Precision Clipper Oil', description: 'Pure mineral-grade lubricant applied across cutting teeth (3 drops) and rear guide rails.', badge: '3-Point Formula' },
+          { label: 'Lint-Free Microfiber Towel', description: 'Wipes away surplus lubricant to prevent motor clogging.', badge: 'Lint-Free' },
+        ],
+      },
+      {
+        id: 'week1-cross-contamination-diagram',
+        title: 'Cross-Contamination & Biohazard Containment Station',
+        category: 'Biohazard & Clinical Safety',
+        description: 'Demonstrating clean tools segregation, biohazard sharps disposal, single-use items policy, and blood spill containment.',
+        diagramUrl: '/images/barbing/week1_cross_contamination.jpg',
+        caption: 'Rigorous cross-contamination barriers to protect the barber, the client, and subsequent visitors.',
+        annotations: [
+          { label: 'Biohazard Sharps Container', description: 'Rigid puncture-proof bin for double-edge razor blades.', badge: 'Sharps Safety' },
+          { label: 'Clean Tool Barrier', description: 'Disinfected implements placed on clean white towel/mat.', badge: 'Sterile Barrier' },
+          { label: 'Blood Spill Response', description: 'Gloved hand, antiseptic cotton pad, and styptic powder application.', badge: 'Emergency Protocol' },
+          { label: 'Hand Sanitizer Dispenser', description: 'Hands sanitized before touching clients and after tool handling.', badge: 'Hand Hygiene' },
         ],
       },
     ],
     technicalSops: [
       {
         stepNumber: 1,
-        title: 'Hair Debris Extraction',
-        action: 'Brush out trapped hair follicles from clipper blade teeth using a firm nylon bristle brush.',
-        caution: 'Ensure the clipper is switched off before cleaning.',
+        title: 'Mechanical Debris Extraction & Surface Sanitation',
+        action: 'Brush out trapped hair follicles from clipper blade teeth and wipe counter surfaces clean using a firm nylon bristle sweep.',
+        caution: 'Ensure the clipper is switched off and unplugged before dry cleaning.',
         standardMetric: 'Zero visible debris before liquid chemical application.',
-        imageUrl: '/diagrams/barbing/week_1_sanitation.svg',
-        imageCaption: 'Mechanical bristle sweeping across upper blade teeth.',
+        imageUrl: '/images/barbing/week1_masterclass_5step.jpg',
+        imageCaption: 'Mechanical bristle sweeping and surface preparation.',
         thumbnailBadge: 'Step 1 • Dry Sweep',
       },
       {
         stepNumber: 2,
-        title: 'Barbicide Immersion Mix',
-        action: 'Pour 60ml of certified Barbicide concentrate into 940ml of clean cold water.',
+        title: 'Barbicide Immersion Dilution & Tool Soaking',
+        action: 'Prepare disinfectant solution according to manufacturer label instructions and submerge clean non-porous tools completely in a calibrated glass jar.',
         caution: 'Do not use warm or boiling water as it degrades active quaternary ammonium compounds.',
-        standardMetric: '1:16 dilution ratio (crystal clear blue solution).',
-        imageUrl: '/diagrams/barbing/week_1_sanitation.svg',
-        imageCaption: '1:16 Dilution Ratio in calibrated glass jar.',
-        thumbnailBadge: 'Step 2 • 1:16 Mix',
+        standardMetric: 'Accurate dilution ratio; observe manufacturer contact time.',
+        imageUrl: '/images/barbing/week1_barbicide_immersion.jpg',
+        imageCaption: 'Barbicide immersion cylinder and stainless steel soaking tray.',
+        thumbnailBadge: 'Step 2 • Immersion',
       },
       {
         stepNumber: 3,
-        title: 'Clipper Blade Oiling & Disinfection',
-        action: 'With motor running, spray 5-in-1 coolant for 3 seconds, wipe dry, then apply 3 drops of oil across teeth.',
-        caution: 'Excess oil causes hair clumping inside the motor housing.',
-        standardMetric: 'Run for 5 seconds to disperse oil film across moving blade.',
-        imageUrl: '/diagrams/barbing/week_1_sanitation.svg',
-        imageCaption: '3-point oil application: Left tooth, center tooth, right tooth, plus rear rails.',
-        thumbnailBadge: 'Step 3 • 3-Drop Oiling',
+        title: 'Clipper Disinfection & 3-Drop Precision Oiling',
+        action: 'Apply clipper-compatible disinfectant spray for specified contact time, wipe dry, then apply clipper oil to blade teeth and rear rails.',
+        caution: 'Excess oil causes hair clumping inside the motor housing; wipe surplus with lint-free cloth. Never submerge clippers in liquid.',
+        standardMetric: 'Run for 5 seconds to disperse oil film evenly across moving blade.',
+        imageUrl: '/images/barbing/week1_clipper_maintenance.jpg',
+        imageCaption: 'Aerosol coolant flushing and 3-point oil application.',
+        thumbnailBadge: 'Step 3 • Oiling',
+      },
+      {
+        stepNumber: 4,
+        title: 'Cross-Contamination Containment & Clean Storage',
+        action: 'Safely dispose of single-use items in biohazard bins, sanitize hands, and store disinfected dry tools in designated Clean Storage zones.',
+        caution: 'Never store damp tools in sealed dark spaces as humidity promotes corrosion.',
+        standardMetric: 'All tools segregated into Used, Cleaning, Disinfecting, and Clean Storage.',
+        imageUrl: '/images/barbing/week1_cross_contamination.jpg',
+        imageCaption: 'Biohazard containment, single-use disposal, and clean tool barriers.',
+        thumbnailBadge: 'Step 4 • Safe Storage',
       },
     ],
     safetyAndSanitation: [
-      'Store clean implements in a dry, covered UV cabinet or sealed drawer.',
-      'Maintain an EPA-registered sharps disposal container for double-edge razor blades.',
-      'Keep antiseptic styptic powder and 70% isopropyl alcohol at every barber workstation.',
+      'Clean visible debris first before applying any disinfectant; a tool that looks clean is not necessarily disinfected.',
+      'Maintain an EPA-registered puncture-proof sharps disposal container for double-edge razor blades (never reuse single-use blades).',
+      'Follow blood-exposure safety protocols: stop service immediately, wear disposable gloves, and disinfect affected areas.',
+      'Change disposable neck strips and wash or sanitize hands appropriately before and after each client service.',
     ],
     bayelsaIndustrySpotlight: {
       locationFocus: 'Yenagoa (Swali Market, Mbiama Link Road, Tombia Roundabout)',
       marketInsight:
-        'High humidity along coastal Bayelsa causes rapid fungal proliferation and blade oxidation. Barbershops with visible, pristine blue Barbicide jars command 50% higher service fees in Yenagoa.',
-      equipmentSourcingTip: 'Authentic Andis Cool Care and Barbicide jars are available at professional beauty distributors near Swali Ultra-Modern Market.',
+        'In humid environments like Yenagoa, proper drying, storage and routine equipment maintenance are vital for preventing corrosion and maintaining equipment performance. Avoid leaving damp tools exposed unnecessarily.',
+      equipmentSourcingTip: 'Authentic clipper coolants, blade washes, and glass Barbicide jars are available at professional beauty distributors near Swali Ultra-Modern Market.',
       pricingGuidelineNgn: '₦2,500 – ₦5,000 for standard VIP cut with sanitised tooling.',
     },
     vocabulary: [
       {
-        term: 'Quaternary Ammonium',
-        phonetic: 'KWAH-ter-nair-ee',
-        definition: 'A potent disinfectant compound that destroys bacteria, viruses, and fungi on non-porous tools.',
-        localContext: 'The active chemical in genuine blue Barbicide solution.',
+        term: 'Cleaning',
+        definition: 'Removing visible hair, dirt, oil and other debris from tools and surfaces.',
+        localContext: 'The mandatory preliminary step before chemical disinfection.',
       },
       {
-        term: 'Zero-Gap',
-        definition: 'Adjusting the moving blade of a trimmer flush against the stationary blade for ultra-sharp line definition.',
-        localContext: 'Commonly known among Yenagoa barbers as "sharpening or leveling the blade".',
+        term: 'Disinfection',
+        definition: 'Using an appropriate chemical product to destroy many harmful microorganisms on non-porous surfaces.',
+        localContext: 'Essential routine standard for shears, plastic guards, and metal implements.',
+      },
+      {
+        term: 'Sterilization',
+        definition: 'A higher-level process designed to eliminate all forms of microbial life, requiring specialized equipment and validated procedures.',
+        localContext: 'Used in medical and surgical environments; barbershops primarily rely on cleaning + disinfection.',
+      },
+      {
+        term: 'Cross-Contamination',
+        definition: 'Unintentional transfer of microorganisms or contaminants from one person, object or surface to another.',
+        localContext: 'Prevented by proper hand hygiene, single-use neck strips, and segregated workstation zones.',
       },
     ],
     markdownBody: `
-## Week 1: Hospital-Grade Sanitation & Tool Disinfection Standards
+# Week 1 — Sanitation, Sterilization & Infection Control
 
-Sanitation is the non-negotiable foundation of professional barbering. Preventing cross-contamination protects your clients and builds an impeccable reputation in the community.
+![Sanitation & Infection Control Multi-Panel Blueprint](/images/barbing/week1_sanitation_overview.jpg)
 
-### 1. The Barbicide Disinfection Protocol
-- **Concentration:** Always mix 60ml of Barbicide concentrate per 940ml of cold water (1:16 ratio).
-- **Immersion Time:** Clean hair, oil, and debris off shears and plastic guards before submerging. Tools must remain fully immersed for **at least 10 minutes**.
-- **Frequency:** Replace Barbicide solution daily or immediately if it becomes cloudy or contaminated.
+---
 
-### 2. High-Speed Clipper Blade Spraying & Oiling
-- Use a certified 5-in-1 coolant/disinfectant spray with the motor running to flush out trapped hair.
-- Wipe down and apply **3 drops of mineral-grade clipper oil** along the top blade teeth and 1 drop on each back rail.
-- Run for 5 seconds to evenly coat the blades, then wipe excess with a clean lint-free cloth.
+## Reading 1: Why Sanitation Matters in Professional Barbering
+*⏱️ Estimated reading time: 5 minutes*
 
-### 3. UV Sterilization Cabinet Mechanics
-- UV-C light (wavelength 254 nm) destroys bacteria and fungal spores on dry, clean tools.
-- Keep implements exposed inside the cabinet for at least 15 minutes between clients.
+Sanitation is the foundation of professional barbering. Every barber works with tools that come into contact with hair, skin, oils, sweat and, occasionally, blood. If tools and work surfaces are not properly cleaned and disinfected, microorganisms can be transferred from one client to another.
 
-> **Bayelsa Pro Tip:** High tropical humidity in Yenagoa accelerates blade rusting and fungal spread. Always keep a secondary set of sanitised clipper heads rotating in Barbicide jars so your station never slows down.
+A professional barber should understand three important concepts:
+- **Cleaning:** Removing visible hair, dirt, oil and other debris.
+- **Disinfection:** Using an appropriate chemical product to destroy many harmful microorganisms on non-porous surfaces.
+- **Sterilization:** A higher-level process designed to eliminate all forms of microbial life and generally requires specialized equipment and validated procedures.
+
+For routine barbering, **cleaning followed by appropriate disinfection** is essential.
+
+### Professional Standard
+Before serving another client:
+1. **Remove visible hair and debris** from tools.
+2. **Clean tools** according to the manufacturer's instructions.
+3. **Apply the appropriate disinfectant**.
+4. **Observe the required concentration and contact time** on the product label.
+5. **Store disinfected tools** in a clean, protected area.
+
+> 💡 **Remember:** A tool that looks clean is not necessarily disinfected.
+
+---
+
+## Reading 2: Barbicide and Non-Porous Tool Disinfection
+*⏱️ Estimated reading time: 6 minutes*
+
+Barbicide is commonly used by barbers and cosmetology professionals for disinfecting appropriate non-porous implements. The effectiveness of a disinfectant depends on using the correct dilution, contact time and preparation procedure.
+
+![Primary Tool Disinfection Blueprint](/images/barbing/week1_barbicide_immersion.jpg)
+
+### Basic Workflow
+- **Step 1 — Clean first:** Remove hair, skin debris, oil and other visible contamination from shears, combs, non-porous guards, and other compatible implements.
+- **Step 2 — Prepare the disinfectant:** Prepare the solution according to the current manufacturer's label instructions. Do not guess the concentration.
+- **Step 3 — Complete immersion:** Place compatible implements completely into the disinfectant, making sure the solution reaches all required surfaces.
+- **Step 4 — Observe contact time:** Keep the implements immersed for the time specified by the disinfectant manufacturer.
+- **Step 5 — Remove and store safely:** After disinfection, follow product instructions regarding rinsing/drying and place tools in a clean, protected storage area.
+
+### Important Safety Rules
+- ⚠️ **Never put visibly dirty tools directly into disinfectant.**
+- ⚠️ **Do not mix different disinfectants or chemicals.**
+- ⚠️ **Replace contaminated or degraded solution** according to manufacturer instructions.
+- ⚠️ **Keep disinfectants away from children's reach.**
+- ⚠️ **Follow product safety data and label instructions.**
+
+> 🔑 **Key takeaway:** Clean → Disinfect → Dry/Store → Reuse
+
+---
+
+## Reading 3: Clipper Cleaning, Disinfection & Lubrication
+*⏱️ Estimated reading time: 7 minutes*
+
+Clippers require a different approach from immersion-safe implements because the electrical motor and internal components must not be submerged. After each client, remove hair and debris from the clipper and blade assembly.
+
+![Clipper Maintenance & Oiling Protocol](/images/barbing/week1_clipper_maintenance.jpg)
+
+### Step-by-Step Clipper Maintenance
+- **Step 1 — Remove Hair:** Use a clean, appropriate brush to remove loose hair from blade teeth, blade housing, guard attachments, and areas around the clipper head.
+- **Step 2 — Disinfect:** Use a clipper-compatible disinfectant/coolant according to its label. Apply only to areas and components approved by the manufacturer. If permitted, spray while running; otherwise, switch off and disconnect power.
+- **Step 3 — Allow Appropriate Contact Time:** Do not immediately wipe away disinfectant if a specific wet contact time is required.
+- **Step 4 — Lubricate:** Once clean and appropriately dry, apply clipper oil according to manufacturer instructions. A small amount is normally sufficient.
+- **Step 5 — Remove Excess Oil:** Run the clipper only when appropriate and wipe away excess oil with a clean, lint-free cloth.
+
+### Never Do This
+- ❌ **Submerge an electric clipper or motor housing in disinfectant.**
+- ❌ **Pour liquid directly into the motor.**
+- ❌ **Use excessive oil.**
+- ❌ **Use an incompatible chemical on the blade.**
+- ❌ **Continue using a damaged or contaminated blade.**
+
+> 🔑 **Key takeaway:** Brush → Disinfect correctly → Dry as required → Oil → Wipe excess
+
+---
+
+## Reading 4: Preventing Cross-Contamination Between Clients
+*⏱️ Estimated reading time: 6 minutes*
+
+Cross-contamination occurs when microorganisms or contaminants are unintentionally transferred from one person, object or surface to another through clippers, combs, shears, guards, chairs, work surfaces, towels, hands, neck strips, and razors.
+
+![Cross-Contamination & Station Workflow](/images/barbing/week1_cross_contamination.jpg)
+
+### The Professional Barber's Routine
+- **Before the client:** Prepare → Inspect → Disinfect → Organize
+- **During the service:** Clean hands → Use clean tools → Avoid unnecessary contact
+- **After the service:** Dispose → Clean → Disinfect → Store
+
+### Critical Protocols
+- **Single-Use Items:** Items designed for one-time use (disposable razor blades, neck strips, certain towels) must **never be reused** between clients.
+- **Hand Hygiene:** Wash or sanitize hands appropriately before and after client services.
+- **If Blood Is Present:** Stop service safely, put on disposable gloves, follow blood-exposure procedures, dispose of contaminated materials safely, and disinfect surfaces and tools.
+
+> 🔑 **Key takeaway:** A professional barber protects the client, the barber and the next client.
+
+---
+
+## Reading 5: Building a Professional Sanitation Station
+*⏱️ Estimated reading time: 6 minutes*
+
+A clean workstation communicates professionalism before the haircut even begins. Separate your station into four distinct operational zones:
+1. **Used Tools:** Waiting to be cleaned.
+2. **Cleaning Area:** Where hair and visible debris are removed.
+3. **Disinfection Area:** Where compatible tools undergo disinfecting.
+4. **Clean Storage:** Protected area for ready-to-use equipment.
+
+![Comprehensive 5-Step Visual Masterclass](/images/barbing/week1_masterclass_5step.jpg)
+
+### Daily Station Checklist
+- **Before opening:** Work surfaces cleaned, disinfectant prepared, clean tools available, clippers/blades inspected, clean towels/neck strips ready, waste container ready.
+- **Between clients:** Used disposables discarded, tools cleaned and disinfected, work surface cleaned/disinfected, clean tools returned to storage.
+- **At closing:** Equipment cleaned, disinfection area cleaned, waste removed, tools stored safely, clippers maintained.
+
+---
+
+### Bayelsa Practical Insight 🇳🇬
+> In humid environments like Yenagoa, proper drying, storage and routine equipment maintenance are vital for preventing corrosion and maintaining equipment performance. Avoid leaving damp tools exposed unnecessarily.
     `,
   },
   {
@@ -165,7 +455,7 @@ Sanitation is the non-negotiable foundation of professional barbering. Preventin
       {
         stepNumber: 1,
         title: 'Cranial Landmark Palpation',
-        action: 'Use fingertips to locate the occipital prominence at the back of head and the temporal bones at the sides.',
+        action: 'Use fingertips to palpate and locate the occipital prominence at the back of the head and the temporal bones at the sides.',
         caution: 'Identify any moles, scars, or irregular bone spurs before running clippers.',
         standardMetric: 'Establish balanced horizontal guideline matching ear-to-ear plane.',
         imageUrl: '/diagrams/barbing/week_2_head_anatomy.svg',
@@ -174,13 +464,23 @@ Sanitation is the non-negotiable foundation of professional barbering. Preventin
       },
       {
         stepNumber: 2,
-        title: 'Grain & Density Mapping',
-        action: 'Comb hair outward to observe natural growth whorls around the crown vortex.',
-        caution: 'Cutting against the swirl causes unblendable dark patches.',
-        standardMetric: 'Cut with the grain around crown cowlicks for uniform density.',
+        title: 'Crown Spiral Vortex Mapping',
+        action: 'Comb hair outward radially from the crown center to identify the natural clockwise or counter-clockwise growth whorl.',
+        caution: 'Cutting against the swirl creates unblendable dark patches.',
+        standardMetric: 'Cut strictly in direction of swirl for uniform crown density.',
         imageUrl: '/diagrams/barbing/week_2_head_anatomy.svg',
         imageCaption: 'Crown spiral vortex growth vector identification.',
         thumbnailBadge: 'Step 2 • Vortex Mapping',
+      },
+      {
+        stepNumber: 3,
+        title: '4C Curl Tension & Stretch Preparation',
+        action: 'Use a wide-tooth carbon pick to gently lift and stretch 4C coils from roots to tips without pulling the scalp.',
+        caution: 'Do not over-stretch wet coils; 4C hair shrinks 40-70% upon drying.',
+        standardMetric: 'Uniformly fluffed Afro silhouette ready for baseline graduation.',
+        imageUrl: '/diagrams/barbing/week_2_head_anatomy.svg',
+        imageCaption: 'Lifting coils to reveal true length before setting guard lines.',
+        thumbnailBadge: 'Step 3 • Coil Stretch',
       },
     ],
     safetyAndSanitation: [
@@ -203,8 +503,14 @@ Sanitation is the non-negotiable foundation of professional barbering. Preventin
       },
       {
         term: 'Pseudofolliculitis Barbae',
+        phonetic: 'SOO-doh-fah-lik-yoo-LY-tis',
         definition: 'Inflammatory bump disorder caused by curved hair curving back into the skin after close shaving.',
         localContext: 'Commonly called "shaving bumps" or "ingrown hair bumps" in local barbershops.',
+      },
+      {
+        term: 'Occipital Shelf',
+        definition: 'The anatomical ridge at the lower rear skull that serves as the natural anchor for taper fades.',
+        localContext: 'The bone you feel just above the nape of the neck.',
       },
     ],
     markdownBody: `
@@ -221,6 +527,11 @@ Understanding head anatomy and curl pattern behavior is what separates amateur t
 - Always cut **with the grain** on initial debulking passes.
 - Avoid excessive stretching when wet; 4C hair shrinks 40-70% upon drying.
 - Use a soft sponge or boar bristle brush to lay down cuticle layers before setting perimeter tapers.
+
+### 3. Consultation Checklist for Sensitive Scalps
+1. Check for keloidal scars or active razor bumps at the nape.
+2. Verify if the client prefers a natural hairline or razor finish.
+3. Recommend alcohol-free antiseptic toners for acne-prone skin.
     `,
   },
   {
@@ -266,7 +577,7 @@ Understanding head anatomy and curl pattern behavior is what separates amateur t
     technicalSops: [
       {
         stepNumber: 1,
-        title: 'Blade Plate Screw Loosening',
+        title: 'Blade Bracket Screw Loosening',
         action: 'Loosen the two rear tension screws on the blade bracket by one-half turn using a magnetic Phillips screwdriver.',
         caution: 'Do not remove screws entirely to avoid spring misalignment.',
         standardMetric: '1/2 turn loosening.',
@@ -276,7 +587,7 @@ Understanding head anatomy and curl pattern behavior is what separates amateur t
       },
       {
         stepNumber: 2,
-        title: 'Zero-Gap Alignment',
+        title: 'Zero-Gap Alignment & Setback',
         action: 'Slide moving blade teeth parallel to stationary blade teeth with a 0.5mm safety setback from the edge.',
         caution: 'Verify moving teeth are strictly behind stationary teeth across the full width.',
         standardMetric: '0.3mm - 0.5mm gap tolerance.',
@@ -286,7 +597,7 @@ Understanding head anatomy and curl pattern behavior is what separates amateur t
       },
       {
         stepNumber: 3,
-        title: 'Torque Lock & Test Cut',
+        title: 'Torque Lock & Forearm Skin Glide Test',
         action: 'Alternate tightening the left and right screws evenly; test blade on the inner wrist or back of hand.',
         caution: 'If it scratches skin during light pressure pass, immediately increase the safety setback.',
         standardMetric: 'Smooth gliding touch without snagging.',
@@ -298,6 +609,7 @@ Understanding head anatomy and curl pattern behavior is what separates amateur t
     safetyAndSanitation: [
       'Unplug corded clippers or disengage battery lock before opening blade assembly.',
       'Check power cords regularly for frayed insulation caused by station swivel hooks.',
+      'Always use a surge protector to prevent power fluctuation damage in generators.',
     ],
     bayelsaIndustrySpotlight: {
       locationFocus: 'Swali Market electrical repair alley & Yenagoa tool repair stalls',
@@ -317,6 +629,11 @@ Understanding head anatomy and curl pattern behavior is what separates amateur t
         definition: 'A side-mounted mechanism that moves the stationary blade forward (closed) or backward (open) to change length.',
         localContext: 'Lever closed = 000 (shortest); Lever open = #1/2 (longest base length).',
       },
+      {
+        term: 'Ceramic Blade',
+        definition: 'A zirconium oxide cutting blade that stays up to 75% cooler than traditional high-carbon steel.',
+        localContext: 'Essential in hot Bayelsa climates for continuous multi-client trimming without burning scalps.',
+      },
     ],
     markdownBody: `
 ## Week 3: Clipper Mechanics & Zero-Gap Blade Tuning
@@ -333,6 +650,10 @@ When zero-gapping a trimmer:
 1. The moving blade must NEVER overhang the static blade.
 2. Maintain a hairline gap of **0.3mm – 0.5mm**.
 3. Always conduct a skin drag test on your forearm before touching a client’s neckline or temple.
+
+### 3. Noise Dampening & Power Screw Calibration
+- On magnetic clippers (e.g., Wahl Super Taper), turn the side power screw clockwise until you hear a sharp clicking clatter.
+- Turn counter-clockwise one half-turn until the sound becomes a smooth, quiet hum.
     `,
   },
   {
@@ -379,8 +700,8 @@ When zero-gapping a trimmer:
     technicalSops: [
       {
         stepNumber: 1,
-        title: 'Bald Guide Setting',
-        action: 'Set the initial bald line with trimmer or foil shaver using gentle downward-then-scoop motion.',
+        title: 'Bald Guide Line Establishment',
+        action: 'Set the initial bald line with trimmer or foil shaver using a gentle downward-then-scoop motion at the desired height.',
         caution: 'Do not press hard into the skin; let the blade weight do the work.',
         standardMetric: 'Uniform height on both left and right cranial hemispheres.',
         imageUrl: '/diagrams/barbing/week_4_fade_technique.svg',
@@ -389,8 +710,8 @@ When zero-gapping a trimmer:
       },
       {
         stepNumber: 2,
-        title: 'Lever Open Guideline (#0.5)',
-        action: 'With clipper lever fully open (no guard), create a 1/2-inch guideline above the bald baseline.',
+        title: 'Lever Open Guideline Band (#0.5)',
+        action: 'With clipper lever fully open (no guard), create a 1/2-inch guideline band above the bald baseline.',
         caution: 'Maintain constant flicking motion away from scalp at the top edge of the zone.',
         standardMetric: '1.2cm (1/2 inch) consistent band height.',
         imageUrl: '/diagrams/barbing/week_4_fade_technique.svg',
@@ -407,10 +728,21 @@ When zero-gapping a trimmer:
         imageCaption: 'Corner-blade feathering to erase demarcation lines.',
         thumbnailBadge: 'Step 3 • Notch Blend',
       },
+      {
+        stepNumber: 4,
+        title: 'Corner-Blade Dark Spot Erasing',
+        action: 'Tilt clipper onto the corner 3-4 teeth only; tap lightly into stubborn dark shadows along the weight line.',
+        caution: 'Using the full blade width on dark spots creates new indentations.',
+        standardMetric: 'Even, shadow-free grayscale transition in mirror reflection.',
+        imageUrl: '/diagrams/barbing/week_4_fade_technique.svg',
+        imageCaption: 'Using corner teeth to detail dark patches.',
+        thumbnailBadge: 'Step 4 • Corner Erase',
+      },
     ],
     safetyAndSanitation: [
       'Sanitize clipper guard attachments in Barbicide between every fade service.',
       'Use talc-free neck dusting brushes or single-use sanek strips to clear fallen hair.',
+      'Check skin for open abrasions before using foil shavers on bald baselines.',
     ],
     bayelsaIndustrySpotlight: {
       locationFocus: 'Ekeki Park, Biogbolo, and Otuoke Student Hubs',
@@ -430,6 +762,11 @@ When zero-gapping a trimmer:
         definition: 'Starting with a larger guard at the top and reducing guard sizes downward into the bald line.',
         localContext: 'A popular blending technique to preserve natural hair weight.',
       },
+      {
+        term: 'Drop Fade',
+        definition: 'A fade where the guideline dips down behind the ear following the natural curve of the occipital bone.',
+        localContext: 'The most popular modern fade requested by clients in Bayelsa.',
+      },
     ],
     markdownBody: `
 ## Week 4: The Flawless Fade & Taper Blueprint
@@ -446,6 +783,10 @@ A clean fade is an illusion of light and shadow created by millimeter-precise ha
 2. **0.5mm - 1.2mm:** Clipper lever Open / Halfway.
 3. **3mm (1/8"):** #1 Guard lever closed.
 4. **4.5mm (3/16"):** #1.5 Guard lever open, flicking out into top bulk.
+
+### 3. Eliminating the Hard Line
+- Never move the clipper straight up without pulling outward at the top of the stroke.
+- If a line persists between 0mm and 0.5mm, close the lever 3/4 and use ONLY the outer 3 teeth of the blade to tap directly on the line.
     `,
   },
   {
@@ -509,10 +850,21 @@ A clean fade is an illusion of light and shadow created by millimeter-precise ha
         imageCaption: '45° comb angle with rapid rhythmic scissor snips.',
         thumbnailBadge: 'Step 2 • 45° Comb Ascent',
       },
+      {
+        stepNumber: 3,
+        title: 'Traveling Guideline Crown Leveling',
+        action: 'Part top hair in 1/2-inch vertical subsections; carry 1/4 of previous cut section forward to guide the next snip.',
+        caution: 'Maintain constant 90° elevation from the skull curve to prevent uneven lengths.',
+        standardMetric: 'Strict horizontal flatness across Afro/curly top plane.',
+        imageUrl: '/diagrams/barbing/week_5_scissor_texturizing.svg',
+        imageCaption: 'Traveling guide subsectioning across top crown.',
+        thumbnailBadge: 'Step 3 • Traveling Guide',
+      },
     ],
     safetyAndSanitation: [
       'Never catch falling shears in mid-air; step back and let them drop to avoid deep lacerations.',
       'Oil shear pivot screws daily with 1 drop of shear lubricant to maintain tension.',
+      'Store shears in a padded leather holster, never loose in tool drawers.',
     ],
     bayelsaIndustrySpotlight: {
       locationFocus: 'Government House Road, VIP lounges in Yenagoa',
@@ -532,6 +884,11 @@ A clean fade is an illusion of light and shadow created by millimeter-precise ha
         definition: 'Holding the hair with a comb while simultaneously cutting hair protruding through the comb teeth with shears.',
         localContext: 'The master technique for blending bulky crown hair into side tapers.',
       },
+      {
+        term: 'Texturizing Shears',
+        definition: 'Shears with comb-like teeth along one blade that cut only a fraction of hairs with each snip.',
+        localContext: 'Used to reduce density in thick Afro hair without creating holes.',
+      },
     ],
     markdownBody: `
 ## Week 5: Precision Shear Mechanics & Scissor-Over-Comb
@@ -547,6 +904,10 @@ Shear mechanics elevate a standard clipper operator into a versatile hair archit
 - Keep the comb teeth facing slightly upward.
 - Move the comb continuously up the head; never cut in one stationary spot twice.
 - Always use the wide teeth of the cutting comb for thick afro textures to prevent uneven tension pulling.
+
+### 3. Thumb Isolation Discipline
+- Place the shears in your hand and rest your index and middle fingers along the top bridge.
+- Move ONLY your thumb up and down like tapping a key. If your whole hand is opening and closing, your cutting angle will wobble.
     `,
   },
   {
@@ -620,10 +981,21 @@ Shear mechanics elevate a standard clipper operator into a versatile hair archit
         imageCaption: '30° straight razor stroke with thumb counter-tension.',
         thumbnailBadge: 'Step 3 • 30° Razor Stroke',
       },
+      {
+        stepNumber: 4,
+        title: 'Sharps Disposal & Antiseptic Soothing',
+        action: 'Eject used razor blade directly into puncture-proof biohazard box; apply witch hazel and alcohol-free soothing balm.',
+        caution: 'Never handle used razor blades with bare fingertips.',
+        standardMetric: 'Immediate disposal after each client.',
+        imageUrl: '/diagrams/barbing/week_6_lineup_razor.svg',
+        imageCaption: 'Safe disposal in certified biohazard container.',
+        thumbnailBadge: 'Step 4 • Sharps Box',
+      },
     ],
     safetyAndSanitation: [
       'Discard each half-razor blade into designated biohazard puncture-proof sharps box after single client use.',
       'Spray alcohol-free antiseptic toner followed by witch hazel soothing mist to close pores.',
+      'Always use a fresh styptic powder applicator swab if treating minor nicks.',
     ],
     bayelsaIndustrySpotlight: {
       locationFocus: 'Kpansia, Tombia Market & Oxbow Lake recreational district',
@@ -640,14 +1012,20 @@ Shear mechanics elevate a standard clipper operator into a versatile hair archit
       },
       {
         term: 'Styptic Powder',
+        phonetic: 'STIP-tik',
         definition: 'An aluminum-sulfate antiseptic compound that immediately stops capillary bleeding from minor nicks.',
         localContext: 'Essential safety item required at every certified barber station.',
+      },
+      {
+        term: 'Shavette Razor',
+        definition: 'A straight razor that uses disposable single-use snap blades instead of a stropped permanent blade.',
+        localContext: 'The only legally approved straight razor for commercial barbershops in modern sanitation standards.',
       },
     ],
     markdownBody: `
 ## Week 6: Razor-Sharp Edging, Temple Bars & Straight Razor Safety
 
-The line-up is your signature signature card. Precision symmetry and straight razor confidence create loyal lifelong clients.
+The line-up is your signature card. Precision symmetry and straight razor confidence create loyal lifelong clients.
 
 ### 1. Symmetrical Line-Up Blueprint
 1. **Center Out:** Establish the middle mark, then tap smoothly towards the right temple. Return and tap towards the left.
@@ -655,9 +1033,13 @@ The line-up is your signature signature card. Precision symmetry and straight ra
 3. **C-Cups:** Curve smoothly along the sideburn contour into the beard line.
 
 ### 2. The 30-Degree Straight Razor Rule
-- Angle > 30°: Blade digs into epidermis, causing razor burn or cuts.
-- Angle < 30°: Blade skates over hair without cutting flush to skin.
-- Angle = 30°: Effortless slicing through follicle shafts with baby-smooth skin finish.
+- **Angle > 30°:** Blade digs into epidermis, causing razor burn or cuts.
+- **Angle < 30°:** Blade skates over hair without cutting flush to skin.
+- **Angle = 30°:** Effortless slicing through follicle shafts with baby-smooth skin finish.
+
+### 3. Pre-Shave Prep for Coarse Hair
+- Apply warm moist towel for 2 minutes to soften keratin fibers.
+- Use clear lubricating shave gel so guidelines remain 100% visible during straight razor gliding.
     `,
   },
   {
@@ -723,7 +1105,7 @@ The line-up is your signature signature card. Precision symmetry and straight ra
       },
       {
         stepNumber: 3,
-        title: 'Holding Spray Lock',
+        title: 'Holding Spray Lock & Cool Shot',
         action: 'Mist alcohol-free extra-hold styling spray over fibers from 10 inches away; lock with cool blowdryer air.',
         caution: 'Do not use high heat as it liquefies pigment.',
         standardMetric: '20 seconds cool-shot dry.',
@@ -731,10 +1113,21 @@ The line-up is your signature signature card. Precision symmetry and straight ra
         imageCaption: 'Cool-shot blowdryer pass locking fibers in place.',
         thumbnailBadge: 'Step 3 • Cool-Lock',
       },
+      {
+        stepNumber: 4,
+        title: 'Unidirectional Curl Twist Sponging',
+        action: 'Apply light leave-in conditioning cream; rotate curl sponge in small circular motions in ONE direction across head.',
+        caution: 'Reversing rotational direction mid-way untwists the formed curl definition.',
+        standardMetric: '2-3 minutes continuous unidirectional rotation.',
+        imageUrl: '/diagrams/barbing/week_7_advanced_styling.svg',
+        imageCaption: 'Consistent clockwise curl sponge rotation for textured coils.',
+        thumbnailBadge: 'Step 4 • Curl Sponge',
+      },
     ],
     safetyAndSanitation: [
       'Clean airbrush nozzle with cleaning solvent after every service to prevent pigment nozzle clogging.',
       'Do not apply chemical dyes over freshly razor-scraped raw skin.',
+      'Ensure client has no known allergies to hair fiber resins before spraying.',
     ],
     bayelsaIndustrySpotlight: {
       locationFocus: 'Yenagoa wedding halls, event centers, and photoshoot studios',
@@ -754,6 +1147,11 @@ The line-up is your signature signature card. Precision symmetry and straight ra
         definition: 'A specialized textured foam sponge with holes or grooves that creates defined coils and twists on 4C hair.',
         localContext: 'Commonly known as "twist sponge" or "magic sponge".',
       },
+      {
+        term: 'Semi-Permanent Pigment',
+        definition: 'A water-resistant cosmetic colorant that sits on hair cuticle layers and washes out after 3-5 days.',
+        localContext: 'Used in airbrush systems for high-definition event styling.',
+      },
     ],
     markdownBody: `
 ## Week 7: Enhancements, Texture Sponging & Chemical Care
@@ -769,6 +1167,10 @@ Enhancements provide that HD photo finish that pops on social media and wedding 
 - Apply leave-in moisturizing lotion or curl custard.
 - Rub sponge in small circular motions in **ONE direction only** across the entire head for 2-3 minutes.
 - Changing rotational directions mid-way untwists the curls!
+
+### 3. Cleaning the Airbrush Gun
+- Flush the nozzle with warm water and isopropyl alcohol after each client.
+- Submerge needle cap in cleaning solvent to avoid nozzle clogging.
     `,
   },
   {
@@ -832,10 +1234,21 @@ Enhancements provide that HD photo finish that pops on social media and wedding 
         imageCaption: 'WhatsApp CRM profile card logging client guard sizes.',
         thumbnailBadge: 'Step 2 • Client CRM',
       },
+      {
+        stepNumber: 3,
+        title: 'Solar Inverter Daily Battery Balance',
+        action: 'Verify battery state of charge (SoC) above 50% by 5:00 PM; schedule heavy clipper battery charging between 11:00 AM and 2:00 PM.',
+        caution: 'Do not connect high-wattage hair steamers or heaters to low-capacity inverters.',
+        standardMetric: 'Zero generator runtime during daylight solar hours.',
+        imageUrl: '/diagrams/barbing/week_8_shop_management.svg',
+        imageCaption: 'Solar battery monitor showing healthy charging curve.',
+        thumbnailBadge: 'Step 3 • Solar Monitor',
+      },
     ],
     safetyAndSanitation: [
       'Maintain an updated first aid kit, dry chemical fire extinguisher, and clear emergency exit path in shop.',
       'Implement weekly deep-clean schedules for stations, mirrors, sinks, and towel warmers.',
+      'Test smoke detectors and electrical grounding rods every quarter.',
     ],
     bayelsaIndustrySpotlight: {
       locationFocus: 'Downtown Yenagoa, Akenfa, and Bayelsa State Secretariat corridor',
@@ -855,6 +1268,11 @@ Enhancements provide that HD photo finish that pops on social media and wedding 
         definition: 'The proportion of electrical equipment runtime that can be sustained without overloading battery banks.',
         localContext: 'Helps barbers balance clipper charging, ring lights, and sterilizer cabinets on solar power.',
       },
+      {
+        term: 'Turnover Rate per Chair',
+        definition: 'The average number of clients served per hydraulic chair per 8-hour workday.',
+        localContext: 'Optimized at 8-12 clients daily for premium-quality service.',
+      },
     ],
     markdownBody: `
 ## Week 8: Shop Operations, Pricing Menus & Enterprise Scaling
@@ -870,6 +1288,10 @@ A skilled barber with poor business management remains an employee; a skilled ba
 - Transition station lighting to low-draw 12V LED strips.
 - Use cordless clippers charged during solar peak hours (11am - 3pm).
 - Run small sterilizer cabinets and sound systems off a 1.5kVA inverter to keep salon quiet, clean, and fume-free.
+
+### 3. Hiring & Managing Apprentices
+- Implement standardized SOP checklists for station cleaning and Barbicide mixing.
+- Provide commissions on product sales (beard balms, wave grease, wave caps).
     `,
   },
 ]

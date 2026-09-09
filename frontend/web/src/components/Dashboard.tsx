@@ -1,10 +1,34 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import axios from 'axios'
-import { Activity, Award, BookOpenCheck, Building2, Camera, ChartColumnIncreasing, ClipboardCheck, Cpu, Crown, Library, LogOut, PlayCircle, Rocket, Sparkles, TrendingUp, Upload, Briefcase } from 'lucide-react'
+import {
+  Activity,
+  Award,
+  BookOpenCheck,
+  Building2,
+  Camera,
+  ChartColumnIncreasing,
+  ClipboardCheck,
+  Cpu,
+  Crown,
+  Library,
+  LogOut,
+  PlayCircle,
+  Rocket,
+  Sparkles,
+  TrendingUp,
+  Briefcase,
+  Search,
+  Filter,
+  ArrowRight,
+  ChevronRight,
+  Layers,
+  Clock,
+} from 'lucide-react'
 import { API_ORIGIN, BASE_URL } from '../api/config'
 import { decodeRoleFromToken, isAdminOrOwner, isExecutiveTier, isOwnerUser } from '../lib/auth'
+import { DEFAULT_VOCATIONAL_TRACKS, getTrackDirectoryMeta } from '../data/vocationalCurricula'
 import GamificationHUD from './GamificationHUD'
 import RoleSwitcherBar from './RoleSwitcherBar'
 
@@ -158,13 +182,49 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
 
   const completionPercent = useMemo(() => clamp(overview?.completion_percentage ?? 0), [overview])
 
+  const [tradeSearch, setTradeSearch] = useState('')
+  const [tradeCategory, setTradeCategory] = useState('All')
+  const navigate = useNavigate()
+
+  const CATEGORIES = [
+    'All',
+    'Technical',
+    'Agriculture',
+    'Creative',
+    'Personal Services',
+    'Hospitality',
+    'Energy',
+    'Bayelsa Focus',
+  ] as const
+
+  const filteredTrades = useMemo(() => {
+    return DEFAULT_VOCATIONAL_TRACKS.filter((t) => {
+      const q = tradeSearch.toLowerCase().trim()
+      const meta = getTrackDirectoryMeta(t.title)
+      const matchesSearch =
+        q === '' ||
+        t.title.toLowerCase().includes(q) ||
+        t.category.toLowerCase().includes(q) ||
+        meta.description.toLowerCase().includes(q)
+
+      let matchesCategory = false
+      if (tradeCategory === 'All') matchesCategory = true
+      else if (tradeCategory === 'Bayelsa Focus') matchesCategory = t.bayelsa_focus
+      else if (tradeCategory === 'Personal Services') matchesCategory = t.category.includes('Personal') || t.title.includes('Barbing')
+      else if (tradeCategory === 'Energy') matchesCategory = t.category.includes('Energy') || t.title.includes('Solar')
+      else matchesCategory = t.category.toLowerCase().includes(tradeCategory.toLowerCase())
+
+      return matchesSearch && matchesCategory
+    })
+  }, [tradeSearch, tradeCategory])
+
   return (
-    <section className="relative min-h-screen overflow-hidden bg-slate-950 px-4 pb-8 pt-6 text-slate-100 sm:px-6 lg:px-8">
+    <section className="relative min-h-screen overflow-hidden bg-slate-950 px-4 pb-12 pt-6 text-slate-100 sm:px-6 lg:px-8">
       <div className="pointer-events-none absolute -left-20 top-0 h-60 w-60 rounded-full bg-cyan-400/20 blur-3xl" aria-hidden="true" />
       <div className="pointer-events-none absolute right-0 top-20 h-72 w-72 rounded-full bg-orange-400/20 blur-3xl" aria-hidden="true" />
       <div className="pointer-events-none absolute bottom-0 left-1/3 h-52 w-52 rounded-full bg-emerald-400/20 blur-3xl" aria-hidden="true" />
 
-      <div className="relative mx-auto flex w-full max-w-5xl flex-col gap-4">
+      <div className="relative mx-auto flex w-full max-w-5xl flex-col gap-6">
         <header className="rounded-3xl border border-white/10 bg-gradient-to-br from-slate-900/85 via-slate-900/70 to-slate-800/80 p-5 shadow-[0_24px_55px_-35px_rgba(45,212,191,0.55)] backdrop-blur">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-2">
@@ -213,12 +273,11 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
             </Link>
 
             <Link
-              to="/upload-practical"
-              className="ghost-button"
-              style={{ display: 'inline-flex', textDecoration: 'none' }}
+              to="/submit-practical"
+              className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-emerald-400/40 bg-gradient-to-r from-emerald-500/20 to-teal-500/20 px-4 py-2 text-sm font-bold text-emerald-200 shadow-lg shadow-emerald-500/10 transition hover:brightness-125"
             >
-              <Upload size={16} />
-              <span>Upload Practical</span>
+              <Camera size={16} className="text-emerald-400" />
+              <span>Submit Practical Project</span>
             </Link>
             <Link
               to="/progress"
@@ -297,6 +356,7 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
           </div>
         </header>
 
+        {/* Analytics Metric Cards */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <DashboardMetric
             label="Course Completion"
@@ -318,6 +378,7 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
           />
         </div>
 
+        {/* Milestone Progress */}
         <article className="rounded-3xl border border-white/10 bg-slate-900/55 p-5 backdrop-blur">
           <div className="mb-2 flex items-center justify-between gap-3">
             <p className="text-sm font-semibold uppercase tracking-[0.16em] text-slate-300">Milestone Progress</p>
@@ -334,6 +395,176 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
           {error && <p className="mt-2 text-sm font-medium text-rose-300">{error}</p>}
         </article>
 
+        {/* ── SPECIALIZED VOCATIONAL TRADES & MODULAR CURRICULA ── */}
+        <section className="rounded-3xl border border-white/10 bg-slate-900/40 p-6 backdrop-blur">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <Sparkles size={18} className="text-emerald-400" />
+                <h2 className="text-xl font-black tracking-tight text-white sm:text-2xl">
+                  Vocational Trades &amp; Weekly Modular Curricula
+                </h2>
+              </div>
+              <p className="mt-1 text-sm text-slate-300">
+                Click any trade below to explore its full 8-week curriculum breakdown, step-by-step SOPs, video players, and schematics.
+              </p>
+            </div>
+
+            <Link
+              to="/classroom"
+              className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-2 text-xs font-bold uppercase tracking-wider text-emerald-300 transition hover:bg-emerald-400/20"
+            >
+              <span>Explore All Tracks</span>
+              <ArrowRight size={14} />
+            </Link>
+          </div>
+
+          {/* Search & Category Filter */}
+          <div className="mb-6 flex flex-col gap-3">
+            <div className="relative">
+              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Search trades (e.g., Barbing, Solar, Plumbing, Marine Engine...)"
+                value={tradeSearch}
+                onChange={(e) => setTradeSearch(e.target.value)}
+                className="w-full rounded-2xl border border-white/10 bg-slate-950/70 py-2.5 pl-10 pr-4 text-sm text-slate-100 placeholder-slate-400 outline-none transition focus:border-cyan-400/60 focus:ring-1 focus:ring-cyan-400/30"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+              <Filter size={14} className="text-slate-400 flex-shrink-0" />
+              {CATEGORIES.map((cat) => {
+                const isActive = tradeCategory === cat
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setTradeCategory(cat)}
+                    className={`whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                      isActive
+                        ? 'border border-cyan-400 bg-cyan-400/20 text-cyan-200 shadow-sm shadow-cyan-500/20'
+                        : 'border border-white/5 bg-white/5 text-slate-300 hover:bg-white/10'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* Trade Cards Grid */}
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            {filteredTrades.map((t) => {
+              const meta = getTrackDirectoryMeta(t.title)
+              const IconComp = meta.icon
+
+              return (
+                <article
+                  key={t.id}
+                  className="group relative flex flex-col justify-between rounded-2xl border border-white/10 bg-gradient-to-br from-slate-900/80 to-slate-950/90 p-5 shadow-lg transition-all duration-200 hover:-translate-y-1 hover:border-cyan-400/50 hover:shadow-2xl"
+                  style={{ borderColor: meta.borderColor }}
+                >
+                  <div>
+                    {/* Top Badges */}
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <div
+                        className="flex h-12 w-12 items-center justify-center rounded-xl border border-white/10 shadow-md"
+                        style={{ background: 'rgba(8, 17, 26, 0.8)', color: meta.accentColor }}
+                      >
+                        <IconComp size={24} />
+                      </div>
+
+                      <div className="flex flex-col items-end gap-1">
+                        <span
+                          className="rounded-full px-2.5 py-0.5 text-[0.68rem] font-extrabold uppercase tracking-wider"
+                          style={{
+                            background: `${meta.accentColor}22`,
+                            color: meta.accentColor,
+                            border: `1px solid ${meta.accentColor}44`,
+                          }}
+                        >
+                          {t.category}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[0.68rem] font-bold text-cyan-300">
+                          <Clock size={11} />
+                          8-Week Track
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Title & Description */}
+                    <h3 className="text-lg font-black tracking-tight text-white group-hover:text-cyan-300">
+                      {t.title}
+                    </h3>
+                    <p className="mt-1.5 text-xs text-slate-300 line-clamp-2 leading-relaxed">
+                      {meta.description}
+                    </p>
+
+                    {/* Highlights */}
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {meta.highlights.slice(0, 2).map((h, hIdx) => (
+                        <span
+                          key={hIdx}
+                          className="rounded-lg bg-white/5 px-2 py-0.5 text-[0.68rem] text-slate-300 border border-white/5"
+                        >
+                          ✓ {h}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Weekly Quick Jumper & Main CTA */}
+                  <div className="mt-5 border-t border-white/10 pt-4">
+                    {/* Week Jumper Pills */}
+                    <div className="mb-3 flex items-center justify-between">
+                      <span className="text-[0.68rem] font-bold uppercase tracking-wider text-slate-400">
+                        Jump to Week:
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 3, 4, 5, 6, 7, 8].map((wk) => (
+                          <button
+                            key={wk}
+                            type="button"
+                            onClick={() => navigate(`/classroom/${t.id}?week=${wk}`)}
+                            title={`Jump to ${t.title} Week ${wk}`}
+                            className="flex h-6 w-6 items-center justify-center rounded-md border border-white/10 bg-slate-800/60 text-[0.68rem] font-bold text-slate-300 transition hover:border-cyan-400 hover:bg-cyan-400/20 hover:text-cyan-200"
+                          >
+                            {wk}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/classroom/${t.id}`)}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-cyan-400/40 bg-cyan-400/10 py-2 text-xs font-bold text-cyan-200 transition hover:bg-cyan-400/25"
+                      >
+                        <Layers size={13} />
+                        <span>Curriculum View</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/classroom/${t.id}?week=1`)}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 py-2 text-xs font-extrabold text-slate-950 shadow-md transition hover:brightness-110"
+                      >
+                        <PlayCircle size={13} />
+                        <span>Start Week 1</span>
+                        <ChevronRight size={13} />
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        </section>
+
+        {/* Quick Nav Links */}
         <nav className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Link
             to="/classroom"

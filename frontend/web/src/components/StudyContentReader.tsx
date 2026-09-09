@@ -2,26 +2,30 @@ import React, { useState, useEffect } from 'react'
 import {
   BookOpen,
   Clock,
-  MapPin,
   CheckCircle2,
   AlertTriangle,
-  Copy,
-  Check,
   Volume2,
   VolumeX,
-  Sparkles,
-  ChevronRight,
-  ShieldAlert,
-  Search,
-  Wrench,
-  DollarSign,
   Maximize2,
   X,
   Info,
   Layers,
-  PlayCircle,
+  Wifi,
+  WifiOff,
+  Printer,
+  Award,
+  Wrench,
+  Search,
+  ChevronDown,
+  ChevronUp,
+  MapPin,
+  Check,
 } from 'lucide-react'
-import type { StudyModuleData, EquipmentDiagram } from '../data/studyModules/types'
+import type { StudyModuleData, ReadingSection } from '../data/studyModules/types'
+import { getAllStudyModulesForTrack } from '../data/studyModules'
+import { exportModuleAsPdf, exportTrackFullCurriculumPdf } from '../utils/pdfExportUtils'
+import { getWeeklyQuiz } from '../data/quizzes/trackQuizzes'
+import AutomatedQuizModal from './AutomatedQuizModal'
 
 interface StudyContentReaderProps {
   studyModule: StudyModuleData
@@ -30,38 +34,27 @@ interface StudyContentReaderProps {
   renderMarkdownCustom?: (markdown: string) => React.ReactNode
 }
 
-type TabKey = 'handbook' | 'sop' | 'schematics' | 'video' | 'bayelsa' | 'vocabulary' | 'safety'
-
 export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
   studyModule,
-  onOpenPractical,
-  onJumpToVideoTimestamp,
   renderMarkdownCustom,
 }) => {
-  const [activeTab, setActiveTab] = useState<TabKey>('handbook')
   const [fontSize, setFontSize] = useState<'sm' | 'base' | 'lg'>('base')
-  const [copiedSop, setCopiedSop] = useState<boolean>(false)
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false)
-  const [vocabSearch, setVocabSearch] = useState<string>('')
-  const [completedSopSteps, setCompletedSopSteps] = useState<Record<number, boolean>>({})
+  const [lowBandwidthMode, setLowBandwidthMode] = useState<boolean>(false)
+  const [selectedReadingIndex, setSelectedReadingIndex] = useState<number | 'all'>('all')
   const [previewImage, setPreviewImage] = useState<{ url: string; caption?: string; title?: string } | null>(null)
-  const [selectedDiagramId, setSelectedDiagramId] = useState<string | null>(
-    studyModule.equipmentDiagrams && studyModule.equipmentDiagrams.length > 0
-      ? studyModule.equipmentDiagrams[0].id
-      : null
-  )
+  const [showQuizModal, setShowQuizModal] = useState<boolean>(false)
+  const [completedSopSteps, setCompletedSopSteps] = useState<Record<number, boolean>>({})
+  const [showSopSection, setShowSopSection] = useState<boolean>(true)
+  const [showGlossarySection, setShowGlossarySection] = useState<boolean>(false)
+  const [vocabSearch, setVocabSearch] = useState<string>('')
 
   useEffect(() => {
-    // Reset or cancel speech synthesis on module change
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel()
       setIsSpeaking(false)
     }
-    if (studyModule.equipmentDiagrams && studyModule.equipmentDiagrams.length > 0) {
-      setSelectedDiagramId(studyModule.equipmentDiagrams[0].id)
-    } else {
-      setSelectedDiagramId(null)
-    }
+    setSelectedReadingIndex('all')
   }, [studyModule.id])
 
   const toggleSpeech = () => {
@@ -85,23 +78,334 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
     }
   }
 
-  const copySopsToClipboard = () => {
-    const text = studyModule.technicalSops
-      .map(
-        (s) =>
-          `Step ${s.stepNumber}: ${s.title}\nAction: ${s.action}\nStandard Metric: ${s.standardMetric || 'N/A'}\nCaution: ${s.caution || 'None'}\n`
-      )
-      .join('\n')
-    navigator.clipboard.writeText(text)
-    setCopiedSop(true)
-    setTimeout(() => setCopiedSop(false), 2000)
-  }
-
   const toggleSopCheck = (stepNum: number) => {
     setCompletedSopSteps((prev) => ({
       ...prev,
       [stepNum]: !prev[stepNum],
     }))
+  }
+
+  const handleExportPdf = () => {
+    exportModuleAsPdf(studyModule, `${studyModule.trackSlug.toUpperCase()} Vocational`)
+  }
+
+  const handleExportFullTrackPdf = () => {
+    const trackModules = getAllStudyModulesForTrack(studyModule.trackSlug)
+    exportTrackFullCurriculumPdf(`${studyModule.trackSlug.toUpperCase()} Masterclass`, trackModules)
+  }
+
+  const activeQuiz = getWeeklyQuiz(studyModule.trackSlug, studyModule.weekNumber)
+
+  const renderInlineFormatting = (text: string): React.ReactNode => {
+    const parts = text.split(/(\*\*.*?\*\*|\*.*?\*)/g)
+    return parts.map((part, idx) => {
+      if (part.startsWith('**') && part.endsWith('**')) {
+        return (
+          <strong key={idx} style={{ color: '#ffffff', fontWeight: 800 }}>
+            {part.slice(2, -2)}
+          </strong>
+        )
+      }
+      if (part.startsWith('*') && part.endsWith('*')) {
+        return (
+          <em key={idx} style={{ color: '#94a3b8', fontStyle: 'italic' }}>
+            {part.slice(1, -1)}
+          </em>
+        )
+      }
+      return part
+    })
+  }
+
+  const renderReadingSection = (reading: ReadingSection, totalReadings: number) => {
+    return (
+      <article
+        key={reading.id}
+        style={{
+          padding: 'clamp(20px, 3.5vw, 30px)',
+          borderRadius: '18px',
+          background: lowBandwidthMode ? '#0c1424' : 'linear-gradient(180deg, rgba(15, 23, 42, 0.95) 0%, rgba(10, 16, 30, 0.98) 100%)',
+          border: '1px solid rgba(56, 189, 248, 0.22)',
+          boxShadow: lowBandwidthMode ? 'none' : '0 12px 36px rgba(0,0,0,0.4)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '20px',
+          width: '100%',
+          boxSizing: 'border-box',
+          overflow: 'hidden',
+        }}
+      >
+        {/* Reading Header */}
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '14px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span
+                style={{
+                  padding: '4px 12px',
+                  borderRadius: '999px',
+                  background: 'rgba(56, 189, 248, 0.16)',
+                  color: '#38bdf8',
+                  fontSize: '0.76rem',
+                  fontWeight: 800,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                }}
+              >
+                Reading {reading.readingNumber} of {totalReadings}
+              </span>
+              <span
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  fontSize: '0.78rem',
+                  color: '#94a3b8',
+                }}
+              >
+                <Clock size={13} style={{ color: '#38bdf8' }} />
+                {reading.estimatedTimeMinutes} min read
+              </span>
+            </div>
+            <h3
+              style={{
+                margin: 0,
+                fontSize: fontSize === 'sm' ? '1.18rem' : fontSize === 'lg' ? '1.45rem' : '1.3rem',
+                fontWeight: 900,
+                color: '#ffffff',
+                lineHeight: 1.35,
+                letterSpacing: '-0.015em',
+              }}
+            >
+              {reading.title}
+            </h3>
+          </div>
+        </div>
+
+        {/* Card Content Grid: Side-by-Side on Desktop, Stacked on Mobile */}
+        <div
+          style={{
+            display: reading.imageUrl ? 'grid' : 'block',
+            gridTemplateColumns: reading.imageUrl ? 'repeat(auto-fit, minmax(320px, 1fr))' : '1fr',
+            gap: '24px',
+            alignItems: 'start',
+          }}
+        >
+          {/* Column 1: Instructional Text Block */}
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+              color: '#e2e8f0',
+              fontSize: fontSize === 'sm' ? '0.88rem' : fontSize === 'lg' ? '1.05rem' : '0.95rem',
+              lineHeight: 1.7,
+              width: '100%',
+              overflowWrap: 'break-word',
+            }}
+          >
+            {reading.paragraphs.map((p, pIdx) => {
+              if (p.startsWith('### ')) {
+                return (
+                  <h4
+                    key={pIdx}
+                    style={{
+                      margin: '14px 0 4px',
+                      fontSize: fontSize === 'sm' ? '0.96rem' : fontSize === 'lg' ? '1.15rem' : '1.05rem',
+                      fontWeight: 800,
+                      color: '#38bdf8',
+                    }}
+                  >
+                    {p.replace('### ', '')}
+                  </h4>
+                )
+              }
+              if (p.startsWith('• ') || p.startsWith('- ')) {
+                return (
+                  <div key={pIdx} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', margin: '3px 0' }}>
+                    <span style={{ color: '#06d6a0', marginTop: '4px', fontSize: '0.75rem' }}>●</span>
+                    <span style={{ flex: 1 }}>{renderInlineFormatting(p.substring(2))}</span>
+                  </div>
+                )
+              }
+              if (p.startsWith('⚠️ ') || p.startsWith('❌ ')) {
+                const isWarning = p.startsWith('⚠️ ')
+                return (
+                  <div
+                    key={pIdx}
+                    style={{
+                      padding: '9px 14px',
+                      borderRadius: '8px',
+                      background: isWarning ? 'rgba(245, 158, 11, 0.1)' : 'rgba(239, 68, 68, 0.1)',
+                      borderLeft: `3px solid ${isWarning ? '#f59e0b' : '#ef4444'}`,
+                      color: isWarning ? '#fef08a' : '#fca5a5',
+                      fontSize: '0.88rem',
+                      margin: '4px 0',
+                    }}
+                  >
+                    {renderInlineFormatting(p)}
+                  </div>
+                )
+              }
+              const numMatch = p.match(/^(\d+)\.\s+(.*)$/)
+              if (numMatch) {
+                return (
+                  <div key={pIdx} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', margin: '4px 0' }}>
+                    <span
+                      style={{
+                        width: '20px',
+                        height: '20px',
+                        borderRadius: '6px',
+                        background: 'rgba(56, 189, 248, 0.15)',
+                        color: '#38bdf8',
+                        fontSize: '0.72rem',
+                        fontWeight: 800,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                        marginTop: '2px',
+                      }}
+                    >
+                      {numMatch[1]}
+                    </span>
+                    <span style={{ flex: 1 }}>{renderInlineFormatting(numMatch[2])}</span>
+                  </div>
+                )
+              }
+              return (
+                <p key={pIdx} style={{ margin: '4px 0' }}>
+                  {renderInlineFormatting(p)}
+                </p>
+              )
+            })}
+          </div>
+
+          {/* Column 2: Matching Equipment Blueprint / Diagram Card */}
+          {reading.imageUrl && (
+            <div
+              onClick={() =>
+                setPreviewImage({
+                  url: reading.imageUrl!,
+                  caption: reading.imageCaption || reading.title,
+                  title: `Reading ${reading.readingNumber}: ${reading.title}`,
+                })
+              }
+              style={{
+                borderRadius: '14px',
+                overflow: 'hidden',
+                background: '#070b14',
+                border: '1px solid rgba(56, 189, 248, 0.28)',
+                boxShadow: '0 8px 24px rgba(0,0,0,0.45)',
+                cursor: 'pointer',
+                transition: 'transform 0.18s ease, border-color 0.18s ease',
+                width: '100%',
+                boxSizing: 'border-box',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '9px 14px',
+                  background: 'rgba(15, 23, 42, 0.95)',
+                  borderBottom: '1px solid rgba(255,255,255,0.08)',
+                  flexWrap: 'wrap',
+                  gap: '8px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Layers size={13} style={{ color: '#38bdf8' }} />
+                  <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    Equipment Blueprint
+                  </span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#38bdf8', fontSize: '0.72rem', fontWeight: 700 }}>
+                  <Maximize2 size={12} />
+                  <span>Inspect / Zoom</span>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  padding: '14px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  background: '#050811',
+                  maxHeight: '380px',
+                  width: '100%',
+                  boxSizing: 'border-box',
+                  overflow: 'hidden',
+                }}
+              >
+                <img
+                  src={reading.imageUrl}
+                  alt={reading.title}
+                  loading="lazy"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none'
+                  }}
+                  style={{
+                    maxWidth: '100%',
+                    maxHeight: '350px',
+                    width: 'auto',
+                    height: 'auto',
+                    objectFit: 'contain',
+                    borderRadius: '6px',
+                    display: 'block',
+                  }}
+                />
+              </div>
+
+              {reading.imageCaption && (
+                <div
+                  style={{
+                    padding: '10px 14px',
+                    background: 'rgba(15, 23, 42, 0.95)',
+                    borderTop: '1px solid rgba(255,255,255,0.06)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    fontSize: '0.8rem',
+                    color: '#cbd5e1',
+                  }}
+                >
+                  <Info size={13} style={{ color: '#06d6a0', flexShrink: 0 }} />
+                  <span>{reading.imageCaption}</span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Key Takeaway Card */}
+        {reading.keyTakeaway && (
+          <div
+            style={{
+              padding: '12px 18px',
+              borderRadius: '12px',
+              background: 'linear-gradient(135deg, rgba(6, 214, 160, 0.1) 0%, rgba(56, 189, 248, 0.06) 100%)',
+              border: '1px solid rgba(6, 214, 160, 0.3)',
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: '10px',
+            }}
+          >
+            <CheckCircle2 size={16} style={{ color: '#06d6a0', marginTop: '3px', flexShrink: 0 }} />
+            <div>
+              <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#06d6a0', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                Key Reading Takeaway
+              </span>
+              <p style={{ margin: '3px 0 0', fontSize: '0.88rem', fontWeight: 600, color: '#f8fafc', lineHeight: 1.5 }}>
+                {reading.keyTakeaway}
+              </p>
+            </div>
+          </div>
+        )}
+      </article>
+    )
   }
 
   const filteredVocab = studyModule.vocabulary.filter(
@@ -111,99 +415,97 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
       (v.localContext && v.localContext.toLowerCase().includes(vocabSearch.toLowerCase()))
   )
 
-  const activeDiagram: EquipmentDiagram | null =
-    studyModule.equipmentDiagrams?.find((d) => d.id === selectedDiagramId) ||
-    studyModule.equipmentDiagrams?.[0] ||
-    null
-
-  const fontSizeClass =
-    fontSize === 'sm' ? '0.85rem' : fontSize === 'lg' ? '1.05rem' : '0.94rem'
+  const hasReadings = studyModule.readings && studyModule.readings.length > 0
+  const totalReadings = studyModule.readings?.length || 0
 
   return (
     <div
       style={{
-        borderRadius: '20px',
-        background: 'linear-gradient(180deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 29, 0.97) 100%)',
+        borderRadius: '18px',
+        background: 'linear-gradient(180deg, rgba(15, 23, 42, 0.94) 0%, rgba(10, 15, 29, 0.98) 100%)',
         border: '1px solid rgba(255, 255, 255, 0.1)',
-        boxShadow: '0 12px 40px rgba(0, 0, 0, 0.45)',
+        boxShadow: '0 16px 48px rgba(0, 0, 0, 0.45)',
         color: '#f1f5f9',
         overflow: 'hidden',
         position: 'relative',
+        width: '100%',
+        boxSizing: 'border-box',
       }}
     >
-      {/* ── Top Header Banner with Hero Media ─────────────────────────── */}
+      {/* ── STREAMLINED READER HEADER & TOOLBAR ─────────────────────────── */}
       <div
         style={{
-          padding: '24px 28px 18px',
+          padding: 'clamp(16px, 2.5vw, 24px)',
           borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-          background: 'linear-gradient(90deg, rgba(14, 165, 233, 0.12) 0%, rgba(6, 214, 160, 0.08) 100%)',
+          background: 'linear-gradient(90deg, rgba(14, 165, 233, 0.12) 0%, rgba(6, 214, 160, 0.07) 100%)',
           display: 'flex',
           flexDirection: 'column',
-          gap: '16px',
+          gap: '14px',
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
-          <div style={{ flex: '1 1 500px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px' }}>
+          <div style={{ flex: '1 1 340px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px', flexWrap: 'wrap' }}>
               <span
                 style={{
-                  padding: '4px 10px',
+                  padding: '3px 9px',
                   borderRadius: '999px',
-                  background: 'rgba(6, 214, 160, 0.18)',
+                  background: 'rgba(6, 214, 160, 0.16)',
                   color: '#06d6a0',
-                  fontSize: '0.75rem',
+                  fontSize: '0.74rem',
                   fontWeight: 800,
                   textTransform: 'uppercase',
                   letterSpacing: '0.06em',
                   border: '1px solid rgba(6, 214, 160, 0.3)',
                 }}
               >
-                Week {studyModule.weekNumber} Modular Study Guide
+                Week {studyModule.weekNumber} Study Guide
               </span>
               <span
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: '4px',
-                  fontSize: '0.78rem',
+                  fontSize: '0.76rem',
                   color: '#94a3b8',
                 }}
               >
-                <Clock size={13} style={{ color: '#38bdf8' }} />
+                <Clock size={12} style={{ color: '#38bdf8' }} />
                 {studyModule.estimatedReadTimeMinutes} min read
               </span>
+              {hasReadings && (
+                <span
+                  style={{
+                    padding: '2px 8px',
+                    borderRadius: '6px',
+                    background: 'rgba(56, 189, 248, 0.12)',
+                    color: '#38bdf8',
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                  }}
+                >
+                  {totalReadings} Structured Readings
+                </span>
+              )}
               <span
                 style={{
                   padding: '2px 8px',
                   borderRadius: '6px',
-                  background: 'rgba(56, 189, 248, 0.12)',
-                  color: '#38bdf8',
+                  background: 'rgba(6, 214, 160, 0.12)',
+                  color: '#06d6a0',
                   fontSize: '0.72rem',
                   fontWeight: 700,
                 }}
               >
                 Offline Ready
               </span>
-              {studyModule.equipmentDiagrams && studyModule.equipmentDiagrams.length > 0 && (
-                <span
-                  style={{
-                    padding: '2px 8px',
-                    borderRadius: '6px',
-                    background: 'rgba(168, 85, 247, 0.12)',
-                    color: '#c084fc',
-                    fontSize: '0.72rem',
-                    fontWeight: 700,
-                  }}
-                >
-                  Visual Schematics Included
-                </span>
-              )}
             </div>
+
             <h2
               style={{
                 margin: 0,
-                fontSize: '1.45rem',
-                fontWeight: 800,
+                fontSize: 'clamp(1.2rem, 2.2vw, 1.45rem)',
+                fontWeight: 900,
                 color: '#ffffff',
                 lineHeight: 1.3,
                 letterSpacing: '-0.01em',
@@ -214,7 +516,7 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
             <p
               style={{
                 margin: '6px 0 0',
-                fontSize: '0.9rem',
+                fontSize: '0.88rem',
                 color: 'rgba(226, 232, 240, 0.85)',
                 lineHeight: 1.45,
               }}
@@ -224,7 +526,29 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
           </div>
 
           {/* Reader Controls Toolbar */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+            {/* Low-Bandwidth Data Saver */}
+            <button
+              onClick={() => setLowBandwidthMode((p) => !p)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '6px 10px',
+                borderRadius: '8px',
+                background: lowBandwidthMode ? 'rgba(245, 158, 11, 0.2)' : 'rgba(0, 0, 0, 0.35)',
+                color: lowBandwidthMode ? '#fbbf24' : '#94a3b8',
+                border: `1px solid ${lowBandwidthMode ? 'rgba(245, 158, 11, 0.4)' : 'rgba(255,255,255,0.08)'}`,
+                fontSize: '0.74rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+              title={lowBandwidthMode ? 'Data Saver Active' : 'Switch to Data Saver Mode'}
+            >
+              {lowBandwidthMode ? <WifiOff size={13} /> : <Wifi size={13} />}
+              <span>{lowBandwidthMode ? 'Data Saver ON' : 'Data Saver'}</span>
+            </button>
+
             {/* Font Scaler */}
             <div
               style={{
@@ -242,9 +566,9 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
                   background: fontSize === 'sm' ? 'rgba(56,189,248,0.25)' : 'transparent',
                   color: fontSize === 'sm' ? '#38bdf8' : '#94a3b8',
                   border: 'none',
-                  padding: '4px 7px',
-                  borderRadius: '6px',
-                  fontSize: '0.75rem',
+                  padding: '3px 6px',
+                  borderRadius: '5px',
+                  fontSize: '0.72rem',
                   fontWeight: 700,
                   cursor: 'pointer',
                 }}
@@ -258,13 +582,13 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
                   background: fontSize === 'base' ? 'rgba(56,189,248,0.25)' : 'transparent',
                   color: fontSize === 'base' ? '#38bdf8' : '#94a3b8',
                   border: 'none',
-                  padding: '4px 7px',
-                  borderRadius: '6px',
-                  fontSize: '0.82rem',
+                  padding: '3px 6px',
+                  borderRadius: '5px',
+                  fontSize: '0.78rem',
                   fontWeight: 700,
                   cursor: 'pointer',
                 }}
-                title="Normal text"
+                title="Standard text"
               >
                 A
               </button>
@@ -274,9 +598,9 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
                   background: fontSize === 'lg' ? 'rgba(56,189,248,0.25)' : 'transparent',
                   color: fontSize === 'lg' ? '#38bdf8' : '#94a3b8',
                   border: 'none',
-                  padding: '4px 7px',
-                  borderRadius: '6px',
-                  fontSize: '0.92rem',
+                  padding: '3px 6px',
+                  borderRadius: '5px',
+                  fontSize: '0.86rem',
                   fontWeight: 700,
                   cursor: 'pointer',
                 }}
@@ -292,123 +616,111 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '6px',
-                padding: '7px 12px',
+                gap: '5px',
+                padding: '6px 10px',
                 borderRadius: '8px',
                 background: isSpeaking ? 'rgba(239, 68, 68, 0.2)' : 'rgba(56, 189, 248, 0.15)',
                 color: isSpeaking ? '#f87171' : '#38bdf8',
                 border: `1px solid ${isSpeaking ? 'rgba(239, 68, 68, 0.4)' : 'rgba(56, 189, 248, 0.3)'}`,
-                fontSize: '0.78rem',
+                fontSize: '0.75rem',
                 fontWeight: 700,
                 cursor: 'pointer',
-                transition: 'all 0.2s',
               }}
-              title={isSpeaking ? 'Stop listening' : 'Listen to module summary'}
+              title={isSpeaking ? 'Stop speech' : 'Listen to module summary'}
             >
-              {isSpeaking ? <VolumeX size={14} /> : <Volume2 size={14} />}
-              {isSpeaking ? 'Stop' : 'Listen'}
+              {isSpeaking ? <VolumeX size={13} /> : <Volume2 size={13} />}
+              <span>{isSpeaking ? 'Stop' : 'Listen'}</span>
             </button>
+
+            {/* PDF Export Single Week */}
+            <button
+              onClick={handleExportPdf}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '6px 10px',
+                borderRadius: '8px',
+                background: 'rgba(56, 189, 248, 0.12)',
+                color: '#38bdf8',
+                border: '1px solid rgba(56, 189, 248, 0.28)',
+                fontSize: '0.74rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+              title="Export Week PDF"
+            >
+              <Printer size={12} />
+              <span>Export PDF</span>
+            </button>
+
+            {/* Full 8-Week PDF */}
+            <button
+              onClick={handleExportFullTrackPdf}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '6px 10px',
+                borderRadius: '8px',
+                background: 'rgba(192, 132, 252, 0.12)',
+                color: '#c084fc',
+                border: '1px solid rgba(192, 132, 252, 0.28)',
+                fontSize: '0.74rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+              title="Export Full 8-Week Curriculum PDF"
+            >
+              <Printer size={12} />
+              <span>8-Wk PDF</span>
+            </button>
+
+            {/* Take Automated Quiz Modal Trigger */}
+            {activeQuiz && (
+              <button
+                onClick={() => setShowQuizModal(true)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '6px 12px',
+                  borderRadius: '8px',
+                  background: 'linear-gradient(135deg, rgba(6,214,160,0.2) 0%, rgba(56,189,248,0.2) 100%)',
+                  color: '#06d6a0',
+                  border: '1px solid rgba(6, 214, 160, 0.4)',
+                  fontSize: '0.75rem',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+                title="Take Weekly Assessment Quiz"
+              >
+                <Award size={13} />
+                <span>Take Quiz</span>
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Hero Visual Card (if available) */}
-        {studyModule.heroImageUrl && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '20px',
-              padding: '16px',
-              borderRadius: '14px',
-              background: 'rgba(15, 23, 42, 0.75)',
-              border: '1px solid rgba(56, 189, 248, 0.2)',
-              flexWrap: 'wrap',
-            }}
-          >
-            <div
-              onClick={() =>
-                setPreviewImage({
-                  url: studyModule.heroImageUrl!,
-                  caption: studyModule.heroImageCaption,
-                  title: `${studyModule.title} Schematic`,
-                })
-              }
-              style={{
-                position: 'relative',
-                width: '160px',
-                height: '110px',
-                borderRadius: '10px',
-                overflow: 'hidden',
-                background: '#070b14',
-                border: '1px solid rgba(255,255,255,0.12)',
-                cursor: 'pointer',
-                flexShrink: 0,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <img
-                src={studyModule.heroImageUrl}
-                alt={studyModule.title}
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'contain',
-                  padding: '6px',
-                }}
-              />
-              <div
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  background: 'rgba(0,0,0,0.35)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  opacity: 0,
-                  transition: 'opacity 0.2s',
-                }}
-                onMouseEnter={(e) => (e.currentTarget.style.opacity = '1')}
-                onMouseLeave={(e) => (e.currentTarget.style.opacity = '0')}
-              >
-                <Maximize2 size={18} style={{ color: '#ffffff' }} />
-              </div>
-            </div>
-
-            <div style={{ flex: '1 1 300px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                <Info size={14} style={{ color: '#38bdf8' }} />
-                <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
-                  Technical Visual Blueprint
-                </span>
-              </div>
-              <p style={{ margin: 0, fontSize: '0.86rem', color: '#e2e8f0', lineHeight: 1.5 }}>
-                {studyModule.heroImageCaption || studyModule.overview}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* ── Key Takeaways Highlights ────────────────────────────────── */}
+        {/* Key Takeaways Strip */}
         <div
           style={{
-            padding: '12px 16px',
-            borderRadius: '12px',
+            padding: '10px 14px',
+            borderRadius: '10px',
             background: 'rgba(6, 214, 160, 0.06)',
-            borderLeft: '4px solid #06d6a0',
+            borderLeft: '3px solid #06d6a0',
             display: 'flex',
             flexDirection: 'column',
-            gap: '6px',
+            gap: '4px',
           }}
         >
-          <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#06d6a0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#06d6a0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             Core Study Takeaways
           </span>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            {studyModule.keyTakeaways.map((takeaway, idx) => (
-              <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '0.85rem', color: '#e2e8f0' }}>
-                <CheckCircle2 size={14} style={{ color: '#06d6a0', marginTop: '3px', flexShrink: 0 }} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+            {studyModule.keyTakeaways.slice(0, 3).map((takeaway, idx) => (
+              <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', fontSize: '0.82rem', color: '#e2e8f0' }}>
+                <CheckCircle2 size={13} style={{ color: '#06d6a0', marginTop: '2px', flexShrink: 0 }} />
                 <span>{takeaway}</span>
               </div>
             ))}
@@ -416,920 +728,392 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
         </div>
       </div>
 
-      {/* ── Navigation Tabs Bar ──────────────────────────────────────── */}
-      <div
-        style={{
-          display: 'flex',
-          overflowX: 'auto',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-          background: 'rgba(15, 23, 42, 0.6)',
-          padding: '0 16px',
-          gap: '4px',
-        }}
-      >
-        <button
-          onClick={() => setActiveTab('handbook')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '14px 18px',
-            background: 'transparent',
-            border: 'none',
-            borderBottom: activeTab === 'handbook' ? '3px solid #38bdf8' : '3px solid transparent',
-            color: activeTab === 'handbook' ? '#38bdf8' : '#94a3b8',
-            fontSize: '0.86rem',
-            fontWeight: 700,
-            cursor: 'pointer',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          <BookOpen size={16} />
-          Full Handbook
-        </button>
-
-        <button
-          onClick={() => setActiveTab('sop')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '14px 18px',
-            background: 'transparent',
-            border: 'none',
-            borderBottom: activeTab === 'sop' ? '3px solid #06d6a0' : '3px solid transparent',
-            color: activeTab === 'sop' ? '#06d6a0' : '#94a3b8',
-            fontSize: '0.86rem',
-            fontWeight: 700,
-            cursor: 'pointer',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          <Wrench size={16} />
-          Technical SOPs ({studyModule.technicalSops.length})
-        </button>
-
-        {studyModule.equipmentDiagrams && studyModule.equipmentDiagrams.length > 0 && (
-          <button
-            onClick={() => setActiveTab('schematics')}
+      {/* ── MAIN READING CONTAINER ───────────────────────────────────── */}
+      <div style={{ padding: 'clamp(16px, 2.5vw, 24px)', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        {/* Readings Selector Pill Bar (If modular readings exist) */}
+        {hasReadings && (
+          <div
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '8px',
-              padding: '14px 18px',
-              background: 'transparent',
-              border: 'none',
-              borderBottom: activeTab === 'schematics' ? '3px solid #c084fc' : '3px solid transparent',
-              color: activeTab === 'schematics' ? '#c084fc' : '#94a3b8',
-              fontSize: '0.86rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
+              gap: '6px',
+              overflowX: 'auto',
+              paddingBottom: '4px',
+              WebkitOverflowScrolling: 'touch',
             }}
           >
-            <Layers size={16} />
-            Equipment Schematics ({studyModule.equipmentDiagrams.length})
-          </button>
-        )}
+            <button
+              onClick={() => setSelectedReadingIndex('all')}
+              style={{
+                padding: '6px 14px',
+                borderRadius: '8px',
+                border: selectedReadingIndex === 'all' ? '1px solid #38bdf8' : '1px solid rgba(255,255,255,0.08)',
+                background: selectedReadingIndex === 'all' ? 'rgba(56,189,248,0.2)' : 'rgba(15,23,42,0.6)',
+                color: selectedReadingIndex === 'all' ? '#38bdf8' : '#94a3b8',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              All Readings ({totalReadings})
+            </button>
 
-        {studyModule.videoTimestamps && studyModule.videoTimestamps.length > 0 && (
-          <button
-            onClick={() => setActiveTab('video')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '14px 18px',
-              background: 'transparent',
-              border: 'none',
-              borderBottom: activeTab === 'video' ? '3px solid #06d6a0' : '3px solid transparent',
-              color: activeTab === 'video' ? '#06d6a0' : '#94a3b8',
-              fontSize: '0.86rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <PlayCircle size={16} />
-            Video Chapters ({studyModule.videoTimestamps.length})
-            {studyModule.videoDuration && (
-              <span
+            {studyModule.readings!.map((r, idx) => (
+              <button
+                key={r.id}
+                onClick={() => setSelectedReadingIndex(idx)}
                 style={{
-                  fontSize: '0.68rem',
-                  padding: '1px 6px',
-                  borderRadius: '6px',
-                  background: 'rgba(6,214,160,0.15)',
-                  color: '#06d6a0',
+                  padding: '6px 14px',
+                  borderRadius: '8px',
+                  border: selectedReadingIndex === idx ? '1px solid #06d6a0' : '1px solid rgba(255,255,255,0.08)',
+                  background: selectedReadingIndex === idx ? 'rgba(6,214,160,0.18)' : 'rgba(15,23,42,0.6)',
+                  color: selectedReadingIndex === idx ? '#06d6a0' : '#94a3b8',
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
                 }}
               >
-                {studyModule.videoDuration}
-              </span>
-            )}
-          </button>
+                Reading {r.readingNumber}: {r.title.split('&')[0].split(':')[0].trim()}
+              </button>
+            ))}
+          </div>
         )}
 
-        <button
-          onClick={() => setActiveTab('bayelsa')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '14px 18px',
-            background: 'transparent',
-            border: 'none',
-            borderBottom: activeTab === 'bayelsa' ? '3px solid #f59e0b' : '3px solid transparent',
-            color: activeTab === 'bayelsa' ? '#f59e0b' : '#94a3b8',
-            fontSize: '0.86rem',
-            fontWeight: 700,
-            cursor: 'pointer',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          <MapPin size={16} />
-          Bayelsa Spotlight
-        </button>
-
-        <button
-          onClick={() => setActiveTab('vocabulary')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '14px 18px',
-            background: 'transparent',
-            border: 'none',
-            borderBottom: activeTab === 'vocabulary' ? '3px solid #38bdf8' : '3px solid transparent',
-            color: activeTab === 'vocabulary' ? '#38bdf8' : '#94a3b8',
-            fontSize: '0.86rem',
-            fontWeight: 700,
-            cursor: 'pointer',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          <Sparkles size={16} />
-          Vocational Glossary ({studyModule.vocabulary.length})
-        </button>
-
-        <button
-          onClick={() => setActiveTab('safety')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '14px 18px',
-            background: 'transparent',
-            border: 'none',
-            borderBottom: activeTab === 'safety' ? '3px solid #ef4444' : '3px solid transparent',
-            color: activeTab === 'safety' ? '#ef4444' : '#94a3b8',
-            fontSize: '0.86rem',
-            fontWeight: 700,
-            cursor: 'pointer',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          <ShieldAlert size={16} />
-          Safety &amp; Sanitation
-        </button>
-      </div>
-
-      {/* ── Tab Content Area ─────────────────────────────────────────── */}
-      <div style={{ padding: '24px 28px', fontSize: fontSizeClass, lineHeight: 1.7 }}>
-        {/* TAB 1: FULL HANDBOOK */}
-        {activeTab === 'handbook' && (
-          <div>
-            {renderMarkdownCustom ? (
-              renderMarkdownCustom(studyModule.markdownBody)
+        {/* Reading Cards Display */}
+        {hasReadings ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
+            {selectedReadingIndex === 'all'
+              ? studyModule.readings!.map((reading) => renderReadingSection(reading, totalReadings))
+              : renderReadingSection(studyModule.readings![selectedReadingIndex as number], totalReadings)}
+          </div>
+        ) : (
+          /* Comprehensive Markdown Handbook Body */
+          <div
+            style={{
+              padding: 'clamp(18px, 3vw, 28px)',
+              borderRadius: '16px',
+              background: lowBandwidthMode ? '#0c1424' : 'linear-gradient(180deg, rgba(15, 23, 42, 0.95) 0%, rgba(10, 16, 30, 0.98) 100%)',
+              border: '1px solid rgba(56, 189, 248, 0.18)',
+              boxShadow: lowBandwidthMode ? 'none' : '0 10px 30px rgba(0,0,0,0.35)',
+              color: '#e2e8f0',
+              lineHeight: 1.7,
+              fontSize: fontSize === 'sm' ? '0.88rem' : fontSize === 'lg' ? '1.05rem' : '0.95rem',
+            }}
+          >
+            {studyModule.markdownBody && renderMarkdownCustom ? (
+              <div>{renderMarkdownCustom(studyModule.markdownBody)}</div>
             ) : (
-              <div style={{ whiteSpace: 'pre-line', color: '#e2e8f0' }}>
-                {studyModule.markdownBody}
-              </div>
-            )}
-
-            {/* Direct Workflow Link */}
-            {onOpenPractical && (
-              <div
-                style={{
-                  marginTop: '32px',
-                  padding: '20px',
-                  borderRadius: '14px',
-                  background: 'linear-gradient(90deg, rgba(6,214,160,0.12) 0%, rgba(56,189,248,0.08) 100%)',
-                  border: '1px solid rgba(6,214,160,0.3)',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: '12px',
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 800, color: '#06d6a0', fontSize: '1rem', marginBottom: '2px' }}>
-                    Ready for Workshop Practice?
+              <div>
+                <h3 style={{ margin: '0 0 12px', fontSize: '1.2rem', fontWeight: 800, color: '#ffffff' }}>
+                  Module Overview &amp; Learning Concepts
+                </h3>
+                <p style={{ margin: '0 0 16px', color: '#cbd5e1' }}>{studyModule.overview}</p>
+                {studyModule.markdownBody && (
+                  <div style={{ whiteSpace: 'pre-line', marginTop: '12px' }}>
+                    {studyModule.markdownBody}
                   </div>
-                  <div style={{ fontSize: '0.82rem', color: '#cbd5e1' }}>
-                    Launch the Step-by-Step Practical Workbench for Week {studyModule.weekNumber} to begin live photo/video capture and grading.
-                  </div>
-                </div>
-                <button
-                  onClick={() => onOpenPractical(studyModule.weekNumber)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    padding: '10px 18px',
-                    borderRadius: '10px',
-                    background: '#06d6a0',
-                    color: '#042f2e',
-                    border: 'none',
-                    fontWeight: 800,
-                    fontSize: '0.85rem',
-                    cursor: 'pointer',
-                    boxShadow: '0 4px 14px rgba(6,214,160,0.35)',
-                  }}
-                >
-                  Start Practical Workflow
-                  <ChevronRight size={16} />
-                </button>
+                )}
               </div>
             )}
           </div>
         )}
 
-        {/* TAB 2: TECHNICAL SOPS WITH STEP THUMBNAILS */}
-        {activeTab === 'sop' && (
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '10px' }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#f8fafc' }}>
-                  Standard Operating Procedures (SOP)
-                </h3>
-                <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: '#94a3b8' }}>
-                  Step-by-step technical execution with visual thumbnails and metric standards.
-                </p>
+        {/* ── TECHNICAL SOPS & PRACTICAL EXECUTION CHECKLIST (INTEGRATED) ── */}
+        {studyModule.technicalSops && studyModule.technicalSops.length > 0 && (
+          <div
+            style={{
+              borderRadius: '16px',
+              background: 'rgba(15, 23, 42, 0.85)',
+              border: '1px solid rgba(6, 214, 160, 0.25)',
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              onClick={() => setShowSopSection((prev) => !prev)}
+              style={{
+                padding: '14px 18px',
+                background: 'linear-gradient(90deg, rgba(6, 214, 160, 0.12) 0%, rgba(56, 189, 248, 0.06) 100%)',
+                borderBottom: showSopSection ? '1px solid rgba(255,255,255,0.08)' : 'none',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Wrench size={16} style={{ color: '#06d6a0' }} />
+                <span style={{ fontSize: '0.88rem', fontWeight: 800, color: '#f8fafc' }}>
+                  Technical Standard Operating Procedures (SOPs) — {studyModule.technicalSops.length} Steps
+                </span>
               </div>
-              <button
-                onClick={copySopsToClipboard}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '7px 14px',
-                  borderRadius: '8px',
-                  background: 'rgba(255,255,255,0.06)',
-                  border: '1px solid rgba(255,255,255,0.12)',
-                  color: copiedSop ? '#06d6a0' : '#cbd5e1',
-                  fontSize: '0.78rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                {copiedSop ? <Check size={14} /> : <Copy size={14} />}
-                {copiedSop ? 'Copied SOP' : 'Copy All Steps'}
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#94a3b8', fontSize: '0.78rem' }}>
+                <span>
+                  {Object.values(completedSopSteps).filter(Boolean).length}/{studyModule.technicalSops.length} Completed
+                </span>
+                {showSopSection ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              </div>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              {studyModule.technicalSops.map((sop) => {
-                const isChecked = !!completedSopSteps[sop.stepNumber]
-                return (
-                  <div
-                    key={sop.stepNumber}
-                    style={{
-                      padding: '18px 20px',
-                      borderRadius: '16px',
-                      background: isChecked ? 'rgba(6, 214, 160, 0.08)' : 'rgba(30, 41, 59, 0.55)',
-                      border: `1px solid ${isChecked ? 'rgba(6, 214, 160, 0.35)' : 'rgba(255, 255, 255, 0.08)'}`,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '12px',
-                      transition: 'all 0.2s',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '14px', flexWrap: 'wrap' }}>
+            {showSopSection && (
+              <div style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {studyModule.technicalSops.map((sop) => {
+                  const isChecked = !!completedSopSteps[sop.stepNumber]
+                  return (
+                    <div
+                      key={sop.stepNumber}
+                      onClick={() => toggleSopCheck(sop.stepNumber)}
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: '10px',
+                        background: isChecked ? 'rgba(6, 214, 160, 0.08)' : 'rgba(0,0,0,0.25)',
+                        border: `1px solid ${isChecked ? 'rgba(6, 214, 160, 0.35)' : 'rgba(255,255,255,0.06)'}`,
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: '12px',
+                        cursor: 'pointer',
+                        transition: 'all 0.15s ease',
+                      }}
+                    >
                       <div
-                        onClick={() => toggleSopCheck(sop.stepNumber)}
-                        style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', flex: 1 }}
+                        style={{
+                          width: '22px',
+                          height: '22px',
+                          borderRadius: '6px',
+                          background: isChecked ? '#06d6a0' : 'rgba(255,255,255,0.1)',
+                          color: isChecked ? '#042f2e' : '#cbd5e1',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                          marginTop: '2px',
+                          fontWeight: 800,
+                          fontSize: '0.72rem',
+                        }}
                       >
-                        <div
-                          style={{
-                            width: '26px',
-                            height: '26px',
-                            borderRadius: '8px',
-                            background: isChecked ? '#06d6a0' : 'rgba(255,255,255,0.1)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            color: isChecked ? '#042f2e' : '#ffffff',
-                            fontWeight: 800,
-                            fontSize: '0.78rem',
-                            flexShrink: 0,
-                          }}
-                        >
-                          {isChecked ? <Check size={15} /> : sop.stepNumber}
-                        </div>
-                        <span style={{ fontWeight: 800, color: '#ffffff', fontSize: '0.98rem' }}>
-                          {sop.title}
-                        </span>
+                        {isChecked ? <Check size={14} /> : sop.stepNumber}
                       </div>
 
-                      {sop.standardMetric && (
-                        <span
-                          style={{
-                            padding: '4px 10px',
-                            borderRadius: '6px',
-                            background: 'rgba(56, 189, 248, 0.15)',
-                            color: '#38bdf8',
-                            fontSize: '0.76rem',
-                            fontWeight: 700,
-                            border: '1px solid rgba(56, 189, 248, 0.3)',
-                          }}
-                        >
-                          {sop.standardMetric}
+                      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                        <span style={{ fontSize: '0.9rem', fontWeight: 800, color: isChecked ? '#06d6a0' : '#ffffff' }}>
+                          {sop.title}
                         </span>
-                      )}
-                    </div>
+                        <p style={{ margin: 0, fontSize: '0.84rem', color: '#cbd5e1', lineHeight: 1.5 }}>{sop.action}</p>
 
-                    <div style={{ display: 'flex', gap: '16px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
-                      {/* Visual Thumbnail */}
-                      {sop.imageUrl && (
-                        <div
-                          onClick={() =>
-                            setPreviewImage({
-                              url: sop.imageUrl!,
-                              caption: sop.imageCaption || sop.action,
-                              title: `Step ${sop.stepNumber}: ${sop.title}`,
-                            })
-                          }
-                          style={{
-                            position: 'relative',
-                            width: '120px',
-                            height: '80px',
-                            borderRadius: '8px',
-                            overflow: 'hidden',
-                            background: '#070b14',
-                            border: '1px solid rgba(255,255,255,0.12)',
-                            cursor: 'pointer',
-                            flexShrink: 0,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          <img
-                            src={sop.imageUrl}
-                            alt={sop.title}
-                            style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '4px' }}
-                          />
-                          {sop.thumbnailBadge && (
-                            <span
-                              style={{
-                                position: 'absolute',
-                                bottom: '4px',
-                                left: '4px',
-                                right: '4px',
-                                padding: '1px 4px',
-                                borderRadius: '4px',
-                                background: 'rgba(0,0,0,0.75)',
-                                color: '#38bdf8',
-                                fontSize: '0.62rem',
-                                fontWeight: 700,
-                                textAlign: 'center',
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                              }}
-                            >
-                              {sop.thumbnailBadge}
-                            </span>
-                          )}
-                        </div>
-                      )}
-
-                      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                        <p style={{ margin: 0, color: '#e2e8f0', fontSize: '0.9rem', lineHeight: 1.55 }}>
-                          {sop.action}
-                        </p>
+                        {sop.standardMetric && (
+                          <span style={{ fontSize: '0.76rem', color: '#38bdf8', fontWeight: 700, marginTop: '2px' }}>
+                            Standard Metric: {sop.standardMetric}
+                          </span>
+                        )}
 
                         {sop.caution && (
                           <div
                             style={{
-                              padding: '8px 12px',
-                              borderRadius: '8px',
-                              background: 'rgba(239, 68, 68, 0.1)',
-                              borderLeft: '3px solid #ef4444',
-                              color: '#fca5a5',
-                              fontSize: '0.82rem',
+                              marginTop: '4px',
                               display: 'flex',
                               alignItems: 'center',
                               gap: '6px',
+                              color: '#fbbf24',
+                              fontSize: '0.76rem',
                             }}
                           >
-                            <AlertTriangle size={14} style={{ flexShrink: 0 }} />
-                            <span><strong>Caution:</strong> {sop.caution}</span>
+                            <AlertTriangle size={12} style={{ color: '#f59e0b', flexShrink: 0 }} />
+                            <span>{sop.caution}</span>
                           </div>
                         )}
                       </div>
                     </div>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 3: SCHEMATICS & EQUIPMENT BREAKDOWN */}
-        {activeTab === 'schematics' && (
-          <div>
-            <div style={{ marginBottom: '18px' }}>
-              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#f8fafc' }}>
-                Equipment Breakdown &amp; Technical Diagrams
-              </h3>
-              <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: '#94a3b8' }}>
-                High-definition tool schematics, part nomenclature, and anatomical clearance guides.
-              </p>
-            </div>
-
-            {studyModule.equipmentDiagrams && studyModule.equipmentDiagrams.length > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                {/* Diagram Selector Tabs if multiple */}
-                {studyModule.equipmentDiagrams.length > 1 && (
-                  <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '4px' }}>
-                    {studyModule.equipmentDiagrams.map((d) => (
-                      <button
-                        key={d.id}
-                        onClick={() => setSelectedDiagramId(d.id)}
-                        style={{
-                          padding: '8px 14px',
-                          borderRadius: '8px',
-                          background: selectedDiagramId === d.id ? 'rgba(192, 132, 252, 0.2)' : 'rgba(255,255,255,0.05)',
-                          color: selectedDiagramId === d.id ? '#c084fc' : '#cbd5e1',
-                          border: `1px solid ${selectedDiagramId === d.id ? 'rgba(192, 132, 252, 0.4)' : 'rgba(255,255,255,0.1)'}`,
-                          fontSize: '0.82rem',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {d.title}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {activeDiagram && (
-                  <div
-                    style={{
-                      borderRadius: '16px',
-                      background: 'rgba(30, 41, 59, 0.6)',
-                      border: '1px solid rgba(255, 255, 255, 0.1)',
-                      padding: '20px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '16px',
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <span
-                            style={{
-                              padding: '2px 8px',
-                              borderRadius: '6px',
-                              background: 'rgba(192, 132, 252, 0.15)',
-                              color: '#c084fc',
-                              fontSize: '0.72rem',
-                              fontWeight: 700,
-                              textTransform: 'uppercase',
-                            }}
-                          >
-                            {activeDiagram.category}
-                          </span>
-                          <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#ffffff' }}>
-                            {activeDiagram.title}
-                          </h4>
-                        </div>
-                        <p style={{ margin: '4px 0 0', fontSize: '0.86rem', color: '#94a3b8' }}>
-                          {activeDiagram.description}
-                        </p>
-                      </div>
-
-                      <button
-                        onClick={() =>
-                          setPreviewImage({
-                            url: activeDiagram.diagramUrl,
-                            caption: activeDiagram.caption || activeDiagram.description,
-                            title: activeDiagram.title,
-                          })
-                        }
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          padding: '6px 12px',
-                          borderRadius: '8px',
-                          background: 'rgba(56, 189, 248, 0.15)',
-                          color: '#38bdf8',
-                          border: '1px solid rgba(56, 189, 248, 0.3)',
-                          fontSize: '0.78rem',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <Maximize2 size={13} />
-                        Fullscreen Schematic
-                      </button>
-                    </div>
-
-                    {/* Diagram Display Canvas */}
-                    <div
-                      style={{
-                        width: '100%',
-                        minHeight: '260px',
-                        maxHeight: '420px',
-                        background: '#070b14',
-                        borderRadius: '12px',
-                        border: '1px solid rgba(255,255,255,0.08)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        overflow: 'hidden',
-                        padding: '16px',
-                      }}
-                    >
-                      <img
-                        src={activeDiagram.diagramUrl}
-                        alt={activeDiagram.title}
-                        style={{
-                          maxWidth: '100%',
-                          maxHeight: '100%',
-                          objectFit: 'contain',
-                        }}
-                      />
-                    </div>
-
-                    {activeDiagram.caption && (
-                      <div style={{ fontSize: '0.82rem', color: '#94a3b8', fontStyle: 'italic', textAlign: 'center' }}>
-                        {activeDiagram.caption}
-                      </div>
-                    )}
-
-                    {/* Annotations & Technical Parts Callouts */}
-                    {activeDiagram.annotations && activeDiagram.annotations.length > 0 && (
-                      <div style={{ marginTop: '8px' }}>
-                        <h5 style={{ margin: '0 0 10px', fontSize: '0.88rem', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
-                          Component Annotations &amp; Engineering Specs
-                        </h5>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '10px' }}>
-                          {activeDiagram.annotations.map((ann, idx) => (
-                            <div
-                              key={idx}
-                              style={{
-                                padding: '12px 14px',
-                                borderRadius: '10px',
-                                background: 'rgba(15, 23, 42, 0.6)',
-                                border: '1px solid rgba(255, 255, 255, 0.06)',
-                              }}
-                            >
-                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                                <span style={{ fontWeight: 800, color: '#f8fafc', fontSize: '0.88rem' }}>
-                                  {ann.label}
-                                </span>
-                                {ann.badge && (
-                                  <span
-                                    style={{
-                                      padding: '2px 6px',
-                                      borderRadius: '4px',
-                                      background: 'rgba(6, 214, 160, 0.15)',
-                                      color: '#06d6a0',
-                                      fontSize: '0.68rem',
-                                      fontWeight: 700,
-                                    }}
-                                  >
-                                    {ann.badge}
-                                  </span>
-                                )}
-                              </div>
-                              <p style={{ margin: 0, fontSize: '0.82rem', color: '#94a3b8', lineHeight: 1.45 }}>
-                                {ann.description}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div
-                style={{
-                  padding: '36px',
-                  borderRadius: '16px',
-                  background: 'rgba(30, 41, 59, 0.4)',
-                  textAlign: 'center',
-                  color: '#94a3b8',
-                }}
-              >
-                No specific equipment diagrams uploaded for this week.
+                  )
+                })}
               </div>
             )}
           </div>
         )}
 
-        {/* TAB 4: VIDEO CHAPTERS & SYNCHRONIZED DEMONSTRATIONS */}
-        {activeTab === 'video' && studyModule.videoTimestamps && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        {/* ── BAYELSA & NIGER DELTA MARKET SPOTLIGHT ──────────────────── */}
+        {studyModule.bayelsaIndustrySpotlight && (
+          <div
+            style={{
+              padding: '16px 20px',
+              borderRadius: '16px',
+              background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, rgba(217, 119, 6, 0.04) 100%)',
+              border: '1px solid rgba(245, 158, 11, 0.25)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <MapPin size={16} style={{ color: '#fbbf24' }} />
+              <span style={{ fontSize: '0.84rem', fontWeight: 800, color: '#fbbf24', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                Bayelsa Market &amp; Local Business Context: {studyModule.bayelsaIndustrySpotlight.locationFocus}
+              </span>
+            </div>
+
+            <p style={{ margin: 0, fontSize: '0.88rem', color: '#fef3c7', lineHeight: 1.6 }}>
+              {studyModule.bayelsaIndustrySpotlight.marketInsight}
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '4px' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', fontSize: '0.82rem', color: '#fde68a' }}>
+                <span style={{ color: '#f59e0b', marginTop: '2px' }}>●</span>
+                <span><strong>Sourcing:</strong> {studyModule.bayelsaIndustrySpotlight.equipmentSourcingTip}</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', fontSize: '0.82rem', color: '#fde68a' }}>
+                <span style={{ color: '#f59e0b', marginTop: '2px' }}>●</span>
+                <span><strong>Pricing:</strong> {studyModule.bayelsaIndustrySpotlight.pricingGuidelineNgn}</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── VOCATIONAL TECHNICAL GLOSSARY (COLLAPSIBLE) ─────────────── */}
+        {studyModule.vocabulary && studyModule.vocabulary.length > 0 && (
+          <div
+            style={{
+              borderRadius: '16px',
+              background: 'rgba(15, 23, 42, 0.75)',
+              border: '1px solid rgba(255,255,255,0.08)',
+              overflow: 'hidden',
+            }}
+          >
             <div
+              onClick={() => setShowGlossarySection((prev) => !prev)}
               style={{
+                padding: '14px 18px',
+                background: 'rgba(15, 23, 42, 0.9)',
+                borderBottom: showGlossarySection ? '1px solid rgba(255,255,255,0.08)' : 'none',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '12px',
-                padding: '16px 20px',
-                borderRadius: '14px',
-                background: 'rgba(6,214,160,0.08)',
-                border: '1px solid rgba(6,214,160,0.25)',
+                cursor: 'pointer',
               }}
             >
-              <div>
-                <span style={{ fontSize: '0.74rem', fontWeight: 800, textTransform: 'uppercase', color: '#06d6a0', letterSpacing: '0.06em' }}>
-                  Synchronized Masterclass Video Chapters
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <BookOpen size={16} style={{ color: '#38bdf8' }} />
+                <span style={{ fontSize: '0.88rem', fontWeight: 800, color: '#f8fafc' }}>
+                  Vocational Technical Glossary ({studyModule.vocabulary.length} Terms)
                 </span>
-                <h3 style={{ margin: '4px 0 0', fontSize: '1.15rem', fontWeight: 800, color: '#f8fafc' }}>
-                  Week {studyModule.weekNumber} Video Demonstration Chapters
-                </h3>
               </div>
-              {studyModule.videoDuration && (
-                <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#06d6a0', background: 'rgba(6,214,160,0.18)', padding: '4px 12px', borderRadius: '12px' }}>
-                  Runtime: {studyModule.videoDuration}
-                </span>
-              )}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#94a3b8', fontSize: '0.78rem' }}>
+                <span>{showGlossarySection ? 'Hide Terms' : 'Show Terms'}</span>
+                {showGlossarySection ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              </div>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {studyModule.videoTimestamps.map((vt, idx) => (
+            {showGlossarySection && (
+              <div style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div
-                  key={idx}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '14px 16px',
-                    borderRadius: '12px',
-                    background: 'rgba(15, 23, 42, 0.75)',
-                    border: '1px solid rgba(255, 255, 255, 0.08)',
-                    gap: '14px',
-                    flexWrap: 'wrap',
-                    transition: 'all 0.15s ease',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: 1 }}>
-                    <div
-                      style={{
-                        padding: '6px 10px',
-                        borderRadius: '8px',
-                        background: 'rgba(6,214,160,0.15)',
-                        border: '1px solid rgba(6,214,160,0.3)',
-                        color: '#06d6a0',
-                        fontSize: '0.78rem',
-                        fontWeight: 800,
-                        fontFamily: 'monospace',
-                        flexShrink: 0,
-                      }}
-                    >
-                      {vt.timestamp}
-                    </div>
-                    <div style={{ minWidth: 0 }}>
-                      <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 700, color: '#f8fafc' }}>
-                        {vt.title}
-                      </h4>
-                      {vt.description && (
-                        <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: 'rgba(244,239,228,0.65)', lineHeight: 1.4 }}>
-                          {vt.description}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <button
-                    onClick={() => {
-                      if (onJumpToVideoTimestamp) {
-                        onJumpToVideoTimestamp(vt.seconds)
-                      }
-                    }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      padding: '7px 14px',
-                      borderRadius: '8px',
-                      background: 'linear-gradient(135deg, rgba(6,214,160,0.2) 0%, rgba(34,211,238,0.2) 100%)',
-                      border: '1px solid rgba(6,214,160,0.4)',
-                      color: '#06d6a0',
-                      fontSize: '0.78rem',
-                      fontWeight: 800,
-                      cursor: 'pointer',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <PlayCircle size={14} />
-                    <span>Watch Chapter ({vt.timestamp})</span>
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 5: BAYELSA SPOTLIGHT */}
-        {activeTab === 'bayelsa' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div
-              style={{
-                padding: '20px 24px',
-                borderRadius: '16px',
-                background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(217, 119, 6, 0.05) 100%)',
-                border: '1px solid rgba(245, 158, 11, 0.3)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                <MapPin size={18} style={{ color: '#f59e0b' }} />
-                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#fcd34d' }}>
-                  Regional Location Focus
-                </h3>
-              </div>
-              <p style={{ margin: 0, fontSize: '0.96rem', fontWeight: 700, color: '#ffffff' }}>
-                {studyModule.bayelsaIndustrySpotlight.locationFocus}
-              </p>
-            </div>
-
-            <div
-              style={{
-                padding: '20px 24px',
-                borderRadius: '16px',
-                background: 'rgba(30, 41, 59, 0.6)',
-                border: '1px solid rgba(255,255,255,0.08)',
-              }}
-            >
-              <h4 style={{ margin: '0 0 8px', fontSize: '0.92rem', fontWeight: 800, color: '#38bdf8' }}>
-                Local Market Dynamics &amp; Environmental Factors
-              </h4>
-              <p style={{ margin: 0, color: '#e2e8f0', fontSize: '0.9rem', lineHeight: 1.6 }}>
-                {studyModule.bayelsaIndustrySpotlight.marketInsight}
-              </p>
-            </div>
-
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-                gap: '14px',
-              }}
-            >
-              <div
-                style={{
-                  padding: '18px 20px',
-                  borderRadius: '14px',
-                  background: 'rgba(6, 214, 160, 0.08)',
-                  border: '1px solid rgba(6, 214, 160, 0.25)',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px', color: '#06d6a0', fontWeight: 800, fontSize: '0.84rem' }}>
-                  <Wrench size={15} />
-                  Equipment Sourcing Hubs
-                </div>
-                <p style={{ margin: 0, fontSize: '0.88rem', color: '#cbd5e1' }}>
-                  {studyModule.bayelsaIndustrySpotlight.equipmentSourcingTip}
-                </p>
-              </div>
-
-              <div
-                style={{
-                  padding: '18px 20px',
-                  borderRadius: '14px',
-                  background: 'rgba(168, 85, 247, 0.08)',
-                  border: '1px solid rgba(168, 85, 247, 0.25)',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px', color: '#c084fc', fontWeight: 800, fontSize: '0.84rem' }}>
-                  <DollarSign size={15} />
-                  Bayelsa Market Pricing Guide
-                </div>
-                <p style={{ margin: 0, fontSize: '0.88rem', fontWeight: 700, color: '#ffffff' }}>
-                  {studyModule.bayelsaIndustrySpotlight.pricingGuidelineNgn}
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 5: VOCATIONAL GLOSSARY */}
-        {activeTab === 'vocabulary' && (
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#f8fafc' }}>
-                  Vocational Jargon &amp; Local Glossary
-                </h3>
-                <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: '#94a3b8' }}>
-                  Master both international technical terms and colloquial workshop terminology.
-                </p>
-              </div>
-
-              <div style={{ position: 'relative', minWidth: '220px' }}>
-                <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
-                <input
-                  type="text"
-                  placeholder="Search terms..."
-                  value={vocabSearch}
-                  onChange={(e) => setVocabSearch(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '7px 12px 7px 32px',
+                    gap: '8px',
+                    padding: '8px 12px',
                     borderRadius: '8px',
                     background: 'rgba(0,0,0,0.3)',
                     border: '1px solid rgba(255,255,255,0.1)',
-                    color: '#ffffff',
-                    fontSize: '0.82rem',
-                    outline: 'none',
-                  }}
-                />
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '12px' }}>
-              {filteredVocab.map((item, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    padding: '16px 18px',
-                    borderRadius: '14px',
-                    background: 'rgba(30, 41, 59, 0.5)',
-                    border: '1px solid rgba(192, 132, 252, 0.2)',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginBottom: '4px' }}>
-                    <span style={{ fontWeight: 800, color: '#c084fc', fontSize: '1rem' }}>
-                      {item.term}
-                    </span>
-                    {item.phonetic && (
-                      <span style={{ fontSize: '0.75rem', color: '#94a3b8', fontStyle: 'italic' }}>
-                        /{item.phonetic}/
-                      </span>
-                    )}
-                  </div>
-                  <p style={{ margin: '0 0 8px', fontSize: '0.88rem', color: '#e2e8f0', lineHeight: 1.5 }}>
-                    {item.definition}
-                  </p>
-                  {item.localContext && (
-                    <div
-                      style={{
-                        padding: '6px 10px',
-                        borderRadius: '6px',
-                        background: 'rgba(192, 132, 252, 0.08)',
-                        fontSize: '0.78rem',
-                        color: '#d8b4fe',
-                      }}
+                  <Search size={14} style={{ color: '#94a3b8' }} />
+                  <input
+                    type="text"
+                    value={vocabSearch}
+                    onChange={(e) => setVocabSearch(e.target.value)}
+                    placeholder="Search terminology or local context..."
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: '#ffffff',
+                      fontSize: '0.84rem',
+                      outline: 'none',
+                      width: '100%',
+                    }}
+                  />
+                  {vocabSearch && (
+                    <button
+                      onClick={() => setVocabSearch('')}
+                      style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer' }}
                     >
-                      <strong>Local Context:</strong> {item.localContext}
-                    </div>
+                      <X size={14} />
+                    </button>
                   )}
                 </div>
-              ))}
-            </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '10px' }}>
+                  {filteredVocab.map((item, idx) => (
+                    <div
+                      key={idx}
+                      style={{
+                        padding: '12px',
+                        borderRadius: '10px',
+                        background: 'rgba(0,0,0,0.2)',
+                        border: '1px solid rgba(56, 189, 248, 0.15)',
+                      }}
+                    >
+                      <span style={{ fontSize: '0.88rem', fontWeight: 800, color: '#38bdf8', display: 'block' }}>
+                        {item.term}
+                      </span>
+                      <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: '#cbd5e1', lineHeight: 1.45 }}>
+                        {item.definition}
+                      </p>
+                      {item.localContext && (
+                        <span style={{ display: 'block', margin: '4px 0 0', fontSize: '0.74rem', color: '#06d6a0', fontStyle: 'italic' }}>
+                          Local context: {item.localContext}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
-        {/* TAB 6: SAFETY & SANITATION */}
-        {activeTab === 'safety' && (
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
-              <ShieldAlert size={20} style={{ color: '#ef4444' }} />
-              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#f87171' }}>
-                Non-Negotiable Safety &amp; Infection Control Protocols
-              </h3>
+        {/* ── AUTOMATED CERTIFICATION QUIZ CTA BANNER ─────────────────── */}
+        {activeQuiz && (
+          <div
+            style={{
+              marginTop: '10px',
+              padding: '20px',
+              borderRadius: '16px',
+              background: 'linear-gradient(135deg, rgba(6, 214, 160, 0.15) 0%, rgba(56, 189, 248, 0.12) 100%)',
+              border: '1px solid rgba(6, 214, 160, 0.35)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '16px',
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <Award size={28} style={{ color: '#06d6a0', flexShrink: 0 }} />
+              <div>
+                <span style={{ fontSize: '0.96rem', fontWeight: 900, color: '#ffffff', display: 'block' }}>
+                  Week {studyModule.weekNumber} Mastery Certification Quiz
+                </span>
+                <span style={{ fontSize: '0.82rem', color: '#cbd5e1' }}>
+                  {activeQuiz.questions.length} scenario-based questions • Pass with {activeQuiz.passPercentage}% to unlock badge
+                </span>
+              </div>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {studyModule.safetyAndSanitation.map((safetyItem, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    padding: '14px 18px',
-                    borderRadius: '12px',
-                    background: 'rgba(239, 68, 68, 0.08)',
-                    borderLeft: '4px solid #ef4444',
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: '10px',
-                  }}
-                >
-                  <AlertTriangle size={16} style={{ color: '#f87171', marginTop: '3px', flexShrink: 0 }} />
-                  <span style={{ color: '#fecaca', fontSize: '0.9rem', lineHeight: 1.5 }}>
-                    {safetyItem}
-                  </span>
-                </div>
-              ))}
-            </div>
+
+            <button
+              onClick={() => setShowQuizModal(true)}
+              style={{
+                padding: '10px 20px',
+                borderRadius: '10px',
+                background: '#06d6a0',
+                color: '#042f2e',
+                border: 'none',
+                fontSize: '0.85rem',
+                fontWeight: 800,
+                cursor: 'pointer',
+                boxShadow: '0 4px 14px rgba(6, 214, 160, 0.35)',
+              }}
+            >
+              Start Automated Quiz
+            </button>
           </div>
         )}
       </div>
@@ -1347,13 +1131,13 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
             alignItems: 'center',
             justifyContent: 'center',
             zIndex: 9999,
-            padding: '24px',
+            padding: '20px',
           }}
         >
           <div
             onClick={(e) => e.stopPropagation()}
             style={{
-              maxWidth: '900px',
+              maxWidth: '920px',
               width: '100%',
               background: '#0f172a',
               borderRadius: '20px',
@@ -1369,13 +1153,13 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                padding: '16px 24px',
+                padding: '14px 20px',
                 borderBottom: '1px solid rgba(255,255,255,0.1)',
                 background: 'rgba(30, 41, 59, 0.6)',
               }}
             >
-              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#ffffff' }}>
-                {previewImage.title || 'Technical Diagram Preview'}
+              <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: '#ffffff' }}>
+                {previewImage.title || 'Technical Blueprint Inspection'}
               </h3>
               <button
                 onClick={() => setPreviewImage(null)}
@@ -1398,7 +1182,7 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
 
             <div
               style={{
-                padding: '24px',
+                padding: '20px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -1417,10 +1201,10 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
             {previewImage.caption && (
               <div
                 style={{
-                  padding: '14px 24px',
-                  background: 'rgba(15, 23, 42, 0.9)',
+                  padding: '12px 20px',
+                  background: 'rgba(15, 23, 42, 0.95)',
                   borderTop: '1px solid rgba(255,255,255,0.08)',
-                  fontSize: '0.86rem',
+                  fontSize: '0.84rem',
                   color: '#cbd5e1',
                   lineHeight: 1.5,
                 }}
@@ -1430,6 +1214,17 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
             )}
           </div>
         </div>
+      )}
+
+      {/* ── Automated Certification Quiz Modal ───────────────────────── */}
+      {showQuizModal && activeQuiz && (
+        <AutomatedQuizModal
+          quiz={activeQuiz}
+          onClose={() => setShowQuizModal(false)}
+          onQuizPassed={(week, score, badge) => {
+            console.log(`Passed Week ${week} quiz with ${score}%! Unlocked ${badge}`)
+          }}
+        />
       )}
     </div>
   )

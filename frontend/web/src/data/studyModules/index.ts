@@ -5,12 +5,21 @@ import { TAILORING_STUDY_MODULES } from './tailoringStudyModules'
 import { CATERING_STUDY_MODULES } from './cateringStudyModules'
 import { HAIRDRESSING_STUDY_MODULES } from './hairdressingStudyModules'
 
+import { MARINE_ENGINE_STUDY_MODULES } from './marineEngineStudyModules'
+import { AQUACULTURE_STUDY_MODULES } from './aquacultureStudyModules'
+import { WELDING_STUDY_MODULES } from './weldingStudyModules'
+import { PLUMBING_STUDY_MODULES } from './plumbingStudyModules'
+
 export * from './types'
 export { BARBING_STUDY_MODULES } from './barbingStudyModules'
 export { SOLAR_STUDY_MODULES } from './solarStudyModules'
 export { TAILORING_STUDY_MODULES } from './tailoringStudyModules'
 export { CATERING_STUDY_MODULES } from './cateringStudyModules'
 export { HAIRDRESSING_STUDY_MODULES } from './hairdressingStudyModules'
+export { MARINE_ENGINE_STUDY_MODULES } from './marineEngineStudyModules'
+export { AQUACULTURE_STUDY_MODULES } from './aquacultureStudyModules'
+export { WELDING_STUDY_MODULES } from './weldingStudyModules'
+export { PLUMBING_STUDY_MODULES } from './plumbingStudyModules'
 
 export const STUDY_MODULES_BY_TRACK: Record<string, StudyModuleData[]> = {
   barbing: BARBING_STUDY_MODULES,
@@ -23,6 +32,14 @@ export const STUDY_MODULES_BY_TRACK: Record<string, StudyModuleData[]> = {
   culinary: CATERING_STUDY_MODULES,
   hairdressing: HAIRDRESSING_STUDY_MODULES,
   cosmetology: HAIRDRESSING_STUDY_MODULES,
+  'marine-engine': MARINE_ENGINE_STUDY_MODULES,
+  marine: MARINE_ENGINE_STUDY_MODULES,
+  aquaculture: AQUACULTURE_STUDY_MODULES,
+  fisheries: AQUACULTURE_STUDY_MODULES,
+  welding: WELDING_STUDY_MODULES,
+  fabrication: WELDING_STUDY_MODULES,
+  plumbing: PLUMBING_STUDY_MODULES,
+  irrigation: PLUMBING_STUDY_MODULES,
 }
 
 export function normalizeTrackSlug(input?: string | number): string {

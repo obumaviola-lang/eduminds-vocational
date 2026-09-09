@@ -20,6 +20,7 @@ import SolarCalculator from './components/SolarCalculator'
 import StudentProgress from './components/StudentProgress'
 import ProfessionalPortfolio from './components/ProfessionalPortfolio'
 import ResourceHub from './components/ResourceHub'
+import PracticalSubmissionPortal from './components/PracticalSubmissionPortal'
 import StepByStepPracticalWorkflow from './components/StepByStepPracticalWorkflow'
 
 // Note: VideoPlayer is an named export (to avoid default-export conflicts)
@@ -158,6 +159,8 @@ function App() {
 
         {/* Other routes (kept as-is, they already perform their own guards) */}
         <Route path="/upload-practical" element={<UploadPractical />} />
+        <Route path="/submit-practical" element={<PracticalSubmissionPortal />} />
+        <Route path="/practical-submission" element={<PracticalSubmissionPortal />} />
         <Route path="/practical-workflow" element={<StepByStepPracticalWorkflow />} />
         <Route path="/practical-workflow/:trackKey" element={<StepByStepPracticalWorkflow />} />
         <Route path="/step-practical" element={<StepByStepPracticalWorkflow />} />
@@ -171,7 +174,13 @@ function App() {
         <Route path="/portfolio/:userId" element={<ProfessionalPortfolio />} />
         <Route path="/resource-hub" element={<ResourceHub />} />
         <Route path="/classroom/:skillId" element={<Classroom />} />
+        <Route path="/classroom/:skillId/week/:week" element={<Classroom />} />
         <Route path="/classroom" element={<Classroom />} />
+        <Route path="/curriculum" element={<Classroom />} />
+        <Route path="/curriculum/:skillId" element={<Classroom />} />
+        <Route path="/curriculum/:skillId/week/:week" element={<Classroom />} />
+        <Route path="/trade/:skillId" element={<Classroom />} />
+        <Route path="/trade/:skillId/week/:week" element={<Classroom />} />
         <Route path="/recruiter" element={<RecruiterPortal />} />
         <Route path="/recruiters" element={<RecruiterPortal />} />
         <Route path="/talents" element={<RecruiterPortal />} />

@@ -88,18 +88,21 @@ export default function RoleSwitcherBar() {
           display: 'flex',
           alignItems: 'center',
           gap: '8px',
-          padding: isCollapsed ? '6px 14px' : '8px 12px',
+          padding: isCollapsed ? '6px 14px' : '8px 14px',
           borderRadius: '24px',
-          background: 'rgba(10, 19, 30, 0.88)',
+          background: 'rgba(8, 17, 26, 0.94)',
           backdropFilter: 'blur(16px)',
           WebkitBackdropFilter: 'blur(16px)',
           border: isSimulating
-            ? '1px solid rgba(245, 158, 11, 0.65)'
-            : '1px solid rgba(244, 239, 228, 0.18)',
+            ? '1px solid rgba(245, 158, 11, 0.75)'
+            : '1px solid rgba(255, 255, 255, 0.15)',
           boxShadow: isSimulating
-            ? '0 12px 36px -6px rgba(245, 158, 11, 0.35), 0 0 16px rgba(245, 158, 11, 0.15)'
-            : '0 12px 36px -8px rgba(0, 0, 0, 0.65)',
+            ? '0 12px 36px -6px rgba(245, 158, 11, 0.4), 0 0 20px rgba(245, 158, 11, 0.2)'
+            : '0 12px 36px -8px rgba(0, 0, 0, 0.75)',
           transition: 'all 240ms ease',
+          maxWidth: 'calc(100vw - 32px)',
+          overflowX: 'auto',
+          scrollbarWidth: 'none',
         }}
       >
         {/* Header Indicator */}

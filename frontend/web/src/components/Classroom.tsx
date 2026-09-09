@@ -40,7 +40,6 @@ import {
   AlertTriangle,
   ExternalLink,
   X,
-  Search,
   Grid,
   ArrowRight,
   Maximize2,
@@ -51,6 +50,8 @@ import {
   PanelLeftOpen,
   Image as ImageIcon,
   Compass,
+  Layers,
+  Info,
 } from 'lucide-react'
 import VideoPlayer from './VideoPlayer'
 import type { ChapterData, ChecklistItemData } from './VideoPlayer'
@@ -70,7 +71,6 @@ import {
   DEFAULT_VOCATIONAL_TRACKS,
   BARBING_FULL_CHAPTERS,
   getStructuredTrackSyllabus,
-  getTrackDirectoryMeta,
   resolveCanonicalTrackSlug,
   type VocationalSkill,
   type RoadmapData,
@@ -79,92 +79,10 @@ import {
 } from '../data/vocationalCurricula'
 import { getStudyModule } from '../data/studyModules'
 import { StudyContentReader } from './StudyContentReader'
+import TrackDirectory from './TrackDirectory'
+import TradeCurriculumOverview from './TradeCurriculumOverview'
 
-// ── Skeletons ─────────────────────────────────────────────────────────────────
 
-function TrackCardSkeleton() {
-  return (
-    <div
-      style={{
-        borderRadius: '18px',
-        padding: '22px',
-        background: 'linear-gradient(135deg, rgba(15,23,42,0.8) 0%, rgba(30,41,59,0.5) 100%)',
-        border: '1px solid rgba(255,255,255,0.08)',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        gap: '16px',
-        minHeight: '270px',
-        position: 'relative',
-        overflow: 'hidden',
-      }}
-    >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div
-            style={{
-              width: '44px',
-              height: '44px',
-              borderRadius: '12px',
-              background: 'rgba(255,255,255,0.07)',
-              animation: 'pulse 1.5s infinite ease-in-out',
-            }}
-          />
-          <div
-            style={{
-              width: '130px',
-              height: '22px',
-              borderRadius: '12px',
-              background: 'rgba(255,255,255,0.07)',
-              animation: 'pulse 1.5s infinite ease-in-out',
-            }}
-          />
-        </div>
-        <div
-          style={{
-            width: '80%',
-            height: '24px',
-            borderRadius: '6px',
-            background: 'rgba(255,255,255,0.09)',
-            animation: 'pulse 1.5s infinite ease-in-out',
-          }}
-        />
-        <div
-          style={{
-            width: '100%',
-            height: '14px',
-            borderRadius: '4px',
-            background: 'rgba(255,255,255,0.05)',
-            animation: 'pulse 1.5s infinite ease-in-out',
-          }}
-        />
-        <div
-          style={{
-            width: '90%',
-            height: '14px',
-            borderRadius: '4px',
-            background: 'rgba(255,255,255,0.05)',
-            animation: 'pulse 1.5s infinite ease-in-out',
-          }}
-        />
-        <div style={{ display: 'flex', gap: '6px', marginTop: '4px' }}>
-          <div style={{ width: '85px', height: '22px', borderRadius: '8px', background: 'rgba(255,255,255,0.06)' }} />
-          <div style={{ width: '95px', height: '22px', borderRadius: '8px', background: 'rgba(255,255,255,0.06)' }} />
-          <div style={{ width: '75px', height: '22px', borderRadius: '8px', background: 'rgba(255,255,255,0.06)' }} />
-        </div>
-      </div>
-      <div
-        style={{
-          width: '100%',
-          height: '42px',
-          borderRadius: '12px',
-          background: 'rgba(255,255,255,0.08)',
-          animation: 'pulse 1.5s infinite ease-in-out',
-        }}
-      />
-    </div>
-  )
-}
 
 // ── Interfaces ────────────────────────────────────────────────────────────────
 
@@ -426,21 +344,46 @@ function formatInline(text: string): ReactElement {
 
 export default function Classroom() {
   const navigate = useNavigate()
-  const { skillId } = useParams<{ skillId?: string }>()
+  const { skillId, week: routeWeek } = useParams<{ skillId?: string; week?: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
-  const weekParam = searchParams.get('week')
+  const weekParam = routeWeek || searchParams.get('week')
 
   const [skills, setSkills] = useState<VocationalSkill[]>([])
   const [skillsLoading, setSkillsLoading] = useState(true)
 
-  const [selectedSkillId, setSelectedSkillId] = useState<number | null>(
-    skillId ? Number(skillId) : null
-  )
+  const [selectedSkillId, setSelectedSkillId] = useState<number | null>(() => {
+    if (!skillId) return null
+    const num = Number(skillId)
+    if (!isNaN(num) && num > 0) return num
+    const s = skillId.toLowerCase()
+    if (s.includes('barb') || s.includes('groom')) return 7
+    if (s.includes('marine') || s.includes('engine')) return 1
+    if (s.includes('aqua') || s.includes('fish')) return 2
+    if (s.includes('weld')) return 3
+    if (s.includes('plumb')) return 4
+    if (s.includes('fashion') || s.includes('tailor') || s.includes('garment')) return 5
+    if (s.includes('solar') || s.includes('inverter')) return 6
+    if (s.includes('cater') || s.includes('culinary')) return 8
+    return null
+  })
 
   // Sync skillId from URL params if route changes
   useEffect(() => {
     if (skillId) {
-      setSelectedSkillId(Number(skillId))
+      const num = Number(skillId)
+      if (!isNaN(num) && num > 0) {
+        setSelectedSkillId(num)
+      } else {
+        const s = skillId.toLowerCase()
+        if (s.includes('barb') || s.includes('groom')) setSelectedSkillId(7)
+        else if (s.includes('marine') || s.includes('engine')) setSelectedSkillId(1)
+        else if (s.includes('aqua') || s.includes('fish')) setSelectedSkillId(2)
+        else if (s.includes('weld')) setSelectedSkillId(3)
+        else if (s.includes('plumb')) setSelectedSkillId(4)
+        else if (s.includes('fashion') || s.includes('tailor') || s.includes('garment')) setSelectedSkillId(5)
+        else if (s.includes('solar') || s.includes('inverter')) setSelectedSkillId(6)
+        else if (s.includes('cater') || s.includes('culinary')) setSelectedSkillId(8)
+      }
     }
   }, [skillId])
 
@@ -450,15 +393,32 @@ export default function Classroom() {
   const [curriculum, setCurriculum] = useState<CurriculumData | null>(null)
   const [fieldGuide, setFieldGuide] = useState<FieldGuideData | null>(null)
 
+  const viewParam = searchParams.get('view')
+  const [viewMode, setViewMode] = useState<'curriculum' | 'lesson'>(() => {
+    if (viewParam === 'curriculum') return 'curriculum'
+    if (viewParam === 'lesson' || weekParam) return 'lesson'
+    return 'curriculum'
+  })
+
   const [selectedWeek, setSelectedWeek] = useState<number>(
     weekParam ? Number(weekParam) : 1
   )
 
-  const [searchQuery, setSearchQuery] = useState<string>('')
-  const [categoryFilter, setCategoryFilter] = useState<string>('All')
+  // Switch to lesson view if weekParam is provided in URL
+  useEffect(() => {
+    if (weekParam) {
+      const num = Number(weekParam)
+      if (!isNaN(num) && num > 0) {
+        setSelectedWeek(num)
+        setViewMode('lesson')
+      }
+    }
+  }, [weekParam])
+
   const [activeTab, setActiveTab] = useState<ActiveTab>('modules')
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(true)
   const [diagramExpanded, setDiagramExpanded] = useState<boolean>(false)
+  const [selectedModularDiagramId, setSelectedModularDiagramId] = useState<string | null>(null)
   const [readingExpanded, setReadingExpanded] = useState<boolean>(true)
   const [isOnline, setIsOnline] = useState(navigator.onLine)
   const [pendingSyncCount, setPendingSyncCount] = useState(0)
@@ -981,30 +941,6 @@ export default function Classroom() {
     }
   }
 
-  const effectiveSkillsList = useMemo(() => {
-    return skills.length > 0 ? skills : DEFAULT_VOCATIONAL_TRACKS
-  }, [skills])
-
-  const filteredSkills = useMemo(() => {
-    return effectiveSkillsList.filter((s) => {
-      const q = searchQuery.toLowerCase().trim()
-      const matchSearch =
-        q === '' ||
-        s.title.toLowerCase().includes(q) ||
-        s.category.toLowerCase().includes(q)
-
-      const cat = categoryFilter.toLowerCase()
-      const matchCategory =
-        categoryFilter === 'All' ||
-        s.category.toLowerCase().includes(cat) ||
-        (categoryFilter === 'Bayelsa Focus' && s.bayelsa_focus) ||
-        (categoryFilter === 'Personal Services' && (s.category.includes('Personal') || s.category.includes('Service'))) ||
-        (categoryFilter === 'Energy' && (s.category.includes('Energy') || s.title.includes('Solar')))
-
-      return matchSearch && matchCategory
-    })
-  }, [effectiveSkillsList, searchQuery, categoryFilter])
-
   // Helper to get week title across sources
   function getWeekTitle(wk: number): string {
     const ch = chapters.find((c) => c.week_number === wk)
@@ -1029,236 +965,33 @@ export default function Classroom() {
     >
       {/* ── COURSE DIRECTORY VIEW (When no track is chosen) ── */}
       {!selectedSkillId ? (
-        <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '32px 16px 80px' }}>
-          {/* Header */}
-          <div style={{ marginBottom: '28px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-              <span
-                style={{
-                  fontSize: '0.75rem',
-                  fontWeight: 800,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.1em',
-                  color: '#06d6a0',
-                  background: 'rgba(6,214,160,0.12)',
-                  padding: '4px 10px',
-                  borderRadius: '20px',
-                  border: '1px solid rgba(6,214,160,0.3)',
-                }}
-              >
-                EduMinds Interactive Workshop Platform
-              </span>
-            </div>
-            <h1 style={{ margin: '4px 0 8px', fontSize: '2rem', fontWeight: 900, color: '#f8fafc', letterSpacing: '-0.02em' }}>
-              Vocational Training Curriculum &amp; Workshop Reader
-            </h1>
-            <p style={{ margin: 0, fontSize: '0.94rem', color: 'rgba(244,239,228,0.7)', maxWidth: '720px', lineHeight: 1.6 }}>
-              Select any of the specialized trade tracks listed in the Control Panel to access the unified classroom, weekly 8-week module breakdown, technical schematics, synchronous video demonstrations, and practical checklists.
-            </p>
-          </div>
-
-          {/* Search & Filter Bar */}
-          <div
-            style={{
-              display: 'flex',
-              gap: '12px',
-              flexWrap: 'wrap',
-              marginBottom: '28px',
-              background: 'rgba(15,23,42,0.65)',
-              padding: '12px 16px',
-              borderRadius: '16px',
-              border: '1px solid rgba(255,255,255,0.08)',
-            }}
-          >
-            <div style={{ position: 'relative', flex: '1 1 280px' }}>
-              <Search
-                size={16}
-                style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'rgba(244,239,228,0.4)' }}
-              />
-              <input
-                type="text"
-                placeholder="Search vocational tracks (e.g., Marine, Barbing, Welding, Plumbing, Fashion, Solar, Catering)..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '9px 12px 9px 36px',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(255,255,255,0.12)',
-                  background: 'rgba(0,0,0,0.4)',
-                  color: '#f4efe4',
-                  fontSize: '0.86rem',
-                  outline: 'none',
-                }}
-              />
-            </div>
-
-            <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-              {['All', 'Personal Services', 'Creative', 'Hospitality', 'Technical', 'Agriculture', 'Energy', 'Bayelsa Focus'].map((cat) => (
-                <button
-                  key={cat}
-                  onClick={() => setCategoryFilter(cat)}
-                  style={{
-                    padding: '8px 14px',
-                    borderRadius: '10px',
-                    border: categoryFilter === cat ? '1px solid #22d3ee' : '1px solid rgba(255,255,255,0.08)',
-                    background: categoryFilter === cat ? 'rgba(34,211,238,0.15)' : 'rgba(255,255,255,0.03)',
-                    color: categoryFilter === cat ? '#22d3ee' : 'rgba(244,239,228,0.7)',
-                    fontSize: '0.78rem',
-                    fontWeight: categoryFilter === cat ? 700 : 500,
-                    cursor: 'pointer',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Tracks Grid with Loading Skeletons */}
-          {skillsLoading ? (
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
-                gap: '20px',
-              }}
-            >
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-                <TrackCardSkeleton key={i} />
-              ))}
-            </div>
-          ) : (
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
-                gap: '20px',
-              }}
-            >
-              {filteredSkills.map((s) => {
-                const meta = getTrackDirectoryMeta(s.title)
-                const IconComp = meta.icon
-
-                return (
-                  <div
-                    key={s.id}
-                    onClick={() => {
-                      setSelectedSkillId(s.id)
-                      setSelectedWeek(1)
-                    }}
-                    style={{
-                      borderRadius: '18px',
-                      padding: '22px',
-                      background: meta.gradient,
-                      border: `1px solid ${meta.borderColor}`,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                      gap: '16px',
-                      transition: 'transform 0.2s ease, box-shadow 0.2s ease',
-                      boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
-                      position: 'relative',
-                      overflow: 'hidden',
-                    }}
-                  >
-                    <div>
-                      {/* Top Row: Icon & Badge */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
-                        <div
-                          style={{
-                            width: '44px',
-                            height: '44px',
-                            borderRadius: '12px',
-                            background: 'rgba(0,0,0,0.35)',
-                            border: `1px solid ${meta.accentColor}55`,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            color: meta.accentColor,
-                          }}
-                        >
-                          <IconComp size={22} />
-                        </div>
-
-                        <span
-                          style={{
-                            fontSize: '0.7rem',
-                            fontWeight: 800,
-                            padding: '4px 9px',
-                            borderRadius: '12px',
-                            background: 'rgba(0,0,0,0.4)',
-                            color: meta.accentColor,
-                            border: `1px solid ${meta.accentColor}44`,
-                          }}
-                        >
-                          {meta.badge}
-                        </span>
-                      </div>
-
-                      <h3 style={{ margin: '0 0 6px', fontSize: '1.2rem', fontWeight: 800, color: '#f8fafc' }}>
-                        {s.title}
-                      </h3>
-                      <p style={{ margin: '0 0 14px', fontSize: '0.84rem', color: 'rgba(244,239,228,0.7)', lineHeight: 1.5 }}>
-                        {meta.description}
-                      </p>
-
-                      {/* Highlights */}
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                        {meta.highlights.slice(0, 3).map((h, i) => (
-                          <span
-                            key={i}
-                            style={{
-                              fontSize: '0.72rem',
-                              padding: '3px 8px',
-                              borderRadius: '8px',
-                              background: 'rgba(0,0,0,0.3)',
-                              color: 'rgba(244,239,228,0.85)',
-                              border: '1px solid rgba(255,255,255,0.06)',
-                            }}
-                          >
-                            {h}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Enter Button */}
-                    <button
-                      style={{
-                        width: '100%',
-                        padding: '11px 16px',
-                        borderRadius: '12px',
-                        border: 'none',
-                        background: meta.isFeatured
-                          ? 'linear-gradient(135deg, #06d6a0 0%, #22d3ee 100%)'
-                          : 'linear-gradient(135deg, #22d3ee 0%, #3b82f6 100%)',
-                        color: meta.isFeatured ? '#042f2e' : '#0c1822',
-                        fontSize: '0.86rem',
-                        fontWeight: 800,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '8px',
-                        boxShadow: '0 4px 14px rgba(0,0,0,0.25)',
-                      }}
-                    >
-                      <span>
-                        {meta.isFeatured
-                          ? 'Enter 8-Week Masterclass (Module 1)'
-                          : 'Enter Unified Classroom (Module 1)'}
-                      </span>
-                      <ArrowRight size={16} />
-                    </button>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
+        <TrackDirectory
+          skills={skills}
+          skillsLoading={skillsLoading}
+          onSelectTrack={(skillId) => {
+            setSelectedSkillId(skillId)
+            setSelectedWeek(1)
+            setViewMode('curriculum')
+          }}
+          selectedSkillId={selectedSkillId}
+        />
+      ) : viewMode === 'curriculum' && selectedSkill ? (
+        /* ── IMMERSIVE 8-WEEK TRADE CURRICULUM OVERVIEW ── */
+        <TradeCurriculumOverview
+          skill={selectedSkill}
+          completedWeeks={chapters.filter((c) => c.is_completed).map((c) => c.week_number || 1)}
+          onSelectWeek={(wk) => {
+            setSelectedWeek(wk)
+            setViewMode('lesson')
+            window.scrollTo({ top: 0, behavior: 'smooth' })
+          }}
+          onBackToDirectory={() => {
+            setSelectedSkillId(null)
+          }}
+          onOpenPracticalWorkbench={(wk) => {
+            navigate(`/practical-workflow/${trackSlug}?week=${wk}`)
+          }}
+        />
       ) : (
         /* ── ACTIVE UNIFIED CLASSROOM WITH COLLAPSIBLE SIDEBAR & TABS ── */
         <div style={{ display: 'flex', minHeight: '100vh', position: 'relative' }}>
@@ -1285,26 +1018,49 @@ export default function Classroom() {
                 {/* Sidebar Header with Circular Progress Gauge & Hub Alignment */}
                 <div style={{ padding: '18px 16px 14px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                    <button
-                      onClick={() => setSelectedSkillId(null)}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        color: '#22d3ee',
-                        background: 'rgba(34,211,238,0.1)',
-                        border: '1px solid rgba(34,211,238,0.25)',
-                        borderRadius: '8px',
-                        fontSize: '0.76rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        padding: '4px 8px',
-                      }}
-                      title="Switch to Track Directory"
-                    >
-                      <Grid size={13} />
-                      <span>Track Directory</span>
-                    </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <button
+                        onClick={() => setSelectedSkillId(null)}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          color: '#22d3ee',
+                          background: 'rgba(34,211,238,0.1)',
+                          border: '1px solid rgba(34,211,238,0.25)',
+                          borderRadius: '8px',
+                          fontSize: '0.74rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          padding: '4px 7px',
+                        }}
+                        title="Switch to Track Directory"
+                      >
+                        <Grid size={13} />
+                        <span>All Tracks</span>
+                      </button>
+
+                      <button
+                        onClick={() => setViewMode('curriculum')}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          color: '#38bdf8',
+                          background: 'rgba(56,189,248,0.12)',
+                          border: '1px solid rgba(56,189,248,0.3)',
+                          borderRadius: '8px',
+                          fontSize: '0.74rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          padding: '4px 7px',
+                        }}
+                        title="View 8-Week Curriculum Breakdown"
+                      >
+                        <Layers size={13} />
+                        <span>Curriculum</span>
+                      </button>
+                    </div>
 
                     <button
                       onClick={() => setSidebarOpen(false)}
@@ -1617,6 +1373,28 @@ export default function Classroom() {
                   <ArrowLeft size={14} />
                   <span>Dashboard</span>
                 </Link>
+
+                <button
+                  type="button"
+                  onClick={() => setViewMode('curriculum')}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    color: '#38bdf8',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    padding: '6px 10px',
+                    borderRadius: '8px',
+                    background: 'rgba(56,189,248,0.1)',
+                    border: '1px solid rgba(56,189,248,0.25)',
+                    cursor: 'pointer',
+                  }}
+                  title="View 8-Week Modular Curriculum Breakdown"
+                >
+                  <Layers size={14} />
+                  <span>Curriculum Breakdown</span>
+                </button>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <span
@@ -2026,7 +1804,7 @@ export default function Classroom() {
                 {activeStudyModule ? (
                   <StudyContentReader
                     studyModule={activeStudyModule}
-                    onOpenPractical={(w) => navigate(`/practical-workflow/${trackSlug}?week=${w}`)}
+                    onOpenPractical={(w) => navigate(`/submit-practical?track=${trackSlug}&week=${w}`)}
                     onJumpToVideoTimestamp={(_seconds) => {
                       setActiveTab('video')
                     }}
@@ -2155,87 +1933,309 @@ export default function Classroom() {
 
               {/* ── TAB 2: TECHNICAL SCHEMATICS & PROCESS BLUEPRINTS ── */}
               <div style={{ display: activeTab === 'schematics' ? 'flex' : 'none', flexDirection: 'column', gap: '20px' }}>
-                <div
-                  style={{
-                    borderRadius: '16px',
-                    overflow: 'hidden',
-                    background: '#090d16',
-                    border: '1px solid rgba(56,189,248,0.3)',
-                    boxShadow: '0 10px 36px rgba(0,0,0,0.5)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                  }}
-                >
+                {activeStudyModule?.equipmentDiagrams && activeStudyModule.equipmentDiagrams.length > 0 ? (
+                  (() => {
+                    const diagrams = activeStudyModule.equipmentDiagrams
+                    const activeDiagram =
+                      diagrams.find((d) => d.id === selectedModularDiagramId) || diagrams[0]
+
+                    return (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                        {/* Diagram Selector Pill Bar */}
+                        {diagrams.length > 1 && (
+                          <div
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                              overflowX: 'auto',
+                              paddingBottom: '4px',
+                              WebkitOverflowScrolling: 'touch',
+                            }}
+                          >
+                            {diagrams.map((d, dIdx) => {
+                              const isSelected = (activeDiagram?.id === d.id) || (!activeDiagram && dIdx === 0)
+                              return (
+                                <button
+                                  key={d.id}
+                                  onClick={() => setSelectedModularDiagramId(d.id)}
+                                  style={{
+                                    padding: '7px 14px',
+                                    borderRadius: '8px',
+                                    border: isSelected ? '1px solid #38bdf8' : '1px solid rgba(255,255,255,0.08)',
+                                    background: isSelected ? 'rgba(56,189,248,0.2)' : 'rgba(15,23,42,0.6)',
+                                    color: isSelected ? '#38bdf8' : '#94a3b8',
+                                    fontSize: '0.78rem',
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  {dIdx + 1}. {d.title.split('&')[0].split(':')[0].trim()}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        )}
+
+                        {/* Active Schematic Display Card */}
+                        <div
+                          style={{
+                            borderRadius: '16px',
+                            overflow: 'hidden',
+                            background: '#090d16',
+                            border: '1px solid rgba(56,189,248,0.3)',
+                            boxShadow: '0 10px 36px rgba(0,0,0,0.5)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                          }}
+                        >
+                          <div
+                            style={{
+                              padding: '12px 18px',
+                              background: 'rgba(15,23,42,0.95)',
+                              borderBottom: '1px solid rgba(255,255,255,0.08)',
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              flexWrap: 'wrap',
+                              gap: '10px',
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                              <Layers size={18} style={{ color: '#38bdf8' }} />
+                              <div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                  <span style={{ fontSize: '0.92rem', fontWeight: 800, color: '#f8fafc' }}>
+                                    {activeDiagram.title}
+                                  </span>
+                                  {activeDiagram.category && (
+                                    <span
+                                      style={{
+                                        padding: '2px 8px',
+                                        borderRadius: '6px',
+                                        background: 'rgba(56,189,248,0.15)',
+                                        color: '#38bdf8',
+                                        fontSize: '0.68rem',
+                                        fontWeight: 800,
+                                        textTransform: 'uppercase',
+                                      }}
+                                    >
+                                      {activeDiagram.category}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                            <button
+                              onClick={() => setDiagramExpanded((prev) => !prev)}
+                              style={{
+                                background: 'rgba(255,255,255,0.08)',
+                                border: '1px solid rgba(255,255,255,0.12)',
+                                borderRadius: '8px',
+                                padding: '4px 10px',
+                                color: '#cbd5e1',
+                                fontSize: '0.75rem',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '5px',
+                              }}
+                            >
+                              {diagramExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+                              <span>{diagramExpanded ? 'Standard View' : 'Full Screen Zoom'}</span>
+                            </button>
+                          </div>
+
+                          <div
+                            style={{
+                              padding: '20px',
+                              display: 'flex',
+                              justifyContent: 'center',
+                              alignItems: 'center',
+                              background: '#090d16',
+                              minHeight: '380px',
+                            }}
+                          >
+                            <img
+                              src={activeDiagram.diagramUrl}
+                              alt={activeDiagram.title}
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none'
+                              }}
+                              style={{
+                                width: '100%',
+                                maxWidth: diagramExpanded ? '100%' : '840px',
+                                height: 'auto',
+                                maxHeight: diagramExpanded ? '80vh' : '520px',
+                                objectFit: 'contain',
+                                borderRadius: '10px',
+                                display: 'block',
+                                boxShadow: '0 4px 20px rgba(0,0,0,0.4)',
+                              }}
+                            />
+                          </div>
+
+                          {activeDiagram.caption && (
+                            <div
+                              style={{
+                                padding: '10px 18px',
+                                background: 'rgba(15,23,42,0.9)',
+                                borderTop: '1px solid rgba(255,255,255,0.06)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                                fontSize: '0.82rem',
+                                color: '#cbd5e1',
+                              }}
+                            >
+                              <Info size={14} style={{ color: '#06d6a0', flexShrink: 0 }} />
+                              <span>{activeDiagram.caption}</span>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Annotations Grid */}
+                        {activeDiagram.annotations && activeDiagram.annotations.length > 0 && (
+                          <div
+                            style={{
+                              padding: '20px',
+                              borderRadius: '16px',
+                              background: 'rgba(15, 23, 42, 0.75)',
+                              border: '1px solid rgba(56, 189, 248, 0.2)',
+                            }}
+                          >
+                            <h4 style={{ margin: '0 0 12px', fontSize: '0.92rem', fontWeight: 800, color: '#f8fafc' }}>
+                              Schematic Components &amp; Quality Checkpoints
+                            </h4>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '10px' }}>
+                              {activeDiagram.annotations.map((ann, aIdx) => (
+                                <div
+                                  key={aIdx}
+                                  style={{
+                                    padding: '10px 14px',
+                                    borderRadius: '10px',
+                                    background: 'rgba(0,0,0,0.25)',
+                                    border: '1px solid rgba(255,255,255,0.06)',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: '4px',
+                                  }}
+                                >
+                                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                                    <span style={{ fontSize: '0.84rem', fontWeight: 800, color: '#38bdf8' }}>
+                                      {ann.label}
+                                    </span>
+                                    {ann.badge && (
+                                      <span
+                                        style={{
+                                          padding: '1px 6px',
+                                          borderRadius: '4px',
+                                          background: 'rgba(6,214,160,0.15)',
+                                          color: '#06d6a0',
+                                          fontSize: '0.68rem',
+                                          fontWeight: 700,
+                                        }}
+                                      >
+                                        {ann.badge}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p style={{ margin: 0, fontSize: '0.78rem', color: '#cbd5e1', lineHeight: 1.45 }}>
+                                    {ann.description}
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })()
+                ) : (
                   <div
                     style={{
-                      padding: '12px 18px',
-                      background: 'rgba(15,23,42,0.95)',
-                      borderBottom: '1px solid rgba(255,255,255,0.08)',
+                      borderRadius: '16px',
+                      overflow: 'hidden',
+                      background: '#090d16',
+                      border: '1px solid rgba(56,189,248,0.3)',
+                      boxShadow: '0 10px 36px rgba(0,0,0,0.5)',
                       display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      gap: '10px',
+                      flexDirection: 'column',
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <Wrench size={18} style={{ color: '#38bdf8' }} />
-                      <span style={{ fontSize: '0.92rem', fontWeight: 800, color: '#f8fafc' }}>
-                        Week {selectedWeek} Process Blueprint &amp; Technical Diagram
-                      </span>
-                    </div>
-                    <button
-                      onClick={() => setDiagramExpanded((prev) => !prev)}
+                    <div
                       style={{
-                        background: 'rgba(255,255,255,0.08)',
-                        border: '1px solid rgba(255,255,255,0.12)',
-                        borderRadius: '8px',
-                        padding: '4px 10px',
-                        color: '#cbd5e1',
-                        fontSize: '0.75rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
+                        padding: '12px 18px',
+                        background: 'rgba(15,23,42,0.95)',
+                        borderBottom: '1px solid rgba(255,255,255,0.08)',
                         display: 'flex',
+                        justifyContent: 'space-between',
                         alignItems: 'center',
-                        gap: '5px',
+                        flexWrap: 'wrap',
+                        gap: '10px',
                       }}
                     >
-                      {diagramExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-                      <span>{diagramExpanded ? 'Standard View' : 'Full Screen Zoom'}</span>
-                    </button>
-                  </div>
-
-                  <div
-                    style={{
-                      padding: '20px',
-                      display: 'flex',
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                      background: '#090d16',
-                      minHeight: '380px',
-                    }}
-                  >
-                    {diagramUrl ? (
-                      <img
-                        src={diagramUrl}
-                        alt={`Technical diagram for Week ${selectedWeek}`}
-                        style={{
-                          width: '100%',
-                          maxWidth: diagramExpanded ? '100%' : '840px',
-                          height: 'auto',
-                          borderRadius: '10px',
-                          display: 'block',
-                          boxShadow: '0 4px 20px rgba(0,0,0,0.4)',
-                        }}
-                      />
-                    ) : (
-                      <div style={{ textAlign: 'center', color: 'rgba(244,239,228,0.5)', padding: '40px' }}>
-                        <ImageIcon size={40} style={{ opacity: 0.3, margin: '0 auto 10px', display: 'block' }} />
-                        <span>Schematic illustration is active for in-person workshop demonstrations.</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <Wrench size={18} style={{ color: '#38bdf8' }} />
+                        <span style={{ fontSize: '0.92rem', fontWeight: 800, color: '#f8fafc' }}>
+                          Week {selectedWeek} Process Blueprint &amp; Technical Diagram
+                        </span>
                       </div>
-                    )}
+                      <button
+                        onClick={() => setDiagramExpanded((prev) => !prev)}
+                        style={{
+                          background: 'rgba(255,255,255,0.08)',
+                          border: '1px solid rgba(255,255,255,0.12)',
+                          borderRadius: '8px',
+                          padding: '4px 10px',
+                          color: '#cbd5e1',
+                          fontSize: '0.75rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                        }}
+                      >
+                        {diagramExpanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+                        <span>{diagramExpanded ? 'Standard View' : 'Full Screen Zoom'}</span>
+                      </button>
+                    </div>
+
+                    <div
+                      style={{
+                        padding: '20px',
+                        display: 'flex',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        background: '#090d16',
+                        minHeight: '380px',
+                      }}
+                    >
+                      {diagramUrl ? (
+                        <img
+                          src={diagramUrl}
+                          alt={`Technical diagram for Week ${selectedWeek}`}
+                          style={{
+                            width: '100%',
+                            maxWidth: diagramExpanded ? '100%' : '840px',
+                            height: 'auto',
+                            borderRadius: '10px',
+                            display: 'block',
+                            boxShadow: '0 4px 20px rgba(0,0,0,0.4)',
+                          }}
+                        />
+                      ) : (
+                        <div style={{ textAlign: 'center', color: 'rgba(244,239,228,0.5)', padding: '40px' }}>
+                          <ImageIcon size={40} style={{ opacity: 0.3, margin: '0 auto 10px', display: 'block' }} />
+                          <span>Schematic illustration is active for in-person workshop demonstrations.</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* Technical Notes & Safety Rules */}
                 <div
@@ -2825,27 +2825,37 @@ export default function Classroom() {
                   gap: '16px',
                 }}
               >
-                {/* Previous Week Navigation */}
+                {/* Previous Lesson Navigation */}
                 <button
-                  onClick={() => setSelectedWeek((prev) => Math.max(1, prev - 1))}
+                  onClick={() => {
+                    setSelectedWeek((prev) => Math.max(1, prev - 1))
+                    window.scrollTo({ top: 0, behavior: 'smooth' })
+                  }}
                   disabled={selectedWeek <= 1}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '8px',
-                    padding: '10px 18px',
+                    gap: '10px',
+                    padding: '10px 20px',
                     borderRadius: '12px',
                     background: selectedWeek <= 1 ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.06)',
-                    border: `1px solid ${selectedWeek <= 1 ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.12)'}`,
+                    border: `1px solid ${selectedWeek <= 1 ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.14)'}`,
                     color: selectedWeek <= 1 ? 'rgba(244,239,228,0.3)' : '#f8fafc',
-                    fontSize: '0.85rem',
+                    fontSize: '0.86rem',
                     fontWeight: 700,
                     cursor: selectedWeek <= 1 ? 'not-allowed' : 'pointer',
                     transition: 'all 0.15s ease',
                   }}
                 >
                   <ArrowLeft size={16} />
-                  <span>Previous Week</span>
+                  <div style={{ textAlign: 'left' }}>
+                    <div style={{ fontSize: '0.84rem', fontWeight: 800 }}>Previous Lesson</div>
+                    {selectedWeek > 1 && (
+                      <div style={{ fontSize: '0.68rem', color: 'rgba(244,239,228,0.5)' }}>
+                        Week {selectedWeek - 1}
+                      </div>
+                    )}
+                  </div>
                 </button>
 
                 {/* Center Progression Dots & Practical Trigger */}
@@ -2858,8 +2868,11 @@ export default function Classroom() {
                       return (
                         <button
                           key={wk}
-                          onClick={() => setSelectedWeek(wk)}
-                          title={`Jump to Week ${wk}`}
+                          onClick={() => {
+                            setSelectedWeek(wk)
+                            window.scrollTo({ top: 0, behavior: 'smooth' })
+                          }}
+                          title={`Jump to Week ${wk}: ${getWeekTitle(wk)}`}
                           style={{
                             width: isActive ? '32px' : '26px',
                             height: '26px',
@@ -2891,32 +2904,58 @@ export default function Classroom() {
                       )
                     })}
                   </div>
-                  <button
-                    onClick={() => navigate(`/practical-workflow/${trackSlug}?week=${selectedWeek}`)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      padding: '7px 16px',
-                      borderRadius: '10px',
-                      background: 'rgba(6,214,160,0.15)',
-                      border: '1px solid rgba(6,214,160,0.35)',
-                      color: '#06d6a0',
-                      fontSize: '0.78rem',
-                      fontWeight: 800,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <Wrench size={13} />
-                    <span>Launch Week {selectedWeek} Practical Workbench</span>
-                  </button>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setViewMode('curriculum')
+                        window.scrollTo({ top: 0, behavior: 'smooth' })
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '7px 16px',
+                        borderRadius: '10px',
+                        background: 'rgba(56,189,248,0.12)',
+                        border: '1px solid rgba(56,189,248,0.3)',
+                        color: '#38bdf8',
+                        fontSize: '0.78rem',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Layers size={13} />
+                      <span>8-Week Curriculum Breakdown</span>
+                    </button>
+                    <button
+                      onClick={() => navigate(`/practical-workflow/${trackSlug}?week=${selectedWeek}`)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '7px 16px',
+                        borderRadius: '10px',
+                        background: 'rgba(6,214,160,0.15)',
+                        border: '1px solid rgba(6,214,160,0.35)',
+                        color: '#06d6a0',
+                        fontSize: '0.78rem',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Wrench size={13} />
+                      <span>Launch Week {selectedWeek} Practical Workbench</span>
+                    </button>
+                  </div>
                 </div>
 
-                {/* Next Week Navigation */}
+                {/* Next Lesson Navigation */}
                 <button
                   onClick={() => {
                     if (selectedWeek < availableWeeks.length) {
                       setSelectedWeek((prev) => prev + 1)
+                      window.scrollTo({ top: 0, behavior: 'smooth' })
                     } else if (trackProgressPercent === 100) {
                       setShowCelebrationModal(true)
                     }
@@ -2925,8 +2964,8 @@ export default function Classroom() {
                   style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '8px',
-                    padding: '10px 18px',
+                    gap: '10px',
+                    padding: '10px 20px',
                     borderRadius: '12px',
                     background:
                       selectedWeek >= availableWeeks.length
@@ -2938,17 +2977,24 @@ export default function Classroom() {
                         : 'rgba(34,211,238,0.35)'
                     }`,
                     color: selectedWeek >= availableWeeks.length ? '#000000' : '#22d3ee',
-                    fontSize: '0.85rem',
+                    fontSize: '0.86rem',
                     fontWeight: 800,
                     cursor: 'pointer',
                     transition: 'all 0.15s ease',
                   }}
                 >
-                  <span>
-                    {selectedWeek >= availableWeeks.length
-                      ? 'Review Certificate'
-                      : `Next: Week ${selectedWeek + 1}`}
-                  </span>
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontSize: '0.84rem', fontWeight: 800 }}>
+                      {selectedWeek >= availableWeeks.length
+                        ? 'Review Certificate'
+                        : 'Next Lesson'}
+                    </div>
+                    {selectedWeek < availableWeeks.length && (
+                      <div style={{ fontSize: '0.68rem', color: 'rgba(244,239,228,0.7)' }}>
+                        Week {selectedWeek + 1}
+                      </div>
+                    )}
+                  </div>
                   <ArrowRight size={16} />
                 </button>
               </div>

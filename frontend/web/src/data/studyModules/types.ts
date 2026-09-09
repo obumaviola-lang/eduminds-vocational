@@ -46,6 +46,17 @@ export interface VideoChapterTimestamp {
   description?: string
 }
 
+export interface ReadingSection {
+  id: string
+  readingNumber: number
+  title: string
+  estimatedTimeMinutes: number
+  imageUrl?: string
+  imageCaption?: string
+  paragraphs: string[]
+  keyTakeaway?: string
+}
+
 export interface StudyModuleData {
   id: string
   trackSlug: string
@@ -61,6 +72,7 @@ export interface StudyModuleData {
   videoTimestamps?: VideoChapterTimestamp[]
   overview: string
   keyTakeaways: string[]
+  readings?: ReadingSection[]
   equipmentDiagrams?: EquipmentDiagram[]
   technicalSops: TechnicalSOP[]
   safetyAndSanitation: string[]
@@ -68,3 +80,4 @@ export interface StudyModuleData {
   vocabulary: VocabularyTerm[]
   markdownBody: string
 }
+
