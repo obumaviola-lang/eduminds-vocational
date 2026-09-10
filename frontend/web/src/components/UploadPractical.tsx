@@ -131,10 +131,10 @@ export default function UploadPractical() {
           background: 'rgba(8, 17, 24, 0.72)',
           backdropFilter: 'blur(16px)',
           boxShadow: '0 30px 80px rgba(0, 0, 0, 0.28)',
-          padding: '48px',
+          padding: 'clamp(20px, 5vw, 44px)',
           display: 'flex',
           flexDirection: 'column',
-          gap: '28px',
+          gap: '24px',
         }}
       >
         {/* Header */}

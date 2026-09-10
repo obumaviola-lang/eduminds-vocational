@@ -6,7 +6,6 @@ import {
   ArrowRight,
   Download,
   Wrench,
-  Layers,
   ChevronRight,
   Video,
   CheckSquare,
@@ -61,7 +60,48 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
     Math.max(1, (completedWeeks.length > 0 ? Math.max(...completedWeeks) + 1 : 1))
   )
 
-  const handleDownloadFullPdf = () => {
+  const handleTriggerSelectWeek = (
+    e: React.MouseEvent | React.TouchEvent | React.KeyboardEvent,
+    weekNum: number
+  ) => {
+    e.stopPropagation()
+    if ('cancelable' in e && (e as unknown as TouchEvent).cancelable) {
+      e.preventDefault()
+    }
+    onSelectWeek(weekNum)
+  }
+
+  const handleTriggerPractical = (
+    e: React.MouseEvent | React.TouchEvent,
+    weekNum: number
+  ) => {
+    e.stopPropagation()
+    if ('cancelable' in e && (e as unknown as TouchEvent).cancelable) {
+      e.preventDefault()
+    }
+    if (onOpenPracticalWorkbench) {
+      onOpenPracticalWorkbench(weekNum)
+    }
+  }
+
+  const handleTriggerToggleExpand = (
+    e: React.MouseEvent | React.TouchEvent,
+    weekNum: number
+  ) => {
+    e.stopPropagation()
+    if ('cancelable' in e && (e as unknown as TouchEvent).cancelable) {
+      e.preventDefault()
+    }
+    setExpandedWeek((prev) => (prev === weekNum ? null : weekNum))
+  }
+
+  const handleDownloadFullPdf = (e?: React.MouseEvent | React.TouchEvent) => {
+    if (e) {
+      e.stopPropagation()
+      if ('cancelable' in e && (e as unknown as TouchEvent).cancelable) {
+        e.preventDefault()
+      }
+    }
     setDownloadingPdf(true)
     try {
       if (studyModules && studyModules.length > 0) {
@@ -74,12 +114,26 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
     }
   }
 
-  const handleShare = () => {
+  const handleShare = (e?: React.MouseEvent | React.TouchEvent) => {
+    if (e) {
+      e.stopPropagation()
+      if ('cancelable' in e && (e as unknown as TouchEvent).cancelable) {
+        e.preventDefault()
+      }
+    }
     if (navigator.clipboard) {
       navigator.clipboard.writeText(window.location.href)
       setCopiedLink(true)
       setTimeout(() => setCopiedLink(false), 2000)
     }
+  }
+
+  const handleBackToDirectory = (e: React.MouseEvent | React.TouchEvent) => {
+    e.stopPropagation()
+    if ('cancelable' in e && (e as unknown as TouchEvent).cancelable) {
+      e.preventDefault()
+    }
+    onBackToDirectory()
   }
 
   return (
@@ -105,7 +159,8 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
       >
         <button
           type="button"
-          onClick={onBackToDirectory}
+          onClick={handleBackToDirectory}
+          onTouchEnd={handleBackToDirectory}
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -119,6 +174,7 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
             fontWeight: 700,
             cursor: 'pointer',
             transition: 'all 0.18s ease',
+            touchAction: 'manipulation',
           }}
           onMouseEnter={(e) => {
             e.currentTarget.style.background = 'rgba(255, 255, 255, 0.1)'
@@ -137,6 +193,7 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
           <button
             type="button"
             onClick={handleShare}
+            onTouchEnd={handleShare}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -149,6 +206,7 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
               fontSize: '0.8rem',
               fontWeight: 600,
               cursor: 'pointer',
+              touchAction: 'manipulation',
             }}
           >
             {copiedLink ? <Check size={14} style={{ color: '#06d6a0' }} /> : <Share2 size={14} />}
@@ -158,6 +216,7 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
           <button
             type="button"
             onClick={handleDownloadFullPdf}
+            onTouchEnd={handleDownloadFullPdf}
             disabled={downloadingPdf}
             style={{
               display: 'inline-flex',
@@ -171,6 +230,7 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
               fontSize: '0.82rem',
               fontWeight: 700,
               cursor: downloadingPdf ? 'wait' : 'pointer',
+              touchAction: 'manipulation',
             }}
           >
             <Download size={14} />
@@ -183,7 +243,7 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
       <header
         style={{
           borderRadius: '24px',
-          padding: '32px 28px',
+          padding: 'clamp(18px, 4vw, 32px) clamp(16px, 3.5vw, 28px)',
           background: `linear-gradient(135deg, rgba(8, 17, 26, 0.95) 0%, rgba(15, 23, 42, 0.9) 100%), ${meta.gradient}`,
           border: `1px solid ${meta.borderColor}`,
           boxShadow: `0 20px 50px -20px ${meta.accentColor}33, 0 10px 30px rgba(0, 0, 0, 0.6)`,
@@ -284,11 +344,11 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
               <IconComp size={32} />
             </div>
 
-            <div style={{ flex: 1, minWidth: '280px' }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
               <h1
                 style={{
                   margin: '0 0 10px',
-                  fontSize: 'clamp(1.75rem, 3.5vw, 2.4rem)',
+                  fontSize: 'clamp(1.5rem, 3.5vw, 2.4rem)',
                   fontWeight: 900,
                   color: '#ffffff',
                   letterSpacing: '-0.02em',
@@ -325,7 +385,7 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
               flexWrap: 'wrap',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: 1, minWidth: '240px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: 1, minWidth: 'min(100%, 240px)' }}>
               <div style={{ flex: 1 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                   <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#cbd5e1' }}>
@@ -359,7 +419,8 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <button
                 type="button"
-                onClick={() => onSelectWeek(nextWeekToResume)}
+                onClick={(e) => handleTriggerSelectWeek(e, nextWeekToResume)}
+                onTouchEnd={(e) => handleTriggerSelectWeek(e, nextWeekToResume)}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -374,6 +435,7 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
                   cursor: 'pointer',
                   boxShadow: `0 6px 20px ${meta.accentColor}44`,
                   transition: 'transform 0.18s ease',
+                  touchAction: 'manipulation',
                 }}
                 onMouseEnter={(e) => (e.currentTarget.style.transform = 'translateY(-2px)')}
                 onMouseLeave={(e) => (e.currentTarget.style.transform = 'translateY(0)')}
@@ -385,7 +447,8 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
               {onOpenPracticalWorkbench && (
                 <button
                   type="button"
-                  onClick={() => onOpenPracticalWorkbench(nextWeekToResume)}
+                  onClick={(e) => handleTriggerPractical(e, nextWeekToResume)}
+                  onTouchEnd={(e) => handleTriggerPractical(e, nextWeekToResume)}
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -398,6 +461,7 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
                     fontSize: '0.9rem',
                     fontWeight: 700,
                     cursor: 'pointer',
+                    touchAction: 'manipulation',
                   }}
                 >
                   <Wrench size={16} style={{ color: '#38bdf8' }} />
@@ -409,14 +473,14 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
         </div>
       </header>
 
-      {/* ── 8-WEEK MODULAR CURRICULUM TIMELINE ── */}
+      {/* ── 8-WEEK SYLLABUS ROADMAP ── */}
       <section style={{ marginBottom: '40px' }}>
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            marginBottom: '20px',
+            marginBottom: '18px',
             flexWrap: 'wrap',
             gap: '10px',
           }}
@@ -424,41 +488,38 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
           <div>
             <h2
               style={{
-                margin: 0,
-                fontSize: '1.45rem',
+                margin: '0 0 4px',
+                fontSize: '1.4rem',
                 fontWeight: 800,
                 color: '#ffffff',
-                letterSpacing: '-0.015em',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '10px',
+                letterSpacing: '-0.01em',
               }}
             >
-              <Layers size={22} style={{ color: '#06d6a0' }} />
-              <span>Weekly Modular Breakdown (Week 1 – Week 8)</span>
+              8-Week Technical Roadmap &amp; Practical Modules
             </h2>
-            <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: '#94a3b8' }}>
-              Each week includes comprehensive theory readings, process schematics, instructional step-by-step images, practical video players, and SOP checklists.
+            <p style={{ margin: 0, fontSize: '0.88rem', color: '#94a3b8' }}>
+              Select any week to launch interactive study readings, video players, diagrams, and AI-graded practical projects.
             </p>
           </div>
 
           <span
             style={{
-              fontSize: '0.78rem',
-              fontWeight: 700,
               padding: '6px 14px',
               borderRadius: '20px',
-              background: 'rgba(255, 255, 255, 0.05)',
-              border: '1px solid rgba(255, 255, 255, 0.1)',
-              color: '#cbd5e1',
+              background: 'rgba(34, 211, 238, 0.12)',
+              border: '1px solid rgba(34, 211, 238, 0.3)',
+              color: '#22d3ee',
+              fontSize: '0.8rem',
+              fontWeight: 800,
             }}
           >
-            Click any week to enter full lesson
+            {totalWeeks} Accredited Modules
           </span>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          {Array.from({ length: 8 }, (_, idx) => idx + 1).map((weekNum) => {
+          {Array.from({ length: totalWeeks }, (_, idx) => {
+            const weekNum = idx + 1
             const isCompleted = completedWeeks.includes(weekNum)
             const weekData = syllabus.roadmap.weeks.find((w: RoadmapWeek) => w.week === weekNum)
             const studyModule = studyModules.find((m) => m.weekNumber === weekNum)
@@ -500,23 +561,25 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
               >
                 {/* Week Header Row */}
                 <div
-                  onClick={() => onSelectWeek(weekNum)}
+                  onClick={(e) => handleTriggerSelectWeek(e, weekNum)}
+                  onTouchEnd={(e) => handleTriggerSelectWeek(e, weekNum)}
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault()
-                      onSelectWeek(weekNum)
+                      handleTriggerSelectWeek(e, weekNum)
                     }
                   }}
                   style={{
-                    padding: '20px 22px',
+                    padding: 'clamp(14px, 3vw, 22px)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     gap: '16px',
                     cursor: 'pointer',
                     flexWrap: 'wrap',
+                    touchAction: 'manipulation',
                   }}
                   onMouseEnter={(e) => {
                     e.currentTarget.style.background = 'rgba(255, 255, 255, 0.03)'
@@ -525,7 +588,7 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
                     e.currentTarget.style.background = 'transparent'
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px', flex: 1, minWidth: '280px' }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px', flex: 1, minWidth: 0 }}>
                     {/* Week Number Circle */}
                     <div
                       style={{
@@ -664,10 +727,8 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
 
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onSelectWeek(weekNum)
-                      }}
+                      onClick={(e) => handleTriggerSelectWeek(e, weekNum)}
+                      onTouchEnd={(e) => handleTriggerSelectWeek(e, weekNum)}
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
@@ -681,6 +742,7 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
                         fontWeight: 800,
                         cursor: 'pointer',
                         whiteSpace: 'nowrap',
+                        touchAction: 'manipulation',
                       }}
                     >
                       <span>Enter Lesson</span>
@@ -715,10 +777,8 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
 
                   <button
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setExpandedWeek(isExpanded ? null : weekNum)
-                    }}
+                    onClick={(e) => handleTriggerToggleExpand(e, weekNum)}
+                    onTouchEnd={(e) => handleTriggerToggleExpand(e, weekNum)}
                     style={{
                       background: 'transparent',
                       border: 'none',
@@ -726,6 +786,7 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
                       fontSize: '0.74rem',
                       fontWeight: 700,
                       cursor: 'pointer',
+                      touchAction: 'manipulation',
                     }}
                   >
                     {isExpanded ? 'Hide Details' : 'Preview Syllabus'}
@@ -772,7 +833,8 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
                     <div style={{ marginTop: '14px', display: 'flex', justifyContent: 'flex-end' }}>
                       <button
                         type="button"
-                        onClick={() => onSelectWeek(weekNum)}
+                        onClick={(e) => handleTriggerSelectWeek(e, weekNum)}
+                        onTouchEnd={(e) => handleTriggerSelectWeek(e, weekNum)}
                         style={{
                           padding: '8px 16px',
                           borderRadius: '8px',
@@ -782,6 +844,7 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
                           fontWeight: 800,
                           border: 'none',
                           cursor: 'pointer',
+                          touchAction: 'manipulation',
                         }}
                       >
                         Launch Week {weekNum} Classroom →
@@ -799,7 +862,7 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
       {syllabus.curriculum.bayelsa_section && (
         <section
           style={{
-            padding: '24px 28px',
+            padding: 'clamp(16px, 3.5vw, 24px) clamp(16px, 3.5vw, 28px)',
             borderRadius: '20px',
             background: 'linear-gradient(135deg, rgba(251, 191, 36, 0.08) 0%, rgba(245, 158, 11, 0.03) 100%)',
             border: '1px solid rgba(251, 191, 36, 0.25)',

@@ -416,13 +416,24 @@ export default function Classroom() {
   }, [weekParam])
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('modules')
-  const [sidebarOpen, setSidebarOpen] = useState<boolean>(true)
+  const [isMobile, setIsMobile] = useState<boolean>(() => typeof window !== 'undefined' ? window.innerWidth < 768 : false)
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => typeof window !== 'undefined' ? window.innerWidth >= 768 : true)
   const [diagramExpanded, setDiagramExpanded] = useState<boolean>(false)
   const [selectedModularDiagramId, setSelectedModularDiagramId] = useState<string | null>(null)
   const [readingExpanded, setReadingExpanded] = useState<boolean>(true)
   const [isOnline, setIsOnline] = useState(navigator.onLine)
   const [pendingSyncCount, setPendingSyncCount] = useState(0)
   const [isSyncing, setIsSyncing] = useState(false)
+
+  // Track window resize for responsive layout
+  useEffect(() => {
+    const handleResize = () => {
+      const mobile = window.innerWidth < 768
+      setIsMobile(mobile)
+    }
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [])
 
   const [pdfLoading, setPdfLoading] = useState(false)
   const [pdfError, setPdfError] = useState<string | null>(null)
@@ -994,23 +1005,41 @@ export default function Classroom() {
         />
       ) : (
         /* ── ACTIVE UNIFIED CLASSROOM WITH COLLAPSIBLE SIDEBAR & TABS ── */
-        <div style={{ display: 'flex', minHeight: '100vh', position: 'relative' }}>
+        <div style={{ display: 'flex', minHeight: '100vh', position: 'relative', width: '100%', maxWidth: '100vw', overflowX: 'hidden' }}>
+          {/* Mobile Backdrop Overlay */}
+          {isMobile && sidebarOpen && (
+            <div
+              onClick={() => setSidebarOpen(false)}
+              style={{
+                position: 'fixed',
+                inset: 0,
+                background: 'rgba(0, 0, 0, 0.7)',
+                backdropFilter: 'blur(4px)',
+                WebkitBackdropFilter: 'blur(4px)',
+                zIndex: 45,
+              }}
+              aria-label="Close timeline sidebar"
+            />
+          )}
+
           {/* ── 1. COLLAPSIBLE 8-WEEK TIMELINE SIDEBAR ── */}
           <aside
             style={{
-              width: sidebarOpen ? '300px' : '0px',
-              minWidth: sidebarOpen ? '300px' : '0px',
+              width: isMobile ? (sidebarOpen ? 'min(86vw, 300px)' : '0px') : (sidebarOpen ? '300px' : '0px'),
+              minWidth: isMobile ? (sidebarOpen ? 'min(86vw, 300px)' : '0px') : (sidebarOpen ? '300px' : '0px'),
               background: 'rgba(10, 18, 26, 0.98)',
               borderRight: sidebarOpen ? '1px solid rgba(255,255,255,0.08)' : 'none',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
-              transition: 'width 0.25s ease, min-width 0.25s ease',
+              transition: 'all 0.25s ease',
               overflow: 'hidden',
-              position: 'sticky',
+              position: isMobile ? 'fixed' : 'sticky',
               top: 0,
+              left: 0,
               height: '100vh',
-              zIndex: 40,
+              zIndex: 50,
+              boxShadow: isMobile && sidebarOpen ? '0 0 40px rgba(0, 0, 0, 0.9)' : 'none',
             }}
           >
             {sidebarOpen && (
@@ -1178,7 +1207,17 @@ export default function Classroom() {
                     return (
                       <button
                         key={wk}
-                        onClick={() => setSelectedWeek(wk)}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setSelectedWeek(wk)
+                          if (isMobile) setSidebarOpen(false)
+                        }}
+                        onTouchEnd={(e) => {
+                          e.stopPropagation()
+                          if (e.cancelable) e.preventDefault()
+                          setSelectedWeek(wk)
+                          if (isMobile) setSidebarOpen(false)
+                        }}
                         style={{
                           display: 'flex',
                           alignItems: 'flex-start',
@@ -1202,6 +1241,7 @@ export default function Classroom() {
                           cursor: 'pointer',
                           transition: 'all 0.15s ease',
                           width: '100%',
+                          touchAction: 'manipulation',
                         }}
                       >
                         <div
@@ -1486,13 +1526,15 @@ export default function Classroom() {
 
             {/* ── UNIFIED TAB BAR (Modules & Text | Technical Schematics | Video Chapters | Checklists) ── */}
             <div
+              className="no-scrollbar"
               style={{
                 background: 'rgba(12, 22, 32, 0.95)',
                 borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-                padding: '8px 18px',
+                padding: '8px 14px',
                 display: 'flex',
                 gap: '8px',
                 overflowX: 'auto',
+                scrollbarWidth: 'none',
                 WebkitOverflowScrolling: 'touch',
               }}
             >
@@ -2809,6 +2851,7 @@ export default function Classroom() {
                   )}
                 </div>
               )}
+
               {/* ── LMS STEP-BY-STEP PROGRESSION FOOTER BAR ── */}
               <div
                 style={{
@@ -2827,7 +2870,14 @@ export default function Classroom() {
               >
                 {/* Previous Lesson Navigation */}
                 <button
-                  onClick={() => {
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setSelectedWeek((prev) => Math.max(1, prev - 1))
+                    window.scrollTo({ top: 0, behavior: 'smooth' })
+                  }}
+                  onTouchEnd={(e) => {
+                    e.stopPropagation()
+                    if (e.cancelable) e.preventDefault()
                     setSelectedWeek((prev) => Math.max(1, prev - 1))
                     window.scrollTo({ top: 0, behavior: 'smooth' })
                   }}
@@ -2845,6 +2895,7 @@ export default function Classroom() {
                     fontWeight: 700,
                     cursor: selectedWeek <= 1 ? 'not-allowed' : 'pointer',
                     transition: 'all 0.15s ease',
+                    touchAction: 'manipulation',
                   }}
                 >
                   <ArrowLeft size={16} />
@@ -2852,7 +2903,7 @@ export default function Classroom() {
                     <div style={{ fontSize: '0.84rem', fontWeight: 800 }}>Previous Lesson</div>
                     {selectedWeek > 1 && (
                       <div style={{ fontSize: '0.68rem', color: 'rgba(244,239,228,0.5)' }}>
-                        Week {selectedWeek - 1}
+                         Week {selectedWeek - 1}
                       </div>
                     )}
                   </div>
@@ -2868,7 +2919,14 @@ export default function Classroom() {
                       return (
                         <button
                           key={wk}
-                          onClick={() => {
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setSelectedWeek(wk)
+                            window.scrollTo({ top: 0, behavior: 'smooth' })
+                          }}
+                          onTouchEnd={(e) => {
+                            e.stopPropagation()
+                            if (e.cancelable) e.preventDefault()
                             setSelectedWeek(wk)
                             window.scrollTo({ top: 0, behavior: 'smooth' })
                           }}
@@ -2882,7 +2940,7 @@ export default function Classroom() {
                               : isDone
                               ? 'rgba(34,197,94,0.35)'
                               : 'rgba(255,255,255,0.08)',
-                            color: isActive ? '#060d13' : isDone ? '#4ade80' : 'rgba(244,239,228,0.7)',
+                            color: isActive ? '#06d6a0' : isDone ? '#4ade80' : 'rgba(244,239,228,0.7)',
                             border: `1px solid ${
                               isActive
                                 ? '#22d3ee'
@@ -2897,6 +2955,7 @@ export default function Classroom() {
                             alignItems: 'center',
                             justifyContent: 'center',
                             transition: 'all 0.15s ease',
+                            touchAction: 'manipulation',
                           }}
                         >
                           {isDone ? <Check size={12} strokeWidth={3} /> : wk}
@@ -2907,7 +2966,14 @@ export default function Classroom() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setViewMode('curriculum')
+                        window.scrollTo({ top: 0, behavior: 'smooth' })
+                      }}
+                      onTouchEnd={(e) => {
+                        e.stopPropagation()
+                        if (e.cancelable) e.preventDefault()
                         setViewMode('curriculum')
                         window.scrollTo({ top: 0, behavior: 'smooth' })
                       }}
@@ -2923,13 +2989,22 @@ export default function Classroom() {
                         fontSize: '0.78rem',
                         fontWeight: 800,
                         cursor: 'pointer',
+                        touchAction: 'manipulation',
                       }}
                     >
                       <Layers size={13} />
                       <span>8-Week Curriculum Breakdown</span>
                     </button>
                     <button
-                      onClick={() => navigate(`/practical-workflow/${trackSlug}?week=${selectedWeek}`)}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        navigate(`/practical-workflow/${trackSlug}?week=${selectedWeek}`)
+                      }}
+                      onTouchEnd={(e) => {
+                        e.stopPropagation()
+                        if (e.cancelable) e.preventDefault()
+                        navigate(`/practical-workflow/${trackSlug}?week=${selectedWeek}`)
+                      }}
                       style={{
                         display: 'flex',
                         alignItems: 'center',
@@ -2942,6 +3017,7 @@ export default function Classroom() {
                         fontSize: '0.78rem',
                         fontWeight: 800,
                         cursor: 'pointer',
+                        touchAction: 'manipulation',
                       }}
                     >
                       <Wrench size={13} />
@@ -2952,7 +3028,18 @@ export default function Classroom() {
 
                 {/* Next Lesson Navigation */}
                 <button
-                  onClick={() => {
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    if (selectedWeek < availableWeeks.length) {
+                      setSelectedWeek((prev) => prev + 1)
+                      window.scrollTo({ top: 0, behavior: 'smooth' })
+                    } else if (trackProgressPercent === 100) {
+                      setShowCelebrationModal(true)
+                    }
+                  }}
+                  onTouchEnd={(e) => {
+                    e.stopPropagation()
+                    if (e.cancelable) e.preventDefault()
                     if (selectedWeek < availableWeeks.length) {
                       setSelectedWeek((prev) => prev + 1)
                       window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -2981,6 +3068,7 @@ export default function Classroom() {
                     fontWeight: 800,
                     cursor: 'pointer',
                     transition: 'all 0.15s ease',
+                    touchAction: 'manipulation',
                   }}
                 >
                   <div style={{ textAlign: 'right' }}>

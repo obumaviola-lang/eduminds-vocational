@@ -363,7 +363,7 @@ export default function PracticalSubmissionPortal() {
         {/* Hero Header Banner */}
         <div
           style={{
-            padding: '28px 32px',
+            padding: 'clamp(18px, 4vw, 28px) clamp(16px, 3.5vw, 32px)',
             borderRadius: '24px',
             background: 'linear-gradient(135deg, rgba(6, 214, 160, 0.14) 0%, rgba(56, 189, 248, 0.08) 100%)',
             border: '1px solid rgba(6, 214, 160, 0.28)',
@@ -388,7 +388,7 @@ export default function PracticalSubmissionPortal() {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
             gap: '16px',
           }}
         >

@@ -99,7 +99,13 @@ function RadarChart({ latestScores }: { latestScores: Record<string, number> }) 
   })
 
   return (
-    <svg viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Radar chart of latest AI scores">
+    <svg
+      viewBox="0 0 240 240"
+      width="100%"
+      style={{ maxWidth: '240px', height: 'auto', display: 'block', margin: '0 auto' }}
+      role="img"
+      aria-label="Radar chart of latest AI scores"
+    >
       {/* Grid */}
       {gridPolygons.map((pts, i) => (
         <polygon key={i} points={pts} fill="none" stroke="rgba(244,239,228,0.1)" strokeWidth="1" />

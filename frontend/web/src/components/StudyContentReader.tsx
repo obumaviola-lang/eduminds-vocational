@@ -445,7 +445,7 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px' }}>
-          <div style={{ flex: '1 1 340px' }}>
+          <div style={{ flex: '1 1 220px', minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px', flexWrap: 'wrap' }}>
               <span
                 style={{
@@ -1041,7 +1041,7 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
                   )}
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '10px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: '10px' }}>
                   {filteredVocab.map((item, idx) => (
                     <div
                       key={idx}

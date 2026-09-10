@@ -158,7 +158,7 @@ export default function AutomatedQuizModal({ quiz, onClose, onQuizPassed }: Auto
       <div
         style={{
           width: '100%',
-          maxWidth: '720px',
+          maxWidth: 'min(94vw, 720px)',
           background: 'linear-gradient(180deg, #0f172a 0%, #090e1a 100%)',
           borderRadius: '24px',
           border: '1px solid rgba(255, 255, 255, 0.14)',
@@ -173,7 +173,7 @@ export default function AutomatedQuizModal({ quiz, onClose, onQuizPassed }: Auto
         {/* Header */}
         <div
           style={{
-            padding: '20px 24px',
+            padding: 'clamp(14px, 3.5vw, 20px) clamp(16px, 4vw, 24px)',
             background: 'linear-gradient(90deg, rgba(6, 214, 160, 0.15) 0%, rgba(56, 189, 248, 0.1) 100%)',
             borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
             display: 'flex',
@@ -226,7 +226,7 @@ export default function AutomatedQuizModal({ quiz, onClose, onQuizPassed }: Auto
         </div>
 
         {/* Modal Body */}
-        <div style={{ padding: '24px', overflowY: 'auto', flex: 1 }}>
+        <div style={{ padding: 'clamp(14px, 3.5vw, 24px)', overflowY: 'auto', flex: 1 }}>
           {!isSubmitted ? (
             /* Active Assessment Mode */
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>

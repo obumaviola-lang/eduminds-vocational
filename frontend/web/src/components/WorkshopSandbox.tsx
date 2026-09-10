@@ -278,8 +278,18 @@ export default function WorkshopSandbox() {
   // Simulation state
   const [simulating, setSimulating] = useState(false)
   const [simulationResult, setSimulationResult] = useState<{ status: 'ok' | 'warning' | 'error'; message: string } | null>(null)
+  const [isMobile, setIsMobile] = useState<boolean>(() => typeof window !== 'undefined' ? window.innerWidth < 768 : false)
+  const [showMobileToolbox, setShowMobileToolbox] = useState<boolean>(false)
 
   const canvasRef = useRef<SVGSVGElement | null>(null)
+
+  useEffect(() => {
+    const handleResize = () => {
+      setIsMobile(window.innerWidth < 768)
+    }
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [])
 
   // Load templates on mount
   useEffect(() => {
@@ -342,6 +352,9 @@ export default function WorkshopSandbox() {
     }
     setNodes((prev) => [...prev, newNode])
     setSelectedNodeId(uniqueId)
+    if (isMobile) {
+      setShowMobileToolbox(false)
+    }
   }
 
   // Connect Ports
@@ -564,9 +577,9 @@ export default function WorkshopSandbox() {
             <span>Dashboard</span>
           </Link>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Cpu size={22} style={{ color: '#22d3ee' }} />
-            <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
+            <Cpu size={22} style={{ color: '#22d3ee', flexShrink: 0 }} />
+            <div style={{ minWidth: 0, flex: 1 }}>
               <input
                 type="text"
                 value={title}
@@ -579,10 +592,12 @@ export default function WorkshopSandbox() {
                   fontWeight: 800,
                   outline: 'none',
                   borderBottom: '1px dashed rgba(255,255,255,0.2)',
-                  width: '280px',
+                  maxWidth: '280px',
+                  width: '100%',
+                  minWidth: '120px',
                 }}
               />
-              <div style={{ fontSize: '0.66rem', color: '#22d3ee', fontWeight: 600 }}>
+              <div style={{ fontSize: '0.66rem', color: '#22d3ee', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 Interactive Workshop Sandbox · {nodes.length} Components · {wires.length} Wires
               </div>
             </div>
@@ -591,6 +606,29 @@ export default function WorkshopSandbox() {
 
         {/* Action Controls */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          {/* Mobile Toolbox Toggle */}
+          {isMobile && (
+            <button
+              onClick={() => setShowMobileToolbox(!showMobileToolbox)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '6px 12px',
+                borderRadius: '8px',
+                background: showMobileToolbox ? 'rgba(34,211,238,0.25)' : 'rgba(34,211,238,0.12)',
+                border: '1px solid rgba(34,211,238,0.35)',
+                color: '#22d3ee',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              <Cpu size={14} />
+              <span>{showMobileToolbox ? 'Hide Palette' : 'Component Palette'}</span>
+            </button>
+          )}
+
           {/* Wire Color Selector */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'rgba(0,0,0,0.4)', padding: '4px 8px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.08)' }}>
             <span style={{ fontSize: '0.7rem', color: 'rgba(244,239,228,0.5)' }}>Wire:</span>
@@ -599,8 +637,8 @@ export default function WorkshopSandbox() {
                 key={wc.type}
                 onClick={() => setSelectedWireColor(wc)}
                 style={{
-                  width: '16px',
-                  height: '16px',
+                  width: '18px',
+                  height: '18px',
                   borderRadius: '50%',
                   background: wc.color,
                   border: selectedWireColor.type === wc.type ? '2px solid #fff' : '1px solid rgba(255,255,255,0.2)',
@@ -745,16 +783,41 @@ export default function WorkshopSandbox() {
       )}
 
       {/* ── Main Workspace Body ── */}
-      <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+      <div style={{ display: 'flex', flex: 1, overflow: 'hidden', position: 'relative', width: '100%', maxWidth: '100vw' }}>
+        {/* Mobile Backdrop Overlay */}
+        {isMobile && showMobileToolbox && (
+          <div
+            onClick={() => setShowMobileToolbox(false)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(0, 0, 0, 0.7)',
+              backdropFilter: 'blur(4px)',
+              WebkitBackdropFilter: 'blur(4px)',
+              zIndex: 45,
+            }}
+          />
+        )}
+
         {/* ── Left Sidebar Toolbox ── */}
         <aside
           style={{
-            width: '260px',
-            background: 'rgba(12, 24, 34, 0.9)',
+            width: isMobile ? (showMobileToolbox ? 'min(86vw, 300px)' : '0px') : '260px',
+            minWidth: isMobile ? (showMobileToolbox ? 'min(86vw, 300px)' : '0px') : '260px',
+            background: 'rgba(12, 24, 34, 0.98)',
             borderRight: '1px solid rgba(255,255,255,0.08)',
             display: 'flex',
             flexDirection: 'column',
             flexShrink: 0,
+            position: isMobile ? 'fixed' : 'relative',
+            left: 0,
+            top: isMobile ? '60px' : 0,
+            bottom: 0,
+            height: isMobile ? 'calc(100vh - 60px)' : 'auto',
+            zIndex: isMobile ? 50 : 10,
+            boxShadow: isMobile && showMobileToolbox ? '0 0 40px rgba(0,0,0,0.85)' : 'none',
+            transition: 'all 0.25s ease',
+            overflow: 'hidden',
           }}
         >
           {/* Category Tabs */}

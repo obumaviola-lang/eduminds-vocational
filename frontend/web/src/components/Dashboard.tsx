@@ -518,18 +518,18 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
                   {/* Weekly Quick Jumper & Main CTA */}
                   <div className="mt-5 border-t border-white/10 pt-4">
                     {/* Week Jumper Pills */}
-                    <div className="mb-3 flex items-center justify-between">
-                      <span className="text-[0.68rem] font-bold uppercase tracking-wider text-slate-400">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[0.68rem] font-bold uppercase tracking-wider text-slate-400 shrink-0">
                         Jump to Week:
                       </span>
-                      <div className="flex items-center gap-1">
+                      <div className="flex flex-wrap items-center gap-1">
                         {[1, 2, 3, 4, 5, 6, 7, 8].map((wk) => (
                           <button
                             key={wk}
                             type="button"
                             onClick={() => navigate(`/classroom/${t.id}?week=${wk}`)}
                             title={`Jump to ${t.title} Week ${wk}`}
-                            className="flex h-6 w-6 items-center justify-center rounded-md border border-white/10 bg-slate-800/60 text-[0.68rem] font-bold text-slate-300 transition hover:border-cyan-400 hover:bg-cyan-400/20 hover:text-cyan-200"
+                            className="flex h-7 w-7 items-center justify-center rounded-md border border-white/10 bg-slate-800/60 text-[0.72rem] font-bold text-slate-300 transition hover:border-cyan-400 hover:bg-cyan-400/20 hover:text-cyan-200 active:scale-95"
                           >
                             {wk}
                           </button>
@@ -537,11 +537,11 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => navigate(`/classroom/${t.id}`)}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-cyan-400/40 bg-cyan-400/10 py-2 text-xs font-bold text-cyan-200 transition hover:bg-cyan-400/25"
+                        className="flex-1 min-w-[130px] min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-cyan-400/40 bg-cyan-400/10 py-2 px-3 text-xs font-bold text-cyan-200 transition hover:bg-cyan-400/25"
                       >
                         <Layers size={13} />
                         <span>Curriculum View</span>
@@ -550,7 +550,7 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
                       <button
                         type="button"
                         onClick={() => navigate(`/classroom/${t.id}?week=1`)}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 py-2 text-xs font-extrabold text-slate-950 shadow-md transition hover:brightness-110"
+                        className="flex-1 min-w-[130px] min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 py-2 px-3 text-xs font-extrabold text-slate-950 shadow-md transition hover:brightness-110"
                       >
                         <PlayCircle size={13} />
                         <span>Start Week 1</span>

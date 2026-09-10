@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import {
   X,
@@ -8,6 +9,7 @@ import {
   Star,
   ChevronDown,
   ChevronUp,
+  ChevronRight,
   Wifi,
   WifiOff,
   BookOpen,
@@ -15,6 +17,7 @@ import {
   Wrench,
   ImageOff,
   VideoOff,
+  PlayCircle,
 } from 'lucide-react'
 
 import { API_ORIGIN as API_BASE_URL } from '../api/config'
@@ -30,11 +33,39 @@ import { API_ORIGIN as API_BASE_URL } from '../api/config'
  *   onClose     — callback to close the panel
  */
 export default function CurriculumPanel({ track, onClose }) {
+  const navigate = useNavigate()
   const [curriculum, setCurriculum] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [lowBandwidth, setLowBandwidth] = useState(false)
   const [expandedWeek, setExpandedWeek] = useState(null)
+
+  const handleEnterLesson = (e, weekNum) => {
+    e.stopPropagation()
+    if (e.cancelable) {
+      e.preventDefault()
+    }
+    if (onClose) onClose()
+    navigate(`/classroom/${track.id}?week=${weekNum}`)
+  }
+
+  const handleToggleWeek = (e, weekNum) => {
+    e.stopPropagation()
+    if (e.cancelable) {
+      e.preventDefault()
+    }
+    if (!lowBandwidth) {
+      setExpandedWeek((prev) => (prev === weekNum ? null : weekNum))
+    }
+  }
+
+  const handleClosePanel = (e) => {
+    if (e) {
+      e.stopPropagation()
+      if (e.cancelable) e.preventDefault()
+    }
+    if (onClose) onClose()
+  }
 
   // Detect slow connection on mount and set low-bandwidth mode automatically
   useEffect(() => {
@@ -81,8 +112,9 @@ export default function CurriculumPanel({ track, onClose }) {
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm"
-        onClick={onClose}
+        className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm touch-manipulation"
+        onClick={handleClosePanel}
+        onTouchEnd={handleClosePanel}
         aria-hidden="true"
       />
 
@@ -105,8 +137,9 @@ export default function CurriculumPanel({ track, onClose }) {
             <p className="mt-0.5 text-sm text-white/50">{track.category}</p>
           </div>
           <button
-            onClick={onClose}
-            className="mt-0.5 shrink-0 rounded-xl p-2 text-white/40 transition hover:bg-white/10 hover:text-white"
+            onClick={handleClosePanel}
+            onTouchEnd={handleClosePanel}
+            className="mt-0.5 shrink-0 rounded-xl p-2 text-white/40 transition hover:bg-white/10 hover:text-white touch-manipulation"
             aria-label="Close panel"
           >
             <X size={20} />
@@ -186,31 +219,43 @@ export default function CurriculumPanel({ track, onClose }) {
                         className="rounded-xl border border-white/10 bg-white/4 overflow-hidden"
                       >
                         {/* Week header — always visible */}
-                        <button
-                          onClick={() =>
-                            !lowBandwidth &&
-                            setExpandedWeek(isOpen ? null : w.week)
-                          }
-                          className={`flex w-full items-center gap-3 px-4 py-3 text-left transition ${
-                            !lowBandwidth ? 'hover:bg-white/6' : 'cursor-default'
-                          }`}
-                        >
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-xs font-bold text-[#101820]">
-                            W{w.week}
-                          </span>
-                          <span className="flex-1 font-medium text-white/90 text-sm leading-snug">
-                            {w.title}
-                          </span>
-                          {!lowBandwidth && (
-                            <span className="shrink-0 text-white/30">
-                              {isOpen ? (
-                                <ChevronUp size={16} />
-                              ) : (
-                                <ChevronDown size={16} />
-                              )}
+                        <div className="flex items-center justify-between gap-2 px-4 py-3 text-left">
+                          <button
+                            type="button"
+                            onClick={(e) => handleToggleWeek(e, w.week)}
+                            onTouchEnd={(e) => handleToggleWeek(e, w.week)}
+                            className={`flex flex-1 items-center gap-3 text-left transition touch-manipulation ${
+                              !lowBandwidth ? 'hover:text-amber-300' : 'cursor-default'
+                            }`}
+                          >
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-xs font-bold text-[#101820]">
+                              W{w.week}
                             </span>
-                          )}
-                        </button>
+                            <span className="flex-1 font-medium text-white/90 text-sm leading-snug">
+                              {w.title}
+                            </span>
+                            {!lowBandwidth && (
+                              <span className="shrink-0 text-white/30">
+                                {isOpen ? (
+                                  <ChevronUp size={16} />
+                                ) : (
+                                  <ChevronDown size={16} />
+                                )}
+                              </span>
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={(e) => handleEnterLesson(e, w.week)}
+                            onTouchEnd={(e) => handleEnterLesson(e, w.week)}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-cyan-400/40 bg-cyan-400/15 px-3 py-1.5 text-xs font-bold text-cyan-200 transition hover:bg-cyan-400/30 active:scale-95 touch-manipulation"
+                            title={`Enter Week ${w.week} Lesson`}
+                          >
+                            <span>Enter Lesson</span>
+                            <ChevronRight size={13} />
+                          </button>
+                        </div>
 
                         {/* Expanded / full detail */}
                         {(isOpen || lowBandwidth) && (
@@ -274,10 +319,21 @@ export default function CurriculumPanel({ track, onClose }) {
                               </div>
                             )}
 
-                            {/* Resource */}
-                            <div className="flex items-center gap-2 rounded-lg bg-white/4 px-3 py-2">
-                              <Wrench size={13} className="shrink-0 text-white/40" />
-                              <span className="text-xs text-white/50">{w.resource}</span>
+                            {/* Resource & Action CTA */}
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/4 px-3 py-2">
+                              <div className="flex items-center gap-2">
+                                <Wrench size={13} className="shrink-0 text-white/40" />
+                                <span className="text-xs text-white/50">{w.resource}</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={(e) => handleEnterLesson(e, w.week)}
+                                onTouchEnd={(e) => handleEnterLesson(e, w.week)}
+                                className="inline-flex items-center gap-1 text-xs font-bold text-cyan-300 hover:underline touch-manipulation"
+                              >
+                                <PlayCircle size={13} />
+                                <span>Launch Week {w.week} Classroom →</span>
+                              </button>
                             </div>
                           </div>
                         )}

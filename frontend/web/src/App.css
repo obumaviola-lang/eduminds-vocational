@@ -291,18 +291,46 @@ input:focus {
 
 @media (max-width: 640px) {
   .app-shell {
-    padding: 8px;
+    padding: 8px 6px;
+    max-width: 100vw;
+    overflow-x: hidden;
   }
 
   .login-shell,
   .dashboard-shell {
     min-height: 100vh;
-    padding: 8px;
+    padding: 8px 6px;
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+
+  .login-panel,
+  .dashboard-card {
+    padding: 16px 14px;
+    border-radius: 20px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
   }
 
   .login-copy,
   .login-card {
-    padding: 18px 12px;
+    padding: 16px 12px;
+  }
+
+  .primary-button,
+  .ghost-button {
+    min-height: 44px;
+    padding: 10px 14px;
+    font-size: 0.88rem;
+  }
+
+  input,
+  select,
+  textarea {
+    min-height: 44px;
+    padding: 12px 14px;
+    font-size: 0.92rem;
   }
 
   .signal-list div,
@@ -312,7 +340,7 @@ input:focus {
   }
 
   .system-status-bar {
-    margin: -16px -16px -16px;
+    margin: -16px -14px -16px;
     border-radius: 0 0 18px 18px;
     padding: 8px 12px;
   }
@@ -326,3 +354,4 @@ input:focus {
 .spin {
   animation: spin 1s linear infinite;
 }
+

@@ -70,27 +70,28 @@ export default function RoleSwitcherBar() {
       aria-label="Role Switcher Toolbar"
       style={{
         position: 'fixed',
-        bottom: '24px',
+        bottom: 'clamp(12px, 3vh, 20px)',
         left: '50%',
         transform: 'translateX(-50%)',
         zIndex: 9999,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        gap: '8px',
-        maxWidth: '92vw',
+        gap: '6px',
+        maxWidth: 'calc(100vw - 16px)',
         pointerEvents: 'auto',
       }}
     >
       {/* Floating Toolbar Container */}
       <div
+        className="no-scrollbar"
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '8px',
-          padding: isCollapsed ? '6px 14px' : '8px 14px',
+          gap: '6px',
+          padding: isCollapsed ? '6px 12px' : '6px 10px',
           borderRadius: '24px',
-          background: 'rgba(8, 17, 26, 0.94)',
+          background: 'rgba(8, 17, 26, 0.96)',
           backdropFilter: 'blur(16px)',
           WebkitBackdropFilter: 'blur(16px)',
           border: isSimulating
@@ -100,13 +101,13 @@ export default function RoleSwitcherBar() {
             ? '0 12px 36px -6px rgba(245, 158, 11, 0.4), 0 0 20px rgba(245, 158, 11, 0.2)'
             : '0 12px 36px -8px rgba(0, 0, 0, 0.75)',
           transition: 'all 240ms ease',
-          maxWidth: 'calc(100vw - 32px)',
+          maxWidth: 'calc(100vw - 16px)',
           overflowX: 'auto',
           scrollbarWidth: 'none',
         }}
       >
         {/* Header Indicator */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', paddingRight: '4px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', paddingRight: '2px', flexShrink: 0 }}>
           <span
             style={{
               display: 'inline-flex',
@@ -123,23 +124,24 @@ export default function RoleSwitcherBar() {
           </span>
           {!isCollapsed && (
             <span
+              className="hidden md:inline"
               style={{
-                fontSize: '0.76rem',
+                fontSize: '0.74rem',
                 fontWeight: 700,
-                letterSpacing: '0.08em',
+                letterSpacing: '0.06em',
                 textTransform: 'uppercase',
                 color: isSimulating ? '#fef08a' : 'rgba(244, 239, 228, 0.85)',
                 whiteSpace: 'nowrap',
               }}
             >
-              {isSimulating ? 'Simulating View:' : 'Role View:'}
+              {isSimulating ? 'Simulating:' : 'View:'}
             </span>
           )}
         </div>
 
         {/* View Switching Buttons */}
         {!isCollapsed && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
             {/* 1. 👑 Founder View Button */}
             <button
               type="button"
@@ -148,10 +150,10 @@ export default function RoleSwitcherBar() {
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '6px',
-                padding: '6px 12px',
+                gap: '5px',
+                padding: '6px 10px',
                 borderRadius: '16px',
-                fontSize: '0.78rem',
+                fontSize: '0.76rem',
                 fontWeight: effectiveTier === 'founder' ? 700 : 500,
                 border: effectiveTier === 'founder'
                   ? '1px solid rgba(234, 179, 8, 0.8)'
@@ -163,10 +165,11 @@ export default function RoleSwitcherBar() {
                 cursor: 'pointer',
                 transition: 'all 160ms ease',
                 boxShadow: effectiveTier === 'founder' ? '0 0 12px rgba(234, 179, 8, 0.3)' : 'none',
+                whiteSpace: 'nowrap',
               }}
             >
-              <Crown size={14} style={{ color: '#facc15' }} />
-              <span>Founder View</span>
+              <Crown size={13} style={{ color: '#facc15' }} />
+              <span>Founder<span className="hidden sm:inline"> View</span></span>
             </button>
 
             {/* 2. 💼 Co-Founder View Button */}
@@ -177,10 +180,10 @@ export default function RoleSwitcherBar() {
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '6px',
-                padding: '6px 12px',
+                gap: '5px',
+                padding: '6px 10px',
                 borderRadius: '16px',
-                fontSize: '0.78rem',
+                fontSize: '0.76rem',
                 fontWeight: effectiveTier === 'cofounder' ? 700 : 500,
                 border: effectiveTier === 'cofounder'
                   ? '1px solid rgba(35, 129, 151, 0.8)'
@@ -192,10 +195,11 @@ export default function RoleSwitcherBar() {
                 cursor: 'pointer',
                 transition: 'all 160ms ease',
                 boxShadow: effectiveTier === 'cofounder' ? '0 0 12px rgba(35, 129, 151, 0.3)' : 'none',
+                whiteSpace: 'nowrap',
               }}
             >
               <Briefcase size={13} style={{ color: '#38bdf8' }} />
-              <span>Co-Founder View</span>
+              <span>Co-Founder<span className="hidden sm:inline"> View</span></span>
             </button>
 
             {/* 3. 🎓 Student View Button */}
@@ -206,10 +210,10 @@ export default function RoleSwitcherBar() {
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '6px',
-                padding: '6px 12px',
+                gap: '5px',
+                padding: '6px 10px',
                 borderRadius: '16px',
-                fontSize: '0.78rem',
+                fontSize: '0.76rem',
                 fontWeight: effectiveTier === 'student' ? 700 : 500,
                 border: effectiveTier === 'student'
                   ? '1px solid rgba(242, 137, 37, 0.8)'
@@ -221,10 +225,11 @@ export default function RoleSwitcherBar() {
                 cursor: 'pointer',
                 transition: 'all 160ms ease',
                 boxShadow: effectiveTier === 'student' ? '0 0 12px rgba(242, 137, 37, 0.3)' : 'none',
+                whiteSpace: 'nowrap',
               }}
             >
-              <GraduationCap size={14} style={{ color: '#fb923c' }} />
-              <span>Student View</span>
+              <GraduationCap size={13} style={{ color: '#fb923c' }} />
+              <span>Student<span className="hidden sm:inline"> View</span></span>
             </button>
 
             {/* Reset to Actual Role Button */}
@@ -236,8 +241,8 @@ export default function RoleSwitcherBar() {
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '5px',
-                  padding: '6px 10px',
+                  gap: '4px',
+                  padding: '6px 8px',
                   borderRadius: '16px',
                   fontSize: '0.74rem',
                   fontWeight: 600,
@@ -246,10 +251,11 @@ export default function RoleSwitcherBar() {
                   color: '#fca5a5',
                   cursor: 'pointer',
                   transition: 'all 160ms ease',
+                  whiteSpace: 'nowrap',
                 }}
               >
                 <RotateCcw size={12} />
-                <span>Reset View</span>
+                <span>Reset<span className="hidden sm:inline"> View</span></span>
               </button>
             )}
           </div>
