@@ -46,7 +46,7 @@ export default function CurriculumPanel({ track, onClose }) {
       e.preventDefault()
     }
     if (onClose) onClose()
-    navigate(`/classroom/${track.id}?week=${weekNum}`)
+    navigate(`/classroom/${track.id}?week=${weekNum}&view=lesson-content`)
   }
 
   const handleToggleWeek = (e, weekNum) => {

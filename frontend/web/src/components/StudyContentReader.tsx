@@ -20,6 +20,7 @@ import {
   ChevronUp,
   MapPin,
   Check,
+  Video,
 } from 'lucide-react'
 import type { StudyModuleData, ReadingSection } from '../data/studyModules/types'
 import { getAllStudyModulesForTrack } from '../data/studyModules'
@@ -36,6 +37,8 @@ interface StudyContentReaderProps {
 
 export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
   studyModule,
+  onOpenPractical,
+  onJumpToVideoTimestamp,
   renderMarkdownCustom,
 }) => {
   const [fontSize, setFontSize] = useState<'sm' | 'base' | 'lg'>('base')
@@ -677,6 +680,56 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
               <span>8-Wk PDF</span>
             </button>
 
+            {/* Video Masterclass Jump CTA */}
+            {onJumpToVideoTimestamp && (
+              <button
+                onClick={() => onJumpToVideoTimestamp(0)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '6px 10px',
+                  borderRadius: '8px',
+                  background: 'rgba(6, 214, 160, 0.14)',
+                  color: '#06d6a0',
+                  border: '1px solid rgba(6, 214, 160, 0.35)',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  touchAction: 'manipulation',
+                }}
+                title="Jump to Video Lesson"
+              >
+                <Video size={13} />
+                <span>Watch Video</span>
+              </button>
+            )}
+
+            {/* Practical Workbench Direct Link */}
+            {onOpenPractical && (
+              <button
+                onClick={() => onOpenPractical(studyModule.weekNumber)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '6px 10px',
+                  borderRadius: '8px',
+                  background: 'rgba(251, 191, 36, 0.14)',
+                  color: '#fbbf24',
+                  border: '1px solid rgba(251, 191, 36, 0.35)',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  touchAction: 'manipulation',
+                }}
+                title="Open Practical Workshop SOP"
+              >
+                <Wrench size={13} />
+                <span>Practical SOP</span>
+              </button>
+            )}
+
             {/* Take Automated Quiz Modal Trigger */}
             {activeQuiz && (
               <button
@@ -693,6 +746,7 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
                   fontSize: '0.75rem',
                   fontWeight: 800,
                   cursor: 'pointer',
+                  touchAction: 'manipulation',
                 }}
                 title="Take Weekly Assessment Quiz"
               >
@@ -1117,6 +1171,86 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
             </button>
           </div>
         )}
+        {/* ── FOOTER MULTIMEDIA & PRACTICAL WORKBENCH ACTIONS ── */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            flexWrap: 'wrap',
+            padding: '16px 20px',
+            borderRadius: '14px',
+            background: 'rgba(15, 23, 42, 0.75)',
+            border: '1px solid rgba(255, 255, 255, 0.08)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#94a3b8' }}>
+              Week {studyModule.weekNumber} Modules Ready:
+            </span>
+            <span style={{ fontSize: '0.78rem', color: '#06d6a0', background: 'rgba(6,214,160,0.1)', padding: '3px 8px', borderRadius: '6px' }}>
+              ✓ Structured Readings
+            </span>
+            <span style={{ fontSize: '0.78rem', color: '#38bdf8', background: 'rgba(56,189,248,0.1)', padding: '3px 8px', borderRadius: '6px' }}>
+              ✓ Technical Blueprints
+            </span>
+            <span style={{ fontSize: '0.78rem', color: '#fbbf24', background: 'rgba(251,191,36,0.1)', padding: '3px 8px', borderRadius: '6px' }}>
+              ✓ SOP Step Checklist
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            {onJumpToVideoTimestamp && (
+              <button
+                type="button"
+                onClick={() => onJumpToVideoTimestamp(0)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '8px 16px',
+                  borderRadius: '10px',
+                  background: 'rgba(6, 214, 160, 0.16)',
+                  border: '1px solid rgba(6, 214, 160, 0.4)',
+                  color: '#06d6a0',
+                  fontSize: '0.82rem',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  touchAction: 'manipulation',
+                }}
+              >
+                <Video size={14} />
+                <span>Watch Video</span>
+              </button>
+            )}
+
+            {onOpenPractical && (
+              <button
+                type="button"
+                onClick={() => onOpenPractical(studyModule.weekNumber)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '8px 16px',
+                  borderRadius: '10px',
+                  background: '#06d6a0',
+                  border: 'none',
+                  color: '#042f2e',
+                  fontSize: '0.82rem',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  boxShadow: '0 4px 14px rgba(6, 214, 160, 0.3)',
+                  touchAction: 'manipulation',
+                }}
+              >
+                <Wrench size={14} />
+                <span>Open Practical Workbench</span>
+              </button>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* ── Lightbox Image Modal ────────────────────────────────────── */}

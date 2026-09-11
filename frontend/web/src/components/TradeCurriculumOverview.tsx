@@ -65,9 +65,6 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
     weekNum: number
   ) => {
     e.stopPropagation()
-    if ('cancelable' in e && (e as unknown as TouchEvent).cancelable) {
-      e.preventDefault()
-    }
     onSelectWeek(weekNum)
   }
 
@@ -420,7 +417,6 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
               <button
                 type="button"
                 onClick={(e) => handleTriggerSelectWeek(e, nextWeekToResume)}
-                onTouchEnd={(e) => handleTriggerSelectWeek(e, nextWeekToResume)}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -562,7 +558,6 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
                 {/* Week Header Row */}
                 <div
                   onClick={(e) => handleTriggerSelectWeek(e, weekNum)}
-                  onTouchEnd={(e) => handleTriggerSelectWeek(e, weekNum)}
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => {
@@ -728,7 +723,6 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
                     <button
                       type="button"
                       onClick={(e) => handleTriggerSelectWeek(e, weekNum)}
-                      onTouchEnd={(e) => handleTriggerSelectWeek(e, weekNum)}
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
@@ -834,7 +828,6 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
                       <button
                         type="button"
                         onClick={(e) => handleTriggerSelectWeek(e, weekNum)}
-                        onTouchEnd={(e) => handleTriggerSelectWeek(e, weekNum)}
                         style={{
                           padding: '8px 16px',
                           borderRadius: '8px',

@@ -110,6 +110,7 @@ interface CertificateInfo {
 }
 
 type ActiveTab = 'modules' | 'schematics' | 'video' | 'checklist' | 'field_guide' | 'ai_tutor'
+type ViewMode = 'curriculum' | 'lesson' | 'lesson-content'
 
 // ── Markdown Parser ───────────────────────────────────────────────────────────
 
@@ -394,9 +395,9 @@ export default function Classroom() {
   const [fieldGuide, setFieldGuide] = useState<FieldGuideData | null>(null)
 
   const viewParam = searchParams.get('view')
-  const [viewMode, setViewMode] = useState<'curriculum' | 'lesson'>(() => {
+  const [viewMode, setViewMode] = useState<ViewMode>(() => {
     if (viewParam === 'curriculum') return 'curriculum'
-    if (viewParam === 'lesson' || weekParam) return 'lesson'
+    if (viewParam === 'lesson' || viewParam === 'lesson-content' || weekParam) return 'lesson-content'
     return 'curriculum'
   })
 
@@ -404,16 +405,26 @@ export default function Classroom() {
     weekParam ? Number(weekParam) : 1
   )
 
-  // Switch to lesson view if weekParam is provided in URL
+  // Switch to lesson-content view if weekParam is provided in URL or if view=lesson / view=lesson-content
   useEffect(() => {
     if (weekParam) {
       const num = Number(weekParam)
       if (!isNaN(num) && num > 0) {
         setSelectedWeek(num)
-        setViewMode('lesson')
+        setViewMode('lesson-content')
+        setActiveTab('modules')
+        if (typeof window !== 'undefined' && window.innerWidth < 768) {
+          setSidebarOpen(false)
+        }
+      }
+    } else if (viewParam === 'lesson' || viewParam === 'lesson-content') {
+      setViewMode('lesson-content')
+      setActiveTab('modules')
+      if (typeof window !== 'undefined' && window.innerWidth < 768) {
+        setSidebarOpen(false)
       }
     }
-  }, [weekParam])
+  }, [weekParam, viewParam])
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('modules')
   const [isMobile, setIsMobile] = useState<boolean>(() => typeof window !== 'undefined' ? window.innerWidth < 768 : false)
@@ -688,13 +699,18 @@ export default function Classroom() {
     }
   }, [selectedSkillId, skills])
 
-  // Sync URL week param
+  // Sync URL week param & view mode
   useEffect(() => {
     setSearchParams((prev) => {
       prev.set('week', String(selectedWeek))
+      if (viewMode === 'lesson-content' || viewMode === 'lesson') {
+        prev.set('view', 'lesson-content')
+      } else if (viewMode === 'curriculum') {
+        prev.set('view', 'curriculum')
+      }
       return prev
     }, { replace: true })
-  }, [selectedWeek, setSearchParams])
+  }, [selectedWeek, viewMode, setSearchParams])
 
   const selectedSkill = useMemo(
     () =>
@@ -993,7 +1009,11 @@ export default function Classroom() {
           completedWeeks={chapters.filter((c) => c.is_completed).map((c) => c.week_number || 1)}
           onSelectWeek={(wk) => {
             setSelectedWeek(wk)
-            setViewMode('lesson')
+            setViewMode('lesson-content')
+            setActiveTab('modules')
+            if (isMobile) {
+              setSidebarOpen(false)
+            }
             window.scrollTo({ top: 0, behavior: 'smooth' })
           }}
           onBackToDirectory={() => {
@@ -1210,12 +1230,16 @@ export default function Classroom() {
                         onClick={(e) => {
                           e.stopPropagation()
                           setSelectedWeek(wk)
+                          setViewMode('lesson-content')
+                          setActiveTab('modules')
                           if (isMobile) setSidebarOpen(false)
                         }}
                         onTouchEnd={(e) => {
                           e.stopPropagation()
                           if (e.cancelable) e.preventDefault()
                           setSelectedWeek(wk)
+                          setViewMode('lesson-content')
+                          setActiveTab('modules')
                           if (isMobile) setSidebarOpen(false)
                         }}
                         style={{
@@ -2922,12 +2946,18 @@ export default function Classroom() {
                           onClick={(e) => {
                             e.stopPropagation()
                             setSelectedWeek(wk)
+                            setViewMode('lesson-content')
+                            setActiveTab('modules')
+                            if (isMobile) setSidebarOpen(false)
                             window.scrollTo({ top: 0, behavior: 'smooth' })
                           }}
                           onTouchEnd={(e) => {
                             e.stopPropagation()
                             if (e.cancelable) e.preventDefault()
                             setSelectedWeek(wk)
+                            setViewMode('lesson-content')
+                            setActiveTab('modules')
+                            if (isMobile) setSidebarOpen(false)
                             window.scrollTo({ top: 0, behavior: 'smooth' })
                           }}
                           title={`Jump to Week ${wk}: ${getWeekTitle(wk)}`}
