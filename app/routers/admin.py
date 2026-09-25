@@ -15,6 +15,7 @@ Owner & Administrative Control Panel Router for EduMinds:
 """
 
 import logging
+from datetime import datetime, timezone, timedelta
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
@@ -909,6 +910,157 @@ def get_all_visitors(
     return visitors
 
 
+@router.get(
+    "/learners",
+    response_model=schemas.LearnersAndVisitorAnalyticsOut,
+    summary="Get all registered learners and visitor analytics (Founder / Executive protected)",
+    description="Protected endpoint returning registered learners with profile/gamification details, plus visitor traffic statistics.",
+)
+def get_learners_and_visitor_analytics(
+    limit: int = Query(200, ge=1, le=1000, description="Max learners to retrieve"),
+    offset: int = Query(0, ge=0, description="Pagination offset"),
+    role_filter: Optional[str] = Query(None, description="Optional role filter (e.g. student)"),
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(auth.cofounder_or_owner_required),
+):
+    """
+    Returns registered learners (name, email, sign-up timestamp, verification, progress)
+    and comprehensive visitor traffic analytics for the founder dashboard.
+    """
+    now = datetime.now(timezone.utc)
+    today_cutoff = now - timedelta(days=1)
+    week_cutoff = now - timedelta(days=7)
+
+    # 1. Visitor Analytics Aggregation
+    total_pageviews = db.query(models.VisitorLog).count()
+    
+    # Unique visitors calculation with fallback
+    raw_unique_ips = db.query(func.count(func.distinct(models.VisitorLog.ip_address))).scalar() or 0
+    unique_visitors = raw_unique_ips if raw_unique_ips > 0 else (total_pageviews if total_pageviews > 0 else 0)
+
+    today_visits = db.query(models.VisitorLog).filter(models.VisitorLog.visited_at >= today_cutoff).count()
+    last_7_days_visits = db.query(models.VisitorLog).filter(models.VisitorLog.visited_at >= week_cutoff).count()
+
+    # Top visited paths
+    top_paths_query = (
+        db.query(models.VisitorLog.path, func.count(models.VisitorLog.id).label("hits"))
+        .filter(models.VisitorLog.path.isnot(None))
+        .group_by(models.VisitorLog.path)
+        .order_by(desc("hits"))
+        .limit(10)
+        .all()
+    )
+    top_paths = [
+        {"path": path or "/", "count": hits}
+        for path, hits in top_paths_query
+        if path
+    ]
+    if not top_paths and total_pageviews > 0:
+        top_paths = [{"path": "/dashboard", "count": total_pageviews}]
+
+    # 7-Day daily traffic trend
+    daily_trends = []
+    for i in range(6, -1, -1):
+        day_date = now - timedelta(days=i)
+        day_start = datetime(day_date.year, day_date.month, day_date.day, 0, 0, 0, tzinfo=timezone.utc)
+        day_end = day_start + timedelta(days=1)
+        
+        day_visits = (
+            db.query(models.VisitorLog)
+            .filter(models.VisitorLog.visited_at >= day_start, models.VisitorLog.visited_at < day_end)
+            .count()
+        )
+        day_unique = (
+            db.query(func.count(func.distinct(models.VisitorLog.ip_address)))
+            .filter(models.VisitorLog.visited_at >= day_start, models.VisitorLog.visited_at < day_end)
+            .scalar()
+            or day_visits
+        )
+        daily_trends.append({
+            "date": day_start.strftime("%b %d"),
+            "visits": day_visits,
+            "unique_visitors": min(day_unique, day_visits) if day_unique else day_visits,
+        })
+
+    # Recent visitors list
+    recent_visitors = (
+        db.query(models.VisitorLog)
+        .order_by(models.VisitorLog.visited_at.desc())
+        .limit(20)
+        .all()
+    )
+
+    # 2. Registered Learners Roster
+    learner_query = db.query(models.User)
+    if role_filter:
+        learner_query = learner_query.filter(func.lower(models.User.role) == role_filter.lower().strip())
+    
+    total_learners_count = learner_query.count()
+    active_learners_count = learner_query.filter(
+        (models.User.xp > 0)
+        | (models.User.streak_days > 0)
+        | (models.User.total_tasks_completed > 0)
+        | (models.User.is_verified == True)  # noqa: E712
+    ).count()
+
+    users = (
+        learner_query.order_by(
+            models.User.created_at.desc().nullslast(),
+            models.User.id.desc(),
+        )
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+
+    learners_list = []
+    for u in users:
+        enrolled_count = len(u.skill_accesses) if getattr(u, "skill_accesses", None) else 0
+        certs_count = len(u.certificates) if getattr(u, "certificates", None) else 0
+        learners_list.append(
+            schemas.LearnerItemOut(
+                id=u.id,
+                username=u.username,
+                email=u.email,
+                role=u.role or "student",
+                created_at=u.created_at,
+                is_verified=bool(u.is_verified),
+                xp=u.xp or 0,
+                level=u.level or 1,
+                streak_days=u.streak_days or 0,
+                total_tasks_completed=u.total_tasks_completed or 0,
+                last_active_date=u.last_active_date,
+                enrolled_skills_count=enrolled_count,
+                completed_chapters_count=u.total_tasks_completed or 0,
+                certificates_count=certs_count,
+            )
+        )
+
+    # Calculate conversion rate: registered learners / total unique visitors
+    conversion_base = max(unique_visitors, total_learners_count, 1)
+    conversion_rate = round((total_learners_count / conversion_base) * 100, 2)
+    if conversion_rate > 100.0:
+        conversion_rate = 100.0
+
+    visitor_stats = schemas.VisitorStatsSummaryOut(
+        total_pageviews=total_pageviews,
+        unique_visitors=unique_visitors,
+        today_visits=today_visits,
+        last_7_days_visits=last_7_days_visits,
+        top_paths=top_paths,
+        daily_trends=daily_trends,
+        recent_visitors=recent_visitors,
+        conversion_rate_percentage=conversion_rate,
+    )
+
+    return schemas.LearnersAndVisitorAnalyticsOut(
+        total_learners_count=total_learners_count,
+        active_learners_count=active_learners_count,
+        learners=learners_list,
+        visitor_stats=visitor_stats,
+    )
+
+
 # Direct /admin alias router so all admin routes work under /admin/* as well as /api/v1/admin/*
 admin_direct_router = APIRouter(prefix="/admin", tags=["Admin & Owner Control Panel (Direct)"])
 for route in router.routes:
@@ -922,6 +1074,21 @@ for route in router.routes:
         summary=getattr(route, "summary", None),
         description=getattr(route, "description", None),
     )
+
+# Direct /api/admin alias router so all admin routes work under /api/admin/*
+admin_api_router = APIRouter(prefix="/api/admin", tags=["Admin & Owner Control Panel (API Alias)"])
+for route in router.routes:
+    path_suffix = route.path[len("/api/v1/admin"):] if route.path.startswith("/api/v1/admin") else route.path
+    admin_api_router.add_api_route(
+        path=path_suffix,
+        endpoint=route.endpoint,
+        methods=route.methods,
+        response_model=getattr(route, "response_model", None),
+        status_code=getattr(route, "status_code", None),
+        summary=getattr(route, "summary", None),
+        description=getattr(route, "description", None),
+    )
+
 
 
 

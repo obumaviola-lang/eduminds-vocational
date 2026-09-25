@@ -31,6 +31,7 @@ import {
 } from 'lucide-react'
 import { API_ORIGIN } from '../api/config'
 import { getStoredToken, decodeRoleFromToken, isOwnerUser } from '../lib/auth'
+import LearnersVisitorAnalyticsWidget from './LearnersVisitorAnalyticsWidget'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -469,7 +470,12 @@ export default function CoFounderPortal() {
           </div>
         </section>
 
-        {/* ── 2. Team Equity & Cap Table Section ── */}
+        {/* ── 2. Learners & Visitor Telemetry Executive Widget ── */}
+        <section>
+          <LearnersVisitorAnalyticsWidget />
+        </section>
+
+        {/* ── 3. Team Equity & Cap Table Section ── */}
         <section
           style={{
             padding: '24px',

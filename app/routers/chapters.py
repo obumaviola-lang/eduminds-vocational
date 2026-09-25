@@ -77,6 +77,8 @@ def _build_chapter_out(
     completed_ids: set,
     checked_checklist_ids: set,
 ) -> schemas.VideoChapterOut:
+    from app.services.video_transcoder import normalize_youtube_embed_url
+
     chk_items = [
         schemas.ChecklistItemOut(
             id=item.id,
@@ -87,6 +89,12 @@ def _build_chapter_out(
         )
         for item in sorted(ch.checklist_items, key=lambda x: x.order_index)
     ]
+
+    skill_title = (ch.skill.title if ch.skill else "").lower()
+    is_barbing_w1 = "barbing" in skill_title and ch.week_number == 1
+    ch_youtube = ch.youtube_url or ("https://youtu.be/Iq-vWZB9InY" if is_barbing_w1 else None)
+    ch_embed = ch.embed_url or normalize_youtube_embed_url(ch_youtube) or ("https://www.youtube.com/embed/Iq-vWZB9InY" if is_barbing_w1 else None)
+
     return schemas.VideoChapterOut(
         id=ch.id,
         vocational_skill_id=ch.vocational_skill_id,
@@ -94,6 +102,8 @@ def _build_chapter_out(
         week_number=ch.week_number,
         video_url=ch.video_url,
         stream_url=ch.stream_url or ch.video_url,
+        youtube_url=ch_youtube,
+        embed_url=ch_embed,
         thumbnail_url=ch.thumbnail_url or f"/static/thumbnails/ch_{ch.id}.jpg",
         duration_seconds=ch.duration_seconds or 180.0,
         reading_material=ch.reading_material,
@@ -158,9 +168,14 @@ def create_chapter(
     db: Session = Depends(database.get_db),
 ):
     """Create a new chapter with optional checklist items. Admin only."""
+    from app.services.video_transcoder import normalize_youtube_embed_url
+
     skill = db.query(models.VocationalSkill).filter(models.VocationalSkill.id == payload.vocational_skill_id).first()
     if not skill:
         raise HTTPException(status_code=404, detail="Vocational skill not found")
+
+    effective_youtube = payload.youtube_url or (payload.video_url if (payload.video_url and "youtu" in payload.video_url) else None)
+    effective_embed = payload.embed_url or normalize_youtube_embed_url(effective_youtube)
 
     chapter = models.VideoChapter(
         vocational_skill_id=payload.vocational_skill_id,
@@ -168,6 +183,8 @@ def create_chapter(
         week_number=payload.week_number,
         video_url=payload.video_url,
         stream_url=payload.stream_url or payload.video_url,
+        youtube_url=effective_youtube,
+        embed_url=effective_embed,
         thumbnail_url=payload.thumbnail_url,
         duration_seconds=payload.duration_seconds or 0.0,
         reading_material=payload.reading_material,
@@ -195,6 +212,8 @@ def update_chapter(
     db: Session = Depends(database.get_db),
 ):
     """Update chapter metadata. Admin only."""
+    from app.services.video_transcoder import normalize_youtube_embed_url
+
     chapter = db.query(models.VideoChapter).filter(models.VideoChapter.id == chapter_id).first()
     if not chapter:
         raise HTTPException(status_code=404, detail="Chapter not found")
@@ -207,6 +226,11 @@ def update_chapter(
         chapter.video_url = payload.video_url
     if payload.stream_url is not None:
         chapter.stream_url = payload.stream_url
+    if payload.youtube_url is not None:
+        chapter.youtube_url = payload.youtube_url
+        chapter.embed_url = normalize_youtube_embed_url(payload.youtube_url)
+    if payload.embed_url is not None:
+        chapter.embed_url = payload.embed_url
     if payload.thumbnail_url is not None:
         chapter.thumbnail_url = payload.thumbnail_url
     if payload.duration_seconds is not None:

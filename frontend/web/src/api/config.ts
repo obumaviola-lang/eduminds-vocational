@@ -35,8 +35,12 @@ function resolveApiOrigin(): string {
       }
       return `http://${host}:8000`
     }
+    // When served via Nginx on DigitalOcean / custom domain, route via same origin
+    if (window.location.origin && window.location.origin !== 'null') {
+      return window.location.origin
+    }
   }
-  return 'http://67.205.146.185:8000'
+  return 'http://67.205.146.185'
 }
 
 export const API_ORIGIN = resolveApiOrigin()

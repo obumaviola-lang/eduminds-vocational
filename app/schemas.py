@@ -630,6 +630,8 @@ class VideoChapterOut(BaseModel):
     week_number: Optional[int] = None
     video_url: Optional[str] = None
     stream_url: Optional[str] = None
+    youtube_url: Optional[str] = None
+    embed_url: Optional[str] = None
     thumbnail_url: Optional[str] = None
     duration_seconds: Optional[float] = 0.0
     reading_material: Optional[str] = None
@@ -649,6 +651,8 @@ class VideoChapterCreate(BaseModel):
     week_number: Optional[int] = None
     video_url: Optional[str] = None
     stream_url: Optional[str] = None
+    youtube_url: Optional[str] = None
+    embed_url: Optional[str] = None
     thumbnail_url: Optional[str] = None
     duration_seconds: Optional[float] = 0.0
     reading_material: Optional[str] = None
@@ -663,6 +667,8 @@ class VideoChapterUpdate(BaseModel):
     week_number: Optional[int] = None
     video_url: Optional[str] = None
     stream_url: Optional[str] = None
+    youtube_url: Optional[str] = None
+    embed_url: Optional[str] = None
     thumbnail_url: Optional[str] = None
     duration_seconds: Optional[float] = None
     reading_material: Optional[str] = None
@@ -900,3 +906,52 @@ class VisitorLogOut(BaseModel):
     visited_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class LearnerItemOut(BaseModel):
+    id: int
+    username: str
+    email: str
+    role: str = "student"
+    created_at: Optional[datetime] = None
+    is_verified: bool = False
+    xp: int = 0
+    level: int = 1
+    streak_days: int = 0
+    total_tasks_completed: int = 0
+    last_active_date: Optional[str] = None
+    enrolled_skills_count: int = 0
+    completed_chapters_count: int = 0
+    certificates_count: int = 0
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TopPathItem(BaseModel):
+    path: str
+    count: int
+
+
+class DailyTrendItem(BaseModel):
+    date: str
+    visits: int
+    unique_visitors: int
+
+
+class VisitorStatsSummaryOut(BaseModel):
+    total_pageviews: int = 0
+    unique_visitors: int = 0
+    today_visits: int = 0
+    last_7_days_visits: int = 0
+    top_paths: List[TopPathItem] = Field(default_factory=list)
+    daily_trends: List[DailyTrendItem] = Field(default_factory=list)
+    recent_visitors: List[VisitorLogOut] = Field(default_factory=list)
+    conversion_rate_percentage: float = 0.0
+
+
+class LearnersAndVisitorAnalyticsOut(BaseModel):
+    total_learners_count: int = 0
+    active_learners_count: int = 0
+    learners: List[LearnerItemOut] = Field(default_factory=list)
+    visitor_stats: VisitorStatsSummaryOut
+

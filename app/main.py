@@ -49,6 +49,8 @@ from app.routers import recruiter as recruiter_router
 from app.routers import sandbox as sandbox_router
 from app.routers import showcase as showcase_router
 from app.routers import gamification as gamification_router
+from app.routers import barbing_admin as barbing_admin_router
+from app.routers import course_videos_admin as course_videos_admin_router
 from app.services.storage_service import LOCAL_UPLOADS_DIR
 from fastapi.staticfiles import StaticFiles
 from app.ai_service import evaluate_submission, generate_skill_roadmap, generate_4week_curriculum, _bayelsa_workshops_for
@@ -405,11 +407,14 @@ app.include_router(payments_router.router)
 app.include_router(projects_router.router)
 app.include_router(admin_router.router)
 app.include_router(admin_router.admin_direct_router)
+app.include_router(admin_router.admin_api_router)
 app.include_router(recruiter_router.router)
 app.include_router(sandbox_router.router)
 app.include_router(sandbox_router.workshop_router)
 app.include_router(showcase_router.router)
 app.include_router(gamification_router.router)
+app.include_router(barbing_admin_router.router)
+app.include_router(course_videos_admin_router.router)
 
 # Mount local uploads directory for served showcase images / media
 os.makedirs(LOCAL_UPLOADS_DIR, exist_ok=True)

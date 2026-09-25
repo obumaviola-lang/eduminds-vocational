@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom'
 
 import './App.css'
 import Dashboard from './components/Dashboard'
@@ -31,6 +31,8 @@ import { clearStoredToken, decodeRoleFromToken, getStoredToken, storeAuthSession
 import { API_ORIGIN as BACKEND_URL } from './api/config'
 
 import AdminDashboard from './components/AdminDashboard'
+import BarbingWeek1VideoManager from './components/BarbingWeek1VideoManager'
+import UnifiedCourseVideoStudio from './components/UnifiedCourseVideoStudio'
 import RecruiterPortal from './components/RecruiterPortal'
 import WorkshopSandbox from './components/WorkshopSandbox'
 import ShowcaseGallery from './components/ShowcaseGallery'
@@ -148,6 +150,11 @@ function App() {
         {/* Owner & Admin Control Panel routes */}
         <Route path="/admin" element={<AdminDashboard />} />
         <Route path="/dashboard/admin" element={<AdminDashboard />} />
+        <Route path="/admin/video-studio" element={<UnifiedCourseVideoPage />} />
+        <Route path="/admin/courses/:courseSlug/weeks/:weekNumber" element={<UnifiedCourseVideoPage />} />
+        <Route path="/admin/courses/:courseSlug" element={<UnifiedCourseVideoPage />} />
+        <Route path="/admin/barbing/week1" element={<BarbingWeek1VideoPage />} />
+        <Route path="/admin/courses/barbing/week1" element={<BarbingWeek1VideoPage />} />
 
         {/* Protected dashboard sub-pages */}
         <Route
@@ -206,6 +213,46 @@ function DashboardResourcesPage() {
     return <Navigate to="/login" replace />
   }
   return <ResourceHub />
+}
+
+function BarbingWeek1VideoPage() {
+  const token = getStoredToken()
+  if (!token) {
+    return <Navigate to="/login" replace />
+  }
+  return (
+    <div className="min-h-screen bg-slate-950 p-4 sm:p-8">
+      <div className="max-w-7xl mx-auto space-y-4">
+        <Link
+          to="/admin"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition"
+        >
+          &larr; Return to Admin Control Panel
+        </Link>
+        <BarbingWeek1VideoManager />
+      </div>
+    </div>
+  )
+}
+
+function UnifiedCourseVideoPage() {
+  const token = getStoredToken()
+  if (!token) {
+    return <Navigate to="/login" replace />
+  }
+  return (
+    <div className="min-h-screen bg-slate-950 p-4 sm:p-8">
+      <div className="max-w-7xl mx-auto space-y-4">
+        <Link
+          to="/admin"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-400 hover:text-indigo-300 transition"
+        >
+          &larr; Return to Admin Control Panel
+        </Link>
+        <UnifiedCourseVideoStudio />
+      </div>
+    </div>
+  )
 }
 
 export default App

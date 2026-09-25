@@ -500,6 +500,8 @@ class VideoChapter(Base):
     week_number = Column(Integer, nullable=True)
     video_url = Column(String(1000), nullable=True)
     stream_url = Column(String(1000), nullable=True)
+    youtube_url = Column(String(1000), nullable=True)
+    embed_url = Column(String(1000), nullable=True)
     thumbnail_url = Column(String(500), nullable=True)
     duration_seconds = Column(Float, default=0.0, nullable=True)
     transcript_json = Column(JSON, nullable=True)

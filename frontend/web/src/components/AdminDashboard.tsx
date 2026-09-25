@@ -14,6 +14,7 @@ import {
   EyeOff,
   FileCode,
   FileText,
+  Film,
   Flame,
   FolderPlus,
   LayoutDashboard,
@@ -25,6 +26,7 @@ import {
   Radio,
   RefreshCw,
   Save,
+  Scissors,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -43,10 +45,13 @@ import {
   isAdminOrOwner,
   isOwnerUser,
 } from '../lib/auth'
+import LearnersVisitorAnalyticsWidget from './LearnersVisitorAnalyticsWidget'
+import BarbingWeek1VideoManager from './BarbingWeek1VideoManager'
+import UnifiedCourseVideoStudio from './UnifiedCourseVideoStudio'
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-type ActiveTab = 'overview' | 'curriculum' | 'team' | 'users'
+type ActiveTab = 'overview' | 'learners' | 'curriculum' | 'video_studio' | 'barbing_studio' | 'team' | 'users'
 
 type AnalyticsOverview = {
   total_students: number
@@ -672,6 +677,18 @@ export default function AdminDashboard() {
             </button>
 
             <button
+              onClick={() => setActiveTab('learners')}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                activeTab === 'learners'
+                  ? 'bg-gradient-to-r from-teal-500/20 to-cyan-500/20 text-cyan-200 border border-cyan-500/40'
+                  : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
+              }`}
+            >
+              <Users size={15} />
+              <span>Learners & Visitor Analytics</span>
+            </button>
+
+            <button
               onClick={() => setActiveTab('curriculum')}
               className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
                 activeTab === 'curriculum'
@@ -681,6 +698,33 @@ export default function AdminDashboard() {
             >
               <Video size={15} />
               <span>Chapter & Video CMS</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('video_studio')}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                activeTab === 'video_studio'
+                  ? 'bg-gradient-to-r from-indigo-500/20 to-teal-500/20 text-indigo-200 border border-indigo-500/40'
+                  : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
+              }`}
+            >
+              <Film size={15} />
+              <span>Course Video Studio</span>
+              <span className="rounded-full bg-indigo-400/20 px-1.5 py-0.2 text-[10px] text-indigo-300 font-bold">
+                1080p All Tracks
+              </span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('barbing_studio')}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                activeTab === 'barbing_studio'
+                  ? 'bg-gradient-to-r from-emerald-500/20 to-teal-500/20 text-emerald-200 border border-emerald-500/40'
+                  : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
+              }`}
+            >
+              <Scissors size={15} />
+              <span>Barbing Week 1</span>
             </button>
 
             <button
@@ -872,6 +916,13 @@ export default function AdminDashboard() {
                 </div>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* ── TAB: Learners & Visitor Analytics Intelligence ─────────────────── */}
+        {activeTab === 'learners' && (
+          <div className="space-y-6">
+            <LearnersVisitorAnalyticsWidget />
           </div>
         )}
 
@@ -1263,6 +1314,16 @@ export default function AdminDashboard() {
               </div>
             </div>
           </div>
+        )}
+
+        {/* ── TAB: Unified Course Video Studio ────────────────────────── */}
+        {activeTab === 'video_studio' && (
+          <UnifiedCourseVideoStudio />
+        )}
+
+        {/* ── TAB: Barbing Week 1 Video Studio ────────────────────────── */}
+        {activeTab === 'barbing_studio' && (
+          <BarbingWeek1VideoManager />
         )}
 
         {/* ── TAB 3: Team Oversight & Co-Founder Equity ────────────────────────── */}
