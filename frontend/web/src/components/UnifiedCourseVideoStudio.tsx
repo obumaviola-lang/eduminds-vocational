@@ -692,43 +692,76 @@ export default function UnifiedCourseVideoStudio() {
 
             {selectedVideo ? (
               <div className="space-y-4">
-                {/* HTML5 Video Element */}
-                <div className="relative rounded-xl overflow-hidden bg-black border border-slate-800 shadow-2xl aspect-video group">
-                  <video
-                    ref={videoRef}
-                    key={selectedVideo.video_url}
-                    controls
-                    playsInline
-                    webkit-playsinline="true"
-                    preload="metadata"
-                    poster={selectedVideo.thumbnail_url ? resolveVideoSrc(selectedVideo.thumbnail_url) : undefined}
-                    className="w-full h-full object-contain"
-                  >
-                    <source
-                      src={resolveVideoSrc(selectedVideo.stream_url || selectedVideo.video_url)}
-                      type="video/mp4; codecs=avc1.640028,mp4a.40.2"
-                    />
-                    <p className="p-4 text-center text-xs text-slate-400">
-                      Your browser does not support HTML5 video streaming.
-                    </p>
-                  </video>
+                {(() => {
+                  const effectiveUrl = (selectedVideo as any).embed_url || (selectedVideo as any).youtube_url || selectedVideo.video_url || ''
+                  const isYouTube = effectiveUrl.includes('youtu')
+                  const ytEmbed = isYouTube ? (
+                    effectiveUrl.includes('embed/')
+                      ? effectiveUrl
+                      : effectiveUrl.match(/youtu\.be\/([a-zA-Z0-9_-]{11})/)
+                      ? `https://www.youtube.com/embed/${effectiveUrl.match(/youtu\.be\/([a-zA-Z0-9_-]{11})/)![1]}`
+                      : effectiveUrl.match(/[?&]v=([a-zA-Z0-9_-]{11})/)
+                      ? `https://www.youtube.com/embed/${effectiveUrl.match(/[?&]v=([a-zA-Z0-9_-]{11})/)![1]}`
+                      : effectiveUrl
+                  ) : null
 
-                  {/* Specification Overlay Badges */}
-                  <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 pointer-events-none opacity-90 group-hover:opacity-100 transition-opacity">
-                    <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-indigo-300 rounded border border-indigo-500/30">
-                      1080p • 30fps
-                    </span>
-                    <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-teal-300 rounded border border-teal-500/30">
-                      H.264 (AVC)
-                    </span>
-                    <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-emerald-300 rounded border border-emerald-500/30">
-                      AAC 48kHz
-                    </span>
-                    <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-amber-300 rounded border border-amber-500/30">
-                      +FastStart
-                    </span>
-                  </div>
-                </div>
+                  return ytEmbed ? (
+                    <div className="relative rounded-xl overflow-hidden bg-black border border-slate-800 shadow-2xl aspect-video group">
+                      <iframe
+                        src={ytEmbed}
+                        title={selectedVideo.title}
+                        className="w-full h-full border-0"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        allowFullScreen
+                      />
+                      <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 pointer-events-none opacity-90 group-hover:opacity-100 transition-opacity">
+                        <span className="px-2 py-0.5 bg-red-600/90 backdrop-blur text-[10px] font-mono text-white rounded border border-red-400/40 font-bold">
+                          YouTube Embed
+                        </span>
+                        <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-emerald-400 rounded border border-emerald-500/30">
+                          1080p HD
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="relative rounded-xl overflow-hidden bg-black border border-slate-800 shadow-2xl aspect-video group">
+                      <video
+                        ref={videoRef}
+                        key={selectedVideo.video_url}
+                        controls
+                        playsInline
+                        webkit-playsinline="true"
+                        preload="metadata"
+                        poster={selectedVideo.thumbnail_url ? resolveVideoSrc(selectedVideo.thumbnail_url) : undefined}
+                        className="w-full h-full object-contain"
+                      >
+                        <source
+                          src={resolveVideoSrc(selectedVideo.stream_url || selectedVideo.video_url)}
+                          type="video/mp4; codecs=avc1.640028,mp4a.40.2"
+                        />
+                        <p className="p-4 text-center text-xs text-slate-400">
+                          Your browser does not support HTML5 video streaming.
+                        </p>
+                      </video>
+
+                      {/* Specification Overlay Badges */}
+                      <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 pointer-events-none opacity-90 group-hover:opacity-100 transition-opacity">
+                        <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-indigo-300 rounded border border-indigo-500/30">
+                          1080p • 30fps
+                        </span>
+                        <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-teal-300 rounded border border-teal-500/30">
+                          H.264 (AVC)
+                        </span>
+                        <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-emerald-300 rounded border border-emerald-500/30">
+                          AAC 48kHz
+                        </span>
+                        <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-amber-300 rounded border border-amber-500/30">
+                          +FastStart
+                        </span>
+                      </div>
+                    </div>
+                  )
+                })()}
 
                 {/* Speed Controls */}
                 <div className="flex items-center justify-between bg-slate-950/60 p-3 rounded-xl border border-slate-800 text-xs">

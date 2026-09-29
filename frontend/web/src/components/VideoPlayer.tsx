@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Hls from 'hls.js'
-import { AlertTriangle, CheckCircle2, ChevronRight, Lightbulb, List, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronRight, Lightbulb, List, X, PlayCircle, Upload } from 'lucide-react'
 import { VideoTranscriptSync } from './VideoTranscriptSync'
 import type { TranscriptSegment } from './VideoTranscriptSync'
 
@@ -17,8 +17,11 @@ export interface ChapterData {
   description?: string | null
   start_time: number
   week_number?: number | null
+  order_index?: number | null
   skill_id?: number
   video_url?: string | null
+  youtube_url?: string | null
+  embed_url?: string | null
   stream_url?: string | null
   thumbnail_url?: string | null
   duration_seconds?: number | null
@@ -58,17 +61,77 @@ export interface InteractiveOverlay {
   correctOption?: number
 }
 
+export function getYouTubeEmbedUrl(url?: string | null): string | null {
+  if (!url) return null
+  const trimmed = url.trim()
+  if (!trimmed) return null
+
+  // 1. Direct embed URL
+  if (trimmed.includes('youtube.com/embed/')) {
+    const match = trimmed.match(/youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/)
+    if (match) {
+      return `https://www.youtube.com/embed/${match[1]}`
+    }
+    return trimmed
+  }
+
+  // 2. Raw 11-char ID
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) {
+    return `https://www.youtube.com/embed/${trimmed}`
+  }
+
+  // 3. Short URL: youtu.be/<id>
+  const shortMatch = trimmed.match(/youtu\.be\/([a-zA-Z0-9_-]{11})/)
+  if (shortMatch) {
+    return `https://www.youtube.com/embed/${shortMatch[1]}`
+  }
+
+  // 4. Watch URL: youtube.com/watch?v=<id>
+  const watchMatch = trimmed.match(/[?&]v=([a-zA-Z0-9_-]{11})/)
+  if (watchMatch) {
+    return `https://www.youtube.com/embed/${watchMatch[1]}`
+  }
+
+  // 5. Shorts: youtube.com/shorts/<id>
+  const shortsMatch = trimmed.match(/shorts\/([a-zA-Z0-9_-]{11})/)
+  if (shortsMatch) {
+    return `https://www.youtube.com/embed/${shortsMatch[1]}`
+  }
+
+  // 6. Live / Embed / V / other patterns
+  const liveMatch = trimmed.match(/youtube\.com\/(?:live|v|embed|e)\/([a-zA-Z0-9_-]{11})/)
+  if (liveMatch) {
+    return `https://www.youtube.com/embed/${liveMatch[1]}`
+  }
+
+  // 7. Generic match for any youtube domain
+  if (trimmed.includes('youtube.com') || trimmed.includes('youtu.be')) {
+    const genericIdMatch = trimmed.match(/([a-zA-Z0-9_-]{11})/)
+    if (genericIdMatch) {
+      return `https://www.youtube.com/embed/${genericIdMatch[1]}`
+    }
+    return trimmed
+  }
+
+  return null
+}
+
 export interface VideoPlayerProps {
   /** Legacy alias for the video source URL. */
   src?: string
   /** Spec alias for the video source URL. */
   videoUrl?: string
+  youtubeUrl?: string
+  embedUrl?: string
   poster?: string
   chapters?: ChapterData[]
   overlays?: InteractiveOverlay[]
   title?: string
+  weekNumber?: number
   transcript?: TranscriptSegment[]
   onProgressMilestone?: (chapterId: number, completed: boolean) => void
+  onOpenUploader?: () => void
+  canUpload?: boolean
 }
 
 function formatTime(seconds: number): string {
@@ -126,12 +189,17 @@ function buildDefaultOverlays(chapters: ChapterData[]): InteractiveOverlay[] {
 export default function VideoPlayer({
   src,
   videoUrl,
+  youtubeUrl,
+  embedUrl,
   poster,
   chapters = [],
   overlays,
   title,
+  weekNumber = 1,
   transcript,
   onProgressMilestone,
+  onOpenUploader,
+  canUpload = false,
 }: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const hlsRef = useRef<Hls | null>(null)
@@ -141,6 +209,7 @@ export default function VideoPlayer({
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [activeChapter, setActiveChapter] = useState<ChapterData | null>(null)
+  const [videoLoadError, setVideoLoadError] = useState(false)
 
   // Overlay UX state
   const [dismissedOverlayIds, setDismissedOverlayIds] = useState<Set<string>>(new Set())
@@ -151,11 +220,24 @@ export default function VideoPlayer({
   const [showChapterList, setShowChapterList] = useState(false)
 
   // Support both `videoUrl` (spec) and `src` (legacy) for the source URL.
-  const resolvedSrc = src ?? videoUrl
+  const resolvedSrc = (src ?? videoUrl ?? '').trim()
+  const effectiveRawSrc = (videoUrl || src || activeChapter?.stream_url || activeChapter?.video_url || activeChapter?.embed_url || '').trim()
+  const youtubeEmbedSrc = getYouTubeEmbedUrl(
+    embedUrl || youtubeUrl || activeChapter?.embed_url || activeChapter?.youtube_url || effectiveRawSrc
+  )
+
+  const hasDirectVideo = !youtubeEmbedSrc && !!resolvedSrc && resolvedSrc.length > 0 && !resolvedSrc.startsWith('blob:null')
+  const hasValidVideo = !!youtubeEmbedSrc || hasDirectVideo
+
+  // Reset error when src changes
+  useEffect(() => {
+    setVideoLoadError(false)
+  }, [resolvedSrc, youtubeEmbedSrc])
 
   useEffect(() => {
     const video = videoRef.current
-    if (!video || !resolvedSrc) return
+    // Do not attach HTML5 video/HLS if YouTube embed is detected or no valid direct src
+    if (!video || !hasDirectVideo || youtubeEmbedSrc) return
 
     if (hlsRef.current) {
       hlsRef.current.destroy()
@@ -196,7 +278,7 @@ export default function VideoPlayer({
         rafRef.current = null
       }
     }
-  }, [resolvedSrc])
+  }, [resolvedSrc, youtubeEmbedSrc, hasDirectVideo])
 
   const sortedChapters = useMemo(
     () => [...chapters].sort((a, b) => a.start_time - b.start_time),
@@ -256,7 +338,6 @@ export default function VideoPlayer({
   function seekToChapter(chapter: ChapterData) {
     if (videoRef.current) {
       videoRef.current.currentTime = chapter.start_time
-      // Try to continue playback; ignore failures (autoplay restrictions)
       videoRef.current.play().catch(() => undefined)
     }
     setShowChapterList(false)
@@ -265,14 +346,10 @@ export default function VideoPlayer({
   function seekToTranscript(timeSec: number) {
     if (videoRef.current) {
       videoRef.current.currentTime = timeSec
-      // Try to continue playback; ignore failures (autoplay restrictions)
       videoRef.current.play().catch(() => undefined)
     }
   }
 
-  // The active overlay is the latest (by start time) whose window contains
-  // currentTime and has not been dismissed. New-style field-tip overlays with a
-  // `durationSec` window auto-deactivate once playback passes their end time.
   const activeOverlay = useMemo(() => {
     for (let i = timelineOverlays.length - 1; i >= 0; i -= 1) {
       const overlay = timelineOverlays[i]
@@ -284,16 +361,12 @@ export default function VideoPlayer({
     return null
   }, [currentTime, dismissedOverlayIds, timelineOverlays])
 
-// Pause playback exactly when a blocking (quiz) overlay becomes active.
-  // Non-blocking field-tip overlays do not pause playback.
   useEffect(() => {
     const video = videoRef.current
     if (!video) return
 
     const overlay = activeOverlay
-    // Non-blocking overlays (field tips) never pause playback.
     if (!overlay || !isBlockingOverlay(overlay)) {
-      // Resume if we had previously paused for an overlay.
       if (pausedForOverlay) {
         if (pendingResumeAt != null) {
           video.currentTime = pendingResumeAt
@@ -305,7 +378,6 @@ export default function VideoPlayer({
       return
     }
 
-    // If overlay is active and we haven't paused for it, pause.
     if (!pausedForOverlay || pausedForOverlay !== overlay.id) {
       setPausedForOverlay(overlay.id)
       setPendingResumeAt(null)
@@ -319,8 +391,6 @@ export default function VideoPlayer({
       next.add(overlayId)
       return next
     })
-
-    // When dismissed, allow playback to resume from current time.
     setPendingResumeAt(videoRef.current?.currentTime ?? null)
   }
 
@@ -331,10 +401,8 @@ export default function VideoPlayer({
 
   function handleQuizOptionSelect(overlay: InteractiveOverlay, optionIndex: number) {
     setSelectedOptions((prev) => ({ ...prev, [overlay.id]: optionIndex }))
-
     const isCorrect = overlay.correctOption === optionIndex
     if (isCorrect) {
-      // Mark overlay dismissed and resume.
       setTimeout(() => {
         dismissOverlay(overlay.id)
       }, 150)
@@ -352,20 +420,56 @@ export default function VideoPlayer({
         </div>
       )}
 
-      <div className="relative aspect-video w-full">
-        <video
-          ref={videoRef}
-          poster={poster}
-          controls
-          playsInline
-          webkit-playsinline="true"
-          preload="metadata"
-          onTimeUpdate={handleTimeUpdate}
-          onLoadedMetadata={handleLoadedMetadata}
-          onEnded={handleEnded}
-          className="block h-full w-full bg-black object-contain [transform:translateZ(0)] [will-change:transform]"
-          aria-label={title ?? 'Video player'}
-        />
+      <div className="relative aspect-video w-full bg-[#05090e]">
+        {!hasValidVideo || videoLoadError ? (
+          /* Clean Placeholder: No video uploaded yet */
+          <div className="flex flex-col items-center justify-center p-6 sm:p-10 text-center h-full w-full bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 text-slate-300">
+            <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-3 shadow-inner">
+              <PlayCircle className="w-8 h-8 opacity-80" />
+            </div>
+            <p className="text-sm sm:text-base font-bold text-slate-100 mb-1">
+              No video uploaded yet for Week {weekNumber}.
+            </p>
+            <p className="text-xs text-slate-400 max-w-sm mb-4">
+              Click below to upload a direct MP4/WebM video file or attach a YouTube demonstration stream.
+            </p>
+            {(onOpenUploader || canUpload) && (
+              <button
+                type="button"
+                onClick={onOpenUploader}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs uppercase tracking-wider shadow-md transition flex items-center gap-2 cursor-pointer"
+              >
+                <Upload className="w-4 h-4" />
+                <span>Upload / Replace Video for Week {weekNumber}</span>
+              </button>
+            )}
+          </div>
+        ) : youtubeEmbedSrc ? (
+          /* YouTube Embed Player */
+          <iframe
+            src={youtubeEmbedSrc}
+            title={title ?? 'YouTube video player'}
+            className="block h-full w-full bg-black border-0"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+          />
+        ) : (
+          /* Direct Video Player */
+          <video
+            ref={videoRef}
+            poster={poster}
+            controls
+            playsInline
+            webkit-playsinline="true"
+            preload="metadata"
+            onTimeUpdate={handleTimeUpdate}
+            onLoadedMetadata={handleLoadedMetadata}
+            onEnded={handleEnded}
+            onError={() => setVideoLoadError(true)}
+            className="block h-full w-full bg-black object-contain [transform:translateZ(0)] [will-change:transform]"
+            aria-label={title ?? 'Video player'}
+          />
+        )}
 
         {activeOverlay && (
           <div

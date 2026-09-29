@@ -14,17 +14,31 @@ Owner & Administrative Control Panel Router for EduMinds:
 - DELETE /api/v1/admin/users/{user_id}: Permanent user deletion with cascade & founder protection
 """
 
+import json
 import logging
+import os
+import re
+import shutil
+import uuid
 from datetime import datetime, timezone, timedelta
-from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from typing import Any, Dict, List, Optional
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 from sqlalchemy.orm import Session
 from sqlalchemy import func, desc
 
-from app import models, schemas, auth, database
+from app import models, schemas, auth, database, crud
 from app.routers.chapters import _resolve_chapter_transcript, _resolve_chapter_resources, _build_chapter_out
+from app.services.video_transcoder import (
+    get_video_storage_dir,
+    get_thumbnail_storage_dir,
+    generate_video_thumbnail,
+    LOCAL_UPLOADS_DIR,
+)
 
 logger = logging.getLogger(__name__)
+
+_ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".webm", ".avi", ".mkv", ".m4v"}
+_MAX_VIDEO_UPLOAD_BYTES = 250 * 1024 * 1024  # 250 MB
 
 router = APIRouter(prefix="/api/v1/admin", tags=["Admin & Owner Control Panel"])
 
@@ -131,7 +145,114 @@ def get_admin_dashboard(
     )
 
 
-# ── 2. Chapter & Curriculum CMS Endpoints ────────────────────────────────────
+# ── 2. Course & Curriculum CMS Endpoints ────────────────────────────────────
+
+@router.get(
+    "/courses",
+    response_model=List[schemas.AdminCourseOut],
+    summary="List all vocational courses for CMS",
+    description="Returns all active vocational course tracks with chapter totals.",
+)
+def list_admin_courses(
+    current_user: models.User = Depends(auth.admin_required),
+    db: Session = Depends(database.get_db),
+):
+    """Retrieve all vocational skill tracks for CMS course selector."""
+    from app import crud
+    tracks = crud.list_vocational_courses(db)
+    return [
+        schemas.AdminCourseOut(
+            id=t.id,
+            title=t.title,
+            category=t.category,
+            bayelsa_focus=t.bayelsa_focus,
+            total_chapters=len(t.chapters) if t.chapters else 0,
+        )
+        for t in tracks
+    ]
+
+
+@router.get(
+    "/courses/tracks",
+    response_model=Dict[str, Any],
+    summary="List all vocational courses and metadata for video management",
+)
+@router.get(
+    "/tracks",
+    response_model=Dict[str, Any],
+    summary="List all vocational tracks (alias)",
+)
+def list_available_admin_tracks(
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(auth.admin_required),
+):
+    """Return all active vocational tracks with chapters count and available curriculum weeks."""
+    from app.routers.course_videos_admin import list_available_courses
+    return list_available_courses(db=db, current_user=current_user)
+
+
+@router.post(
+    "/courses",
+    response_model=schemas.AdminCourseOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create a new vocational course track",
+    description="Adds a new vocational skill track to the platform curriculum catalog.",
+)
+def create_admin_course(
+    payload: schemas.AdminCourseCreate,
+    current_user: models.User = Depends(auth.admin_required),
+    db: Session = Depends(database.get_db),
+):
+    """Create a new vocational course track via Admin CMS."""
+    from app import crud
+    skill = crud.create_vocational_course(
+        db=db,
+        title=payload.title,
+        category=payload.category,
+        bayelsa_focus=payload.bayelsa_focus,
+        description=payload.description,
+    )
+    ch_count = len(skill.chapters) if skill.chapters else 0
+    return schemas.AdminCourseOut(
+        id=skill.id,
+        title=skill.title,
+        category=skill.category,
+        bayelsa_focus=skill.bayelsa_focus,
+        total_chapters=ch_count,
+    )
+
+
+@router.post(
+    "/courses/{course_id}/modules",
+    response_model=schemas.VideoChapterOut,
+    status_code=status.HTTP_200_OK,
+    summary="Add or update weekly module/chapter for a course",
+    description="Adds or updates weekly curriculum content, reading material, video URL, and checklists.",
+)
+def create_or_update_course_module_endpoint(
+    course_id: int,
+    payload: schemas.AdminCourseModuleCreate,
+    current_user: models.User = Depends(auth.admin_required),
+    db: Session = Depends(database.get_db),
+):
+    """Add or update a weekly module/chapter for any course track."""
+    from app import crud
+    try:
+        chapter = crud.create_or_update_course_module(
+            db=db,
+            course_id=course_id,
+            week_number=payload.week_number,
+            title=payload.title,
+            description=payload.description,
+            video_url=payload.video_url,
+            duration_seconds=payload.duration_seconds or 600.0,
+            checklist_items=payload.checklist_items,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+
+    return _build_chapter_out(chapter, completed_ids=set(), checked_checklist_ids=set())
+
 
 @router.get(
     "/chapters",
@@ -262,6 +383,507 @@ def delete_chapter(
     db.delete(chapter)
     db.commit()
     return {"message": f"Chapter ID {chapter_id} successfully deleted"}
+
+
+@router.put(
+    "/update-chapter-video",
+    response_model=schemas.UpdateChapterVideoResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Update chapter video URL with smart YouTube embed conversion",
+    description="Updates the video URL of a chapter by week number, automatically converting any YouTube URL format to an embed URL.",
+)
+@router.put(
+    "/update-video",
+    response_model=schemas.UpdateChapterVideoResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Update chapter video URL with smart YouTube embed conversion (alias)",
+    description="Updates the video URL of a chapter by week number, automatically converting any YouTube URL format to an embed URL.",
+)
+def update_chapter_video(
+    payload: schemas.UpdateChapterVideoRequest,
+    current_user: models.User = Depends(auth.admin_required),
+    db: Session = Depends(database.get_db),
+):
+    """Update a chapter's video URL dynamically with automatic YouTube embed link normalization."""
+    from app.services.video_transcoder import normalize_youtube_embed_url
+
+    # 1. Resolve vocational skill / course
+    skill = None
+    effective_id = payload.course_id or payload.skill_id
+    effective_name = payload.course_name or payload.course_slug
+
+    from app.routers.course_videos_admin import resolve_course_skill
+
+    if effective_id:
+        skill = db.query(models.VocationalSkill).filter(models.VocationalSkill.id == effective_id).first()
+    
+    if not skill and effective_name:
+        skill = resolve_course_skill(effective_name, db)
+    
+    if not skill:
+        skill = resolve_course_skill("barbing", db)
+
+    # 2. Smart YouTube embed conversion
+    clean_embed_url = normalize_youtube_embed_url(payload.video_url) or payload.video_url.strip()
+
+    # 3. Find or create VideoChapter
+    chapter = (
+        db.query(models.VideoChapter)
+        .filter(
+            models.VideoChapter.vocational_skill_id == skill.id,
+            models.VideoChapter.week_number == payload.week_number,
+        )
+        .first()
+    )
+
+    if chapter is None:
+        chapter = models.VideoChapter(
+            vocational_skill_id=skill.id,
+            week_number=payload.week_number,
+            title=payload.title or f"{skill.title} - Week {payload.week_number}",
+            video_url=clean_embed_url,
+            stream_url=clean_embed_url,
+            youtube_url=payload.video_url.strip(),
+            embed_url=clean_embed_url,
+            order_index=payload.week_number,
+            duration_seconds=600.0,
+        )
+        db.add(chapter)
+    else:
+        chapter.video_url = clean_embed_url
+        chapter.stream_url = clean_embed_url
+        chapter.embed_url = clean_embed_url
+        chapter.youtube_url = payload.video_url.strip()
+        if payload.title:
+            chapter.title = payload.title.strip()
+
+    db.commit()
+    db.refresh(chapter)
+
+    logger.info(
+        "Admin %s updated Week %s video for '%s' to '%s'",
+        current_user.username,
+        chapter.week_number,
+        skill.title,
+        clean_embed_url,
+    )
+
+    return schemas.UpdateChapterVideoResponse(
+        status="success",
+        message=f"Successfully updated Week {chapter.week_number} video for {skill.title}.",
+        chapter_id=chapter.id,
+        week_number=chapter.week_number,
+        skill_id=skill.id,
+        skill_title=skill.title,
+        video_url=chapter.video_url,
+        embed_url=chapter.embed_url or clean_embed_url,
+        youtube_url=chapter.youtube_url,
+        duration_seconds=chapter.duration_seconds,
+    )
+
+
+@router.post(
+    "/upload-video-file",
+    status_code=status.HTTP_201_CREATED,
+    summary="Sequential one-by-one direct video file uploader for any course and week",
+    description="Accepts multipart video files (MP4, WebM, MOV), saves directly to server storage, and appends a new chapter sequence entry to the course/week curriculum.",
+)
+async def upload_direct_video_file(
+    file: UploadFile = File(..., description="Video file (.mp4, .webm, .mov, .mkv, .avi)"),
+    course_id: Optional[int] = Form(None),
+    course_slug: Optional[str] = Form(None),
+    course_name: Optional[str] = Form(None),
+    week_number: int = Form(1),
+    title: Optional[str] = Form(None),
+    description: Optional[str] = Form(None),
+    order_index: Optional[int] = Form(None),
+    replace_existing: Optional[bool] = Form(False),
+    current_user: models.User = Depends(auth.admin_required),
+    db: Session = Depends(database.get_db),
+):
+    """
+    Directly upload a video file to the DigitalOcean server storage and append to the week's video sequence.
+    """
+    if week_number < 1 or week_number > 52:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Week number must be between 1 and 52.",
+        )
+
+    # 1. Resolve vocational skill / course
+    skill = None
+    from app.routers.course_videos_admin import resolve_course_skill
+
+    if course_id:
+        skill = db.query(models.VocationalSkill).filter(models.VocationalSkill.id == course_id).first()
+    if not skill and course_slug:
+        skill = resolve_course_skill(course_slug, db)
+    if not skill and course_name:
+        skill = resolve_course_skill(course_name, db)
+    if not skill:
+        skill = resolve_course_skill("barbing", db)
+
+    clean_slug = re.sub(r"[^a-z0-9]+", "-", skill.title.lower()).strip("-")
+
+    # 2. Check file format
+    original_filename = file.filename or "lesson_video.mp4"
+    ext = os.path.splitext(original_filename)[1].lower()
+    if ext not in _ALLOWED_VIDEO_EXTENSIONS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported video extension '{ext}'. Allowed formats: {', '.join(sorted(_ALLOWED_VIDEO_EXTENSIONS))}",
+        )
+
+    # 3. Create target storage directory
+    target_video_dir = get_video_storage_dir(clean_slug, week_number)
+    os.makedirs(target_video_dir, exist_ok=True)
+
+    unique_tag = uuid.uuid4().hex[:8]
+    raw_name = os.path.splitext(original_filename)[0]
+    safe_name = re.sub(r"[^a-zA-Z0-9_-]", "_", raw_name)[:32]
+    saved_filename = f"{clean_slug}_w{week_number}_{unique_tag}_{safe_name}{ext}"
+    saved_file_path = os.path.join(target_video_dir, saved_filename)
+
+    # 4. Stream write file to disk
+    total_bytes = 0
+    with open(saved_file_path, "wb") as buffer:
+        while True:
+            chunk = await file.read(1024 * 1024)
+            if not chunk:
+                break
+            total_bytes += len(chunk)
+            if total_bytes > _MAX_VIDEO_UPLOAD_BYTES:
+                buffer.close()
+                if os.path.exists(saved_file_path):
+                    os.remove(saved_file_path)
+                raise HTTPException(
+                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    detail="Uploaded video exceeds the 250MB limit.",
+                )
+            buffer.write(chunk)
+
+    if total_bytes == 0:
+        if os.path.exists(saved_file_path):
+            os.remove(saved_file_path)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded video file is empty.",
+        )
+
+    # 5. Public URL for serving
+    public_video_url = f"/uploads/videos/{clean_slug}/week{week_number}/{saved_filename}"
+
+    # 6. Generate poster thumbnail if possible
+    public_thumb_url = f"/static/thumbnails/{clean_slug}_w{week_number}.jpg"
+    try:
+        target_thumb_dir = get_thumbnail_storage_dir(clean_slug, week_number)
+        os.makedirs(target_thumb_dir, exist_ok=True)
+        thumb_name = f"{clean_slug}_w{week_number}_{unique_tag}_poster.jpg"
+        thumb_path = os.path.join(target_thumb_dir, thumb_name)
+        if generate_video_thumbnail(saved_file_path, thumb_path, time_offset="00:00:01"):
+            public_thumb_url = f"/uploads/thumbnails/{clean_slug}/week{week_number}/{thumb_name}"
+    except Exception as exc:
+        logger.warning("Thumbnail generation skipped for %s: %s", saved_filename, exc)
+
+    # 7. Save / Append to database video sequence
+    chapter = crud.save_direct_video_file_chapter(
+        db=db,
+        course_id=skill.id,
+        week_number=week_number,
+        file_url=public_video_url,
+        title=title,
+        description=description,
+        order_index=order_index,
+        thumbnail_url=public_thumb_url,
+        replace_existing=bool(replace_existing),
+    )
+
+    logger.info(
+        "Admin %s uploaded video file '%s' (ID: %s, sequence order: %s) for %s Week %s (%d bytes)",
+        current_user.username,
+        saved_filename,
+        chapter.id,
+        chapter.order_index,
+        skill.title,
+        week_number,
+        total_bytes,
+    )
+
+    return {
+        "status": "success",
+        "message": f"Successfully uploaded video sequence '{chapter.title}' for {skill.title} Week {week_number}.",
+        "course": {
+            "id": skill.id,
+            "title": skill.title,
+            "slug": clean_slug,
+            "week_number": week_number,
+        },
+        "chapter": {
+            "id": chapter.id,
+            "title": chapter.title,
+            "week_number": chapter.week_number,
+            "order_index": chapter.order_index,
+            "video_url": chapter.video_url,
+            "stream_url": chapter.stream_url,
+            "embed_url": chapter.embed_url,
+            "thumbnail_url": chapter.thumbnail_url,
+            "duration_seconds": chapter.duration_seconds,
+            "reading_material": chapter.reading_material,
+        },
+    }
+
+
+@router.post(
+    "/videos/upload",
+    status_code=status.HTTP_201_CREATED,
+    summary="Batch multipart video uploader for course week sequence",
+    description="Accepts multipart form data with multiple video entries (direct file uploads and YouTube links), securely stores files, and persists chapters to the database.",
+)
+async def upload_multiple_videos(
+    request: Request,
+    course_id: Optional[int] = Form(None),
+    course_slug: Optional[str] = Form(None),
+    course_name: Optional[str] = Form(None),
+    week_number: int = Form(1),
+    manifest: Optional[str] = Form(None),
+    titles: Optional[List[str]] = Form(None),
+    source_types: Optional[List[str]] = Form(None),
+    urls: Optional[List[str]] = Form(None),
+    files: Optional[List[UploadFile]] = File(None),
+    current_user: models.User = Depends(auth.admin_required),
+    db: Session = Depends(database.get_db),
+):
+    """
+    Accepts dynamic video entries (multipart files and YouTube links) in a single FormData request,
+    saves direct video files to server storage, and appends chapters into the course/week curriculum sequence.
+    """
+    if week_number < 1 or week_number > 52:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Week number must be between 1 and 52.",
+        )
+
+    # 1. Resolve vocational skill / course
+    from app.routers.course_videos_admin import resolve_course_skill
+    skill = None
+    if course_id:
+        skill = db.query(models.VocationalSkill).filter(models.VocationalSkill.id == course_id).first()
+    if not skill and course_slug:
+        skill = resolve_course_skill(course_slug, db)
+    if not skill and course_name:
+        skill = resolve_course_skill(course_name, db)
+    if not skill:
+        skill = resolve_course_skill("barbing", db)
+
+    clean_slug = re.sub(r"[^a-z0-9]+", "-", skill.title.lower()).strip("-")
+
+    # 2. Parse items to process from FormData
+    form_data = await request.form()
+    
+    # Read files list if passed
+    uploaded_files: List[UploadFile] = []
+    for key, value in form_data.multi_items():
+        if isinstance(value, UploadFile) and value.filename:
+            uploaded_files.append(value)
+
+    items_to_process = []
+    
+    if manifest:
+        try:
+            parsed_manifest = json.loads(manifest)
+            if isinstance(parsed_manifest, list):
+                for idx, m_item in enumerate(parsed_manifest):
+                    title = m_item.get("title") or f"Part {idx + 1}"
+                    source_type = m_item.get("type") or m_item.get("source_type") or "file"
+                    file_idx = m_item.get("file_index", idx)
+                    url_val = m_item.get("url") or ""
+                    file_obj = uploaded_files[file_idx] if (source_type == "file" and file_idx < len(uploaded_files)) else None
+                    items_to_process.append({
+                        "title": title,
+                        "type": source_type,
+                        "url": url_val,
+                        "file": file_obj,
+                    })
+        except Exception as e:
+            logger.warning("Failed to parse video upload manifest JSON: %s", e)
+
+    # Fallback to parallel form lists if manifest was not parsed
+    if not items_to_process:
+        form_titles = form_data.getlist("titles") or form_data.getlist("title")
+        form_types = form_data.getlist("source_types") or form_data.getlist("source_type") or form_data.getlist("types")
+        form_urls = form_data.getlist("urls") or form_data.getlist("url")
+        
+        count = max(len(form_titles), len(form_types), len(uploaded_files), 1)
+        file_cursor = 0
+        for i in range(count):
+            t = form_titles[i] if i < len(form_titles) else f"Part {i + 1}"
+            st = form_types[i] if i < len(form_types) else ("file" if file_cursor < len(uploaded_files) else "youtube")
+            u = form_urls[i] if i < len(form_urls) else ""
+            f = None
+            if st in ("file", "direct") and file_cursor < len(uploaded_files):
+                f = uploaded_files[file_cursor]
+                file_cursor += 1
+            items_to_process.append({
+                "title": t,
+                "type": "file" if st in ("file", "direct") else "youtube",
+                "url": u,
+                "file": f,
+            })
+
+    if not items_to_process:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No video items were provided for upload.",
+        )
+
+    # 3. Create target storage directories (both primary and production mirrors)
+    primary_dir = get_video_storage_dir(clean_slug, week_number)
+    mirror_dir = os.path.join("/var/www/eduminds/uploads/videos", clean_slug, f"week{week_number}")
+    os.makedirs(primary_dir, exist_ok=True)
+    try:
+        os.makedirs(mirror_dir, exist_ok=True)
+    except Exception:
+        pass
+
+    processed_videos = []
+
+    for item in items_to_process:
+        item_title = item.get("title") or f"Week {week_number} Video"
+        item_type = item.get("type", "file")
+        item_url = item.get("url", "")
+        item_file: Optional[UploadFile] = item.get("file")
+
+        if item_type == "file" and item_file:
+            orig_name = item_file.filename or "video.mp4"
+            ext = os.path.splitext(orig_name)[1].lower()
+            if ext not in _ALLOWED_VIDEO_EXTENSIONS:
+                ext = ".mp4"
+            
+            unique_tag = uuid.uuid4().hex[:8]
+            raw_name = os.path.splitext(orig_name)[0]
+            safe_name = re.sub(r"[^a-zA-Z0-9_-]", "_", raw_name)[:32]
+            saved_filename = f"{clean_slug}_w{week_number}_{unique_tag}_{safe_name}{ext}"
+            saved_file_path = os.path.join(primary_dir, saved_filename)
+
+            # Write file to primary storage
+            total_bytes = 0
+            with open(saved_file_path, "wb") as buffer:
+                while True:
+                    chunk = await item_file.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    total_bytes += len(chunk)
+                    buffer.write(chunk)
+
+            # Mirror to /var/www/eduminds/uploads/ if available
+            try:
+                mirror_path = os.path.join(mirror_dir, saved_filename)
+                if os.path.exists(os.path.dirname(mirror_path)):
+                    shutil.copyfile(saved_file_path, mirror_path)
+            except Exception as e:
+                logger.warning("Could not mirror video file to %s: %s", mirror_dir, e)
+
+            public_video_url = f"/uploads/videos/{clean_slug}/week{week_number}/{saved_filename}"
+            public_thumb_url = f"/static/thumbnails/{clean_slug}_w{week_number}.jpg"
+
+            # Persist chapter to DB
+            chapter = crud.save_direct_video_file_chapter(
+                db=db,
+                course_id=skill.id,
+                week_number=week_number,
+                file_url=public_video_url,
+                title=item_title,
+                thumbnail_url=public_thumb_url,
+            )
+
+            processed_videos.append({
+                "chapter_id": chapter.id,
+                "title": chapter.title,
+                "type": "file",
+                "url": public_video_url,
+                "order_index": chapter.order_index,
+                "file_size_bytes": total_bytes,
+            })
+        else:
+            # YouTube or external URL
+            raw_url = item_url.strip() if item_url else ""
+            if not raw_url:
+                continue
+            
+            from app.services.video_transcoder import normalize_youtube_embed_url
+            embed_url = normalize_youtube_embed_url(raw_url) or raw_url
+
+            chapter = crud.save_direct_video_file_chapter(
+                db=db,
+                course_id=skill.id,
+                week_number=week_number,
+                file_url=raw_url,
+                title=item_title,
+            )
+            chapter.embed_url = embed_url
+            db.commit()
+            db.refresh(chapter)
+
+            processed_videos.append({
+                "chapter_id": chapter.id,
+                "title": chapter.title,
+                "type": "youtube",
+                "url": raw_url,
+                "embed_url": embed_url,
+                "order_index": chapter.order_index,
+            })
+
+    return {
+        "status": "success",
+        "message": f"Successfully processed and uploaded {len(processed_videos)} video(s) for {skill.title} Week {week_number}.",
+        "course_id": skill.id,
+        "course_slug": clean_slug,
+        "course_title": skill.title,
+        "week_number": week_number,
+        "videos": processed_videos,
+    }
+
+
+@router.get(
+    "/courses/{course_id_or_slug}/weeks/{week_number}/videos",
+    summary="List all video sequence chapters for a specific course and week",
+)
+def list_admin_course_week_videos(
+    course_id_or_slug: str,
+    week_number: int,
+    current_user: models.User = Depends(auth.admin_required),
+    db: Session = Depends(database.get_db),
+):
+    """Retrieve all video sequence parts for a given course and curriculum week."""
+    from app.routers.course_videos_admin import resolve_course_skill
+    skill = resolve_course_skill(course_id_or_slug, db)
+    clean_slug = re.sub(r"[^a-z0-9]+", "-", skill.title.lower()).strip("-")
+    chapters = crud.list_course_week_video_chapters(db, skill.id, week_number)
+    return {
+        "course": {
+            "id": skill.id,
+            "title": skill.title,
+            "slug": clean_slug,
+            "week_number": week_number,
+        },
+        "total_videos": len(chapters),
+        "videos": [
+            {
+                "id": ch.id,
+                "title": ch.title,
+                "week_number": ch.week_number,
+                "order_index": ch.order_index,
+                "video_url": ch.video_url,
+                "stream_url": ch.stream_url,
+                "embed_url": ch.embed_url,
+                "youtube_url": ch.youtube_url,
+                "thumbnail_url": ch.thumbnail_url,
+                "duration_seconds": ch.duration_seconds,
+                "reading_material": ch.reading_material,
+            }
+            for ch in chapters
+        ],
+    }
 
 
 # ── 3. Team & Co-Founder Equity Management ───────────────────────────────────

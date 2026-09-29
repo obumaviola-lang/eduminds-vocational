@@ -232,6 +232,7 @@ class VocationalSkillCreate(BaseModel):
     title: str
     category: str
     bayelsa_focus: bool = False
+    description: Optional[str] = None
 
 
 class VocationalSkillOut(BaseModel):
@@ -243,6 +244,38 @@ class VocationalSkillOut(BaseModel):
     bayelsa_focus: bool
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class AdminCourseCreate(BaseModel):
+    """Input schema for creating a vocational course via Admin CMS."""
+
+    title: str
+    category: str = "Vocational"
+    bayelsa_focus: bool = True
+    description: Optional[str] = None
+
+
+class AdminCourseOut(BaseModel):
+    """Output schema for a vocational course in Admin CMS."""
+
+    id: int
+    title: str
+    category: str
+    bayelsa_focus: bool
+    total_chapters: int = 0
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AdminCourseModuleCreate(BaseModel):
+    """Input schema for adding or editing a course module via Admin CMS."""
+
+    week_number: int = Field(..., ge=1, le=52)
+    title: str
+    description: Optional[str] = None
+    video_url: Optional[str] = None
+    duration_seconds: Optional[float] = 600.0
+    checklist_items: Optional[List[str]] = None
 
 
 class CurriculumWeek(BaseModel):
@@ -676,6 +709,27 @@ class VideoChapterUpdate(BaseModel):
     diagram_url: Optional[str] = None
     start_time: Optional[float] = None
     order_index: Optional[int] = None
+
+class UpdateChapterVideoRequest(BaseModel):
+    week_number: int
+    video_url: str
+    course_id: Optional[int] = None
+    skill_id: Optional[int] = None
+    course_slug: Optional[str] = None
+    course_name: Optional[str] = None
+    title: Optional[str] = None
+
+class UpdateChapterVideoResponse(BaseModel):
+    status: str
+    message: str
+    chapter_id: int
+    week_number: int
+    skill_id: int
+    skill_title: str
+    video_url: str
+    embed_url: str
+    youtube_url: Optional[str] = None
+    duration_seconds: Optional[float] = None
 
 
 # ── Interactive Progress & AI Tutor ──────────────────────────────────────────

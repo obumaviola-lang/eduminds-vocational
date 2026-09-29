@@ -42,57 +42,57 @@ _MAX_VIDEO_UPLOAD_BYTES = 250 * 1024 * 1024  # 250 MB
 # Canonical mapping for course slug resolution
 COURSE_SLUG_MAP: Dict[str, Dict[str, Any]] = {
     "barbing": {
-        "title": "Professional Barbing",
+        "title": "Barbing & Modern Grooming",
         "category": "Personal Services",
-        "aliases": ["barbing", "barbering", "modern-grooming", "grooming"],
-        "default_weeks": 8,
+        "aliases": ["barbing", "barbering", "modern-grooming", "grooming", "barbing & modern grooming", "professional barbing & modern grooming", "professional barbing"],
+        "default_weeks": 12,
     },
     "catering": {
-        "title": "Professional Catering & Culinary Arts",
+        "title": "Catering & Culinary Arts",
         "category": "Hospitality",
-        "aliases": ["catering", "culinary", "cooking", "pastry"],
+        "aliases": ["catering", "culinary", "cooking", "pastry", "catering & culinary arts", "professional catering & culinary arts", "catering & culinary"],
         "default_weeks": 12,
     },
     "hairdressing": {
-        "title": "Hairdressing & Beauty Therapy",
+        "title": "Hairdressing & Cosmetology",
         "category": "Personal Services",
-        "aliases": ["hairdressing", "hair-styling", "beauty", "salon"],
+        "aliases": ["hairdressing", "hair-styling", "beauty", "salon", "cosmetology", "hairdressing & cosmetology", "hairdressing & beauty therapy", "beauty therapy"],
         "default_weeks": 12,
     },
     "tailoring": {
-        "title": "Tailoring & Fashion Design",
+        "title": "Fashion Design & Tailoring",
         "category": "Creative",
-        "aliases": ["tailoring", "fashion", "sewing", "garment"],
+        "aliases": ["tailoring", "fashion", "sewing", "garment", "fashion-design", "fashion design & tailoring", "tailoring & fashion design", "fashion design & garment production"],
         "default_weeks": 12,
     },
     "solar": {
-        "title": "Solar Power Installation & Maintenance",
+        "title": "Solar Energy Installation",
         "category": "Energy",
-        "aliases": ["solar", "solar-energy", "inverter", "renewable"],
+        "aliases": ["solar", "solar-energy", "inverter", "renewable", "solar energy installation", "solar power installation & maintenance", "solar installation"],
         "default_weeks": 12,
     },
     "marine-engine": {
-        "title": "Marine Engine Repair",
+        "title": "Marine Engine Maintenance",
         "category": "Technical",
-        "aliases": ["marine", "marine-engine", "outboard", "diesel"],
+        "aliases": ["marine", "marine-engine", "outboard", "diesel", "marine engine maintenance", "marine engine repair & outboard mechanics", "marine engine repair"],
         "default_weeks": 12,
     },
     "aquaculture": {
-        "title": "Sustainable Aquaculture",
+        "title": "Aquaculture & Fish Farming",
         "category": "Agriculture",
-        "aliases": ["aquaculture", "fish-farming", "fishery"],
+        "aliases": ["aquaculture", "fish-farming", "fishery", "aquaculture & fish farming", "sustainable aquaculture & fish farming", "sustainable aquaculture"],
         "default_weeks": 12,
     },
     "welding": {
         "title": "Welding & Fabrication",
         "category": "Technical",
-        "aliases": ["welding", "fabrication", "metal-work"],
+        "aliases": ["welding", "fabrication", "metal-work", "welding & fabrication", "welding & metal fabrication", "welding & industrial fabrication"],
         "default_weeks": 12,
     },
     "plumbing": {
-        "title": "Plumbing & Irrigation Systems",
+        "title": "Plumbing & Pipefitting",
         "category": "Technical",
-        "aliases": ["plumbing", "irrigation", "pipe-fitting"],
+        "aliases": ["plumbing", "irrigation", "pipe-fitting", "pipefitting", "plumbing & pipefitting", "plumbing & pipe irrigation systems", "plumbing & irrigation systems"],
         "default_weeks": 12,
     },
 }
@@ -245,8 +245,8 @@ async def upload_course_week_video(
         effective_youtube_url = effective_embed_url
 
     if not effective_youtube_url and is_barbing_w1:
-        effective_youtube_url = "https://youtu.be/Iq-vWZB9InY"
-        effective_embed_url = "https://www.youtube.com/embed/Iq-vWZB9InY"
+        effective_youtube_url = "https://youtu.be/Cn0gMCt5814"
+        effective_embed_url = "https://www.youtube.com/embed/Cn0gMCt5814"
 
     public_video_url = effective_youtube_url or "/uploads/sample_video.mp4"
     public_thumb_url = f"/static/thumbnails/{clean_slug}_w{week_number}.jpg"
@@ -463,10 +463,10 @@ def list_course_week_videos(
             vocational_skill_id=skill.id,
             week_number=1,
             title="Sanitation, Sterilization, and Tool Safety",
-            video_url="https://youtu.be/Iq-vWZB9InY",
-            stream_url="https://youtu.be/Iq-vWZB9InY",
-            youtube_url="https://youtu.be/Iq-vWZB9InY",
-            embed_url="https://www.youtube.com/embed/Iq-vWZB9InY",
+            video_url="https://youtu.be/Cn0gMCt5814",
+            stream_url="https://youtu.be/Cn0gMCt5814",
+            youtube_url="https://youtu.be/Cn0gMCt5814",
+            embed_url="https://www.youtube.com/embed/Cn0gMCt5814",
             thumbnail_url="/static/thumbnails/barbing_w1.jpg",
             duration_seconds=600.0,
             reading_material="Hospital-grade disinfection, clipper maintenance, blade sanitation, and workstation safety protocols compliant with Bayelsa State environmental health standards.",
@@ -488,8 +488,8 @@ def list_course_week_videos(
 
     items = []
     for ch in chapters:
-        ch_youtube = ch.youtube_url or ("https://youtu.be/Iq-vWZB9InY" if is_barbing_w1 else None)
-        ch_embed = ch.embed_url or normalize_youtube_embed_url(ch_youtube) or ("https://www.youtube.com/embed/Iq-vWZB9InY" if is_barbing_w1 else None)
+        ch_youtube = ch.youtube_url or ("https://youtu.be/Cn0gMCt5814" if is_barbing_w1 else None)
+        ch_embed = ch.embed_url or normalize_youtube_embed_url(ch_youtube) or ("https://www.youtube.com/embed/Cn0gMCt5814" if is_barbing_w1 else None)
         items.append({
             "id": ch.id,
             "vocational_skill_id": ch.vocational_skill_id,
@@ -548,8 +548,8 @@ def list_all_course_videos(
     items = []
     for ch in chapters:
         ch_is_barbing_w1 = is_barbing and ch.week_number == 1
-        ch_youtube = ch.youtube_url or ("https://youtu.be/Iq-vWZB9InY" if ch_is_barbing_w1 else None)
-        ch_embed = ch.embed_url or normalize_youtube_embed_url(ch_youtube) or ("https://www.youtube.com/embed/Iq-vWZB9InY" if ch_is_barbing_w1 else None)
+        ch_youtube = ch.youtube_url or ("https://youtu.be/Cn0gMCt5814" if ch_is_barbing_w1 else None)
+        ch_embed = ch.embed_url or normalize_youtube_embed_url(ch_youtube) or ("https://www.youtube.com/embed/Cn0gMCt5814" if ch_is_barbing_w1 else None)
         items.append({
             "id": ch.id,
             "vocational_skill_id": ch.vocational_skill_id,

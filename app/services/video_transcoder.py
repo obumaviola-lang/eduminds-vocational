@@ -241,6 +241,10 @@ def extract_youtube_video_id(url: Optional[str]) -> Optional[str]:
         return None
 
     import re
+    # If a raw 11-char YouTube video ID is provided
+    if re.fullmatch(r'[\w-]{11}', url):
+        return url
+
     # Match patterns like:
     # - https://youtu.be/Iq-vWZB9InY
     # - https://www.youtube.com/watch?v=Iq-vWZB9InY

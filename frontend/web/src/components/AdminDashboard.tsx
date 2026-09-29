@@ -48,10 +48,12 @@ import {
 import LearnersVisitorAnalyticsWidget from './LearnersVisitorAnalyticsWidget'
 import BarbingWeek1VideoManager from './BarbingWeek1VideoManager'
 import UnifiedCourseVideoStudio from './UnifiedCourseVideoStudio'
+import AdminVideoUploader from './AdminVideoUploader'
+import AdminContentManager from './AdminContentManager'
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-type ActiveTab = 'overview' | 'learners' | 'curriculum' | 'video_studio' | 'barbing_studio' | 'team' | 'users'
+type ActiveTab = 'overview' | 'learners' | 'cms' | 'curriculum' | 'video_uploader' | 'video_studio' | 'barbing_studio' | 'team' | 'users'
 
 type AnalyticsOverview = {
   total_students: number
@@ -689,6 +691,21 @@ export default function AdminDashboard() {
             </button>
 
             <button
+              onClick={() => setActiveTab('cms')}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                activeTab === 'cms'
+                  ? 'bg-gradient-to-r from-amber-500/20 to-orange-500/20 text-amber-200 border border-amber-500/40'
+                  : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
+              }`}
+            >
+              <BookOpen size={15} className="text-amber-400" />
+              <span>Course Content CMS</span>
+              <span className="rounded-full bg-amber-400/20 px-1.5 py-0.2 text-[10px] text-amber-300 font-bold">
+                CMS Studio
+              </span>
+            </button>
+
+            <button
               onClick={() => setActiveTab('curriculum')}
               className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
                 activeTab === 'curriculum'
@@ -712,6 +729,21 @@ export default function AdminDashboard() {
               <span>Course Video Studio</span>
               <span className="rounded-full bg-indigo-400/20 px-1.5 py-0.2 text-[10px] text-indigo-300 font-bold">
                 1080p All Tracks
+              </span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('video_uploader')}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                activeTab === 'video_uploader'
+                  ? 'bg-gradient-to-r from-amber-500/20 to-orange-500/20 text-amber-200 border border-amber-500/40'
+                  : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
+              }`}
+            >
+              <Video size={15} className="text-amber-400" />
+              <span>YouTube Video Manager</span>
+              <span className="rounded-full bg-amber-400/20 px-1.5 py-0.2 text-[10px] text-amber-300 font-bold">
+                Dynamic
               </span>
             </button>
 
@@ -1314,6 +1346,24 @@ export default function AdminDashboard() {
               </div>
             </div>
           </div>
+        )}
+
+        {/* ── TAB: Course Content Management System (CMS) ────────────────── */}
+        {activeTab === 'cms' && (
+          <AdminContentManager
+            onContentChanged={() => {
+              void refreshDashboardData()
+            }}
+          />
+        )}
+
+        {/* ── TAB: Dynamic YouTube Video Manager ────────────────────────── */}
+        {activeTab === 'video_uploader' && (
+          <AdminVideoUploader
+            onVideoUpdated={() => {
+              void refreshDashboardData()
+            }}
+          />
         )}
 
         {/* ── TAB: Unified Course Video Studio ────────────────────────── */}

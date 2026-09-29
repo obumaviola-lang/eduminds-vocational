@@ -416,6 +416,18 @@ app.include_router(gamification_router.router)
 app.include_router(barbing_admin_router.router)
 app.include_router(course_videos_admin_router.router)
 
+
+@app.post("/api/admin/videos/upload", tags=["Admin & Owner Control Panel"], status_code=201)
+async def api_admin_videos_upload_direct(
+    request: Request,
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(auth.admin_required),
+):
+    """Direct alias for /api/admin/videos/upload."""
+    from app.routers.admin import upload_multiple_videos
+    return await upload_multiple_videos(request=request, db=db, current_user=current_user)
+
+
 # Mount local uploads directory for served showcase images / media
 os.makedirs(LOCAL_UPLOADS_DIR, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=LOCAL_UPLOADS_DIR), name="uploads")

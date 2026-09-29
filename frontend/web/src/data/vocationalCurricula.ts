@@ -9,6 +9,7 @@ import {
   Sun,
   UtensilsCrossed,
   BookOpen,
+  Sparkles,
 } from 'lucide-react'
 import type { ChapterData, ChecklistItemData } from '../components/VideoPlayer'
 export type { ChapterData, ChecklistItemData }
@@ -85,22 +86,24 @@ export interface TrackMeta {
 }
 
 /**
- * 8 Standard Canonical Vocational Tracks defined in the EduMinds Control Panel
+ * 9 Standard Canonical Vocational Tracks defined in the EduMinds Control Panel
  */
 export const DEFAULT_VOCATIONAL_TRACKS: VocationalSkill[] = [
-  { id: 1, title: 'Marine Engine Repair', category: 'Technical', bayelsa_focus: true },
-  { id: 2, title: 'Sustainable Aquaculture', category: 'Agriculture', bayelsa_focus: true },
+  { id: 1, title: 'Marine Engine Maintenance', category: 'Technical', bayelsa_focus: true },
+  { id: 2, title: 'Aquaculture & Fish Farming', category: 'Agriculture', bayelsa_focus: true },
   { id: 3, title: 'Welding & Fabrication', category: 'Technical', bayelsa_focus: true },
-  { id: 4, title: 'Plumbing & Irrigation Systems', category: 'Technical', bayelsa_focus: true },
-  { id: 5, title: 'Fashion Design & Garment Production', category: 'Creative', bayelsa_focus: true },
-  { id: 6, title: 'Solar Energy & Inverter Systems', category: 'Technical', bayelsa_focus: true },
-  { id: 7, title: 'Professional Barbing & Modern Grooming', category: 'Personal Services', bayelsa_focus: true },
+  { id: 4, title: 'Plumbing & Pipefitting', category: 'Technical', bayelsa_focus: true },
+  { id: 5, title: 'Fashion Design & Tailoring', category: 'Creative', bayelsa_focus: true },
+  { id: 6, title: 'Hairdressing & Cosmetology', category: 'Personal Services', bayelsa_focus: true },
+  { id: 7, title: 'Barbing & Modern Grooming', category: 'Personal Services', bayelsa_focus: true },
   { id: 8, title: 'Catering & Culinary Arts', category: 'Hospitality', bayelsa_focus: true },
+  { id: 9, title: 'Solar Energy Installation', category: 'Energy', bayelsa_focus: true },
 ]
 
 export function resolveCanonicalTrackSlug(title?: string): string {
   const t = (title || '').toLowerCase()
   if (t.includes('barb') || t.includes('groom')) return 'modern-grooming'
+  if (t.includes('hair') || t.includes('cosmetol') || t.includes('beauty')) return 'hairdressing'
   if (t.includes('marine') || t.includes('outboard') || t.includes('engine')) return 'marine-engine'
   if (t.includes('aqua') || t.includes('fish')) return 'aquaculture'
   if (t.includes('weld') || t.includes('fabricat')) return 'welding'
@@ -273,6 +276,26 @@ export function getTrackDirectoryMeta(title: string): TrackMeta {
         gradient: 'linear-gradient(145deg, rgba(251,146,60,0.16) 0%, rgba(15,23,42,0.92) 100%)',
         borderColor: 'rgba(251,146,60,0.35)',
         icon: UtensilsCrossed,
+        isFeatured: false,
+      }
+
+    case 'hairdressing':
+      return {
+        slug: 'hairdressing',
+        weeksCount: 8,
+        badge: 'Beauty & Personal Care • Bayelsa Focus',
+        description:
+          'Professional hair consultation, trichology & scalp therapy, chemical relaxer & keratin smoothing safety, African bridal styling & weaving, custom wig ventilation, and salon enterprise pricing.',
+        highlights: [
+          'Trichology & Scalp Therapy',
+          'Bridal Weaving & Cornrows',
+          'Chemical Relaxer pH Control',
+          'Lace Wig Ventilation & Customization',
+        ],
+        accentColor: '#ec4899',
+        gradient: 'linear-gradient(145deg, rgba(236,72,153,0.16) 0%, rgba(15,23,42,0.92) 100%)',
+        borderColor: 'rgba(236,72,153,0.35)',
+        icon: Sparkles,
         isFeatured: false,
       }
 
@@ -622,6 +645,8 @@ export interface StructuredTrackData {
 
 export function getStructuredTrackSyllabus(slug: string, skillId: number, title: string): StructuredTrackData {
   switch (slug) {
+    case 'hairdressing':
+      return generateHairdressingData(skillId, title)
     case 'marine-engine':
       return generateMarineEngineData(skillId, title)
     case 'aquaculture':
@@ -639,6 +664,88 @@ export function getStructuredTrackSyllabus(slug: string, skillId: number, title:
     default:
       return generateGeneralData(skillId, title)
   }
+}
+
+function generateHairdressingData(skillId: number, title: string): StructuredTrackData {
+  const weeksData = [
+    {
+      week: 1,
+      title: 'Salon Sanitation, Scalp Trichology & Client Consultation',
+      desc: 'Occupational salon hygiene, Barbicide chemical immersion, scalp porosity analysis, 4C hair texture anatomy, and client consultations.',
+      sop: 'Sterilize all combs, shears, and clips in hospital-grade disinfectant for 10 minutes prior to client consultation.',
+      objectives: ['Master salon sanitation protocols', 'Identify 4C hair textures and porosity levels', 'Perform professional scalp analysis'],
+      activities: ['Demonstrate 10-minute Barbicide tool sterilization', 'Perform hair strand elasticity and porosity test', 'Complete client consultation intake sheet'],
+      checklist: ['Disinfect combs and clips in Barbicide', 'Perform scalp health inspection', 'Determine hair density and porosity', 'Confirm client styling requirements'],
+    },
+    {
+      week: 2,
+      title: 'Therapeutic Shampooing, Deep Conditioning & Blowout Ergonomics',
+      desc: 'Hydrotherapy temperature control, clarifying vs moisturizing shampoo formulas, protein treatments, and tension blowout mechanics.',
+      sop: 'Always apply thermal heat protectant before blowout; maintain blowdryer nozzle 2 inches away from hair shaft with directional airflow.',
+      objectives: ['Select correct shampoo and treatment products', 'Execute scalp massage circulation techniques', 'Master low-damage tension blowouts'],
+      activities: ['Perform 3-stage clarifying and moisture shampoo cycle', 'Apply deep conditioning steam treatment', 'Execute round-brush tension blowout with cool shot lock'],
+      checklist: ['Adjust water temperature to lukewarm', 'Massage scalp in gentle circular motions', 'Apply thermal heat protectant spray', 'Execute sectional blowout with paddle brush'],
+    },
+    {
+      week: 3,
+      title: 'Precision Haircutting, Layering & Texturizing Mechanics',
+      desc: 'Ergonomic shear grip, 0° solid form, 45° graduated bob, 90° uniform layers, and shear-over-comb texturizing.',
+      sop: 'Maintain consistent wet-to-damp hair moisture and 90° elevation angle for uniform layered cuts.',
+      objectives: ['Hold shears with correct thumb-pivot ergonomics', 'Cut clean blunt perimeters and graduated bobs', 'Execute slide cutting and point texturizing'],
+      activities: ['Section hair into 4 quadrants', 'Cut uniform perimeter baseline', 'Blend internal layers using point-cutting shears'],
+      checklist: ['Verify shear sharpness and tension screw', 'Section hair into clean quadrants', 'Maintain consistent finger elevation', 'Cross-check symmetry across all angles'],
+    },
+    {
+      week: 4,
+      title: 'Chemical Relaxing, Keratin Smoothing & Neutralization Chemistry',
+      desc: 'Sodium hydroxide vs calcium hydroxide chemistry, protective scalp basing, strand timing test, and acid pH neutralization.',
+      sop: 'Apply petroleum base cream along hairline and scalp; never process relaxer beyond 15 minutes. Neutralize until lather tests pH balanced.',
+      objectives: ['Understand relaxer chemical action on disulfide bonds', 'Apply protective scalp barrier base', 'Perform thorough pH neutralizing washes'],
+      activities: ['Perform preliminary strand elasticity test', 'Apply relaxer with swift back-to-front quadrant application', 'Wash with pH color-indicating neutralizing shampoo until white'],
+      checklist: ['Apply protective scalp base ointment', 'Apply relaxer avoiding previously relaxed ends', 'Rinse thoroughly with lukewarm water', 'Neutralize with indicator shampoo until lather is pure white'],
+    },
+    {
+      week: 5,
+      title: 'African Hair Braiding, Cornrows, Feed-In & Knotless Extensions',
+      desc: 'Clean geometric parting, feed-in braiding tension control, knotless braid root mechanics, and hot water dipping finishing.',
+      sop: 'Maintain gentle root tension to prevent traction alopecia; dip extension tips in 90°C water with towel protection.',
+      objectives: ['Create razor-clean grid and curved parts', 'Execute knotless braids without scalp tension', 'Finish extensions with hot water seal'],
+      activities: ['Section clean geometric scalp grid', 'Braid feed-in cornrows with synthetic extensions', 'Perform hot water dipping and mousse finishing'],
+      checklist: ['Use tail comb for clean geometric partings', 'Feed extension hair gradually to maintain light root tension', 'Dip extension braid ends in hot water safely', 'Apply soothing scalp oil and edge control'],
+    },
+    {
+      week: 6,
+      title: 'Weave Installations, Lace Frontal Customization & Ventilation',
+      desc: 'Braid foundation patterns, net sewing, lace bleaching, hairline tweezing/customization, and melt-band adhesion.',
+      sop: 'Bleach lace knots with 20-volume developer for 25 minutes; never scratch lace mesh during tweezing.',
+      objectives: ['Sew secure perimeter weave foundation tracks', 'Bleach and pluck lace frontals for natural hairline', 'Install glueless and adhesive lace units'],
+      activities: ['Braid flat beehive anchor pattern', 'Bleach lace knots and tone with purple shampoo', 'Custom-pluck frontal hairline on canvas block'],
+      checklist: ['Braid flat foundation with secure perimeter anchors', 'Bleach lace knots and tone brassiness', 'Pluck frontal hairline for realistic graduation', 'Sew tracks with double-lock stitch on perimeter'],
+    },
+    {
+      week: 7,
+      title: 'Bridal Updos, Creative Avant-Garde Styling & Color Formulations',
+      desc: 'High-fashion bridal updos, hair padding structural pinning, semi-permanent and permanent color formulations, and developer ratios.',
+      sop: 'Perform 48-hour skin allergy patch test before all permanent oxidative hair color services.',
+      objectives: ['Build high-volume structural bridal updos', 'Formulate hair color and developer volumes (10–30 Vol)', 'Execute seamless balayage and highlights'],
+      activities: ['Create structured bridal chignon with invisible hairpins', 'Perform skin patch test and mix 20-vol permanent color', 'Apply foil highlights with feathered root blend'],
+      checklist: ['Conduct mandatory skin allergy patch test', 'Anchor bridal padding securely with bobby pins', 'Formulate color with precise 1:1 developer ratio', 'Apply gloss toner and final high-shine serum'],
+    },
+    {
+      week: 8,
+      title: 'Salon Enterprise, VIP Bridal Packages, Pricing & Bayelsa Client Retention',
+      desc: 'Setting up a professional beauty salon: equipment amortization, Yenagoa VIP bridal packages, daily revenue bookkeeping, and client retention.',
+      sop: 'Maintain daily inventory logs for chemical stock and provide written bridal contracts with 50% booking deposit.',
+      objectives: ['Design tiered salon pricing and VIP bridal service packages', 'Manage daily salon financial cashflow', 'Implement WhatsApp client rebooking schedules'],
+      activities: ['Draft full salon service menu with Yenagoa competitive rates', 'Create bridal party styling contract template', 'Set up automated client birthday and maintenance reminder flow'],
+      checklist: ['Publish tiered salon service pricing menu', 'Draft bridal contract and deposit terms', 'Implement daily sanitation and inventory ledger', 'Set up 3-week automated client rebooking system'],
+    },
+  ]
+
+  return buildStructuredPackage('hairdressing', skillId, title, 'Personal Services', weeksData, [
+    'Premium bridal styling and custom lace wig services command the highest revenue margins in Bayelsa salons.',
+    'Flawless hygiene and scalp care build client trust and long-term brand loyalty.',
+  ])
 }
 
 function generateMarineEngineData(skillId: number, title: string): StructuredTrackData {

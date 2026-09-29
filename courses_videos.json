@@ -1,0 +1,436 @@
+{
+  "courses": [
+    {
+      "course_id": 4,
+      "course_slug": "barbing",
+      "course_name": "Professional Barbing & Modern Grooming",
+      "category": "Personal Services",
+      "videos": [
+        {
+          "week_number": 1,
+          "title": "Week 1: Sanitation, Sterilization, and Tool Safety",
+          "video_url": "https://youtu.be/Cn0gMCt5814"
+        },
+        {
+          "week_number": 2,
+          "title": "Week 2: Head Anatomy, Hair Types, and Client Consultation",
+          "video_url": "https://www.youtube.com/watch?v=kYJyb8c4J8Q"
+        },
+        {
+          "week_number": 3,
+          "title": "Week 3: Clipper Handling, Guards, and Basic Tapering",
+          "video_url": "https://www.youtube.com/watch?v=J7e9wE2k9fE"
+        },
+        {
+          "week_number": 4,
+          "title": "Week 4: The Fade Technique (Low, Mid, High)",
+          "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        },
+        {
+          "week_number": 5,
+          "title": "Week 5: Scissor-Over-Comb and Top Texturizing",
+          "video_url": "https://www.youtube.com/watch?v=3JZ_D3ELwOQ"
+        },
+        {
+          "week_number": 6,
+          "title": "Week 6: Line-Ups, Edging, and Razor Shaving",
+          "video_url": "https://www.youtube.com/watch?v=kJQP7kiw5Fk"
+        },
+        {
+          "week_number": 7,
+          "title": "Week 7: Advanced Styling, Textures, and Finishing",
+          "video_url": "https://www.youtube.com/watch?v=fJ9rUzIMcZQ"
+        },
+        {
+          "week_number": 8,
+          "title": "Week 8: Shop Management, Hygiene Compliance, and Business Ethics",
+          "video_url": "https://www.youtube.com/watch?v=L_LUpnjgPso"
+        }
+      ]
+    },
+    {
+      "course_id": 10,
+      "course_slug": "tailoring",
+      "course_name": "Tailoring & Fashion Design",
+      "category": "Vocational",
+      "videos": [
+        {
+          "week_number": 1,
+          "title": "Week 1: Sewing Machine Anatomy, Threading & Stitch Mechanics",
+          "video_url": "https://www.youtube.com/watch?v=1La4QzGeaaQ"
+        },
+        {
+          "week_number": 2,
+          "title": "Week 2: Body Anthropometry & Flat Pattern Drafting",
+          "video_url": "https://www.youtube.com/watch?v=oHg5SJYRHA0"
+        },
+        {
+          "week_number": 3,
+          "title": "Week 3: Precision Fabric Layout, Grainlines & Cutting",
+          "video_url": "https://www.youtube.com/watch?v=2vjPBrBU-TM"
+        },
+        {
+          "week_number": 4,
+          "title": "Week 4: Seam Construction & Edge Finishes",
+          "video_url": "https://www.youtube.com/watch?v=CevxZvSJLk8"
+        },
+        {
+          "week_number": 5,
+          "title": "Week 5: Dart Manipulation, Pleating & Gathers",
+          "video_url": "https://www.youtube.com/watch?v=YQHsXMglC9A"
+        },
+        {
+          "week_number": 6,
+          "title": "Week 6: Zipper Insertion & Waistband Tailoring",
+          "video_url": "https://www.youtube.com/watch?v=uelHwf8o7_U"
+        },
+        {
+          "week_number": 7,
+          "title": "Week 7: Sleeve Drafting & Armhole Insertion",
+          "video_url": "https://www.youtube.com/watch?v=kJQP7kiw5Fk"
+        },
+        {
+          "week_number": 8,
+          "title": "Week 8: Collars, Lapels & Neckline Facing",
+          "video_url": "https://www.youtube.com/watch?v=fJ9rUzIMcZQ"
+        }
+      ]
+    },
+    {
+      "course_id": 9,
+      "course_slug": "solar",
+      "course_name": "Solar Power Installation & Maintenance",
+      "category": "Energy",
+      "videos": [
+        {
+          "week_number": 1,
+          "title": "Week 1: Photovoltaic Fundamentals, Solar Irradiance & Safety",
+          "video_url": "https://www.youtube.com/watch?v=0uB1m52sZmw"
+        },
+        {
+          "week_number": 2,
+          "title": "Week 2: Load Profiling & System Sizing Calculations",
+          "video_url": "https://www.youtube.com/watch?v=kYJyb8c4J8Q"
+        },
+        {
+          "week_number": 3,
+          "title": "Week 3: Battery Chemistry, DoD & Storage Configurations",
+          "video_url": "https://www.youtube.com/watch?v=J7e9wE2k9fE"
+        },
+        {
+          "week_number": 4,
+          "title": "Week 4: Charge Controllers: PWM vs MPPT Optimization",
+          "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        },
+        {
+          "week_number": 5,
+          "title": "Week 5: Hybrid & Off-Grid Inverter Configurations",
+          "video_url": "https://www.youtube.com/watch?v=3JZ_D3ELwOQ"
+        },
+        {
+          "week_number": 6,
+          "title": "Week 6: Rooftop & Ground Racking Mechanical Mounting",
+          "video_url": "https://www.youtube.com/watch?v=kJQP7kiw5Fk"
+        },
+        {
+          "week_number": 7,
+          "title": "Week 7: DC/AC Cabling, Breakers & Lightning Protection",
+          "video_url": "https://www.youtube.com/watch?v=fJ9rUzIMcZQ"
+        },
+        {
+          "week_number": 8,
+          "title": "Week 8: System Commissioning, Quoting & Maintenance",
+          "video_url": "https://www.youtube.com/watch?v=L_LUpnjgPso"
+        }
+      ]
+    },
+    {
+      "course_id": 1,
+      "course_slug": "marine",
+      "course_name": "Marine Engine Repair & Outboard Mechanics",
+      "category": "Technical",
+      "videos": [
+        {
+          "week_number": 1,
+          "title": "Week 1: Two-Stroke Powerhead Systems & Diagnostics",
+          "video_url": "https://www.youtube.com/watch?v=1La4QzGeaaQ"
+        },
+        {
+          "week_number": 2,
+          "title": "Week 2: Marine Fuel Delivery & Carburetion Overhaul",
+          "video_url": "https://www.youtube.com/watch?v=oHg5SJYRHA0"
+        },
+        {
+          "week_number": 3,
+          "title": "Week 3: Recoil & Starter Mechanism Calibration",
+          "video_url": "https://www.youtube.com/watch?v=2vjPBrBU-TM"
+        },
+        {
+          "week_number": 4,
+          "title": "Week 4: Reed Valve Assemblies & Manifold Sealing",
+          "video_url": "https://www.youtube.com/watch?v=CevxZvSJLk8"
+        },
+        {
+          "week_number": 5,
+          "title": "Week 5: Midsection & Exhaust Housing Corrosion Control",
+          "video_url": "https://www.youtube.com/watch?v=YQHsXMglC9A"
+        },
+        {
+          "week_number": 6,
+          "title": "Week 6: Electrical Stators, CDI & Ignition Coils",
+          "video_url": "https://www.youtube.com/watch?v=uelHwf8o7_U"
+        },
+        {
+          "week_number": 7,
+          "title": "Week 7: Cooling Water Impellers & Thermostats",
+          "video_url": "https://www.youtube.com/watch?v=kJQP7kiw5Fk"
+        },
+        {
+          "week_number": 8,
+          "title": "Week 8: Lower Unit Gearbox & Propeller Overhaul",
+          "video_url": "https://www.youtube.com/watch?v=fJ9rUzIMcZQ"
+        }
+      ]
+    },
+    {
+      "course_id": 2,
+      "course_slug": "aquaculture",
+      "course_name": "Sustainable Aquaculture & Fish Farming",
+      "category": "Agriculture",
+      "videos": [
+        {
+          "week_number": 1,
+          "title": "Week 1: Earthen Pond Layout, Dike Construction & Liming",
+          "video_url": "https://www.youtube.com/watch?v=0uB1m52sZmw"
+        },
+        {
+          "week_number": 2,
+          "title": "Week 2: Tarpaulin & Plastic Tank High-Density Setup",
+          "video_url": "https://www.youtube.com/watch?v=kYJyb8c4J8Q"
+        },
+        {
+          "week_number": 3,
+          "title": "Week 3: Water Inflow Filtration & Sedimentation Basins",
+          "video_url": "https://www.youtube.com/watch?v=J7e9wE2k9fE"
+        },
+        {
+          "week_number": 4,
+          "title": "Week 4: Biological Filtration & Aeration Hydraulics",
+          "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        },
+        {
+          "week_number": 5,
+          "title": "Week 5: Catfish Broodstock Conditioning & Selection",
+          "video_url": "https://www.youtube.com/watch?v=3JZ_D3ELwOQ"
+        },
+        {
+          "week_number": 6,
+          "title": "Week 6: Artificial Spawning, Stripping & Incubation",
+          "video_url": "https://www.youtube.com/watch?v=kJQP7kiw5Fk"
+        },
+        {
+          "week_number": 7,
+          "title": "Week 7: Larval Nursery Care & Live Artemia Feeding",
+          "video_url": "https://www.youtube.com/watch?v=fJ9rUzIMcZQ"
+        },
+        {
+          "week_number": 8,
+          "title": "Week 8: Grow-Out Feed Formulation & Harvest Logistics",
+          "video_url": "https://www.youtube.com/watch?v=L_LUpnjgPso"
+        }
+      ]
+    },
+    {
+      "course_id": 3,
+      "course_slug": "welding",
+      "course_name": "Welding & Industrial Fabrication",
+      "category": "Technical",
+      "videos": [
+        {
+          "week_number": 1,
+          "title": "Week 1: Shielded Metal Arc Welding (SMAW) Setup & Safety",
+          "video_url": "https://www.youtube.com/watch?v=1La4QzGeaaQ"
+        },
+        {
+          "week_number": 2,
+          "title": "Week 2: Joint Fit-Up, Clamping & Root Gap Preparation",
+          "video_url": "https://www.youtube.com/watch?v=oHg5SJYRHA0"
+        },
+        {
+          "week_number": 3,
+          "title": "Week 3: Flat (1G/1F) Butt and Fillet Weld Profiles",
+          "video_url": "https://www.youtube.com/watch?v=2vjPBrBU-TM"
+        },
+        {
+          "week_number": 4,
+          "title": "Week 4: Horizontal (2G/2F) Position Stringer Beads",
+          "video_url": "https://www.youtube.com/watch?v=CevxZvSJLk8"
+        },
+        {
+          "week_number": 5,
+          "title": "Week 5: Vertical Up (3G/3F) Weave & Slag Control",
+          "video_url": "https://www.youtube.com/watch?v=YQHsXMglC9A"
+        },
+        {
+          "week_number": 6,
+          "title": "Week 6: Overhead (4G) Position Arc Stability",
+          "video_url": "https://www.youtube.com/watch?v=uelHwf8o7_U"
+        },
+        {
+          "week_number": 7,
+          "title": "Week 7: Pipe Welding 5G/6G Fixed Position Mastery",
+          "video_url": "https://www.youtube.com/watch?v=kJQP7kiw5Fk"
+        },
+        {
+          "week_number": 8,
+          "title": "Week 8: NDT Inspection, Destructive Bend & Quality Sign-Off",
+          "video_url": "https://www.youtube.com/watch?v=fJ9rUzIMcZQ"
+        }
+      ]
+    },
+    {
+      "course_id": 7,
+      "course_slug": "plumbing",
+      "course_name": "Plumbing & Irrigation Systems",
+      "category": "Technical",
+      "videos": [
+        {
+          "week_number": 1,
+          "title": "Week 1: Plumbing Tools, Safety & Pipe Material Properties",
+          "video_url": "https://www.youtube.com/watch?v=0uB1m52sZmw"
+        },
+        {
+          "week_number": 2,
+          "title": "Week 2: Solvent Cement & Threaded PVC/PPR Joining",
+          "video_url": "https://www.youtube.com/watch?v=kYJyb8c4J8Q"
+        },
+        {
+          "week_number": 3,
+          "title": "Week 3: PPR Heat Fusion Machine Calibration",
+          "video_url": "https://www.youtube.com/watch?v=J7e9wE2k9fE"
+        },
+        {
+          "week_number": 4,
+          "title": "Week 4: Residential Drainage, Waste & Vent (DWV) Sizing",
+          "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        },
+        {
+          "week_number": 5,
+          "title": "Week 5: Sanitary Fixture Rough-Ins & P-Trap Installation",
+          "video_url": "https://www.youtube.com/watch?v=3JZ_D3ELwOQ"
+        },
+        {
+          "week_number": 6,
+          "title": "Week 6: Water Distribution, Manifolds & Booster Pumps",
+          "video_url": "https://www.youtube.com/watch?v=kJQP7kiw5Fk"
+        },
+        {
+          "week_number": 7,
+          "title": "Week 7: Drip & Sprinkler Agricultural Irrigation Layouts",
+          "video_url": "https://www.youtube.com/watch?v=fJ9rUzIMcZQ"
+        },
+        {
+          "week_number": 8,
+          "title": "Week 8: Hydrostatic Pressure Testing & Commissioning",
+          "video_url": "https://www.youtube.com/watch?v=L_LUpnjgPso"
+        }
+      ]
+    },
+    {
+      "course_id": 5,
+      "course_slug": "catering",
+      "course_name": "Catering & Culinary Arts",
+      "category": "Hospitality",
+      "videos": [
+        {
+          "week_number": 1,
+          "title": "Week 1: Food Safety, Hazard Analysis (HACCP) & Kitchen Sanitation",
+          "video_url": "https://www.youtube.com/watch?v=1La4QzGeaaQ"
+        },
+        {
+          "week_number": 2,
+          "title": "Week 2: Knife Skills, Mise en Place & Vegetable Cuts",
+          "video_url": "https://www.youtube.com/watch?v=oHg5SJYRHA0"
+        },
+        {
+          "week_number": 3,
+          "title": "Week 3: Stocks, Mother Sauces & Soups",
+          "video_url": "https://www.youtube.com/watch?v=2vjPBrBU-TM"
+        },
+        {
+          "week_number": 4,
+          "title": "Week 4: Traditional Delta Seafood & Soups (Owo, Banga)",
+          "video_url": "https://www.youtube.com/watch?v=CevxZvSJLk8"
+        },
+        {
+          "week_number": 5,
+          "title": "Week 5: Baking Fundamentals, Pastries & Finger Foods",
+          "video_url": "https://www.youtube.com/watch?v=YQHsXMglC9A"
+        },
+        {
+          "week_number": 6,
+          "title": "Week 6: Banquet Plating, Buffets & Portion Control",
+          "video_url": "https://www.youtube.com/watch?v=uelHwf8o7_U"
+        },
+        {
+          "week_number": 7,
+          "title": "Week 7: Event Menu Planning, Costing & Purchasing",
+          "video_url": "https://www.youtube.com/watch?v=kJQP7kiw5Fk"
+        },
+        {
+          "week_number": 8,
+          "title": "Week 8: Commercial Catering Operations & Client Pitching",
+          "video_url": "https://www.youtube.com/watch?v=fJ9rUzIMcZQ"
+        }
+      ]
+    },
+    {
+      "course_id": 6,
+      "course_slug": "hairdressing",
+      "course_name": "Hairdressing & Beauty Therapy",
+      "category": "Personal Care",
+      "videos": [
+        {
+          "week_number": 1,
+          "title": "Week 1: Scalp Physiology, Salon Hygiene & Client Draping",
+          "video_url": "https://www.youtube.com/watch?v=0uB1m52sZmw"
+        },
+        {
+          "week_number": 2,
+          "title": "Week 2: Hair Washing, Conditioning Treatments & Scalp Massages",
+          "video_url": "https://www.youtube.com/watch?v=kYJyb8c4J8Q"
+        },
+        {
+          "week_number": 3,
+          "title": "Week 3: Thermal Styling, Blow Drying & Silk Pressing",
+          "video_url": "https://www.youtube.com/watch?v=J7e9wE2k9fE"
+        },
+        {
+          "week_number": 4,
+          "title": "Week 4: Braiding Foundations (Ghana Weaving, Box Braids, Cornrows)",
+          "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        },
+        {
+          "week_number": 5,
+          "title": "Week 5: Wig Making, Ventilating & Frontal Installation",
+          "video_url": "https://www.youtube.com/watch?v=3JZ_D3ELwOQ"
+        },
+        {
+          "week_number": 6,
+          "title": "Week 6: Chemical Processing, Relaxers & Texturizers",
+          "video_url": "https://www.youtube.com/watch?v=kJQP7kiw5Fk"
+        },
+        {
+          "week_number": 7,
+          "title": "Week 7: Bridal & Event Hair Design",
+          "video_url": "https://www.youtube.com/watch?v=fJ9rUzIMcZQ"
+        },
+        {
+          "week_number": 8,
+          "title": "Week 8: Salon Business Management, Pricing & Customer Retention",
+          "video_url": "https://www.youtube.com/watch?v=L_LUpnjgPso"
+        }
+      ]
+    }
+  ]
+}

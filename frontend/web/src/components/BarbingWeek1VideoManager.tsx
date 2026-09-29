@@ -78,11 +78,10 @@ export default function BarbingWeek1VideoManager() {
   const [videos, setVideos] = useState<VideoModuleItem[]>([])
   const [loadingList, setLoadingList] = useState(false)
   const [selectedVideo, setSelectedVideo] = useState<VideoModuleItem | null>(null)
-  const [playerMode, setPlayerMode] = useState<'auto' | 'youtube' | 'html5'>('auto')
 
   // Upload form states
   const [file, setFile] = useState<File | null>(null)
-  const [youtubeUrl, setYoutubeUrl] = useState('https://youtu.be/Iq-vWZB9InY')
+  const [youtubeUrl, setYoutubeUrl] = useState('https://youtu.be/Cn0gMCt5814')
   const [title, setTitle] = useState('Week 1: Sanitation, Sterilization, and Tool Safety')
   const [orderIndex, setOrderIndex] = useState(1)
   const [sop, setSop] = useState(
@@ -407,6 +406,21 @@ export default function BarbingWeek1VideoManager() {
                 </div>
               </div>
 
+              {/* YouTube Video URL Input */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5 flex items-center justify-between">
+                  <span>YouTube Unlisted Video Link or Embed URL</span>
+                  <span className="text-[10px] text-emerald-400 font-normal">Primary Embed Link</span>
+                </label>
+                <input
+                  type="text"
+                  value={youtubeUrl}
+                  onChange={(e) => setYoutubeUrl(e.target.value)}
+                  placeholder="e.g., https://youtu.be/Cn0gMCt5814"
+                  className="w-full px-4 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 placeholder-slate-500 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                />
+              </div>
+
               {/* Lesson Title */}
               <div>
                 <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
@@ -541,7 +555,7 @@ export default function BarbingWeek1VideoManager() {
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-bold text-white flex items-center gap-2">
                 <Play className="w-5 h-5 text-emerald-400" />
-                <span>HTML5 Inline Video Player</span>
+                <span>Synchronized Video Player</span>
               </h2>
               {selectedVideo && (
                 <span className="text-xs px-2 py-0.5 bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 rounded font-mono">
@@ -552,43 +566,78 @@ export default function BarbingWeek1VideoManager() {
 
             {selectedVideo ? (
               <div className="space-y-4">
-                {/* HTML5 Video Element with playsinline and proper MIME attributes */}
-                <div className="relative rounded-xl overflow-hidden bg-black border border-slate-800 shadow-2xl aspect-video group">
-                  <video
-                    ref={videoRef}
-                    key={selectedVideo.video_url}
-                    controls
-                    playsInline
-                    webkit-playsinline="true"
-                    preload="metadata"
-                    poster={selectedVideo.thumbnail_url ? resolveVideoSrc(selectedVideo.thumbnail_url) : undefined}
-                    className="w-full h-full object-contain"
-                  >
-                    <source
-                      src={resolveVideoSrc(selectedVideo.stream_url || selectedVideo.video_url)}
-                      type="video/mp4; codecs=avc1.640028,mp4a.40.2"
+                {/* Check if YouTube embed URL is available */}
+                {resolveYouTubeEmbedUrl(
+                  selectedVideo.embed_url ||
+                    selectedVideo.youtube_url ||
+                    (selectedVideo.video_url?.includes('youtu') ? selectedVideo.video_url : undefined)
+                ) ? (
+                  <div className="relative rounded-xl overflow-hidden bg-black border border-slate-800 shadow-2xl aspect-video group">
+                    <iframe
+                      src={
+                        resolveYouTubeEmbedUrl(
+                          selectedVideo.embed_url ||
+                            selectedVideo.youtube_url ||
+                            selectedVideo.video_url
+                        )!
+                      }
+                      title={selectedVideo.title}
+                      className="w-full h-full border-0"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
                     />
-                    <p className="p-4 text-center text-xs text-slate-400">
-                      Your browser does not support HTML5 video playback.
-                    </p>
-                  </video>
 
-                  {/* Technical Overlay Badges */}
-                  <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 pointer-events-none opacity-90 group-hover:opacity-100 transition-opacity">
-                    <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-emerald-400 rounded border border-emerald-500/30">
-                      1080p • 30fps
-                    </span>
-                    <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-indigo-300 rounded border border-indigo-500/30">
-                      H.264 (AVC)
-                    </span>
-                    <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-teal-300 rounded border border-teal-500/30">
-                      AAC 48kHz
-                    </span>
-                    <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-amber-300 rounded border border-amber-500/30">
-                      +FastStart
-                    </span>
+                    {/* Technical Overlay Badges */}
+                    <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 pointer-events-none opacity-90 group-hover:opacity-100 transition-opacity">
+                      <span className="px-2 py-0.5 bg-red-600/90 backdrop-blur text-[10px] font-mono text-white rounded border border-red-400/40 font-bold">
+                        YouTube Embed (Unlisted)
+                      </span>
+                      <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-emerald-400 rounded border border-emerald-500/30">
+                        1080p HD
+                      </span>
+                      <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-teal-300 rounded border border-teal-500/30">
+                        Mobile-Optimized
+                      </span>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="relative rounded-xl overflow-hidden bg-black border border-slate-800 shadow-2xl aspect-video group">
+                    <video
+                      ref={videoRef}
+                      key={selectedVideo.video_url}
+                      controls
+                      playsInline
+                      webkit-playsinline="true"
+                      preload="metadata"
+                      poster={selectedVideo.thumbnail_url ? resolveVideoSrc(selectedVideo.thumbnail_url) : undefined}
+                      className="w-full h-full object-contain"
+                    >
+                      <source
+                        src={resolveVideoSrc(selectedVideo.stream_url || selectedVideo.video_url)}
+                        type="video/mp4; codecs=avc1.640028,mp4a.40.2"
+                      />
+                      <p className="p-4 text-center text-xs text-slate-400">
+                        Your browser does not support HTML5 video playback.
+                      </p>
+                    </video>
+
+                    {/* Technical Overlay Badges */}
+                    <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 pointer-events-none opacity-90 group-hover:opacity-100 transition-opacity">
+                      <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-emerald-400 rounded border border-emerald-500/30">
+                        1080p • 30fps
+                      </span>
+                      <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-indigo-300 rounded border border-indigo-500/30">
+                        H.264 (AVC)
+                      </span>
+                      <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-teal-300 rounded border border-teal-500/30">
+                        AAC 48kHz
+                      </span>
+                      <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-amber-300 rounded border border-amber-500/30">
+                        +FastStart
+                      </span>
+                    </div>
+                  </div>
+                )}
 
                 {/* Playback Controls & Speed Toggle */}
                 <div className="flex items-center justify-between bg-slate-950/60 p-3 rounded-xl border border-slate-800 text-xs">

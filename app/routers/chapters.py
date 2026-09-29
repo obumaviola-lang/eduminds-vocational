@@ -92,8 +92,8 @@ def _build_chapter_out(
 
     skill_title = (ch.skill.title if ch.skill else "").lower()
     is_barbing_w1 = "barbing" in skill_title and ch.week_number == 1
-    ch_youtube = ch.youtube_url or ("https://youtu.be/Iq-vWZB9InY" if is_barbing_w1 else None)
-    ch_embed = ch.embed_url or normalize_youtube_embed_url(ch_youtube) or ("https://www.youtube.com/embed/Iq-vWZB9InY" if is_barbing_w1 else None)
+    ch_youtube = ch.youtube_url or (ch.video_url if ch.video_url and "youtu" in ch.video_url else None) or ("https://youtu.be/Cn0gMCt5814" if is_barbing_w1 else None)
+    ch_embed = ch.embed_url or normalize_youtube_embed_url(ch.video_url or ch_youtube) or ("https://www.youtube.com/embed/Cn0gMCt5814" if is_barbing_w1 else None)
 
     return schemas.VideoChapterOut(
         id=ch.id,

@@ -38,8 +38,8 @@ _ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".webm", ".avi", ".mkv", ".m4v"}
 _MAX_VIDEO_UPLOAD_BYTES = 250 * 1024 * 1024  # 250 MB
 
 
-BARBING_WEEK1_DEFAULT_YOUTUBE_URL = "https://youtu.be/Iq-vWZB9InY"
-BARBING_WEEK1_DEFAULT_EMBED_URL = "https://www.youtube.com/embed/Iq-vWZB9InY"
+BARBING_WEEK1_DEFAULT_YOUTUBE_URL = "https://youtu.be/Cn0gMCt5814"
+BARBING_WEEK1_DEFAULT_EMBED_URL = "https://www.youtube.com/embed/Cn0gMCt5814"
 
 
 def _resolve_barbing_skill(db: Session) -> models.VocationalSkill:
@@ -286,7 +286,7 @@ def list_barbing_week1_videos(
 ):
     """
     Retrieve all published video modules and chapter data for Barbing Course - Week 1.
-    Guarantees returning the unlisted YouTube video URL https://youtu.be/Iq-vWZB9InY (embed: https://www.youtube.com/embed/Iq-vWZB9InY).
+    Guarantees returning the unlisted YouTube video URL https://youtu.be/Cn0gMCt5814 (embed: https://www.youtube.com/embed/Cn0gMCt5814).
     """
     from app.services.video_transcoder import normalize_youtube_embed_url
 
