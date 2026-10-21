@@ -270,12 +270,13 @@ class AdminCourseOut(BaseModel):
 class AdminCourseModuleCreate(BaseModel):
     """Input schema for adding or editing a course module via Admin CMS."""
 
-    week_number: int = Field(..., ge=1, le=52)
-    title: str
+    week_number: int = Field(1, ge=1, le=52)
+    title: str = "Weekly Practical Module"
     description: Optional[str] = None
     video_url: Optional[str] = None
     duration_seconds: Optional[float] = 600.0
-    checklist_items: Optional[List[str]] = None
+    checklist_items: Optional[Any] = None
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
 
 
 class CurriculumWeek(BaseModel):
@@ -631,30 +632,31 @@ class PortfolioResponse(BaseModel):
 # ── Video Chapters & Checklist ────────────────────────────────────────────────
 
 class ChecklistItemOut(BaseModel):
-    id: int
-    chapter_id: int
-    text: str
-    order_index: int
+    id: Optional[int] = 0
+    chapter_id: Optional[int] = None
+    text: str = ""
+    order_index: Optional[int] = 1
     is_checked: bool = False
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True, extra="ignore")
 
 class ChecklistItemCreate(BaseModel):
-    text: str
-    order_index: int = 0
+    text: str = ""
+    order_index: Optional[int] = 0
+    model_config = ConfigDict(from_attributes=True, extra="ignore")
 
 class TranscriptSegmentOut(BaseModel):
-    id: str
-    startSec: float
-    endSec: float
-    text: str
-    model_config = ConfigDict(from_attributes=True)
+    id: Optional[str] = "seg-1"
+    startSec: Optional[float] = 0.0
+    endSec: Optional[float] = 30.0
+    text: Optional[str] = ""
+    model_config = ConfigDict(from_attributes=True, extra="ignore")
 
 class MediaResourceOut(BaseModel):
-    title: str
-    url: str
-    type: str = "guide"  # "pdf" | "video" | "diagram" | "guide"
+    title: Optional[str] = "Practical Resource Guide"
+    url: Optional[str] = ""
+    type: Optional[str] = "guide"  # "pdf" | "video" | "diagram" | "guide"
     size_kb: Optional[int] = None
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True, extra="ignore")
 
 class VideoChapterOut(BaseModel):
     id: int
@@ -670,18 +672,22 @@ class VideoChapterOut(BaseModel):
     reading_material: Optional[str] = None
     sop: Optional[str] = None
     diagram_url: Optional[str] = None
-    start_time: float
-    order_index: int
+    quiz_json: Optional[Any] = None
+    quiz_questions: Optional[Any] = None
+    start_time: Optional[float] = 0.0
+    order_index: Optional[int] = 0
     is_completed: bool = False
     checklist_items: List[ChecklistItemOut] = []
     transcript: List[TranscriptSegmentOut] = []
     resources: List[MediaResourceOut] = []
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True, extra="ignore")
 
 class VideoChapterCreate(BaseModel):
-    vocational_skill_id: int
-    title: str
-    week_number: Optional[int] = None
+    vocational_skill_id: Optional[int] = None
+    course_id: Optional[int] = None
+    skill_id: Optional[int] = None
+    title: str = "Practical Workshop Module"
+    week_number: Optional[int] = 1
     video_url: Optional[str] = None
     stream_url: Optional[str] = None
     youtube_url: Optional[str] = None
@@ -691,9 +697,14 @@ class VideoChapterCreate(BaseModel):
     reading_material: Optional[str] = None
     sop: Optional[str] = None
     diagram_url: Optional[str] = None
-    start_time: float = 0.0
-    order_index: int = 0
-    checklist_items: List[ChecklistItemCreate] = []
+    quiz_json: Optional[Any] = None
+    quiz_questions: Optional[Any] = None
+    start_time: Optional[float] = 0.0
+    order_index: Optional[int] = 0
+    checklist_items: Optional[Any] = []
+    transcript_json: Optional[Any] = None
+    resources_json: Optional[Any] = None
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
 
 class VideoChapterUpdate(BaseModel):
     title: Optional[str] = None
@@ -707,8 +718,14 @@ class VideoChapterUpdate(BaseModel):
     reading_material: Optional[str] = None
     sop: Optional[str] = None
     diagram_url: Optional[str] = None
+    quiz_json: Optional[Any] = None
+    quiz_questions: Optional[Any] = None
     start_time: Optional[float] = None
     order_index: Optional[int] = None
+    checklist_items: Optional[Any] = None
+    transcript_json: Optional[Any] = None
+    resources_json: Optional[Any] = None
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
 
 class UpdateChapterVideoRequest(BaseModel):
     week_number: int
@@ -718,6 +735,7 @@ class UpdateChapterVideoRequest(BaseModel):
     course_slug: Optional[str] = None
     course_name: Optional[str] = None
     title: Optional[str] = None
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
 
 class UpdateChapterVideoResponse(BaseModel):
     status: str
@@ -730,6 +748,7 @@ class UpdateChapterVideoResponse(BaseModel):
     embed_url: str
     youtube_url: Optional[str] = None
     duration_seconds: Optional[float] = None
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
 
 
 # ── Interactive Progress & AI Tutor ──────────────────────────────────────────
@@ -836,19 +855,25 @@ class AdminDashboardAnalyticsOut(BaseModel):
 
 class AdminChapterCreateOrUpdate(BaseModel):
     id: Optional[int] = None
-    vocational_skill_id: int
-    title: str
+    vocational_skill_id: Optional[int] = None
+    course_id: Optional[int] = None
+    skill_id: Optional[int] = None
+    title: Optional[str] = "Practical Workshop Module"
     week_number: Optional[int] = 1
     video_url: Optional[str] = None
     stream_url: Optional[str] = None
+    youtube_url: Optional[str] = None
+    embed_url: Optional[str] = None
     thumbnail_url: Optional[str] = None
     duration_seconds: Optional[float] = 180.0
     start_time: Optional[float] = 0.0
     order_index: Optional[int] = 0
     reading_material: Optional[str] = None
-    transcript_json: Optional[List[Dict[str, Any]]] = None
-    resources_json: Optional[List[Dict[str, Any]]] = None
-    checklist_items: Optional[List[str]] = None
+    sop: Optional[str] = None
+    transcript_json: Optional[Any] = None
+    resources_json: Optional[Any] = None
+    checklist_items: Optional[Any] = None
+    model_config = ConfigDict(extra="ignore", from_attributes=True)
 
 
 class TeamMemberCreate(BaseModel):
@@ -1008,4 +1033,55 @@ class LearnersAndVisitorAnalyticsOut(BaseModel):
     active_learners_count: int = 0
     learners: List[LearnerItemOut] = Field(default_factory=list)
     visitor_stats: VisitorStatsSummaryOut
+
+
+# --- NKENNEAi Localized Translation Schemas ---
+class TranslationRequest(BaseModel):
+    text: str
+    source_lang: str = "en"
+    target_lang: str = "pcm"
+    context: Optional[str] = None
+    model_config = ConfigDict(extra="ignore")
+
+
+class TranslationResponse(BaseModel):
+    original: str
+    translated: str
+    source_lang: str
+    target_lang: str
+    provider: str
+    cached: bool = False
+    latency_ms: Optional[int] = None
+    model_config = ConfigDict(extra="ignore")
+
+
+class BatchTranslationRequest(BaseModel):
+    texts: List[str]
+    source_lang: str = "en"
+    target_lang: str = "pcm"
+    context: Optional[str] = None
+    model_config = ConfigDict(extra="ignore")
+
+
+class LessonTranslationRequest(BaseModel):
+    title: Optional[str] = None
+    subtitle: Optional[str] = None
+    overview: Optional[str] = None
+    keyTakeaways: Optional[List[str]] = None
+    technicalSops: Optional[List[Dict[str, Any]]] = None
+    reading_material: Optional[str] = None
+    trackSlug: Optional[str] = None
+    weekNumber: Optional[int] = None
+    target_lang: str = "pcm"
+    model_config = ConfigDict(extra="ignore")
+
+
+class ChapterPreviewTranslationRequest(BaseModel):
+    title: Optional[str] = None
+    sop: Optional[str] = None
+    reading_material: Optional[str] = None
+    custom_text: Optional[str] = None
+    target_lang: str = "pcm"
+    model_config = ConfigDict(extra="ignore")
+
 

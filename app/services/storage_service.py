@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 # Max upload sizes
 MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024  # 10 MB
-MAX_VIDEO_SIZE_BYTES = 50 * 1024 * 1024  # 50 MB
+MAX_VIDEO_SIZE_BYTES = 500 * 1024 * 1024  # 500 MB
 
 ALLOWED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".gif"}
 ALLOWED_VIDEO_EXTS = {".mp4", ".mov", ".webm"}

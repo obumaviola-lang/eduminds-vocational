@@ -51,6 +51,7 @@ from app.routers import showcase as showcase_router
 from app.routers import gamification as gamification_router
 from app.routers import barbing_admin as barbing_admin_router
 from app.routers import course_videos_admin as course_videos_admin_router
+from app.routers import translation as translation_router
 from app.services.storage_service import LOCAL_UPLOADS_DIR
 from fastapi.staticfiles import StaticFiles
 from app.ai_service import evaluate_submission, generate_skill_roadmap, generate_4week_curriculum, _bayelsa_workshops_for
@@ -415,6 +416,7 @@ app.include_router(showcase_router.router)
 app.include_router(gamification_router.router)
 app.include_router(barbing_admin_router.router)
 app.include_router(course_videos_admin_router.router)
+app.include_router(translation_router.router)
 
 
 @app.post("/api/admin/videos/upload", tags=["Admin & Owner Control Panel"], status_code=201)
@@ -426,6 +428,56 @@ async def api_admin_videos_upload_direct(
     """Direct alias for /api/admin/videos/upload."""
     from app.routers.admin import upload_multiple_videos
     return await upload_multiple_videos(request=request, db=db, current_user=current_user)
+
+
+@app.post("/api/admin/content/upload", tags=["Admin & Owner Control Panel"], status_code=200)
+@app.post("/admin/content/upload", tags=["Admin & Owner Control Panel"], status_code=200)
+async def api_admin_content_upload_direct(
+    course_id: Optional[int] = Form(None),
+    course_slug: Optional[str] = Form(None),
+    course_name: Optional[str] = Form(None),
+    week_number: int = Form(1),
+    title: Optional[str] = Form(None),
+    source_type: Optional[str] = Form("auto"),
+    video_url: Optional[str] = Form(None),
+    youtube_url: Optional[str] = Form(None),
+    file: Optional[UploadFile] = File(None),
+    description: Optional[str] = Form(None),
+    reading_material: Optional[str] = Form(None),
+    sop: Optional[str] = Form(None),
+    order_index: Optional[int] = Form(None),
+    duration_seconds: Optional[float] = Form(None),
+    checklist_items: Optional[str] = Form(None),
+    transcript_json: Optional[str] = Form(None),
+    resources_json: Optional[str] = Form(None),
+    replace_existing: Optional[bool] = Form(True),
+    current_user: models.User = Depends(auth.admin_required),
+    db: Session = Depends(database.get_db),
+):
+    """Direct alias for /api/admin/content/upload."""
+    from app.routers.admin import unified_content_upload
+    return await unified_content_upload(
+        course_id=course_id,
+        course_slug=course_slug,
+        course_name=course_name,
+        week_number=week_number,
+        title=title,
+        source_type=source_type,
+        video_url=video_url,
+        youtube_url=youtube_url,
+        file=file,
+        description=description,
+        reading_material=reading_material,
+        sop=sop,
+        order_index=order_index,
+        duration_seconds=duration_seconds,
+        checklist_items=checklist_items,
+        transcript_json=transcript_json,
+        resources_json=resources_json,
+        replace_existing=replace_existing,
+        current_user=current_user,
+        db=db,
+    )
 
 
 # Mount local uploads directory for served showcase images / media

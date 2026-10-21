@@ -46,6 +46,7 @@ import {
   isOwnerUser,
 } from '../lib/auth'
 import LearnersVisitorAnalyticsWidget from './LearnersVisitorAnalyticsWidget'
+import UnifiedContentStudio from './UnifiedContentStudio'
 import BarbingWeek1VideoManager from './BarbingWeek1VideoManager'
 import UnifiedCourseVideoStudio from './UnifiedCourseVideoStudio'
 import AdminVideoUploader from './AdminVideoUploader'
@@ -53,7 +54,7 @@ import AdminContentManager from './AdminContentManager'
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-type ActiveTab = 'overview' | 'learners' | 'cms' | 'curriculum' | 'video_uploader' | 'video_studio' | 'barbing_studio' | 'team' | 'users'
+type ActiveTab = 'overview' | 'learners' | 'content_studio' | 'cms' | 'curriculum' | 'video_uploader' | 'video_studio' | 'barbing_studio' | 'team' | 'users'
 
 type AnalyticsOverview = {
   total_students: number
@@ -107,6 +108,8 @@ type ChapterItem = {
   week_number?: number
   video_url?: string
   stream_url?: string
+  youtube_url?: string
+  embed_url?: string
   thumbnail_url?: string
   duration_seconds?: number
   start_time?: number
@@ -191,8 +194,7 @@ export default function AdminDashboard() {
   const [editingChapterId, setEditingChapterId] = useState<number | null>(null)
   const [chapterTitle, setChapterTitle] = useState('')
   const [chapterWeek, setChapterWeek] = useState(1)
-  const [chapterStreamUrl, setChapterStreamUrl] = useState('')
-  const [chapterVideoUrl, setChapterVideoUrl] = useState('')
+  const [chapterYoutubeUrl, setChapterYoutubeUrl] = useState('')
   const [chapterDuration, setChapterDuration] = useState(180)
   const [chapterReading, setChapterReading] = useState('')
   const [transcriptSegments, setTranscriptSegments] = useState<TranscriptSegment[]>([])
@@ -292,8 +294,7 @@ export default function AdminDashboard() {
     setEditingChapterId(null)
     setChapterTitle('')
     setChapterWeek(1)
-    setChapterStreamUrl('https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8')
-    setChapterVideoUrl('')
+    setChapterYoutubeUrl('')
     setChapterDuration(180)
     setChapterReading('')
     setTranscriptSegments([
@@ -317,8 +318,7 @@ export default function AdminDashboard() {
     setSelectedSkillId(ch.vocational_skill_id)
     setChapterTitle(ch.title)
     setChapterWeek(ch.week_number || 1)
-    setChapterStreamUrl(ch.stream_url || ch.video_url || '')
-    setChapterVideoUrl(ch.video_url || '')
+    setChapterYoutubeUrl(ch.youtube_url || ch.video_url || ch.stream_url || '')
     setChapterDuration(ch.duration_seconds || 180)
     setChapterReading(ch.reading_material || '')
     setTranscriptSegments(ch.transcript || [])
@@ -338,28 +338,36 @@ export default function AdminDashboard() {
 
     const payload = {
       id: editingChapterId || undefined,
-      vocational_skill_id: selectedSkillId,
+      vocational_skill_id: selectedSkillId || 1,
       title: chapterTitle.trim(),
-      week_number: Number(chapterWeek),
-      stream_url: chapterStreamUrl.trim() || undefined,
-      video_url: chapterVideoUrl.trim() || undefined,
-      duration_seconds: Number(chapterDuration),
+      week_number: Number(chapterWeek) || 1,
+      youtube_url: chapterYoutubeUrl.trim() || undefined,
+      video_url: chapterYoutubeUrl.trim() || undefined,
+      stream_url: chapterYoutubeUrl.trim() || undefined,
+      duration_seconds: Number(chapterDuration) || 180,
       reading_material: chapterReading.trim() || undefined,
-      transcript_json: transcriptSegments,
-      resources_json: mediaResources,
+      transcript_json: Array.isArray(transcriptSegments) && transcriptSegments.length > 0 ? transcriptSegments : undefined,
+      resources_json: Array.isArray(mediaResources) && mediaResources.length > 0 ? mediaResources : undefined,
       checklist_items: checklistItems.filter((i) => i.trim().length > 0),
     }
 
     try {
       const res = await axios.post<ChapterItem>(`${BASE_URL}/admin/chapters`, payload, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
       })
       setSuccessBanner(`Chapter "${res.data.title}" saved successfully!`)
       setEditingChapterId(res.data.id)
       await refreshDashboardData()
     } catch (err: any) {
-      console.error(err)
-      setErrorBanner(err.response?.data?.detail || 'Failed to save chapter.')
+      console.error('Failed to save chapter:', err)
+      const detail = err.response?.data?.detail
+      const errorMsg =
+        typeof detail === 'string'
+          ? detail
+          : Array.isArray(detail)
+          ? detail.map((d: any) => d.msg || d.message || JSON.stringify(d)).join(', ')
+          : err.message || 'Failed to save chapter.'
+      setErrorBanner(errorMsg)
     } finally {
       setIsSavingChapter(false)
     }
@@ -688,6 +696,21 @@ export default function AdminDashboard() {
             >
               <Users size={15} />
               <span>Learners & Visitor Analytics</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('content_studio')}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                activeTab === 'content_studio'
+                  ? 'bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-teal-500/20 text-amber-200 border border-amber-500/40 shadow-sm'
+                  : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
+              }`}
+            >
+              <Film size={15} className="text-amber-400" />
+              <span>Course & Video Studio</span>
+              <span className="rounded-full bg-gradient-to-r from-amber-400/20 to-teal-400/20 px-1.5 py-0.2 text-[10px] text-amber-300 font-bold">
+                Unified Ingestion
+              </span>
             </button>
 
             <button
@@ -1056,7 +1079,7 @@ export default function AdminDashboard() {
                       {editingChapterId ? `Editing Chapter (ID: ${editingChapterId})` : 'Create New Video Chapter'}
                     </h3>
                     <p className="text-xs text-slate-400">
-                      Configure HLS stream URLs, interactive transcript cues, and downloadable workshop resources
+                      Configure YouTube video URLs, interactive transcript cues, and downloadable workshop resources
                     </p>
                   </div>
                   <button
@@ -1110,12 +1133,13 @@ export default function AdminDashboard() {
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="text-xs font-semibold text-slate-300">HLS Stream URL (.m3u8 / MP4)</label>
+                      <label className="text-xs font-semibold text-slate-300">YouTube Video URL *</label>
                       <input
                         type="text"
-                        value={chapterStreamUrl}
-                        onChange={(e) => setChapterStreamUrl(e.target.value)}
-                        placeholder="https://.../master.m3u8"
+                        value={chapterYoutubeUrl}
+                        onChange={(e) => setChapterYoutubeUrl(e.target.value)}
+                        placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
+                        required
                         className="mt-1 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
                       />
                     </div>
@@ -1346,6 +1370,15 @@ export default function AdminDashboard() {
               </div>
             </div>
           </div>
+        )}
+
+        {/* ── TAB: Unified Course & Content Studio (Direct MP4 + YouTube) ─ */}
+        {activeTab === 'content_studio' && (
+          <UnifiedContentStudio
+            onContentChanged={() => {
+              void refreshDashboardData()
+            }}
+          />
         )}
 
         {/* ── TAB: Course Content Management System (CMS) ────────────────── */}

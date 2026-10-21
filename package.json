@@ -1,4 +1,10 @@
 {
+  "name": "eduminds-vocational",
+  "private": true,
+  "scripts": {
+    "build": "npm --prefix frontend/web run build",
+    "test:ci": "python scripts/test_ci_pipeline.py"
+  },
   "dependencies": {
     "axios": "^1.14.0",
     "lucide-react": "^1.7.0",

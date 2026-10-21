@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { LocalizedLessonToggle, type LessonLanguageMode } from './LocalizedLessonToggle';
+import { translateText } from '../services/translationApi';
 
 export interface TranscriptSegment {
   id: string;
@@ -15,27 +17,62 @@ interface VideoTranscriptSyncProps {
 
 export const VideoTranscriptSync: React.FC<VideoTranscriptSyncProps> = ({ segments, currentTime, onSeek }) => {
   const [searchTerm, setSearchTerm] = useState('');
+  const [languageMode, setLanguageMode] = useState<LessonLanguageMode>('en');
+  const [translatedSegments, setTranslatedSegments] = useState<Record<string, string>>({});
+  const [isTranslating, setIsTranslating] = useState(false);
 
-  const filteredSegments = segments.filter(seg =>
-    seg.text.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const handleLanguageChange = async (mode: LessonLanguageMode) => {
+    setLanguageMode(mode);
+    if (mode !== 'en' && Object.keys(translatedSegments).length === 0 && segments.length > 0) {
+      setIsTranslating(true);
+      try {
+        const translations: Record<string, string> = {};
+        for (const seg of segments) {
+          const res = await translateText(seg.text, 'pcm', 'video chapter transcript, vocational workshop');
+          translations[seg.id] = res.translated;
+        }
+        setTranslatedSegments(translations);
+      } catch (err) {
+        console.warn('Transcript translation error:', err);
+      } finally {
+        setIsTranslating(false);
+      }
+    }
+  };
+
+  const filteredSegments = segments.filter(seg => {
+    const textToMatch = languageMode === 'pcm' && translatedSegments[seg.id]
+      ? translatedSegments[seg.id]
+      : seg.text;
+    return textToMatch.toLowerCase().includes(searchTerm.toLowerCase());
+  });
 
   return (
     <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col h-[400px] text-slate-100">
-      <div className="mb-3">
-        <h4 className="text-sm font-bold text-slate-200">Interactive Lesson Transcript</h4>
+      <div className="mb-3 space-y-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <h4 className="text-sm font-bold text-slate-200">Interactive Lesson Transcript</h4>
+          <LocalizedLessonToggle
+            compact
+            currentLanguage={languageMode}
+            onLanguageChange={handleLanguageChange}
+            isLoading={isTranslating}
+          />
+        </div>
         <input
           type="text"
           placeholder="Search transcript..."
           value={searchTerm}
           onChange={e => setSearchTerm(e.target.value)}
-          className="mt-2 w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-sky-500"
+          className="w-full px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-200 focus:outline-none focus:border-sky-500"
         />
       </div>
 
       <div className="flex-1 overflow-y-auto space-y-1.5 pr-1 custom-scrollbar">
         {filteredSegments.map(seg => {
           const isActive = currentTime >= seg.startSec && currentTime < seg.endSec;
+          const pidginText = translatedSegments[seg.id];
+
           return (
             <button
               key={seg.id}
@@ -49,7 +86,22 @@ export const VideoTranscriptSync: React.FC<VideoTranscriptSyncProps> = ({ segmen
               <span className="font-mono text-[10px] text-slate-500 mt-0.5">
                 {Math.floor(seg.startSec / 60)}:{String(Math.floor(seg.startSec % 60)).padStart(2, '0')}
               </span>
-              <span className="flex-1 leading-relaxed">{seg.text}</span>
+              <div className="flex-1 leading-relaxed space-y-0.5">
+                {languageMode === 'pcm' ? (
+                  <span className="text-emerald-300">{pidginText || seg.text}</span>
+                ) : languageMode === 'dual' ? (
+                  <>
+                    <div>{seg.text}</div>
+                    {pidginText && (
+                      <div className="text-[11px] text-emerald-400 font-medium">
+                        🇳🇬 {pidginText}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <span>{seg.text}</span>
+                )}
+              </div>
             </button>
           );
         })}
@@ -57,4 +109,3 @@ export const VideoTranscriptSync: React.FC<VideoTranscriptSyncProps> = ({ segmen
     </div>
   );
 };
-

@@ -18,10 +18,17 @@ import {
   BookOpen,
   Clock,
   ChevronDown,
+  ChevronUp,
   ShieldCheck,
+  Globe2,
+  Copy,
+  Check,
+  Loader2,
+  Languages,
 } from 'lucide-react'
 import { BASE_URL, API_ORIGIN } from '../api/config'
 import { getStoredToken } from '../lib/auth'
+import { previewChapterTranslation, translateText, type PreviewTranslationResult } from '../services/translationApi'
 
 export interface VocationalTrackMeta {
   id: number
@@ -95,6 +102,55 @@ export default function UnifiedCourseVideoStudio() {
   // Practical checklist state
   const [newChecklistText, setNewChecklistText] = useState('')
   const [isAddingChecklist, setIsAddingChecklist] = useState(false)
+
+  // AI Translation Preview (NKENNEAi) state
+  const [showTranslationPreview, setShowTranslationPreview] = useState(false)
+  const [translationTargetLang, setTranslationTargetLang] = useState('pcm')
+  const [isTranslatingPreview, setIsTranslatingPreview] = useState(false)
+  const [previewResult, setPreviewResult] = useState<PreviewTranslationResult | null>(null)
+  const [sandboxPhrase, setSandboxPhrase] = useState('')
+  const [sandboxResult, setSandboxResult] = useState<string | null>(null)
+  const [isTranslatingSandbox, setIsTranslatingSandbox] = useState(false)
+  const [copiedField, setCopiedField] = useState<string | null>(null)
+
+  async function handleGeneratePreview() {
+    setIsTranslatingPreview(true)
+    try {
+      const res = await previewChapterTranslation({
+        title: title || selectedVideo?.title,
+        sop: sop || selectedVideo?.sop,
+        reading_material: readingMaterial || selectedVideo?.reading_material,
+        target_lang: translationTargetLang,
+      })
+      setPreviewResult(res)
+    } catch (err: any) {
+      console.warn('AI translation preview error:', err)
+      alert(err?.response?.data?.detail || 'Could not fetch NKENNEAi translation preview.')
+    } finally {
+      setIsTranslatingPreview(false)
+    }
+  }
+
+  async function handleTestSandbox() {
+    if (!sandboxPhrase.trim()) return
+    setIsTranslatingSandbox(true)
+    try {
+      const res = await translateText(sandboxPhrase, translationTargetLang, 'vocational technical shop instruction')
+      setSandboxResult(res.translated)
+    } catch (err: any) {
+      console.warn('Sandbox translation error:', err)
+    } finally {
+      setIsTranslatingSandbox(false)
+    }
+  }
+
+  function handleCopyText(text: string, fieldId: string) {
+    if (navigator?.clipboard) {
+      navigator.clipboard.writeText(text)
+    }
+    setCopiedField(fieldId)
+    setTimeout(() => setCopiedField(null), 2000)
+  }
 
   // HTML5 Video Player controls
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -219,10 +275,10 @@ export default function UnifiedCourseVideoStudio() {
         `${BASE_URL}/admin/courses/${selectedTrackSlug}/weeks/${selectedWeek}/videos`,
         formData,
         {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'multipart/form-data',
-          },
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          timeout: 0,
+          maxContentLength: Infinity,
+          maxBodyLength: Infinity,
           onUploadProgress: (progressEvent) => {
             if (progressEvent.total) {
               const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total)
@@ -618,6 +674,192 @@ export default function UnifiedCourseVideoStudio() {
                   placeholder="Essential theory, regional industry contexts, and tool setup..."
                   className="w-full px-4 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 text-xs"
                 />
+              </div>
+
+              {/* Optional AI Translation Preview (NKENNEAi Nigerian Pidgin) */}
+              <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 shadow-sm space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                      <Languages className="w-3.5 h-3.5" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-xs font-bold text-white">AI Translation Preview</span>
+                        <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 font-semibold">
+                          NKENNEAi Pidgin
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-slate-400">
+                        Preview chapter text in Nigerian Pidgin before publishing
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowTranslationPreview((p) => !p)}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition"
+                  >
+                    <span>{showTranslationPreview ? 'Hide' : 'Test Preview'}</span>
+                    {showTranslationPreview ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                  </button>
+                </div>
+
+                {showTranslationPreview && (
+                  <div className="pt-3 border-t border-slate-800/80 space-y-3">
+                    {/* Controls & Generate Button */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900/60 p-2.5 rounded-lg border border-slate-800">
+                      <div className="flex items-center gap-1.5">
+                        <label className="text-[11px] font-semibold text-slate-300">Dialect:</label>
+                        <select
+                          value={translationTargetLang}
+                          onChange={(e) => setTranslationTargetLang(e.target.value)}
+                          className="px-2 py-1 bg-slate-950 border border-slate-700 rounded text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-400"
+                        >
+                          <option value="pcm">🇳🇬 Nigerian Pidgin (Default)</option>
+                          <option value="ha">🇳🇬 Hausa (HA)</option>
+                          <option value="yo">🇳🇬 Yoruba (YO)</option>
+                          <option value="ig">🇳🇬 Igbo (IG)</option>
+                        </select>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleGeneratePreview}
+                        disabled={isTranslatingPreview}
+                        className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md shadow-emerald-950/50 disabled:opacity-50 transition"
+                      >
+                        {isTranslatingPreview ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <Sparkles className="w-3 h-3" />
+                        )}
+                        <span>{isTranslatingPreview ? 'Translating...' : 'Generate Preview'}</span>
+                      </button>
+                    </div>
+
+                    {/* Preview Results */}
+                    {previewResult && (
+                      <div className="space-y-2.5 bg-slate-900/40 p-3 rounded-xl border border-emerald-500/20">
+                        <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-400">
+                          <span className="flex items-center gap-1">
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>Preview Generated ({previewResult.language_name})</span>
+                          </span>
+                          <span className="text-slate-500 font-mono text-[9px]">NKENNEAi Test Mode</span>
+                        </div>
+
+                        {previewResult.preview.title_pidgin && (
+                          <div className="p-2 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] uppercase font-bold text-slate-400">Title (Pidgin)</span>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyText(previewResult.preview.title_pidgin!, 'title')}
+                                className="text-[10px] text-slate-400 hover:text-emerald-300 flex items-center gap-1"
+                              >
+                                {copiedField === 'title' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                                <span>{copiedField === 'title' ? 'Copied' : 'Copy'}</span>
+                              </button>
+                            </div>
+                            <p className="text-xs font-medium text-emerald-300">{previewResult.preview.title_pidgin}</p>
+                          </div>
+                        )}
+
+                        {previewResult.preview.sop_pidgin && (
+                          <div className="p-2 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] uppercase font-bold text-slate-400">SOP Protocol (Pidgin)</span>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSop(previewResult.preview.sop_pidgin!)
+                                    handleCopyText(previewResult.preview.sop_pidgin!, 'sop-use')
+                                  }}
+                                  className="text-[10px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 hover:bg-emerald-900 transition flex items-center gap-1"
+                                >
+                                  <Check className="w-3 h-3" />
+                                  <span>{copiedField === 'sop-use' ? 'Applied!' : 'Apply to SOP Field'}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyText(previewResult.preview.sop_pidgin!, 'sop')}
+                                  className="text-[10px] text-slate-400 hover:text-emerald-300 flex items-center gap-1"
+                                >
+                                  {copiedField === 'sop' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                                  <span>{copiedField === 'sop' ? 'Copied' : 'Copy'}</span>
+                                </button>
+                              </div>
+                            </div>
+                            <p className="text-xs text-slate-200 leading-relaxed whitespace-pre-line">{previewResult.preview.sop_pidgin}</p>
+                          </div>
+                        )}
+
+                        {previewResult.preview.reading_material_pidgin && (
+                          <div className="p-2 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] uppercase font-bold text-slate-400">Reading Notes (Pidgin)</span>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyText(previewResult.preview.reading_material_pidgin!, 'reading')}
+                                className="text-[10px] text-slate-400 hover:text-emerald-300 flex items-center gap-1"
+                              >
+                                {copiedField === 'reading' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                                <span>{copiedField === 'reading' ? 'Copied' : 'Copy'}</span>
+                              </button>
+                            </div>
+                            <p className="text-xs text-slate-300 leading-relaxed whitespace-pre-line">{previewResult.preview.reading_material_pidgin}</p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Quick Sandbox Tester */}
+                    <div className="p-2.5 bg-slate-900/50 rounded-xl border border-slate-800 space-y-2">
+                      <label className="block text-[10px] font-bold text-slate-300 uppercase tracking-wider">
+                        Quick Phrase Sandbox (Test Custom Instruction)
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={sandboxPhrase}
+                          onChange={(e) => setSandboxPhrase(e.target.value)}
+                          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleTestSandbox(); } }}
+                          placeholder="e.g. Ensure you disconnect power before starting to clean clipper blades..."
+                          className="flex-1 px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-emerald-400"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleTestSandbox}
+                          disabled={isTranslatingSandbox || !sandboxPhrase.trim()}
+                          className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 rounded text-xs font-semibold flex items-center gap-1 disabled:opacity-50"
+                        >
+                          {isTranslatingSandbox ? <Loader2 className="w-3 h-3 animate-spin" /> : <Globe2 className="w-3 h-3" />}
+                          <span>Test</span>
+                        </button>
+                      </div>
+
+                      {sandboxResult && (
+                        <div className="p-2 bg-slate-950 rounded border border-emerald-500/30 flex items-start justify-between gap-2">
+                          <div className="space-y-0.5">
+                            <span className="text-[9px] font-bold text-emerald-400 uppercase">Naijá:</span>
+                            <p className="text-xs text-slate-100">{sandboxResult}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyText(sandboxResult, 'sandbox')}
+                            className="p-1 text-slate-400 hover:text-emerald-300 shrink-0"
+                            title="Copy"
+                          >
+                            {copiedField === 'sandbox' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Upload & Progress Tracker */}

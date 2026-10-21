@@ -21,12 +21,15 @@ import {
   MapPin,
   Check,
   Video,
+  Sparkles,
 } from 'lucide-react'
 import type { StudyModuleData, ReadingSection } from '../data/studyModules/types'
 import { getAllStudyModulesForTrack } from '../data/studyModules'
 import { exportModuleAsPdf, exportTrackFullCurriculumPdf } from '../utils/pdfExportUtils'
 import { getWeeklyQuiz } from '../data/quizzes/trackQuizzes'
 import AutomatedQuizModal from './AutomatedQuizModal'
+import { LocalizedLessonToggle, type LessonLanguageMode } from './LocalizedLessonToggle'
+import { translateLessonModule, type LessonTranslationResult } from '../services/translationApi'
 
 interface StudyContentReaderProps {
   studyModule: StudyModuleData
@@ -52,6 +55,54 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
   const [showGlossarySection, setShowGlossarySection] = useState<boolean>(false)
   const [vocabSearch, setVocabSearch] = useState<string>('')
 
+  // NKENNEAi Localized Nigerian Pidgin Translation State
+  const [languageMode, setLanguageMode] = useState<LessonLanguageMode>(() => {
+    try {
+      return (localStorage.getItem('eduminds_lesson_language') as LessonLanguageMode) || 'en'
+    } catch {
+      return 'en'
+    }
+  })
+  const [translatedData, setTranslatedData] = useState<LessonTranslationResult | null>(null)
+  const [isTranslating, setIsTranslating] = useState<boolean>(false)
+
+  const handleLanguageChange = async (mode: LessonLanguageMode) => {
+    setLanguageMode(mode)
+    try {
+      localStorage.setItem('eduminds_lesson_language', mode)
+    } catch {
+      // localStorage may be disabled
+    }
+
+    if (mode !== 'en' && !translatedData) {
+      setIsTranslating(true)
+      try {
+        const res = await translateLessonModule({
+          title: studyModule.title,
+          subtitle: studyModule.subtitle,
+          overview: studyModule.overview,
+          keyTakeaways: studyModule.keyTakeaways,
+          technicalSops: studyModule.technicalSops,
+          reading_material: studyModule.markdownBody,
+          trackSlug: studyModule.trackSlug,
+          weekNumber: studyModule.weekNumber,
+        })
+        setTranslatedData(res)
+      } catch (err) {
+        console.warn('Could not fetch lesson translation:', err)
+      } finally {
+        setIsTranslating(false)
+      }
+    }
+  }
+
+  useEffect(() => {
+    setTranslatedData(null)
+    if (languageMode !== 'en') {
+      handleLanguageChange(languageMode)
+    }
+  }, [studyModule.id])
+
   useEffect(() => {
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel()
@@ -70,7 +121,13 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
       window.speechSynthesis.cancel()
       setIsSpeaking(false)
     } else {
-      const textToRead = `${studyModule.title}. ${studyModule.subtitle}. Overview: ${studyModule.overview}. Key takeaways: ${studyModule.keyTakeaways.join('. ')}`
+      const titleToRead = languageMode === 'pcm' && translatedData?.pidgin?.title ? translatedData.pidgin.title : studyModule.title
+      const subtitleToRead = languageMode === 'pcm' && translatedData?.pidgin?.subtitle ? translatedData.pidgin.subtitle : studyModule.subtitle
+      const overviewToRead = languageMode === 'pcm' && translatedData?.pidgin?.overview ? translatedData.pidgin.overview : studyModule.overview
+      const takeawaysToRead = languageMode === 'pcm' && translatedData?.pidgin?.keyTakeaways?.length
+        ? translatedData.pidgin.keyTakeaways.join('. ')
+        : studyModule.keyTakeaways.join('. ')
+      const textToRead = `${titleToRead}. ${subtitleToRead}. Overview: ${overviewToRead}. Key takeaways: ${takeawaysToRead}`
       const utterance = new SpeechSynthesisUtterance(textToRead)
       utterance.rate = 0.95
       utterance.pitch = 1.0
@@ -447,64 +504,78 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
           gap: '14px',
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px' }}>
-          <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px', flexWrap: 'wrap' }}>
+        {/* Top Header Bar: Status Badges & Prominent Localized Language Toggle */}
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '12px',
+            paddingBottom: '10px',
+            borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span
+              style={{
+                padding: '4px 10px',
+                borderRadius: '999px',
+                background: 'rgba(6, 214, 160, 0.16)',
+                color: '#06d6a0',
+                fontSize: '0.74rem',
+                fontWeight: 800,
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+                border: '1px solid rgba(6, 214, 160, 0.3)',
+              }}
+            >
+              Week {studyModule.weekNumber} Study Guide
+            </span>
+            <span
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                fontSize: '0.76rem',
+                color: '#94a3b8',
+              }}
+            >
+              <Clock size={12} style={{ color: '#38bdf8' }} />
+              {studyModule.estimatedReadTimeMinutes} min read
+            </span>
+            {hasReadings && (
               <span
                 style={{
-                  padding: '3px 9px',
-                  borderRadius: '999px',
-                  background: 'rgba(6, 214, 160, 0.16)',
-                  color: '#06d6a0',
-                  fontSize: '0.74rem',
-                  fontWeight: 800,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
-                  border: '1px solid rgba(6, 214, 160, 0.3)',
-                }}
-              >
-                Week {studyModule.weekNumber} Study Guide
-              </span>
-              <span
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  fontSize: '0.76rem',
-                  color: '#94a3b8',
-                }}
-              >
-                <Clock size={12} style={{ color: '#38bdf8' }} />
-                {studyModule.estimatedReadTimeMinutes} min read
-              </span>
-              {hasReadings && (
-                <span
-                  style={{
-                    padding: '2px 8px',
-                    borderRadius: '6px',
-                    background: 'rgba(56, 189, 248, 0.12)',
-                    color: '#38bdf8',
-                    fontSize: '0.72rem',
-                    fontWeight: 700,
-                  }}
-                >
-                  {totalReadings} Structured Readings
-                </span>
-              )}
-              <span
-                style={{
-                  padding: '2px 8px',
+                  padding: '3px 8px',
                   borderRadius: '6px',
-                  background: 'rgba(6, 214, 160, 0.12)',
-                  color: '#06d6a0',
+                  background: 'rgba(56, 189, 248, 0.12)',
+                  color: '#38bdf8',
                   fontSize: '0.72rem',
                   fontWeight: 700,
                 }}
               >
-                Offline Ready
+                {totalReadings} Structured Readings
               </span>
-            </div>
+            )}
+            <span
+              style={{
+                padding: '3px 8px',
+                borderRadius: '6px',
+                background: 'rgba(6, 214, 160, 0.12)',
+                color: '#06d6a0',
+                fontSize: '0.72rem',
+                fontWeight: 700,
+              }}
+            >
+              Offline Ready
+            </span>
+          </div>
+        </div>
 
+        {/* Title, Subtitle, and Quick Reader Controls */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px' }}>
+          <div style={{ flex: '1 1 280px', minWidth: 0 }}>
             <h2
               style={{
                 margin: 0,
@@ -515,8 +586,15 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
                 letterSpacing: '-0.01em',
               }}
             >
-              {studyModule.title}
+              {languageMode === 'pcm' && translatedData?.pidgin?.title
+                ? translatedData.pidgin.title
+                : studyModule.title}
             </h2>
+            {languageMode === 'dual' && translatedData?.pidgin?.title && (
+              <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: '#34d399', fontWeight: 600 }}>
+                🇳🇬 Naijá: {translatedData.pidgin.title}
+              </p>
+            )}
             <p
               style={{
                 margin: '6px 0 0',
@@ -525,14 +603,27 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
                 lineHeight: 1.45,
               }}
             >
-              {studyModule.subtitle}
+              {languageMode === 'pcm' && translatedData?.pidgin?.subtitle
+                ? translatedData.pidgin.subtitle
+                : studyModule.subtitle}
             </p>
+            {languageMode === 'dual' && translatedData?.pidgin?.subtitle && (
+              <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: '#6ee7b7' }}>
+                🇳🇬 Naijá: {translatedData.pidgin.subtitle}
+              </p>
+            )}
           </div>
 
           {/* Reader Controls Toolbar */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+          <div
+            id="reader-action-toolbar"
+            data-testid="reader-action-toolbar"
+            style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}
+          >
             {/* Low-Bandwidth Data Saver */}
             <button
+              id="btn-data-saver"
+              data-testid="btn-data-saver"
               onClick={() => setLowBandwidthMode((p) => !p)}
               style={{
                 display: 'flex',
@@ -555,6 +646,8 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
 
             {/* Font Scaler */}
             <div
+              id="font-scaler-controls"
+              data-testid="font-scaler-controls"
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -613,6 +706,9 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
                 A+
               </button>
             </div>
+
+            {/* Localized Language / Nigerian Pidgin Toggle (NKENNEAi) - unconditionally injected */}
+            <LocalizedLessonToggle currentLanguage={languageMode} onLanguageChange={handleLanguageChange} isLoading={isTranslating} />
 
             {/* TTS Listen Button */}
             <button
@@ -760,23 +856,44 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
         {/* Key Takeaways Strip */}
         <div
           style={{
-            padding: '10px 14px',
-            borderRadius: '10px',
+            padding: '12px 16px',
+            borderRadius: '12px',
             background: 'rgba(6, 214, 160, 0.06)',
             borderLeft: '3px solid #06d6a0',
             display: 'flex',
             flexDirection: 'column',
-            gap: '4px',
+            gap: '6px',
           }}
         >
-          <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#06d6a0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Core Study Takeaways
-          </span>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-            {studyModule.keyTakeaways.slice(0, 3).map((takeaway, idx) => (
-              <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', fontSize: '0.82rem', color: '#e2e8f0' }}>
-                <CheckCircle2 size={13} style={{ color: '#06d6a0', marginTop: '2px', flexShrink: 0 }} />
-                <span>{takeaway}</span>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+            <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#06d6a0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              {languageMode === 'pcm'
+                ? 'Important Points to Remember (Naijá • NKENNEAi)'
+                : languageMode === 'dual'
+                ? 'Core Study Takeaways (English 🇬🇧 & Nigerian Pidgin 🇳🇬)'
+                : 'Core Study Takeaways'}
+            </span>
+            {languageMode !== 'en' && (
+              <span style={{ fontSize: '0.7rem', color: '#34d399', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '3px' }}>
+                <Sparkles size={11} /> NKENNEAi Localized
+              </span>
+            )}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            {(languageMode === 'pcm' && translatedData?.pidgin?.keyTakeaways?.length
+              ? translatedData.pidgin.keyTakeaways
+              : studyModule.keyTakeaways
+            ).slice(0, 3).map((takeaway, idx) => (
+              <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', fontSize: '0.82rem', color: '#e2e8f0' }}>
+                  <CheckCircle2 size={13} style={{ color: '#06d6a0', marginTop: '2px', flexShrink: 0 }} />
+                  <span>{takeaway}</span>
+                </div>
+                {languageMode === 'dual' && translatedData?.pidgin?.keyTakeaways?.[idx] && (
+                  <div style={{ marginLeft: '19px', fontSize: '0.78rem', color: '#34d399', fontStyle: 'italic' }}>
+                    🇳🇬 Naijá: {translatedData.pidgin.keyTakeaways[idx]}
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -862,9 +979,39 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
             ) : (
               <div>
                 <h3 style={{ margin: '0 0 12px', fontSize: '1.2rem', fontWeight: 800, color: '#ffffff' }}>
-                  Module Overview &amp; Learning Concepts
+                  {languageMode === 'pcm'
+                    ? 'Module Overview & Learning Concepts (Naijá • NKENNEAi)'
+                    : languageMode === 'dual'
+                    ? 'Module Overview & Learning Concepts (Dual View 🇬🇧 & 🇳🇬)'
+                    : 'Module Overview & Learning Concepts'}
                 </h3>
-                <p style={{ margin: '0 0 16px', color: '#cbd5e1' }}>{studyModule.overview}</p>
+                <p style={{ margin: '0 0 16px', color: '#cbd5e1' }}>
+                  {languageMode === 'pcm' && translatedData?.pidgin?.overview
+                    ? translatedData.pidgin.overview
+                    : studyModule.overview}
+                </p>
+
+                {/* Dual View Pidgin Overview Box */}
+                {languageMode === 'dual' && translatedData?.pidgin?.overview && (
+                  <div
+                    style={{
+                      margin: '12px 0 16px',
+                      padding: '12px 16px',
+                      borderRadius: '12px',
+                      background: 'rgba(6, 214, 160, 0.08)',
+                      border: '1px solid rgba(6, 214, 160, 0.28)',
+                      color: '#d1fae5',
+                      fontSize: '0.88rem',
+                      lineHeight: 1.6,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.74rem', fontWeight: 800, color: '#06d6a0', textTransform: 'uppercase', marginBottom: '6px' }}>
+                      <Sparkles size={12} />
+                      <span>NKENNEAi Nigerian Pidgin (Naijá) Translation</span>
+                    </div>
+                    <p style={{ margin: 0 }}>{translatedData.pidgin.overview}</p>
+                  </div>
+                )}
                 {studyModule.markdownBody && (
                   <div style={{ whiteSpace: 'pre-line', marginTop: '12px' }}>
                     {studyModule.markdownBody}
@@ -900,7 +1047,11 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Wrench size={16} style={{ color: '#06d6a0' }} />
                 <span style={{ fontSize: '0.88rem', fontWeight: 800, color: '#f8fafc' }}>
-                  Technical Standard Operating Procedures (SOPs) — {studyModule.technicalSops.length} Steps
+                  {languageMode === 'pcm'
+                    ? `Technical Standard Operating Procedures (SOPs) — Naijá Pidgin Guide (${studyModule.technicalSops.length} Steps)`
+                    : languageMode === 'dual'
+                    ? `Technical Standard Operating Procedures (SOPs) — Dual English & Naijá (${studyModule.technicalSops.length} Steps)`
+                    : `Technical Standard Operating Procedures (SOPs) — ${studyModule.technicalSops.length} Steps`}
                 </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#94a3b8', fontSize: '0.78rem' }}>
@@ -913,8 +1064,14 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
 
             {showSopSection && (
               <div style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {studyModule.technicalSops.map((sop) => {
+                {studyModule.technicalSops.map((sop, idx) => {
                   const isChecked = !!completedSopSteps[sop.stepNumber]
+                  const translatedSop = translatedData?.pidgin?.technicalSops?.[idx]
+                  const titleToDisplay = languageMode === 'pcm' && translatedSop?.title ? translatedSop.title : sop.title
+                  const actionToDisplay = languageMode === 'pcm' && translatedSop?.action ? translatedSop.action : sop.action
+                  const cautionToDisplay = languageMode === 'pcm' && translatedSop?.caution ? translatedSop.caution : sop.caution
+                  const metricToDisplay = languageMode === 'pcm' && translatedSop?.standardMetric ? translatedSop.standardMetric : sop.standardMetric
+
                   return (
                     <div
                       key={sop.stepNumber}
@@ -950,19 +1107,47 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
                         {isChecked ? <Check size={14} /> : sop.stepNumber}
                       </div>
 
-                      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '4px' }}>
                         <span style={{ fontSize: '0.9rem', fontWeight: 800, color: isChecked ? '#06d6a0' : '#ffffff' }}>
-                          {sop.title}
+                          {titleToDisplay}
                         </span>
-                        <p style={{ margin: 0, fontSize: '0.84rem', color: '#cbd5e1', lineHeight: 1.5 }}>{sop.action}</p>
+                        <p style={{ margin: 0, fontSize: '0.84rem', color: '#cbd5e1', lineHeight: 1.5 }}>
+                          {actionToDisplay}
+                        </p>
 
-                        {sop.standardMetric && (
+                        {/* Dual View Naijá SOP Pill */}
+                        {languageMode === 'dual' && translatedSop && (
+                          <div
+                            style={{
+                              marginTop: '6px',
+                              padding: '8px 12px',
+                              borderRadius: '8px',
+                              background: 'rgba(6, 214, 160, 0.07)',
+                              border: '1px solid rgba(6, 214, 160, 0.22)',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '2px',
+                            }}
+                          >
+                            <span style={{ fontSize: '0.7rem', fontWeight: 800, color: '#06d6a0', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                              🇳🇬 Naijá Step Instruction
+                            </span>
+                            <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#f8fafc' }}>
+                              {translatedSop.title}
+                            </span>
+                            <p style={{ margin: 0, fontSize: '0.8rem', color: '#a7f3d0', lineHeight: 1.45 }}>
+                              {translatedSop.action}
+                            </p>
+                          </div>
+                        )}
+
+                        {metricToDisplay && (
                           <span style={{ fontSize: '0.76rem', color: '#38bdf8', fontWeight: 700, marginTop: '2px' }}>
-                            Standard Metric: {sop.standardMetric}
+                            Standard Metric: {metricToDisplay}
                           </span>
                         )}
 
-                        {sop.caution && (
+                        {cautionToDisplay && (
                           <div
                             style={{
                               marginTop: '4px',
@@ -974,7 +1159,24 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
                             }}
                           >
                             <AlertTriangle size={12} style={{ color: '#f59e0b', flexShrink: 0 }} />
-                            <span>{sop.caution}</span>
+                            <span>{cautionToDisplay}</span>
+                          </div>
+                        )}
+
+                        {languageMode === 'dual' && translatedSop?.caution && translatedSop.caution !== sop.caution && (
+                          <div
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                              color: '#fde68a',
+                              fontSize: '0.75rem',
+                              fontStyle: 'italic',
+                              marginTop: '2px',
+                            }}
+                          >
+                            <span style={{ color: '#f59e0b' }}>⚠️ Naijá Warning:</span>
+                            <span>{translatedSop.caution}</span>
                           </div>
                         )}
                       </div>

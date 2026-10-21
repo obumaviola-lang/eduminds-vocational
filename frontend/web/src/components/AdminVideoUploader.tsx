@@ -386,39 +386,26 @@ export default function AdminVideoUploader({
 
     try {
       let response
+      const reqConfig = {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        timeout: 0,
+        maxContentLength: Infinity,
+        maxBodyLength: Infinity,
+        onUploadProgress: (progressEvent: any) => {
+          const total = progressEvent.total || 1
+          const current = progressEvent.loaded
+          const percent = Math.round((current * 100) / total)
+          setOverallProgress(percent)
+          setVideoItems((prev) =>
+            prev.map((item) => ({ ...item, progress: percent }))
+          )
+        },
+      }
       try {
-        response = await axios.post(`${BASE_URL}/admin/videos/upload`, formData, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'multipart/form-data',
-          },
-          onUploadProgress: (progressEvent) => {
-            const total = progressEvent.total || 1
-            const current = progressEvent.loaded
-            const percent = Math.round((current * 100) / total)
-            setOverallProgress(percent)
-            setVideoItems((prev) =>
-              prev.map((item) => ({ ...item, progress: percent }))
-            )
-          },
-        })
+        response = await axios.post(`${BASE_URL}/admin/videos/upload`, formData, reqConfig)
       } catch {
         // Direct /api/admin alias fallback
-        response = await axios.post(`${BASE_URL}/api/admin/videos/upload`, formData, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'multipart/form-data',
-          },
-          onUploadProgress: (progressEvent) => {
-            const total = progressEvent.total || 1
-            const current = progressEvent.loaded
-            const percent = Math.round((current * 100) / total)
-            setOverallProgress(percent)
-            setVideoItems((prev) =>
-              prev.map((item) => ({ ...item, progress: percent }))
-            )
-          },
-        })
+        response = await axios.post(`${BASE_URL}/api/admin/videos/upload`, formData, reqConfig)
       }
 
       if (response && response.data) {

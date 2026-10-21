@@ -33,6 +33,8 @@ export interface ChapterData {
   checklist_items: ChecklistItemData[]
   transcript?: TranscriptSegment[]
   resources?: { title: string; url: string; type: string; size_kb?: number }[]
+  quiz_json?: any
+  quiz_questions?: any
 }
 
 /**

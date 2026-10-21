@@ -83,6 +83,8 @@ import {
 } from '../data/vocationalCurricula'
 import { getStudyModule } from '../data/studyModules'
 import { StudyContentReader } from './StudyContentReader'
+import { LocalizedLessonToggle, type LessonLanguageMode } from './LocalizedLessonToggle'
+import { translateLessonModule } from '../services/translationApi'
 import TrackDirectory from './TrackDirectory'
 import TradeCurriculumOverview from './TradeCurriculumOverview'
 import { getWeeklyQuiz, type WeeklyQuizData } from '../data/quizzes/trackQuizzes'
@@ -557,6 +559,17 @@ export default function Classroom() {
   const [readingExpanded, setReadingExpanded] = useState<boolean>(true)
   const [isOnline, setIsOnline] = useState(navigator.onLine)
 
+  // Localized Nigerian Pidgin translation state for fallback reading materials
+  const [classroomLangMode, setClassroomLangMode] = useState<LessonLanguageMode>(() => {
+    try {
+      return (localStorage.getItem('eduminds_lesson_language') as LessonLanguageMode) || 'en'
+    } catch {
+      return 'en'
+    }
+  })
+  const [fallbackPidginReading, setFallbackPidginReading] = useState<string | null>(null)
+  const [fallbackTranslating, setFallbackTranslating] = useState<boolean>(false)
+
   // Track window resize for responsive layout
   useEffect(() => {
     const handleResize = () => {
@@ -898,6 +911,39 @@ export default function Classroom() {
     return getStudyModule(trackSlug || selectedSkillId || '', selectedWeek)
   }, [trackSlug, selectedSkillId, selectedWeek])
 
+  const handleClassroomLangChange = async (mode: LessonLanguageMode) => {
+    setClassroomLangMode(mode)
+    try {
+      localStorage.setItem('eduminds_lesson_language', mode)
+    } catch {
+      // localStorage may be disabled
+    }
+
+    if (mode !== 'en' && !fallbackPidginReading && readingMaterial) {
+      setFallbackTranslating(true)
+      try {
+        const res = await translateLessonModule({
+          title: `Week ${selectedWeek} Technical Guide`,
+          reading_material: readingMaterial,
+          trackSlug,
+          weekNumber: selectedWeek,
+        })
+        if (res.pidgin?.reading_material) {
+          setFallbackPidginReading(res.pidgin.reading_material)
+        }
+      } catch (err) {
+        console.warn('Fallback reading translation error:', err)
+      } finally {
+        setFallbackTranslating(false)
+      }
+    }
+  }
+
+  // Clear fallback translation cache on week or track change
+  useEffect(() => {
+    setFallbackPidginReading(null)
+  }, [selectedWeek, trackSlug])
+
   const sopText: string | null =
     (activeChapter as (ChapterData & { sop?: string }) | null)?.sop ?? null
 
@@ -923,8 +969,58 @@ export default function Classroom() {
     return null
   }, [activeChapter, selectedSkill, selectedWeek])
 
+  // ── Smooth Scroll Section Navigation Helper ──────────────────────────────────
+  const scrollToSection = (sectionId: string, stepNumber?: CurriculumStep) => {
+    if (stepNumber) setActiveStep(stepNumber)
+    const element = document.getElementById(sectionId)
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
+
   // ── Weekly Quiz and Badge Definition ─────────────────────────────────────────
   const currentWeeklyQuiz: WeeklyQuizData = useMemo(() => {
+    // 1. Check if the activeChapter has custom quiz questions saved from CMS/backend
+    const customQuiz = (activeChapter as any)?.quiz_questions || (activeChapter as any)?.quiz_json
+    let parsedCustomQuestions: any[] | null = null
+    if (customQuiz) {
+      if (typeof customQuiz === 'string') {
+        try {
+          const parsed = JSON.parse(customQuiz)
+          if (Array.isArray(parsed)) parsedCustomQuestions = parsed
+          else if (parsed && Array.isArray(parsed.questions)) parsedCustomQuestions = parsed.questions
+        } catch {
+          // ignore parse error
+        }
+      } else if (Array.isArray(customQuiz)) {
+        parsedCustomQuestions = customQuiz
+      } else if (customQuiz && Array.isArray(customQuiz.questions)) {
+        parsedCustomQuestions = customQuiz.questions
+      }
+    }
+
+    if (parsedCustomQuestions && parsedCustomQuestions.length > 0) {
+      return {
+        trackSlug,
+        weekNumber: selectedWeek,
+        title: activeChapter?.title ? `${activeChapter.title} — Technical Assessment` : `Week ${selectedWeek} Technical Certification Assessment`,
+        subtitle: `Demonstrate mastery of Week ${selectedWeek} standard procedures, safety rules, and techniques.`,
+        passPercentage: 75,
+        xpReward: 150,
+        badgeId: `badge-${trackSlug}-w${selectedWeek}`,
+        badgeTitle: `Week ${selectedWeek} Certified Specialist`,
+        badgeIcon: '🏅',
+        badgeDescription: `Demonstrated technical excellence, tool safety, and procedure compliance for Week ${selectedWeek}.`,
+        questions: parsedCustomQuestions.map((q: any, idx: number) => ({
+          id: q.id || `custom-w${selectedWeek}-${idx}`,
+          question: q.question || `Question ${idx + 1}`,
+          options: Array.isArray(q.options) && q.options.length > 0 ? q.options : ['Standard procedure compliance', 'Unverified shortcut', 'Safety bypass', 'Uncalibrated tool usage'],
+          correctIndex: typeof q.correctIndex === 'number' ? q.correctIndex : 0,
+          explanation: q.explanation || 'Refer to the technical reading material and SOP guidelines.',
+        })),
+      }
+    }
+
     const q = getWeeklyQuiz(trackSlug, selectedWeek)
     if (q) return q
     return {
@@ -984,7 +1080,7 @@ export default function Classroom() {
         },
       ],
     }
-  }, [trackSlug, selectedWeek])
+  }, [activeChapter, trackSlug, selectedWeek])
 
   // ── Sequential Video Parts for Active Week ───────────────────────────────────
   const videoParts: VideoPart[] = useMemo(() => {
@@ -1072,11 +1168,6 @@ export default function Classroom() {
   const savedQuizResult = quizScoreMap[weekProgressKey]
   const isStep3Complete = Boolean(savedQuizResult?.passed)
   const isStep4Complete = isStep3Complete // Badge is unlocked instantly when Step 3 is passed
-
-  // Step Lock Statuses
-  const isStep2Unlocked = isStep1Complete || isAdminView || founderBypass || true // Allow video preview or exploration
-  const isStep3Unlocked = isStep2Complete || isAdminView || founderBypass
-  const isStep4Unlocked = isStep3Complete || isAdminView || founderBypass
 
   function mapToTrackKey(name?: string): ProgressTrackKey {
     const n = (name || '').toLowerCase()
@@ -1968,7 +2059,7 @@ export default function Classroom() {
               </div>
             </div>
 
-            {/* ── FOUR-STEP SEQUENTIAL MODULE FLOW STEPPER HEADER BAR ── */}
+            {/* ── UNIFIED LINEAR FLOW NAVIGATION & PROGRESS HEADER BAR ── */}
             <div
               style={{
                 background: 'rgba(12, 22, 32, 0.98)',
@@ -1977,12 +2068,16 @@ export default function Classroom() {
                 display: 'grid',
                 gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
                 gap: '10px',
+                position: 'sticky',
+                top: 0,
+                zIndex: 30,
+                backdropFilter: 'blur(10px)',
               }}
             >
-              {/* Step 1 Pill */}
+              {/* Step 1 Jump Nav */}
               <button
                 type="button"
-                onClick={() => setActiveStep(1)}
+                onClick={() => scrollToSection('section-reading', 1)}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -2019,18 +2114,15 @@ export default function Classroom() {
                     Step 1
                   </div>
                   <div style={{ fontSize: '0.84rem', fontWeight: 800, color: activeStep === 1 ? '#fff' : 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    Learning Content
+                    1. Reading &amp; SOPs
                   </div>
                 </div>
               </button>
 
-              {/* Step 2 Pill */}
+              {/* Step 2 Jump Nav */}
               <button
                 type="button"
-                onClick={() => {
-                  if (isStep2Unlocked) setActiveStep(2)
-                }}
-                disabled={!isStep2Unlocked}
+                onClick={() => scrollToSection('section-video', 2)}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -2039,11 +2131,10 @@ export default function Classroom() {
                   borderRadius: '12px',
                   border: activeStep === 2 ? '1px solid #06d6a0' : isStep2Complete ? '1px solid rgba(34,197,94,0.4)' : '1px solid rgba(255,255,255,0.08)',
                   background: activeStep === 2 ? 'rgba(6,214,160,0.16)' : isStep2Complete ? 'rgba(34,197,94,0.08)' : 'rgba(255,255,255,0.02)',
-                  color: activeStep === 2 ? '#06d6a0' : isStep2Complete ? '#4ade80' : !isStep2Unlocked ? 'rgba(244,239,228,0.35)' : 'rgba(244,239,228,0.7)',
-                  cursor: isStep2Unlocked ? 'pointer' : 'not-allowed',
+                  color: activeStep === 2 ? '#06d6a0' : isStep2Complete ? '#4ade80' : 'rgba(244,239,228,0.7)',
+                  cursor: 'pointer',
                   textAlign: 'left',
                   transition: 'all 0.15s ease',
-                  opacity: isStep2Unlocked ? 1 : 0.6,
                 }}
               >
                 <div
@@ -2061,25 +2152,22 @@ export default function Classroom() {
                     flexShrink: 0,
                   }}
                 >
-                  {isStep2Complete ? <Check size={16} strokeWidth={3.5} /> : !isStep2Unlocked ? <Lock size={14} /> : '2'}
+                  {isStep2Complete ? <Check size={16} strokeWidth={3.5} /> : '2'}
                 </div>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.8, fontWeight: 700 }}>
                     Step 2
                   </div>
                   <div style={{ fontSize: '0.84rem', fontWeight: 800, color: activeStep === 2 ? '#fff' : 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    Video Demonstration
+                    2. Video Demonstration
                   </div>
                 </div>
               </button>
 
-              {/* Step 3 Pill */}
+              {/* Step 3 Jump Nav */}
               <button
                 type="button"
-                onClick={() => {
-                  if (isStep3Unlocked) setActiveStep(3)
-                }}
-                disabled={!isStep3Unlocked}
+                onClick={() => scrollToSection('section-quiz', 3)}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -2088,11 +2176,10 @@ export default function Classroom() {
                   borderRadius: '12px',
                   border: activeStep === 3 ? '1px solid #38bdf8' : isStep3Complete ? '1px solid rgba(34,197,94,0.4)' : '1px solid rgba(255,255,255,0.08)',
                   background: activeStep === 3 ? 'rgba(56,189,248,0.16)' : isStep3Complete ? 'rgba(34,197,94,0.08)' : 'rgba(255,255,255,0.02)',
-                  color: activeStep === 3 ? '#38bdf8' : isStep3Complete ? '#4ade80' : !isStep3Unlocked ? 'rgba(244,239,228,0.35)' : 'rgba(244,239,228,0.7)',
-                  cursor: isStep3Unlocked ? 'pointer' : 'not-allowed',
+                  color: activeStep === 3 ? '#38bdf8' : isStep3Complete ? '#4ade80' : 'rgba(244,239,228,0.7)',
+                  cursor: 'pointer',
                   textAlign: 'left',
                   transition: 'all 0.15s ease',
-                  opacity: isStep3Unlocked ? 1 : 0.6,
                 }}
               >
                 <div
@@ -2110,25 +2197,22 @@ export default function Classroom() {
                     flexShrink: 0,
                   }}
                 >
-                  {isStep3Complete ? <Check size={16} strokeWidth={3.5} /> : !isStep3Unlocked ? <Lock size={14} /> : '3'}
+                  {isStep3Complete ? <Check size={16} strokeWidth={3.5} /> : '3'}
                 </div>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.8, fontWeight: 700 }}>
                     Step 3
                   </div>
                   <div style={{ fontSize: '0.84rem', fontWeight: 800, color: activeStep === 3 ? '#fff' : 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    Summary Questions
+                    3. Summary Assessment
                   </div>
                 </div>
               </button>
 
-              {/* Step 4 Pill */}
+              {/* Step 4 Jump Nav */}
               <button
                 type="button"
-                onClick={() => {
-                  if (isStep4Unlocked) setActiveStep(4)
-                }}
-                disabled={!isStep4Unlocked}
+                onClick={() => scrollToSection('section-badge', 4)}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -2137,11 +2221,10 @@ export default function Classroom() {
                   borderRadius: '12px',
                   border: activeStep === 4 ? '1px solid #fbbf24' : isStep4Complete ? '1px solid rgba(245,158,11,0.5)' : '1px solid rgba(255,255,255,0.08)',
                   background: activeStep === 4 ? 'rgba(245,158,11,0.18)' : isStep4Complete ? 'rgba(245,158,11,0.08)' : 'rgba(255,255,255,0.02)',
-                  color: activeStep === 4 ? '#fbbf24' : isStep4Complete ? '#fbbf24' : !isStep4Unlocked ? 'rgba(244,239,228,0.35)' : 'rgba(244,239,228,0.7)',
-                  cursor: isStep4Unlocked ? 'pointer' : 'not-allowed',
+                  color: activeStep === 4 ? '#fbbf24' : isStep4Complete ? '#fbbf24' : 'rgba(244,239,228,0.7)',
+                  cursor: 'pointer',
                   textAlign: 'left',
                   transition: 'all 0.15s ease',
-                  opacity: isStep4Unlocked ? 1 : 0.6,
                 }}
               >
                 <div
@@ -2159,225 +2242,231 @@ export default function Classroom() {
                     flexShrink: 0,
                   }}
                 >
-                  {isStep4Complete ? <Award size={16} strokeWidth={3} /> : !isStep4Unlocked ? <Lock size={14} /> : '4'}
+                  {isStep4Complete ? <Award size={16} strokeWidth={3} /> : '4'}
                 </div>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.8, fontWeight: 700 }}>
                     Step 4
                   </div>
                   <div style={{ fontSize: '0.84rem', fontWeight: 800, color: activeStep === 4 ? '#fff' : 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    Module Badge
+                    4. Module Badge
                   </div>
                 </div>
               </button>
             </div>
 
-            {/* ── STEP CONTENT CONTAINER ── */}
-            <div style={{ padding: '24px 20px 80px', maxWidth: '1080px', width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '22px' }}>
+            {/* ── CONTINUOUS LINEAR SINGLE-PAGE LESSON FLOW CONTAINER ── */}
+            <div style={{ padding: '24px 20px 80px', maxWidth: '1080px', width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '32px' }}>
 
               {/* ════════════════════════════════════════════════════════════════
-                  STEP 1: LEARNING CONTENT (READINGS, NOTES & SCHEMATICS)
+                  SECTION 1: READING MATERIAL, SOPS & TECHNICAL BLUEPRINTS
                  ════════════════════════════════════════════════════════════════ */}
-              {activeStep === 1 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
-                  {/* Step 1 Header Banner */}
+              <div id="section-reading" style={{ scrollMarginTop: '80px', display: 'flex', flexDirection: 'column', gap: '22px' }}>
+                {/* Step 1 Header Banner */}
+                <div
+                  style={{
+                    padding: '16px 20px',
+                    borderRadius: '16px',
+                    background: 'linear-gradient(90deg, rgba(34,211,238,0.12) 0%, rgba(6,214,160,0.06) 100%)',
+                    border: '1px solid rgba(34,211,238,0.3)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '14px',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <BookOpen size={24} style={{ color: '#22d3ee', flexShrink: 0 }} />
+                    <div>
+                      <div style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', color: '#22d3ee', letterSpacing: '0.06em' }}>
+                        Step 1 of 4 • Foundation Theory &amp; Schematics
+                      </div>
+                      <h3 style={{ margin: '2px 0 0', fontSize: '1.2rem', fontWeight: 800, color: '#f8fafc' }}>
+                        Week {selectedWeek}: {getWeekTitle(selectedWeek)}
+                      </h3>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection('section-video', 2)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '10px 18px',
+                      borderRadius: '12px',
+                      background: 'rgba(34,211,238,0.12)',
+                      border: '1px solid rgba(34,211,238,0.4)',
+                      color: '#22d3ee',
+                      fontSize: '0.85rem',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      transition: 'all 0.15s ease',
+                    }}
+                  >
+                    <span>Jump to Video ↓</span>
+                    <ArrowRight size={16} />
+                  </button>
+                </div>
+
+                {/* Standard Operating Procedure (SOP) Callout */}
+                {sopText && (
                   <div
                     style={{
                       padding: '16px 20px',
-                      borderRadius: '16px',
-                      background: 'linear-gradient(90deg, rgba(34,211,238,0.12) 0%, rgba(6,214,160,0.06) 100%)',
-                      border: '1px solid rgba(34,211,238,0.3)',
+                      borderRadius: '14px',
+                      background: 'linear-gradient(90deg, rgba(6,214,160,0.1) 0%, rgba(34,211,238,0.07) 100%)',
+                      borderLeft: '4px solid #06d6a0',
+                      borderTop: '1px solid rgba(6,214,160,0.25)',
+                      borderRight: '1px solid rgba(6,214,160,0.12)',
+                      borderBottom: '1px solid rgba(6,214,160,0.12)',
                       display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
                       gap: '14px',
-                      flexWrap: 'wrap',
+                      alignItems: 'flex-start',
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <BookOpen size={24} style={{ color: '#22d3ee', flexShrink: 0 }} />
-                      <div>
-                        <div style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', color: '#22d3ee', letterSpacing: '0.06em' }}>
-                          Step 1 of 4 • Foundation Theory &amp; Schematics
-                        </div>
-                        <h3 style={{ margin: '2px 0 0', fontSize: '1.2rem', fontWeight: 800, color: '#f8fafc' }}>
-                          Week {selectedWeek}: {getWeekTitle(selectedWeek)}
-                        </h3>
-                      </div>
+                    <ShieldAlert size={22} style={{ color: '#06d6a0', flexShrink: 0, marginTop: '2px' }} />
+                    <div>
+                      <span style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', color: '#06d6a0', letterSpacing: '0.08em', display: 'block', marginBottom: '4px' }}>
+                        Standard Operating Procedure (SOP Standard)
+                      </span>
+                      <p style={{ margin: 0, fontSize: '0.92rem', color: '#f1f5f9', lineHeight: 1.6, fontWeight: 500 }}>
+                        {sopText}
+                      </p>
                     </div>
-
-                    <button
-                      onClick={handleCompleteStep1}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        padding: '10px 18px',
-                        borderRadius: '12px',
-                        background: 'linear-gradient(135deg, #06d6a0 0%, #059669 100%)',
-                        color: '#042f2e',
-                        fontSize: '0.85rem',
-                        fontWeight: 800,
-                        border: 'none',
-                        cursor: 'pointer',
-                        boxShadow: '0 4px 15px rgba(6, 214, 160, 0.3)',
-                        transition: 'all 0.15s ease',
-                      }}
-                    >
-                      <span>Proceed to Step 2: Video</span>
-                      <ArrowRight size={16} />
-                    </button>
                   </div>
+                )}
 
-                  {/* Standard Operating Procedure (SOP) Callout */}
-                  {sopText && (
-                    <div
-                      style={{
-                        padding: '16px 20px',
-                        borderRadius: '14px',
-                        background: 'linear-gradient(90deg, rgba(6,214,160,0.1) 0%, rgba(34,211,238,0.07) 100%)',
-                        borderLeft: '4px solid #06d6a0',
-                        borderTop: '1px solid rgba(6,214,160,0.25)',
-                        borderRight: '1px solid rgba(6,214,160,0.12)',
-                        borderBottom: '1px solid rgba(6,214,160,0.12)',
-                        display: 'flex',
-                        gap: '14px',
-                        alignItems: 'flex-start',
-                      }}
-                    >
-                      <ShieldAlert size={22} style={{ color: '#06d6a0', flexShrink: 0, marginTop: '2px' }} />
-                      <div>
-                        <span style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', color: '#06d6a0', letterSpacing: '0.08em', display: 'block', marginBottom: '4px' }}>
-                          Standard Operating Procedure (SOP Standard)
-                        </span>
-                        <p style={{ margin: 0, fontSize: '0.92rem', color: '#f1f5f9', lineHeight: 1.6, fontWeight: 500 }}>
-                          {sopText}
-                        </p>
-                      </div>
+                {/* Core Learning Objectives */}
+                {(roadmapWeek?.objectives || curriculumWeek?.objectives) && (
+                  <div
+                    style={{
+                      padding: '20px',
+                      borderRadius: '16px',
+                      background: 'rgba(15, 23, 42, 0.75)',
+                      border: '1px solid rgba(99,102,241,0.25)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+                      <CheckCheck size={18} style={{ color: '#818cf8' }} />
+                      <span style={{ fontSize: '0.82rem', fontWeight: 800, textTransform: 'uppercase', color: '#818cf8', letterSpacing: '0.06em' }}>
+                        Core Learning Objectives
+                      </span>
                     </div>
-                  )}
-
-                  {/* Core Learning Objectives */}
-                  {(roadmapWeek?.objectives || curriculumWeek?.objectives) && (
-                    <div
-                      style={{
-                        padding: '20px',
-                        borderRadius: '16px',
-                        background: 'rgba(15, 23, 42, 0.75)',
-                        border: '1px solid rgba(99,102,241,0.25)',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-                        <CheckCheck size={18} style={{ color: '#818cf8' }} />
-                        <span style={{ fontSize: '0.82rem', fontWeight: 800, textTransform: 'uppercase', color: '#818cf8', letterSpacing: '0.06em' }}>
-                          Core Learning Objectives
-                        </span>
-                      </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '10px' }}>
-                        {(roadmapWeek?.objectives || curriculumWeek?.objectives || []).map((obj, i) => (
-                          <div key={i} style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
-                            <span style={{ color: '#818cf8', fontWeight: 800, fontSize: '0.88rem' }}>{i + 1}.</span>
-                            <span style={{ fontSize: '0.88rem', color: 'rgba(244,239,228,0.88)', lineHeight: 1.55 }}>{obj}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Technical Schematics & Process Blueprint */}
-                  {diagramUrl && (
-                    <div
-                      style={{
-                        borderRadius: '16px',
-                        overflow: 'hidden',
-                        background: '#090d16',
-                        border: '1px solid rgba(56,189,248,0.3)',
-                        boxShadow: '0 10px 36px rgba(0,0,0,0.5)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                      }}
-                    >
-                      <div
-                        style={{
-                          padding: '12px 18px',
-                          background: 'rgba(15,23,42,0.95)',
-                          borderBottom: '1px solid rgba(255,255,255,0.08)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '8px',
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <ImageIcon size={18} style={{ color: '#38bdf8' }} />
-                          <span style={{ fontSize: '0.92rem', fontWeight: 800, color: '#f8fafc' }}>
-                            Technical Schematic &amp; Process Blueprint
-                          </span>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '10px' }}>
+                      {(roadmapWeek?.objectives || curriculumWeek?.objectives || []).map((obj, i) => (
+                        <div key={i} style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+                          <span style={{ color: '#818cf8', fontWeight: 800, fontSize: '0.88rem' }}>{i + 1}.</span>
+                          <span style={{ fontSize: '0.88rem', color: 'rgba(244,239,228,0.88)', lineHeight: 1.55 }}>{obj}</span>
                         </div>
-                        <span
-                          style={{
-                            fontSize: '0.72rem',
-                            fontWeight: 800,
-                            color: '#38bdf8',
-                            background: 'rgba(56,189,248,0.15)',
-                            padding: '3px 8px',
-                            borderRadius: '6px',
-                          }}
-                        >
-                          Calibrated Vector Schematic
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Technical Schematics & Process Blueprint */}
+                {diagramUrl && (
+                  <div
+                    style={{
+                      borderRadius: '16px',
+                      overflow: 'hidden',
+                      background: '#090d16',
+                      border: '1px solid rgba(56,189,248,0.3)',
+                      boxShadow: '0 10px 36px rgba(0,0,0,0.5)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                    }}
+                  >
+                    <div
+                      style={{
+                        padding: '12px 18px',
+                        background: 'rgba(15,23,42,0.95)',
+                        borderBottom: '1px solid rgba(255,255,255,0.08)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <ImageIcon size={18} style={{ color: '#38bdf8' }} />
+                        <span style={{ fontSize: '0.92rem', fontWeight: 800, color: '#f8fafc' }}>
+                          Technical Schematic &amp; Process Blueprint
                         </span>
                       </div>
-                      <div
+                      <span
                         style={{
-                          padding: '24px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          background: 'radial-gradient(ellipse at center, rgba(14,28,44,0.7) 0%, rgba(5,9,14,0.95) 100%)',
+                          fontSize: '0.72rem',
+                          fontWeight: 800,
+                          color: '#38bdf8',
+                          background: 'rgba(56,189,248,0.15)',
+                          padding: '3px 8px',
+                          borderRadius: '6px',
                         }}
                       >
-                        <img
-                          src={diagramUrl}
-                          alt={`Technical schematic for Week ${selectedWeek}`}
-                          style={{
-                            maxWidth: '100%',
-                            maxHeight: '440px',
-                            objectFit: 'contain',
-                            borderRadius: '10px',
-                            boxShadow: '0 4px 20px rgba(0,0,0,0.4)',
-                          }}
+                        Calibrated Vector Schematic
+                      </span>
+                    </div>
+                    <div
+                      style={{
+                        padding: '24px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        background: 'radial-gradient(ellipse at center, rgba(14,28,44,0.7) 0%, rgba(5,9,14,0.95) 100%)',
+                      }}
+                    >
+                      <img
+                        src={diagramUrl}
+                        alt={`Technical schematic for Week ${selectedWeek}`}
+                        style={{
+                          maxWidth: '100%',
+                          maxHeight: '440px',
+                          objectFit: 'contain',
+                          borderRadius: '10px',
+                          boxShadow: '0 4px 20px rgba(0,0,0,0.4)',
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Modular Study Content Reader or Structured Markdown */}
+                {activeStudyModule ? (
+                  <StudyContentReader
+                    studyModule={activeStudyModule}
+                    onOpenPractical={(w) => navigate(`/submit-practical?track=${trackSlug}&week=${w}`)}
+                    onJumpToVideoTimestamp={(_seconds) => {
+                      scrollToSection('section-video', 2)
+                    }}
+                    renderMarkdownCustom={renderMarkdown}
+                  />
+                ) : readingMaterial ? (
+                  <div
+                    style={{
+                      padding: '26px',
+                      borderRadius: '16px',
+                      background: 'rgba(12, 24, 34, 0.75)',
+                      border: '1px solid rgba(255,255,255,0.08)',
+                      boxShadow: '0 6px 24px rgba(0,0,0,0.3)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '12px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <BookOpen size={18} style={{ color: '#22d3ee' }} />
+                        <span style={{ fontSize: '1rem', fontWeight: 800, color: '#f8fafc' }}>
+                          Comprehensive Technical Study Guide &amp; Instructions
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                        {/* Fallback Localized Language Toggle (NKENNEAi) */}
+                        <LocalizedLessonToggle
+                          currentLanguage={classroomLangMode}
+                          onLanguageChange={handleClassroomLangChange}
+                          isLoading={fallbackTranslating}
                         />
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Modular Study Content Reader or Structured Markdown */}
-                  {activeStudyModule ? (
-                    <StudyContentReader
-                      studyModule={activeStudyModule}
-                      onOpenPractical={(w) => navigate(`/submit-practical?track=${trackSlug}&week=${w}`)}
-                      onJumpToVideoTimestamp={(_seconds) => {
-                        setActiveStep(2)
-                      }}
-                      renderMarkdownCustom={renderMarkdown}
-                    />
-                  ) : readingMaterial ? (
-                    <div
-                      style={{
-                        padding: '26px',
-                        borderRadius: '16px',
-                        background: 'rgba(12, 24, 34, 0.75)',
-                        border: '1px solid rgba(255,255,255,0.08)',
-                        boxShadow: '0 6px 24px rgba(0,0,0,0.3)',
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '10px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <BookOpen size={18} style={{ color: '#22d3ee' }} />
-                          <span style={{ fontSize: '1rem', fontWeight: 800, color: '#f8fafc' }}>
-                            Comprehensive Technical Study Guide &amp; Instructions
-                          </span>
-                        </div>
                         <button
                           onClick={() => setReadingExpanded((p) => !p)}
                           style={{
@@ -2392,245 +2481,259 @@ export default function Classroom() {
                           {readingExpanded ? 'Collapse' : 'Expand'}
                         </button>
                       </div>
-
-                      {readingExpanded && (
-                        <div style={{ fontSize: '0.92rem', lineHeight: 1.7 }}>
-                          {renderMarkdown(readingMaterial)}
-                        </div>
-                      )}
                     </div>
-                  ) : null}
 
-                  {/* Bayelsa & Niger Delta Industry Insight */}
-                  {(roadmapWeek?.bayelsa_insight || curriculum?.bayelsa_section?.tip) && (
-                    <div
-                      style={{
-                        display: 'flex',
-                        gap: '12px',
-                        padding: '18px 20px',
-                        borderRadius: '16px',
-                        background: 'rgba(242,137,37,0.08)',
-                        border: '1px solid rgba(242,137,37,0.3)',
-                      }}
-                    >
-                      <Lightbulb size={22} style={{ color: '#f28925', flexShrink: 0, marginTop: '2px' }} />
-                      <div>
-                        <span style={{ fontSize: '0.74rem', fontWeight: 800, textTransform: 'uppercase', color: '#f28925', letterSpacing: '0.06em', display: 'block', marginBottom: '4px' }}>
-                          Bayelsa &amp; Niger Delta Industry Insight 🇳🇬
-                        </span>
-                        <p style={{ margin: 0, fontSize: '0.88rem', color: 'rgba(242,137,37,0.95)', lineHeight: 1.6 }}>
-                          {roadmapWeek?.bayelsa_insight ?? curriculum?.bayelsa_section?.tip}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Practical Workshop Checklist */}
-                  {activeChapter?.checklist_items && activeChapter.checklist_items.length > 0 && (
-                    <div
-                      style={{
-                        padding: '22px',
-                        borderRadius: '16px',
-                        background: 'rgba(12, 24, 34, 0.75)',
-                        border: '1px solid rgba(34,197,94,0.25)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '14px',
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                        <div>
-                          <span style={{ fontSize: '0.74rem', fontWeight: 800, textTransform: 'uppercase', color: '#4ade80' }}>
-                            Hands-On Workshop Checklist
-                          </span>
-                          <h4 style={{ margin: '2px 0 0', fontSize: '1.05rem', fontWeight: 800, color: '#f8fafc' }}>
-                            Pre-Operation Verification Checklist
-                          </h4>
-                        </div>
-                        <span style={{ fontSize: '0.8rem', color: '#4ade80', fontWeight: 700, background: 'rgba(34,197,94,0.12)', padding: '3px 10px', borderRadius: '10px' }}>
-                          {activeChapter.checklist_items.filter((c) => c.is_checked).length} / {activeChapter.checklist_items.length} Completed
-                        </span>
-                      </div>
-
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                        {activeChapter.checklist_items.map((item) => (
-                          <button
-                            key={item.id}
-                            onClick={() => handleToggleChecklist(item)}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'flex-start',
-                              gap: '12px',
-                              padding: '12px 14px',
-                              borderRadius: '10px',
-                              border: `1px solid ${item.is_checked ? 'rgba(34,197,94,0.45)' : 'rgba(255,255,255,0.08)'}`,
-                              background: item.is_checked ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.02)',
-                              textAlign: 'left',
-                              cursor: 'pointer',
-                              width: '100%',
-                            }}
-                          >
-                            <div
-                              style={{
-                                width: '20px',
-                                height: '20px',
-                                borderRadius: '6px',
-                                border: `2px solid ${item.is_checked ? '#4ade80' : 'rgba(244,239,228,0.3)'}`,
-                                background: item.is_checked ? '#4ade80' : 'transparent',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                flexShrink: 0,
-                                marginTop: '1px',
-                              }}
-                            >
-                              {item.is_checked && <Check size={13} color="#060d13" strokeWidth={3.5} />}
+                    {readingExpanded && (
+                      <div style={{ fontSize: '0.92rem', lineHeight: 1.7 }}>
+                        {classroomLangMode === 'pcm' && fallbackPidginReading ? (
+                          renderMarkdown(fallbackPidginReading)
+                        ) : classroomLangMode === 'dual' && fallbackPidginReading ? (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                            <div style={{ padding: '16px', borderRadius: '12px', background: 'rgba(56, 189, 248, 0.05)', border: '1px solid rgba(56, 189, 248, 0.2)' }}>
+                              <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#38bdf8', marginBottom: '8px', textTransform: 'uppercase' }}>🇬🇧 English Original</div>
+                              {renderMarkdown(readingMaterial)}
                             </div>
-                            <span
-                              style={{
-                                fontSize: '0.88rem',
-                                color: item.is_checked ? 'rgba(244,239,228,0.95)' : 'rgba(244,239,228,0.8)',
-                                textDecoration: item.is_checked ? 'line-through' : 'none',
-                                lineHeight: 1.45,
-                              }}
-                            >
-                              {item.text}
-                            </span>
-                          </button>
-                        ))}
+                            <div style={{ padding: '16px', borderRadius: '12px', background: 'rgba(6, 214, 160, 0.05)', border: '1px solid rgba(6, 214, 160, 0.2)' }}>
+                              <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#06d6a0', marginBottom: '8px', textTransform: 'uppercase' }}>🇳🇬 Naijá (Nigerian Pidgin)</div>
+                              {renderMarkdown(fallbackPidginReading)}
+                            </div>
+                          </div>
+                        ) : (
+                          renderMarkdown(readingMaterial)
+                        )}
                       </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
+                ) : null}
 
-                  {/* Step 1 Completion Footer Button */}
+                {/* Bayelsa & Niger Delta Industry Insight */}
+                {(roadmapWeek?.bayelsa_insight || curriculum?.bayelsa_section?.tip) && (
                   <div
                     style={{
-                      padding: '20px',
-                      borderRadius: '16px',
-                      background: 'linear-gradient(135deg, rgba(34,211,238,0.08) 0%, rgba(6,214,160,0.08) 100%)',
-                      border: '1px solid rgba(34,211,238,0.25)',
                       display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      flexWrap: 'wrap',
+                      gap: '12px',
+                      padding: '18px 20px',
+                      borderRadius: '16px',
+                      background: 'rgba(242,137,37,0.08)',
+                      border: '1px solid rgba(242,137,37,0.3)',
+                    }}
+                  >
+                    <Lightbulb size={22} style={{ color: '#f28925', flexShrink: 0, marginTop: '2px' }} />
+                    <div>
+                      <span style={{ fontSize: '0.74rem', fontWeight: 800, textTransform: 'uppercase', color: '#f28925', letterSpacing: '0.06em', display: 'block', marginBottom: '4px' }}>
+                        Bayelsa &amp; Niger Delta Industry Insight 🇳🇬
+                      </span>
+                      <p style={{ margin: 0, fontSize: '0.88rem', color: 'rgba(242,137,37,0.95)', lineHeight: 1.6 }}>
+                        {roadmapWeek?.bayelsa_insight ?? curriculum?.bayelsa_section?.tip}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Practical Workshop Checklist */}
+                {activeChapter?.checklist_items && activeChapter.checklist_items.length > 0 && (
+                  <div
+                    style={{
+                      padding: '22px',
+                      borderRadius: '16px',
+                      background: 'rgba(12, 24, 34, 0.75)',
+                      border: '1px solid rgba(34,197,94,0.25)',
+                      display: 'flex',
+                      flexDirection: 'column',
                       gap: '14px',
                     }}
                   >
-                    <div>
-                      <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: '#f8fafc' }}>
-                        Finished Reviewing Step 1 Materials?
-                      </h4>
-                      <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'rgba(244,239,228,0.7)' }}>
-                        Confirm you have read the SOPs and schematics to unlock the sequential video demonstrations in Step 2.
-                      </p>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                      <div>
+                        <span style={{ fontSize: '0.74rem', fontWeight: 800, textTransform: 'uppercase', color: '#4ade80' }}>
+                          Hands-On Workshop Checklist
+                        </span>
+                        <h4 style={{ margin: '2px 0 0', fontSize: '1.05rem', fontWeight: 800, color: '#f8fafc' }}>
+                          Pre-Operation Verification Checklist
+                        </h4>
+                      </div>
+                      <span style={{ fontSize: '0.8rem', color: '#4ade80', fontWeight: 700, background: 'rgba(34,197,94,0.12)', padding: '3px 10px', borderRadius: '10px' }}>
+                        {activeChapter.checklist_items.filter((c) => c.is_checked).length} / {activeChapter.checklist_items.length} Completed
+                      </span>
                     </div>
 
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      {activeChapter.checklist_items.map((item) => (
+                        <button
+                          key={item.id}
+                          onClick={() => handleToggleChecklist(item)}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'flex-start',
+                            gap: '12px',
+                            padding: '12px 14px',
+                            borderRadius: '10px',
+                            border: `1px solid ${item.is_checked ? 'rgba(34,197,94,0.45)' : 'rgba(255,255,255,0.08)'}`,
+                            background: item.is_checked ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.02)',
+                            textAlign: 'left',
+                            cursor: 'pointer',
+                            width: '100%',
+                          }}
+                        >
+                          <div
+                            style={{
+                              width: '20px',
+                              height: '20px',
+                              borderRadius: '6px',
+                              border: `2px solid ${item.is_checked ? '#4ade80' : 'rgba(244,239,228,0.3)'}`,
+                              background: item.is_checked ? '#4ade80' : 'transparent',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                              marginTop: '1px',
+                            }}
+                          >
+                            {item.is_checked && <Check size={13} color="#060d13" strokeWidth={3.5} />}
+                          </div>
+                          <span
+                            style={{
+                              fontSize: '0.88rem',
+                              color: item.is_checked ? 'rgba(244,239,228,0.95)' : 'rgba(244,239,228,0.8)',
+                              textDecoration: item.is_checked ? 'line-through' : 'none',
+                              lineHeight: 1.45,
+                            }}
+                          >
+                            {item.text}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Step 1 Completion & Scroll to Video Button */}
+                <div
+                  style={{
+                    padding: '20px',
+                    borderRadius: '16px',
+                    background: 'linear-gradient(135deg, rgba(34,211,238,0.08) 0%, rgba(6,214,160,0.08) 100%)',
+                    border: '1px solid rgba(34,211,238,0.25)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '14px',
+                  }}
+                >
+                  <div>
+                    <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: '#f8fafc' }}>
+                      Ready for the Video Demonstration?
+                    </h4>
+                    <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'rgba(244,239,228,0.7)' }}>
+                      Confirm review of the SOPs and schematics to mark Step 1 complete and proceed to the video player.
+                    </p>
+                  </div>
+
+                  <button
+                    onClick={handleCompleteStep1}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '12px 24px',
+                      borderRadius: '12px',
+                      background: 'linear-gradient(135deg, #06d6a0 0%, #059669 100%)',
+                      color: '#042f2e',
+                      fontSize: '0.9rem',
+                      fontWeight: 900,
+                      border: 'none',
+                      cursor: 'pointer',
+                      boxShadow: '0 4px 18px rgba(6, 214, 160, 0.35)',
+                      transition: 'all 0.15s ease',
+                    }}
+                  >
+                    <Check size={18} strokeWidth={3} />
+                    <span>Mark Step 1 Complete &amp; Scroll to Video ↓</span>
+                    <ArrowRight size={18} />
+                  </button>
+                </div>
+              </div>
+
+              {/* ════════════════════════════════════════════════════════════════
+                  SECTION 2: VIDEO DEMONSTRATION (DIRECT FILE & YOUTUBE STREAM)
+                 ════════════════════════════════════════════════════════════════ */}
+              <div id="section-video" style={{ scrollMarginTop: '80px', display: 'flex', flexDirection: 'column', gap: '22px', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '28px' }}>
+                {/* Step 2 Header & Video Part Progress Bar */}
+                <div
+                  style={{
+                    padding: '16px 20px',
+                    borderRadius: '16px',
+                    background: 'linear-gradient(90deg, rgba(6,214,160,0.12) 0%, rgba(34,211,238,0.06) 100%)',
+                    border: '1px solid rgba(6,214,160,0.3)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '14px',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <Video size={24} style={{ color: '#06d6a0', flexShrink: 0 }} />
+                    <div>
+                      <div style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', color: '#06d6a0', letterSpacing: '0.06em' }}>
+                        Step 2 of 4 • Practical Demonstration
+                      </div>
+                      <h3 style={{ margin: '2px 0 0', fontSize: '1.2rem', fontWeight: 800, color: '#f8fafc' }}>
+                        Week {selectedWeek} Masterclass Demonstration
+                      </h3>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    {isAdminView && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAdminUploader((p) => !p)}
+                        style={{
+                          fontSize: '0.74rem',
+                          color: '#fbbf24',
+                          fontWeight: 800,
+                          background: showAdminUploader ? 'rgba(245, 158, 11, 0.25)' : 'rgba(245, 158, 11, 0.12)',
+                          border: '1px solid rgba(245, 158, 11, 0.4)',
+                          padding: '6px 12px',
+                          borderRadius: '8px',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                        }}
+                      >
+                        <Crown size={13} />
+                        <span>{showAdminUploader ? 'Close Video Studio' : 'Edit / Replace Video'}</span>
+                      </button>
+                    )}
+
                     <button
-                      onClick={handleCompleteStep1}
+                      type="button"
+                      onClick={() => scrollToSection('section-quiz', 3)}
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: '8px',
-                        padding: '12px 24px',
-                        borderRadius: '12px',
-                        background: 'linear-gradient(135deg, #06d6a0 0%, #059669 100%)',
-                        color: '#042f2e',
-                        fontSize: '0.9rem',
-                        fontWeight: 900,
-                        border: 'none',
+                        gap: '6px',
+                        padding: '8px 16px',
+                        borderRadius: '10px',
+                        background: 'rgba(56,189,248,0.14)',
+                        border: '1px solid rgba(56,189,248,0.35)',
+                        color: '#38bdf8',
+                        fontSize: '0.82rem',
+                        fontWeight: 800,
                         cursor: 'pointer',
-                        boxShadow: '0 4px 18px rgba(6, 214, 160, 0.35)',
-                        transition: 'all 0.15s ease',
                       }}
                     >
-                      <Check size={18} strokeWidth={3} />
-                      <span>Mark Step 1 Complete &amp; Proceed to Video (Step 2)</span>
-                      <ArrowRight size={18} />
+                      <span>Jump to Quiz ↓</span>
+                      <ArrowRight size={15} />
                     </button>
                   </div>
                 </div>
-              )}
 
-              {/* ════════════════════════════════════════════════════════════════
-                  STEP 2: SEQUENTIAL YOUTUBE VIDEO(S)
-                 ════════════════════════════════════════════════════════════════ */}
-              {activeStep === 2 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
-                  {/* Step 2 Header & Video Part Progress Bar */}
-                  <div
-                    style={{
-                      padding: '16px 20px',
-                      borderRadius: '16px',
-                      background: 'linear-gradient(90deg, rgba(6,214,160,0.12) 0%, rgba(34,211,238,0.06) 100%)',
-                      border: '1px solid rgba(6,214,160,0.3)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '14px',
-                      flexWrap: 'wrap',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <Video size={24} style={{ color: '#06d6a0', flexShrink: 0 }} />
-                      <div>
-                        <div style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', color: '#06d6a0', letterSpacing: '0.06em' }}>
-                          Step 2 of 4 • Sequential Video Demonstration
-                        </div>
-                        <h3 style={{ margin: '2px 0 0', fontSize: '1.2rem', fontWeight: 800, color: '#f8fafc' }}>
-                          Week {selectedWeek} Masterclass Demonstration
-                        </h3>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      {isAdminView && (
-                        <button
-                          type="button"
-                          onClick={() => setShowAdminUploader((p) => !p)}
-                          style={{
-                            fontSize: '0.74rem',
-                            color: '#fbbf24',
-                            fontWeight: 800,
-                            background: showAdminUploader ? 'rgba(245, 158, 11, 0.25)' : 'rgba(245, 158, 11, 0.12)',
-                            border: '1px solid rgba(245, 158, 11, 0.4)',
-                            padding: '6px 12px',
-                            borderRadius: '8px',
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '5px',
-                          }}
-                        >
-                          <Crown size={13} />
-                          <span>{showAdminUploader ? 'Close Video Studio' : 'Edit / Replace Video'}</span>
-                        </button>
-                      )}
-
-                      {isStep2Complete && (
-                        <button
-                          onClick={() => setActiveStep(3)}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            padding: '8px 16px',
-                            borderRadius: '10px',
-                            background: '#38bdf8',
-                            color: '#0f172a',
-                            fontSize: '0.82rem',
-                            fontWeight: 800,
-                            border: 'none',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          <span>Proceed to Step 3: Questions</span>
-                          <ArrowRight size={15} />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Sequential Video Parts Selector Tabs */}
+                {/* Sequential Video Parts Selector Tabs */}
+                {videoParts.length > 1 && (
                   <div
                     style={{
                       background: 'rgba(15, 23, 42, 0.85)',
@@ -2710,873 +2813,802 @@ export default function Classroom() {
                       })}
                     </div>
                   </div>
+                )}
 
-                  {/* Active Video Player Area */}
+                {/* Active Video Player Area */}
+                <div
+                  style={{
+                    borderRadius: '16px',
+                    overflow: 'hidden',
+                    background: '#000',
+                    border: '1px solid rgba(6,214,160,0.35)',
+                    boxShadow: '0 10px 36px rgba(0,0,0,0.6)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                  }}
+                >
                   <div
                     style={{
-                      borderRadius: '16px',
-                      overflow: 'hidden',
-                      background: '#000',
-                      border: '1px solid rgba(6,214,160,0.35)',
-                      boxShadow: '0 10px 36px rgba(0,0,0,0.6)',
+                      padding: '12px 18px',
+                      background: 'rgba(15,23,42,0.95)',
+                      borderBottom: '1px solid rgba(255,255,255,0.08)',
                       display: 'flex',
-                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      gap: '8px',
                     }}
                   >
-                    <div
-                      style={{
-                        padding: '12px 18px',
-                        background: 'rgba(15,23,42,0.95)',
-                        borderBottom: '1px solid rgba(255,255,255,0.08)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        flexWrap: 'wrap',
-                        gap: '8px',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <PlayCircle size={18} style={{ color: '#06d6a0' }} />
-                        <span style={{ fontSize: '0.92rem', fontWeight: 800, color: '#f8fafc' }}>
-                          {activeVideoPart.title}
-                        </span>
-                      </div>
-                      <span style={{ fontSize: '0.72rem', color: '#06d6a0', fontWeight: 700, background: 'rgba(6,214,160,0.15)', padding: '3px 8px', borderRadius: '6px' }}>
-                        YouTube HD Stream
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <PlayCircle size={18} style={{ color: '#06d6a0' }} />
+                      <span style={{ fontSize: '0.92rem', fontWeight: 800, color: '#f8fafc' }}>
+                        {activeVideoPart.title}
                       </span>
                     </div>
+                    <span style={{ fontSize: '0.72rem', color: '#06d6a0', fontWeight: 700, background: 'rgba(6,214,160,0.15)', padding: '3px 8px', borderRadius: '6px' }}>
+                      Direct Video &amp; YouTube HD Stream
+                    </span>
+                  </div>
 
-                    <div style={{ background: '#05090e', minHeight: '380px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      {chaptersLoading ? (
-                        <div style={{ padding: '60px 20px', display: 'flex', alignItems: 'center', gap: '10px', color: 'rgba(244,239,228,0.5)' }}>
-                          <Loader2 size={20} className="spin" />
-                          <span style={{ fontSize: '0.85rem' }}>Loading demonstration stream…</span>
-                        </div>
-                      ) : activeVideoPart.videoUrl ? (
-                        <VideoPlayer
-                          src={activeVideoPart.videoUrl}
-                          chapters={chapters}
-                          transcript={activeChapter?.transcript}
-                          weekNumber={selectedWeek}
-                          canUpload={isAdminView}
-                          onOpenUploader={() => setShowAdminUploader(true)}
-                          onProgressMilestone={handleProgressMilestone}
-                          title={`${selectedSkill?.title || 'Vocational Track'} — Week ${selectedWeek} (Part ${activeVideoPart.partNumber})`}
-                        />
-                      ) : (
-                        <div style={{ padding: '50px 20px', textAlign: 'center', color: 'rgba(244,239,228,0.85)' }}>
-                          <PlayCircle size={40} style={{ color: '#06d6a0', opacity: 0.6, margin: '0 auto 12px', display: 'block' }} />
-                          <p style={{ margin: 0, fontSize: '0.92rem', fontWeight: 700 }}>
-                            Video demonstration stream is active.
-                          </p>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Active Part Action & Completion Bar */}
-                    <div
-                      style={{
-                        padding: '14px 18px',
-                        background: 'rgba(15, 23, 42, 0.95)',
-                        borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        flexWrap: 'wrap',
-                        gap: '12px',
-                      }}
-                    >
-                      <div>
-                        <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#f8fafc' }}>
-                          {activeVideoPart.title}
-                        </div>
-                        <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: 'rgba(244,239,228,0.6)' }}>
-                          {activeVideoPart.description}
+                  <div style={{ background: '#05090e', minHeight: '380px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    {chaptersLoading ? (
+                      <div style={{ padding: '60px 20px', display: 'flex', alignItems: 'center', gap: '10px', color: 'rgba(244,239,228,0.5)' }}>
+                        <Loader2 size={20} className="spin" />
+                        <span style={{ fontSize: '0.85rem' }}>Loading demonstration stream…</span>
+                      </div>
+                    ) : activeVideoPart.videoUrl ? (
+                      <VideoPlayer
+                        src={activeVideoPart.videoUrl}
+                        chapters={chapters}
+                        transcript={activeChapter?.transcript}
+                        weekNumber={selectedWeek}
+                        canUpload={isAdminView}
+                        onOpenUploader={() => setShowAdminUploader(true)}
+                        onProgressMilestone={handleProgressMilestone}
+                        title={`${selectedSkill?.title || 'Vocational Track'} — Week ${selectedWeek} (Part ${activeVideoPart.partNumber})`}
+                      />
+                    ) : (
+                      <div style={{ padding: '50px 20px', textAlign: 'center', color: 'rgba(244,239,228,0.85)' }}>
+                        <PlayCircle size={40} style={{ color: '#06d6a0', opacity: 0.6, margin: '0 auto 12px', display: 'block' }} />
+                        <p style={{ margin: 0, fontSize: '0.92rem', fontWeight: 700 }}>
+                          Video demonstration stream is active.
                         </p>
                       </div>
+                    )}
+                  </div>
 
-                      <button
-                        onClick={() => handleCompleteVideoPart(activeVideoPartIndex)}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '8px',
-                          padding: '10px 20px',
-                          borderRadius: '12px',
-                          background: isVideoPartCompleted(activeVideoPartIndex)
-                            ? 'rgba(34,197,94,0.18)'
-                            : 'linear-gradient(135deg, #06d6a0 0%, #059669 100%)',
-                          border: isVideoPartCompleted(activeVideoPartIndex) ? '1px solid rgba(34,197,94,0.5)' : 'none',
-                          color: isVideoPartCompleted(activeVideoPartIndex) ? '#4ade80' : '#042f2e',
-                          fontSize: '0.85rem',
-                          fontWeight: 800,
-                          cursor: 'pointer',
-                          transition: 'all 0.15s ease',
-                          boxShadow: isVideoPartCompleted(activeVideoPartIndex) ? 'none' : '0 4px 16px rgba(6,214,160,0.3)',
-                        }}
-                      >
-                        <Check size={16} strokeWidth={3} />
-                        <span>
-                          {isVideoPartCompleted(activeVideoPartIndex)
-                            ? `Part ${activeVideoPart.partNumber} Completed ✓`
-                            : `Mark Part ${activeVideoPart.partNumber} Completed`}
-                        </span>
-                      </button>
+                  {/* Active Part Action & Completion Bar */}
+                  <div
+                    style={{
+                      padding: '14px 18px',
+                      background: 'rgba(15, 23, 42, 0.95)',
+                      borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      gap: '12px',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#f8fafc' }}>
+                        {activeVideoPart.title}
+                      </div>
+                      <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: 'rgba(244,239,228,0.6)' }}>
+                        {activeVideoPart.description}
+                      </p>
+                    </div>
+
+                    <button
+                      onClick={() => handleCompleteVideoPart(activeVideoPartIndex)}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        padding: '10px 20px',
+                        borderRadius: '12px',
+                        background: isVideoPartCompleted(activeVideoPartIndex)
+                          ? 'rgba(34,197,94,0.18)'
+                          : 'linear-gradient(135deg, #06d6a0 0%, #059669 100%)',
+                        border: isVideoPartCompleted(activeVideoPartIndex) ? '1px solid rgba(34,197,94,0.5)' : 'none',
+                        color: isVideoPartCompleted(activeVideoPartIndex) ? '#4ade80' : '#042f2e',
+                        fontSize: '0.85rem',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                        transition: 'all 0.15s ease',
+                        boxShadow: isVideoPartCompleted(activeVideoPartIndex) ? 'none' : '0 4px 16px rgba(6,214,160,0.3)',
+                      }}
+                    >
+                      <Check size={16} strokeWidth={3} />
+                      <span>
+                        {isVideoPartCompleted(activeVideoPartIndex)
+                          ? `Part ${activeVideoPart.partNumber} Watched &amp; Completed ✓`
+                          : `Mark Part ${activeVideoPart.partNumber} Completed`}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* 👑 Founder Inline Video Studio Card */}
+                {isAdminView && showAdminUploader && (
+                  <AdminVideoUploader
+                    variant="inline"
+                    initialCourseSlug={uploaderCourseSlug}
+                    initialCourseId={selectedSkillId || selectedSkill?.id}
+                    initialWeekNumber={selectedWeek}
+                    currentVideoUrl={activeVideoPart.videoUrl || ''}
+                    isCollapsible={true}
+                    defaultExpanded={true}
+                    onClose={() => setShowAdminUploader(false)}
+                    onVideoUpdated={handleInlineVideoUpdated}
+                    onWeekSelect={(w) => setSelectedWeek(w)}
+                    onCourseSelect={(course) => {
+                      setSelectedSkillId(course.id)
+                      setSelectedWeek(1)
+                    }}
+                  />
+                )}
+
+                {/* Step 2 Completion Callout to Step 3 */}
+                <div
+                  style={{
+                    padding: '20px',
+                    borderRadius: '16px',
+                    background: isStep2Complete
+                      ? 'linear-gradient(135deg, rgba(6,214,160,0.12) 0%, rgba(56,189,248,0.12) 100%)'
+                      : 'rgba(15, 23, 42, 0.7)',
+                    border: `1px solid ${isStep2Complete ? 'rgba(6,214,160,0.35)' : 'rgba(255,255,255,0.08)'}`,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '14px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: isStep2Complete ? 'rgba(6,214,160,0.2)' : 'rgba(255,255,255,0.08)', color: isStep2Complete ? '#06d6a0' : '#38bdf8', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <CheckCircle2 size={24} />
+                    </div>
+                    <div>
+                      <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: '#f8fafc' }}>
+                        {isStep2Complete ? `Week ${selectedWeek} Video Requirements Completed!` : 'Next Step: Summary Knowledge Check'}
+                      </h4>
+                      <p style={{ margin: '2px 0 0', fontSize: '0.84rem', color: 'rgba(244,239,228,0.75)' }}>
+                        Take the 4-question technical assessment in Step 3 below. Score 75% or higher to earn your Module Badge.
+                      </p>
                     </div>
                   </div>
 
-                  {/* 👑 Founder Inline Video Studio Card */}
-                  {isAdminView && showAdminUploader && (
-                    <AdminVideoUploader
-                      variant="inline"
-                      initialCourseSlug={uploaderCourseSlug}
-                      initialCourseId={selectedSkillId || selectedSkill?.id}
-                      initialWeekNumber={selectedWeek}
-                      currentVideoUrl={activeVideoPart.videoUrl || ''}
-                      isCollapsible={true}
-                      defaultExpanded={true}
-                      onClose={() => setShowAdminUploader(false)}
-                      onVideoUpdated={handleInlineVideoUpdated}
-                      onWeekSelect={(w) => setSelectedWeek(w)}
-                      onCourseSelect={(course) => {
-                        setSelectedSkillId(course.id)
-                        setSelectedWeek(1)
-                      }}
-                    />
-                  )}
-
-                  {/* Step 2 Completion Callout to Step 3 */}
-                  {isStep2Complete && (
-                    <div
-                      style={{
-                        padding: '20px',
-                        borderRadius: '16px',
-                        background: 'linear-gradient(135deg, rgba(6,214,160,0.12) 0%, rgba(56,189,248,0.12) 100%)',
-                        border: '1px solid rgba(6,214,160,0.35)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        flexWrap: 'wrap',
-                        gap: '14px',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'rgba(6,214,160,0.2)', color: '#06d6a0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                          <CheckCircle2 size={24} />
-                        </div>
-                        <div>
-                          <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: '#f8fafc' }}>
-                            All Week {selectedWeek} Video Requirements Completed!
-                          </h4>
-                          <p style={{ margin: '2px 0 0', fontSize: '0.84rem', color: 'rgba(244,239,228,0.75)' }}>
-                            Step 3: Summary Assessment is now unlocked. Score 75% or higher to earn your Week {selectedWeek} Module Badge.
-                          </p>
-                        </div>
-                      </div>
-
-                      <button
-                        onClick={() => {
-                          setActiveStep(3)
-                          window.scrollTo({ top: 0, behavior: 'smooth' })
-                        }}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '8px',
-                          padding: '12px 24px',
-                          borderRadius: '12px',
-                          background: 'linear-gradient(135deg, #38bdf8 0%, #2563eb 100%)',
-                          color: '#0f172a',
-                          fontSize: '0.9rem',
-                          fontWeight: 900,
-                          border: 'none',
-                          cursor: 'pointer',
-                          boxShadow: '0 4px 18px rgba(56,189,248,0.35)',
-                        }}
-                      >
-                        <span>Proceed to Step 3: Summary Questions</span>
-                        <ArrowRight size={18} />
-                      </button>
-                    </div>
-                  )}
+                  <button
+                    onClick={() => scrollToSection('section-quiz', 3)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '12px 24px',
+                      borderRadius: '12px',
+                      background: 'linear-gradient(135deg, #38bdf8 0%, #2563eb 100%)',
+                      color: '#0f172a',
+                      fontSize: '0.9rem',
+                      fontWeight: 900,
+                      border: 'none',
+                      cursor: 'pointer',
+                      boxShadow: '0 4px 18px rgba(56,189,248,0.35)',
+                    }}
+                  >
+                    <span>Proceed to Step 3: Summary Assessment ↓</span>
+                    <ArrowRight size={18} />
+                  </button>
                 </div>
-              )}
+              </div>
 
               {/* ════════════════════════════════════════════════════════════════
-                  STEP 3: SUMMARY QUESTIONS / QUIZ (LOCKED UNTIL STEP 2 COMPLETE)
+                  SECTION 3: SUMMARY QUESTIONS / INTERACTIVE QUIZ ASSESSMENT
                  ════════════════════════════════════════════════════════════════ */}
-              {activeStep === 3 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
-                  {!isStep3Unlocked ? (
-                    /* Step 3 Locked State Card */
-                    <div
-                      style={{
-                        padding: '40px 24px',
-                        borderRadius: '20px',
-                        background: 'rgba(12, 24, 34, 0.75)',
-                        border: '1px dashed rgba(245,158,11,0.3)',
-                        textAlign: 'center',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        gap: '14px',
-                      }}
-                    >
-                      <div
-                        style={{
-                          width: '60px',
-                          height: '60px',
-                          borderRadius: '18px',
-                          background: 'rgba(245,158,11,0.12)',
-                          border: '1px solid rgba(245,158,11,0.3)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          color: '#fbbf24',
-                        }}
-                      >
-                        <Lock size={30} />
+              <div id="section-quiz" style={{ scrollMarginTop: '80px', display: 'flex', flexDirection: 'column', gap: '22px', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '28px' }}>
+                <div
+                  style={{
+                    borderRadius: '18px',
+                    background: 'rgba(12, 24, 34, 0.85)',
+                    border: '1px solid rgba(56,189,248,0.35)',
+                    boxShadow: '0 10px 40px rgba(0,0,0,0.4)',
+                    overflow: 'hidden',
+                    display: 'flex',
+                    flexDirection: 'column',
+                  }}
+                >
+                  {/* Quiz Header */}
+                  <div
+                    style={{
+                      padding: '18px 24px',
+                      background: 'linear-gradient(90deg, rgba(15,23,42,0.95) 0%, rgba(12,24,34,0.95) 100%)',
+                      borderBottom: '1px solid rgba(255,255,255,0.08)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      gap: '12px',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '0.74rem', fontWeight: 800, textTransform: 'uppercase', color: '#38bdf8', letterSpacing: '0.06em' }}>
+                        Step 3 of 4 • Technical Knowledge Assessment (75% Pass Mark Required)
                       </div>
-                      <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: '#f8fafc' }}>
-                        Step 3: Summary Questions is Locked
+                      <h3 style={{ margin: '2px 0 0', fontSize: '1.2rem', fontWeight: 800, color: '#f8fafc' }}>
+                        {currentWeeklyQuiz.title}
                       </h3>
-                      <p style={{ margin: 0, fontSize: '0.9rem', color: 'rgba(244,239,228,0.7)', maxWidth: '460px', lineHeight: 1.6 }}>
-                        You must complete all sequential video parts in <strong>Step 2</strong> before taking the Week {selectedWeek} Certification Assessment.
-                      </p>
-                      <button
-                        onClick={() => setActiveStep(2)}
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span
                         style={{
-                          marginTop: '8px',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '8px',
-                          padding: '10px 20px',
-                          borderRadius: '12px',
-                          background: '#06d6a0',
-                          color: '#042f2e',
+                          fontSize: '0.74rem',
                           fontWeight: 800,
-                          fontSize: '0.85rem',
-                          border: 'none',
-                          cursor: 'pointer',
+                          color: '#fbbf24',
+                          background: 'rgba(245,158,11,0.15)',
+                          padding: '4px 10px',
+                          borderRadius: '8px',
+                          border: '1px solid rgba(245,158,11,0.3)',
                         }}
                       >
-                        <span>Return to Step 2: Video Demonstration</span>
-                      </button>
+                        +{currentWeeklyQuiz.xpReward} XP Reward
+                      </span>
                     </div>
-                  ) : (
-                    /* Step 3 Active Interactive Assessment Engine */
-                    <div
-                      style={{
-                        borderRadius: '18px',
-                        background: 'rgba(12, 24, 34, 0.85)',
-                        border: '1px solid rgba(56,189,248,0.35)',
-                        boxShadow: '0 10px 40px rgba(0,0,0,0.4)',
-                        overflow: 'hidden',
-                        display: 'flex',
-                        flexDirection: 'column',
-                      }}
-                    >
-                      {/* Quiz Header */}
+                  </div>
+
+                  {/* Quiz Body */}
+                  <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                    {quizSubmitted ? (
+                      /* Quiz Result Summary */
                       <div
                         style={{
-                          padding: '18px 24px',
-                          background: 'linear-gradient(90deg, rgba(15,23,42,0.95) 0%, rgba(12,24,34,0.95) 100%)',
-                          borderBottom: '1px solid rgba(255,255,255,0.08)',
+                          padding: '24px',
+                          borderRadius: '16px',
+                          background: quizFeedbackPassed
+                            ? 'linear-gradient(135deg, rgba(6,214,160,0.14) 0%, rgba(34,211,238,0.08) 100%)'
+                            : 'linear-gradient(135deg, rgba(239,68,68,0.14) 0%, rgba(245,158,11,0.08) 100%)',
+                          border: `1px solid ${quizFeedbackPassed ? 'rgba(6,214,160,0.4)' : 'rgba(239,68,68,0.4)'}`,
                           display: 'flex',
+                          flexDirection: 'column',
                           alignItems: 'center',
-                          justifyContent: 'space-between',
-                          flexWrap: 'wrap',
-                          gap: '12px',
+                          textAlign: 'center',
+                          gap: '14px',
                         }}
                       >
+                        <div
+                          style={{
+                            width: '56px',
+                            height: '56px',
+                            borderRadius: '16px',
+                            background: quizFeedbackPassed ? 'rgba(6,214,160,0.2)' : 'rgba(239,68,68,0.2)',
+                            color: quizFeedbackPassed ? '#06d6a0' : '#f87171',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          {quizFeedbackPassed ? <Award size={32} /> : <AlertTriangle size={32} />}
+                        </div>
+
                         <div>
-                          <div style={{ fontSize: '0.74rem', fontWeight: 800, textTransform: 'uppercase', color: '#38bdf8', letterSpacing: '0.06em' }}>
-                            Step 3 Assessment • 75% Pass Mark Required
-                          </div>
-                          <h3 style={{ margin: '2px 0 0', fontSize: '1.2rem', fontWeight: 800, color: '#f8fafc' }}>
-                            {currentWeeklyQuiz.title}
+                          <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 800, color: '#f8fafc' }}>
+                            {quizFeedbackPassed
+                              ? `🎉 Assessment Passed! Score: ${quizFeedbackScore}%`
+                              : `Assessment Incomplete • Score: ${quizFeedbackScore}%`}
                           </h3>
+                          <p style={{ margin: '6px 0 0', fontSize: '0.88rem', color: 'rgba(244,239,228,0.8)', maxWidth: '480px', lineHeight: 1.55 }}>
+                            {quizFeedbackPassed
+                              ? `Outstanding! You achieved ${quizFeedbackScore}% (Passing threshold: ${currentWeeklyQuiz.passPercentage}%). Your official Week ${selectedWeek} Module Badge is awarded below!`
+                              : `You scored ${quizFeedbackScore}%. A minimum of ${currentWeeklyQuiz.passPercentage}% is required to unlock the module badge. Review the questions and try again.`}
+                          </p>
                         </div>
 
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <span
-                            style={{
-                              fontSize: '0.74rem',
-                              fontWeight: 800,
-                              color: '#fbbf24',
-                              background: 'rgba(245,158,11,0.15)',
-                              padding: '4px 10px',
-                              borderRadius: '8px',
-                              border: '1px solid rgba(245,158,11,0.3)',
-                            }}
-                          >
-                            +{currentWeeklyQuiz.xpReward} XP Reward
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Quiz Body */}
-                      <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                        {quizSubmitted ? (
-                          /* Quiz Result Summary */
-                          <div
-                            style={{
-                              padding: '24px',
-                              borderRadius: '16px',
-                              background: quizFeedbackPassed
-                                ? 'linear-gradient(135deg, rgba(6,214,160,0.14) 0%, rgba(34,211,238,0.08) 100%)'
-                                : 'linear-gradient(135deg, rgba(239,68,68,0.14) 0%, rgba(245,158,11,0.08) 100%)',
-                              border: `1px solid ${quizFeedbackPassed ? 'rgba(6,214,160,0.4)' : 'rgba(239,68,68,0.4)'}`,
-                              display: 'flex',
-                              flexDirection: 'column',
-                              alignItems: 'center',
-                              textAlign: 'center',
-                              gap: '14px',
-                            }}
-                          >
-                            <div
+                        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center', marginTop: '6px' }}>
+                          {quizFeedbackPassed ? (
+                            <button
+                              onClick={() => scrollToSection('section-badge', 4)}
                               style={{
-                                width: '56px',
-                                height: '56px',
-                                borderRadius: '16px',
-                                background: quizFeedbackPassed ? 'rgba(6,214,160,0.2)' : 'rgba(239,68,68,0.2)',
-                                color: quizFeedbackPassed ? '#06d6a0' : '#f87171',
-                                display: 'flex',
+                                display: 'inline-flex',
                                 alignItems: 'center',
-                                justifyContent: 'center',
+                                gap: '8px',
+                                padding: '12px 24px',
+                                borderRadius: '12px',
+                                background: 'linear-gradient(135deg, #fbbf24 0%, #d97706 100%)',
+                                color: '#0f172a',
+                                fontSize: '0.9rem',
+                                fontWeight: 900,
+                                border: 'none',
+                                cursor: 'pointer',
+                                boxShadow: '0 4px 18px rgba(245,158,11,0.35)',
                               }}
                             >
-                              {quizFeedbackPassed ? <Award size={32} /> : <AlertTriangle size={32} />}
-                            </div>
-
-                            <div>
-                              <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 800, color: '#f8fafc' }}>
-                                {quizFeedbackPassed
-                                  ? `🎉 Assessment Passed! Score: ${quizFeedbackScore}%`
-                                  : `Assessment Incomplete • Score: ${quizFeedbackScore}%`}
-                              </h3>
-                              <p style={{ margin: '6px 0 0', fontSize: '0.88rem', color: 'rgba(244,239,228,0.8)', maxWidth: '480px', lineHeight: 1.55 }}>
-                                {quizFeedbackPassed
-                                  ? `Outstanding! You achieved ${quizFeedbackScore}% (Passing threshold: ${currentWeeklyQuiz.passPercentage}%). Your official Week ${selectedWeek} Module Badge is now awarded!`
-                                  : `You scored ${quizFeedbackScore}%. A minimum of ${currentWeeklyQuiz.passPercentage}% is required to unlock the module badge. Review the questions and try again.`}
-                              </p>
-                            </div>
-
-                            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center', marginTop: '6px' }}>
-                              {quizFeedbackPassed ? (
+                              <Award size={18} />
+                              <span>View Module Badge Reward (Step 4) ↓</span>
+                              <ArrowRight size={18} />
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => {
+                                setQuizSubmitted(false)
+                                setQuizAnswers({})
+                                setQuizCurrentIndex(0)
+                              }}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                                padding: '10px 20px',
+                                borderRadius: '12px',
+                                background: '#38bdf8',
+                                color: '#0f172a',
+                                fontSize: '0.86rem',
+                                fontWeight: 800,
+                                border: 'none',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <RotateCcw size={16} />
+                              <span>Retake Assessment</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      /* Interactive Question Flow */
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                        {/* Question Progress Dots */}
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+                          <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#38bdf8' }}>
+                            Question {quizCurrentIndex + 1} of {currentWeeklyQuiz.questions.length}
+                          </span>
+                          <div style={{ display: 'flex', gap: '6px' }}>
+                            {currentWeeklyQuiz.questions.map((_, qIdx) => {
+                              const isAnswered = quizAnswers[qIdx] !== undefined
+                              const isCur = qIdx === quizCurrentIndex
+                              return (
                                 <button
-                                  onClick={() => {
-                                    setActiveStep(4)
-                                    window.scrollTo({ top: 0, behavior: 'smooth' })
-                                  }}
+                                  key={qIdx}
+                                  onClick={() => setQuizCurrentIndex(qIdx)}
                                   style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '8px',
-                                    padding: '12px 24px',
-                                    borderRadius: '12px',
-                                    background: 'linear-gradient(135deg, #fbbf24 0%, #d97706 100%)',
-                                    color: '#0f172a',
-                                    fontSize: '0.9rem',
-                                    fontWeight: 900,
+                                    width: '24px',
+                                    height: '24px',
+                                    borderRadius: '6px',
+                                    background: isCur
+                                      ? '#38bdf8'
+                                      : isAnswered
+                                      ? 'rgba(34,197,94,0.3)'
+                                      : 'rgba(255,255,255,0.08)',
+                                    color: isCur ? '#0f172a' : isAnswered ? '#4ade80' : 'rgba(244,239,228,0.6)',
                                     border: 'none',
-                                    cursor: 'pointer',
-                                    boxShadow: '0 4px 18px rgba(245,158,11,0.35)',
-                                  }}
-                                >
-                                  <Award size={18} />
-                                  <span>View Module Badge Reward (Step 4)</span>
-                                  <ArrowRight size={18} />
-                                </button>
-                              ) : (
-                                <button
-                                  onClick={() => {
-                                    setQuizSubmitted(false)
-                                    setQuizAnswers({})
-                                    setQuizCurrentIndex(0)
-                                  }}
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '8px',
-                                    padding: '10px 20px',
-                                    borderRadius: '12px',
-                                    background: '#38bdf8',
-                                    color: '#0f172a',
-                                    fontSize: '0.86rem',
+                                    fontSize: '0.72rem',
                                     fontWeight: 800,
-                                    border: 'none',
                                     cursor: 'pointer',
                                   }}
                                 >
-                                  <RotateCcw size={16} />
-                                  <span>Retake Assessment</span>
+                                  {qIdx + 1}
                                 </button>
-                              )}
-                            </div>
+                              )
+                            })}
                           </div>
-                        ) : (
-                          /* Interactive Question Flow */
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-                            {/* Question Progress Dots */}
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
-                              <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#38bdf8' }}>
-                                Question {quizCurrentIndex + 1} of {currentWeeklyQuiz.questions.length}
-                              </span>
-                              <div style={{ display: 'flex', gap: '6px' }}>
-                                {currentWeeklyQuiz.questions.map((_, qIdx) => {
-                                  const isAnswered = quizAnswers[qIdx] !== undefined
-                                  const isCur = qIdx === quizCurrentIndex
+                        </div>
+
+                        {/* Active Question Card */}
+                        {(() => {
+                          const q = currentWeeklyQuiz.questions[quizCurrentIndex]
+                          if (!q) return null
+
+                          return (
+                            <div
+                              style={{
+                                padding: '20px',
+                                borderRadius: '14px',
+                                background: 'rgba(15, 23, 42, 0.7)',
+                                border: '1px solid rgba(255,255,255,0.08)',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '16px',
+                              }}
+                            >
+                              <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#f8fafc', lineHeight: 1.5 }}>
+                                {q.question}
+                              </h4>
+
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                {q.options.map((optionText, optIdx) => {
+                                  const isSelected = quizAnswers[quizCurrentIndex] === optIdx
+                                  const letter = String.fromCharCode(65 + optIdx)
+
                                   return (
                                     <button
-                                      key={qIdx}
-                                      onClick={() => setQuizCurrentIndex(qIdx)}
+                                      key={optIdx}
+                                      type="button"
+                                      onClick={() => {
+                                        setQuizAnswers((prev) => ({
+                                          ...prev,
+                                          [quizCurrentIndex]: optIdx,
+                                        }))
+                                      }}
                                       style={{
-                                        width: '24px',
-                                        height: '24px',
-                                        borderRadius: '6px',
-                                        background: isCur
-                                          ? '#38bdf8'
-                                          : isAnswered
-                                          ? 'rgba(34,197,94,0.3)'
-                                          : 'rgba(255,255,255,0.08)',
-                                        color: isCur ? '#0f172a' : isAnswered ? '#4ade80' : 'rgba(244,239,228,0.6)',
-                                        border: 'none',
-                                        fontSize: '0.72rem',
-                                        fontWeight: 800,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '12px',
+                                        padding: '12px 16px',
+                                        borderRadius: '10px',
+                                        border: isSelected
+                                          ? '1px solid #38bdf8'
+                                          : '1px solid rgba(255,255,255,0.08)',
+                                        background: isSelected
+                                          ? 'rgba(56,189,248,0.16)'
+                                          : 'rgba(255,255,255,0.02)',
+                                        color: isSelected ? '#f8fafc' : 'rgba(244,239,228,0.85)',
+                                        textAlign: 'left',
                                         cursor: 'pointer',
+                                        transition: 'all 0.15s ease',
                                       }}
                                     >
-                                      {qIdx + 1}
+                                      <div
+                                        style={{
+                                          width: '24px',
+                                          height: '24px',
+                                          borderRadius: '6px',
+                                          background: isSelected ? '#38bdf8' : 'rgba(255,255,255,0.08)',
+                                          color: isSelected ? '#0f172a' : 'rgba(244,239,228,0.7)',
+                                          display: 'flex',
+                                          alignItems: 'center',
+                                          justifyContent: 'center',
+                                          fontSize: '0.75rem',
+                                          fontWeight: 900,
+                                          flexShrink: 0,
+                                        }}
+                                      >
+                                        {letter}
+                                      </div>
+                                      <span style={{ fontSize: '0.9rem', lineHeight: 1.45 }}>
+                                        {optionText}
+                                      </span>
                                     </button>
                                   )
                                 })}
                               </div>
                             </div>
+                          )
+                        })()}
 
-                            {/* Active Question Card */}
-                            {(() => {
-                              const q = currentWeeklyQuiz.questions[quizCurrentIndex]
-                              if (!q) return null
+                        {/* Question Navigation Controls */}
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+                          <button
+                            type="button"
+                            onClick={() => setQuizCurrentIndex((p) => Math.max(0, p - 1))}
+                            disabled={quizCurrentIndex === 0}
+                            style={{
+                              padding: '9px 16px',
+                              borderRadius: '10px',
+                              background: 'rgba(255,255,255,0.06)',
+                              border: '1px solid rgba(255,255,255,0.1)',
+                              color: quizCurrentIndex === 0 ? 'rgba(244,239,228,0.3)' : '#f8fafc',
+                              fontSize: '0.82rem',
+                              fontWeight: 700,
+                              cursor: quizCurrentIndex === 0 ? 'not-allowed' : 'pointer',
+                            }}
+                          >
+                            &larr; Previous
+                          </button>
 
-                              return (
-                                <div
-                                  style={{
-                                    padding: '20px',
-                                    borderRadius: '14px',
-                                    background: 'rgba(15, 23, 42, 0.7)',
-                                    border: '1px solid rgba(255,255,255,0.08)',
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: '16px',
-                                  }}
-                                >
-                                  <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#f8fafc', lineHeight: 1.5 }}>
-                                    {q.question}
-                                  </h4>
-
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                                    {q.options.map((optionText, optIdx) => {
-                                      const isSelected = quizAnswers[quizCurrentIndex] === optIdx
-                                      const letter = String.fromCharCode(65 + optIdx)
-
-                                      return (
-                                        <button
-                                          key={optIdx}
-                                          type="button"
-                                          onClick={() => {
-                                            setQuizAnswers((prev) => ({
-                                              ...prev,
-                                              [quizCurrentIndex]: optIdx,
-                                            }))
-                                          }}
-                                          style={{
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: '12px',
-                                            padding: '12px 16px',
-                                            borderRadius: '10px',
-                                            border: isSelected
-                                              ? '1px solid #38bdf8'
-                                              : '1px solid rgba(255,255,255,0.08)',
-                                            background: isSelected
-                                              ? 'rgba(56,189,248,0.16)'
-                                              : 'rgba(255,255,255,0.02)',
-                                            color: isSelected ? '#f8fafc' : 'rgba(244,239,228,0.85)',
-                                            textAlign: 'left',
-                                            cursor: 'pointer',
-                                            transition: 'all 0.15s ease',
-                                          }}
-                                        >
-                                          <div
-                                            style={{
-                                              width: '24px',
-                                              height: '24px',
-                                              borderRadius: '6px',
-                                              background: isSelected ? '#38bdf8' : 'rgba(255,255,255,0.08)',
-                                              color: isSelected ? '#0f172a' : 'rgba(244,239,228,0.7)',
-                                              display: 'flex',
-                                              alignItems: 'center',
-                                              justifyContent: 'center',
-                                              fontSize: '0.75rem',
-                                              fontWeight: 900,
-                                              flexShrink: 0,
-                                            }}
-                                          >
-                                            {letter}
-                                          </div>
-                                          <span style={{ fontSize: '0.9rem', lineHeight: 1.45 }}>
-                                            {optionText}
-                                          </span>
-                                        </button>
-                                      )
-                                    })}
-                                  </div>
-                                </div>
-                              )
-                            })()}
-
-                            {/* Question Navigation Controls */}
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-                              <button
-                                type="button"
-                                onClick={() => setQuizCurrentIndex((p) => Math.max(0, p - 1))}
-                                disabled={quizCurrentIndex === 0}
-                                style={{
-                                  padding: '9px 16px',
-                                  borderRadius: '10px',
-                                  background: 'rgba(255,255,255,0.06)',
-                                  border: '1px solid rgba(255,255,255,0.1)',
-                                  color: quizCurrentIndex === 0 ? 'rgba(244,239,228,0.3)' : '#f8fafc',
-                                  fontSize: '0.82rem',
-                                  fontWeight: 700,
-                                  cursor: quizCurrentIndex === 0 ? 'not-allowed' : 'pointer',
-                                }}
-                              >
-                                &larr; Previous
-                              </button>
-
-                              {quizCurrentIndex + 1 < currentWeeklyQuiz.questions.length ? (
-                                <button
-                                  type="button"
-                                  onClick={() => setQuizCurrentIndex((p) => p + 1)}
-                                  style={{
-                                    padding: '9px 18px',
-                                    borderRadius: '10px',
-                                    background: 'rgba(56,189,248,0.16)',
-                                    border: '1px solid rgba(56,189,248,0.35)',
-                                    color: '#38bdf8',
-                                    fontSize: '0.82rem',
-                                    fontWeight: 800,
-                                    cursor: 'pointer',
-                                  }}
-                                >
-                                  Next &rarr;
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={handleGradeQuiz}
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '6px',
-                                    padding: '10px 22px',
-                                    borderRadius: '10px',
-                                    background: 'linear-gradient(135deg, #06d6a0 0%, #059669 100%)',
-                                    color: '#042f2e',
-                                    fontSize: '0.85rem',
-                                    fontWeight: 900,
-                                    border: 'none',
-                                    cursor: 'pointer',
-                                    boxShadow: '0 4px 16px rgba(6,214,160,0.3)',
-                                  }}
-                                >
-                                  <Check size={16} strokeWidth={3} />
-                                  <span>Submit Assessment</span>
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        )}
+                          {quizCurrentIndex + 1 < currentWeeklyQuiz.questions.length ? (
+                            <button
+                              type="button"
+                              onClick={() => setQuizCurrentIndex((p) => p + 1)}
+                              style={{
+                                padding: '9px 18px',
+                                borderRadius: '10px',
+                                background: 'rgba(56,189,248,0.16)',
+                                border: '1px solid rgba(56,189,248,0.35)',
+                                color: '#38bdf8',
+                                fontSize: '0.82rem',
+                                fontWeight: 800,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Next &rarr;
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={handleGradeQuiz}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                padding: '10px 22px',
+                                borderRadius: '10px',
+                                background: 'linear-gradient(135deg, #06d6a0 0%, #059669 100%)',
+                                color: '#042f2e',
+                                fontSize: '0.85rem',
+                                fontWeight: 900,
+                                border: 'none',
+                                cursor: 'pointer',
+                                boxShadow: '0 4px 16px rgba(6,214,160,0.3)',
+                              }}
+                            >
+                              <Check size={16} strokeWidth={3} />
+                              <span>Submit Assessment</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
-              )}
+              </div>
 
               {/* ════════════════════════════════════════════════════════════════
-                  STEP 4: MODULE BADGE (AWARDED UPON PASSING STEP 3)
+                  SECTION 4: MODULE BADGE & ACCREDITATION REWARD
                  ════════════════════════════════════════════════════════════════ */}
-              {activeStep === 4 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
-                  {!isStep4Unlocked ? (
-                    /* Step 4 Locked State */
+              <div id="section-badge" style={{ scrollMarginTop: '80px', display: 'flex', flexDirection: 'column', gap: '22px', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '28px' }}>
+                {isStep4Complete ? (
+                  /* Step 4 Stunning Unlocked Badge Showcase */
+                  <div
+                    style={{
+                      borderRadius: '22px',
+                      background: 'linear-gradient(145deg, #0b1522 0%, #060d13 100%)',
+                      border: '2px solid rgba(245,158,11,0.4)',
+                      boxShadow: '0 20px 60px rgba(0,0,0,0.6), 0 0 40px rgba(245,158,11,0.15)',
+                      padding: '36px 24px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      textAlign: 'center',
+                      gap: '20px',
+                      position: 'relative',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {/* Decorative glowing background accent */}
                     <div
                       style={{
-                        padding: '40px 24px',
-                        borderRadius: '20px',
-                        background: 'rgba(12, 24, 34, 0.75)',
-                        border: '1px dashed rgba(245,158,11,0.3)',
-                        textAlign: 'center',
+                        position: 'absolute',
+                        top: '-50px',
+                        left: '50%',
+                        transform: 'translateX(-50%)',
+                        width: '280px',
+                        height: '280px',
+                        background: 'radial-gradient(circle, rgba(245,158,11,0.2) 0%, transparent 70%)',
+                        filter: 'blur(30px)',
+                        pointerEvents: 'none',
+                      }}
+                    />
+
+                    {/* Glowing Badge Emblem */}
+                    <div
+                      style={{
+                        width: '100px',
+                        height: '100px',
+                        borderRadius: '50%',
+                        background: 'radial-gradient(circle at 30% 30%, #fef3c7, #f59e0b 60%, #b45309 100%)',
+                        boxShadow: '0 0 30px rgba(245,158,11,0.5), 0 0 60px rgba(245,158,11,0.2)',
                         display: 'flex',
-                        flexDirection: 'column',
                         alignItems: 'center',
-                        gap: '14px',
+                        justifyContent: 'center',
+                        fontSize: '3rem',
+                        border: '4px solid #fff',
                       }}
                     >
-                      <div
+                      {currentWeeklyQuiz.badgeIcon}
+                    </div>
+
+                    {/* Badge Details */}
+                    <div>
+                      <span
                         style={{
-                          width: '60px',
-                          height: '60px',
-                          borderRadius: '18px',
-                          background: 'rgba(245,158,11,0.12)',
-                          border: '1px solid rgba(245,158,11,0.3)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
+                          display: 'inline-block',
+                          fontSize: '0.75rem',
+                          fontWeight: 900,
+                          textTransform: 'uppercase',
                           color: '#fbbf24',
+                          letterSpacing: '0.1em',
+                          background: 'rgba(245,158,11,0.15)',
+                          padding: '4px 12px',
+                          borderRadius: '20px',
+                          border: '1px solid rgba(245,158,11,0.3)',
+                          marginBottom: '8px',
                         }}
                       >
-                        <Lock size={30} />
-                      </div>
-                      <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: '#f8fafc' }}>
-                        Step 4: Module Badge is Locked
-                      </h3>
-                      <p style={{ margin: 0, fontSize: '0.9rem', color: 'rgba(244,239,228,0.7)', maxWidth: '460px', lineHeight: 1.6 }}>
-                        Score 75% or higher on the <strong>Step 3 Summary Assessment</strong> to unlock and receive the official Week {selectedWeek} Module Badge.
+                        Week {selectedWeek} Official Vocational Badge
+                      </span>
+                      <h2 style={{ margin: '4px 0 6px', fontSize: '1.8rem', fontWeight: 900, color: '#f8fafc', letterSpacing: '-0.02em' }}>
+                        {currentWeeklyQuiz.badgeTitle}
+                      </h2>
+                      <p style={{ margin: 0, fontSize: '0.95rem', color: '#22d3ee', fontWeight: 700 }}>
+                        {selectedSkill?.title}
                       </p>
-                      <button
-                        onClick={() => setActiveStep(3)}
+                    </div>
+
+                    {/* Badge Description Card */}
+                    <div
+                      style={{
+                        maxWidth: '520px',
+                        width: '100%',
+                        padding: '16px 20px',
+                        borderRadius: '14px',
+                        background: 'rgba(255,255,255,0.03)',
+                        border: '1px solid rgba(255,255,255,0.08)',
+                        color: 'rgba(244,239,228,0.85)',
+                        fontSize: '0.9rem',
+                        lineHeight: 1.6,
+                      }}
+                    >
+                      {currentWeeklyQuiz.badgeDescription}
+                    </div>
+
+                    {/* XP Reward & Module Completion Verification Pill */}
+                    <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                      <span
                         style={{
-                          marginTop: '8px',
                           display: 'inline-flex',
                           alignItems: 'center',
-                          gap: '8px',
-                          padding: '10px 20px',
-                          borderRadius: '12px',
-                          background: '#38bdf8',
-                          color: '#0f172a',
+                          gap: '6px',
+                          padding: '6px 14px',
+                          borderRadius: '20px',
+                          background: 'rgba(34,197,94,0.15)',
+                          color: '#4ade80',
+                          fontSize: '0.82rem',
                           fontWeight: 800,
-                          fontSize: '0.85rem',
-                          border: 'none',
-                          cursor: 'pointer',
+                          border: '1px solid rgba(34,197,94,0.3)',
                         }}
                       >
-                        <span>Go to Step 3 Assessment</span>
-                      </button>
-                    </div>
-                  ) : (
-                    /* Step 4 Stunning Unlocked Badge Showcase */
-                    <div
-                      style={{
-                        borderRadius: '22px',
-                        background: 'linear-gradient(145deg, #0b1522 0%, #060d13 100%)',
-                        border: '2px solid rgba(245,158,11,0.4)',
-                        boxShadow: '0 20px 60px rgba(0,0,0,0.6), 0 0 40px rgba(245,158,11,0.15)',
-                        padding: '36px 24px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        textAlign: 'center',
-                        gap: '20px',
-                        position: 'relative',
-                        overflow: 'hidden',
-                      }}
-                    >
-                      {/* Decorative glowing background accent */}
-                      <div
-                        style={{
-                          position: 'absolute',
-                          top: '-50px',
-                          left: '50%',
-                          transform: 'translateX(-50%)',
-                          width: '280px',
-                          height: '280px',
-                          background: 'radial-gradient(circle, rgba(245,158,11,0.2) 0%, transparent 70%)',
-                          filter: 'blur(30px)',
-                          pointerEvents: 'none',
-                        }}
-                      />
+                        <CheckCircle2 size={16} />
+                        <span>Module {selectedWeek} 100% Completed</span>
+                      </span>
 
-                      {/* Glowing Badge Emblem */}
-                      <div
+                      <span
                         style={{
-                          width: '100px',
-                          height: '100px',
-                          borderRadius: '50%',
-                          background: 'radial-gradient(circle at 30% 30%, #fef3c7, #f59e0b 60%, #b45309 100%)',
-                          boxShadow: '0 0 30px rgba(245,158,11,0.5), 0 0 60px rgba(245,158,11,0.2)',
-                          display: 'flex',
+                          display: 'inline-flex',
                           alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: '3rem',
-                          border: '4px solid #fff',
+                          gap: '6px',
+                          padding: '6px 14px',
+                          borderRadius: '20px',
+                          background: 'rgba(245,158,11,0.15)',
+                          color: '#fbbf24',
+                          fontSize: '0.82rem',
+                          fontWeight: 800,
+                          border: '1px solid rgba(245,158,11,0.3)',
                         }}
                       >
-                        {currentWeeklyQuiz.badgeIcon}
-                      </div>
+                        <Star size={16} />
+                        <span>+{currentWeeklyQuiz.xpReward} XP Credited</span>
+                      </span>
+                    </div>
 
-                      {/* Badge Details */}
-                      <div>
-                        <span
-                          style={{
-                            display: 'inline-block',
-                            fontSize: '0.75rem',
-                            fontWeight: 900,
-                            textTransform: 'uppercase',
-                            color: '#fbbf24',
-                            letterSpacing: '0.1em',
-                            background: 'rgba(245,158,11,0.15)',
-                            padding: '4px 12px',
-                            borderRadius: '20px',
-                            border: '1px solid rgba(245,158,11,0.3)',
-                            marginBottom: '8px',
-                          }}
-                        >
-                          Week {selectedWeek} Official Vocational Badge
-                        </span>
-                        <h2 style={{ margin: '4px 0 6px', fontSize: '1.8rem', fontWeight: 900, color: '#f8fafc', letterSpacing: '-0.02em' }}>
-                          {currentWeeklyQuiz.badgeTitle}
-                        </h2>
-                        <p style={{ margin: 0, fontSize: '0.95rem', color: '#22d3ee', fontWeight: 700 }}>
-                          {selectedSkill?.title}
-                        </p>
-                      </div>
+                    <p style={{ margin: '4px 0 0', fontSize: '0.78rem', color: 'rgba(244,239,228,0.5)', maxWidth: '440px' }}>
+                      * Module badge verified. Official Course Completion Certificate is awarded upon completing all 8 weeks of the master track.
+                    </p>
 
-                      {/* Badge Description Card */}
-                      <div
-                        style={{
-                          maxWidth: '520px',
-                          width: '100%',
-                          padding: '16px 20px',
-                          borderRadius: '14px',
-                          background: 'rgba(255,255,255,0.03)',
-                          border: '1px solid rgba(255,255,255,0.08)',
-                          color: 'rgba(244,239,228,0.85)',
-                          fontSize: '0.9rem',
-                          lineHeight: 1.6,
-                        }}
-                      >
-                        {currentWeeklyQuiz.badgeDescription}
-                      </div>
-
-                      {/* XP Reward & Module Completion Verification Pill */}
-                      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' }}>
-                        <span
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            padding: '6px 14px',
-                            borderRadius: '20px',
-                            background: 'rgba(34,197,94,0.15)',
-                            color: '#4ade80',
-                            fontSize: '0.82rem',
-                            fontWeight: 800,
-                            border: '1px solid rgba(34,197,94,0.3)',
-                          }}
-                        >
-                          <CheckCircle2 size={16} />
-                          <span>Module {selectedWeek} 100% Completed</span>
-                        </span>
-
-                        <span
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            padding: '6px 14px',
-                            borderRadius: '20px',
-                            background: 'rgba(245,158,11,0.15)',
-                            color: '#fbbf24',
-                            fontSize: '0.82rem',
-                            fontWeight: 800,
-                            border: '1px solid rgba(245,158,11,0.3)',
-                          }}
-                        >
-                          <Star size={16} />
-                          <span>+{currentWeeklyQuiz.xpReward} XP Credited</span>
-                        </span>
-                      </div>
-
-                      <p style={{ margin: '4px 0 0', fontSize: '0.78rem', color: 'rgba(244,239,228,0.5)', maxWidth: '440px' }}>
-                        * Module badge verified. Official Course Completion Certificate is awarded upon completing all 8 weeks of the master track.
-                      </p>
-
-                      {/* Advancement Action Buttons */}
-                      <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', justifyContent: 'center', marginTop: '10px' }}>
-                        {selectedWeek < availableWeeks.length ? (
-                          <button
-                            onClick={() => {
-                              setSelectedWeek((prev) => prev + 1)
-                              setActiveStep(1)
-                              window.scrollTo({ top: 0, behavior: 'smooth' })
-                            }}
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '8px',
-                              padding: '12px 24px',
-                              borderRadius: '12px',
-                              background: 'linear-gradient(135deg, #06d6a0 0%, #059669 100%)',
-                              color: '#042f2e',
-                              fontSize: '0.9rem',
-                              fontWeight: 900,
-                              border: 'none',
-                              cursor: 'pointer',
-                              boxShadow: '0 4px 18px rgba(6,214,160,0.35)',
-                            }}
-                          >
-                            <span>Continue to Week {selectedWeek + 1} Module</span>
-                            <ArrowRight size={18} />
-                          </button>
-                        ) : (
-                          <button
-                            onClick={() => setShowCelebrationModal(true)}
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '8px',
-                              padding: '12px 24px',
-                              borderRadius: '12px',
-                              background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
-                              color: '#0f172a',
-                              fontSize: '0.9rem',
-                              fontWeight: 900,
-                              border: 'none',
-                              cursor: 'pointer',
-                              boxShadow: '0 4px 18px rgba(245,158,11,0.35)',
-                            }}
-                          >
-                            <Award size={18} />
-                            <span>View Full Track Master Certificate</span>
-                          </button>
-                        )}
-
+                    {/* Advancement Action Buttons */}
+                    <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', justifyContent: 'center', marginTop: '10px' }}>
+                      {selectedWeek < availableWeeks.length ? (
                         <button
                           onClick={() => {
+                            setSelectedWeek((prev) => prev + 1)
                             setActiveStep(1)
                             window.scrollTo({ top: 0, behavior: 'smooth' })
                           }}
                           style={{
-                            padding: '12px 20px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            padding: '12px 24px',
                             borderRadius: '12px',
-                            background: 'rgba(255,255,255,0.06)',
-                            border: '1px solid rgba(255,255,255,0.12)',
-                            color: '#f8fafc',
-                            fontSize: '0.85rem',
-                            fontWeight: 700,
+                            background: 'linear-gradient(135deg, #06d6a0 0%, #059669 100%)',
+                            color: '#042f2e',
+                            fontSize: '0.9rem',
+                            fontWeight: 900,
+                            border: 'none',
                             cursor: 'pointer',
+                            boxShadow: '0 4px 18px rgba(6, 214, 160, 0.35)',
                           }}
                         >
-                          Re-read Learning Notes
+                          <span>Continue to Week {selectedWeek + 1} Module</span>
+                          <ArrowRight size={18} />
                         </button>
-                      </div>
+                      ) : (
+                        <button
+                          onClick={() => setShowCelebrationModal(true)}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            padding: '12px 24px',
+                            borderRadius: '12px',
+                            background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+                            color: '#0f172a',
+                            fontSize: '0.9rem',
+                            fontWeight: 900,
+                            border: 'none',
+                            cursor: 'pointer',
+                            boxShadow: '0 4px 18px rgba(245,158,11,0.35)',
+                          }}
+                        >
+                          <Award size={18} />
+                          <span>View Full Track Master Certificate</span>
+                        </button>
+                      )}
+
+                      <button
+                        onClick={() => scrollToSection('section-reading', 1)}
+                        style={{
+                          padding: '12px 20px',
+                          borderRadius: '12px',
+                          background: 'rgba(255,255,255,0.06)',
+                          border: '1px solid rgba(255,255,255,0.12)',
+                          color: '#f8fafc',
+                          fontSize: '0.85rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Re-read Learning Notes ↑
+                      </button>
                     </div>
-                  )}
-                </div>
-              )}
+                  </div>
+                ) : (
+                  /* Step 4 Preview / Encouragement Card */
+                  <div
+                    style={{
+                      padding: '30px 24px',
+                      borderRadius: '20px',
+                      background: 'rgba(12, 24, 34, 0.6)',
+                      border: '1px dashed rgba(245,158,11,0.3)',
+                      textAlign: 'center',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: '12px',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: '54px',
+                        height: '54px',
+                        borderRadius: '16px',
+                        background: 'rgba(245,158,11,0.12)',
+                        border: '1px solid rgba(245,158,11,0.3)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: '#fbbf24',
+                      }}
+                    >
+                      <Award size={26} />
+                    </div>
+                    <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#f8fafc' }}>
+                      Step 4: Module Badge Reward
+                    </h3>
+                    <p style={{ margin: 0, fontSize: '0.88rem', color: 'rgba(244,239,228,0.7)', maxWidth: '460px', lineHeight: 1.55 }}>
+                      Score 75% or higher on the <strong>Step 3 Summary Assessment</strong> above to unlock and receive the official Week {selectedWeek} Module Badge: <em>"{currentWeeklyQuiz.badgeTitle}"</em>.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('section-quiz', 3)}
+                      style={{
+                        marginTop: '6px',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '10px 20px',
+                        borderRadius: '12px',
+                        background: '#38bdf8',
+                        color: '#0f172a',
+                        fontWeight: 800,
+                        fontSize: '0.84rem',
+                        border: 'none',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <span>Take Assessment in Step 3 ↑</span>
+                    </button>
+                  </div>
+                )}
+              </div>
 
               {/* ── AI STUDY & DIAGNOSTICS ASSISTANT WIDGET (COLLAPSIBLE) ── */}
               <div

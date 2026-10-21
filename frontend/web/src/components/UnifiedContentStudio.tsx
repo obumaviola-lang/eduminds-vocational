@@ -1,0 +1,1166 @@
+import React, { useState, useEffect } from 'react'
+import type { FormEvent, ChangeEvent, DragEvent } from 'react'
+import axios from 'axios'
+import {
+  UploadCloud,
+  CheckCircle2,
+  AlertCircle,
+  Film,
+  Play,
+  Trash2,
+  RefreshCw,
+  Plus,
+  BookOpen,
+  Clock,
+  ChevronDown,
+  Sparkles,
+  Link2,
+  FileText,
+  ListChecks,
+  X,
+  FolderPlus,
+  CheckSquare,
+  HelpCircle,
+} from 'lucide-react'
+import { BASE_URL } from '../api/config'
+import { getStoredToken } from '../lib/auth'
+import { parseYouTubeEmbedUrl } from './AdminVideoUploader'
+import { getWeeklyQuiz, type QuizQuestion } from '../data/quizzes/trackQuizzes'
+
+export interface VocationalTrackMeta {
+  id: number
+  slug: string
+  title: string
+  category: string
+  total_weeks: number
+  total_chapters: number
+  weeks_with_videos: number[]
+  bayelsa_focus?: boolean
+}
+
+export interface ChapterVideoItem {
+  id: number
+  vocational_skill_id: number
+  week_number: number
+  title: string
+  video_url: string
+  stream_url?: string
+  youtube_url?: string
+  embed_url?: string
+  thumbnail_url?: string
+  duration_seconds?: number
+  order_index?: number
+  sop?: string
+  reading_material?: string
+  quiz_questions?: QuizQuestion[]
+  quiz_json?: QuizQuestion[]
+  checklist_items?: Array<{ id: number; text: string; order_index: number }>
+  created_at?: string
+}
+
+const DEFAULT_TRACKS: VocationalTrackMeta[] = [
+  { id: 1, slug: 'barbing', title: 'Barbing & Modern Grooming', category: 'Personal Services', total_weeks: 12, total_chapters: 0, weeks_with_videos: [1] },
+  { id: 2, slug: 'catering', title: 'Catering & Culinary Arts', category: 'Hospitality', total_weeks: 12, total_chapters: 0, weeks_with_videos: [] },
+  { id: 3, slug: 'hairdressing', title: 'Hairdressing & Cosmetology', category: 'Personal Services', total_weeks: 12, total_chapters: 0, weeks_with_videos: [] },
+  { id: 4, slug: 'tailoring', title: 'Fashion Design & Tailoring', category: 'Creative', total_weeks: 12, total_chapters: 0, weeks_with_videos: [] },
+  { id: 5, slug: 'solar', title: 'Solar Energy Installation', category: 'Energy', total_weeks: 12, total_chapters: 0, weeks_with_videos: [] },
+  { id: 6, slug: 'marine-engine', title: 'Marine Engine Maintenance', category: 'Technical', total_weeks: 12, total_chapters: 0, weeks_with_videos: [] },
+  { id: 7, slug: 'aquaculture', title: 'Aquaculture & Fish Farming', category: 'Agriculture', total_weeks: 12, total_chapters: 0, weeks_with_videos: [] },
+  { id: 8, slug: 'welding', title: 'Welding & Fabrication', category: 'Technical', total_weeks: 12, total_chapters: 0, weeks_with_videos: [] },
+  { id: 9, slug: 'plumbing', title: 'Plumbing & Pipefitting', category: 'Technical', total_weeks: 12, total_chapters: 0, weeks_with_videos: [] },
+]
+
+export default function UnifiedContentStudio({
+  onContentChanged,
+}: {
+  onContentChanged?: () => void
+}) {
+  const token = getStoredToken()
+
+  // Track & Week selection
+  const [tracks, setTracks] = useState<VocationalTrackMeta[]>(DEFAULT_TRACKS)
+  const [selectedTrackSlug, setSelectedTrackSlug] = useState<string>('barbing')
+  const [selectedWeek, setSelectedWeek] = useState<number>(1)
+
+  // Source Type Mode Toggle: 'file' | 'youtube'
+  const [sourceType, setSourceType] = useState<'file' | 'youtube'>('file')
+
+  // Form state
+  const [file, setFile] = useState<File | null>(null)
+  const [youtubeUrl, setYoutubeUrl] = useState<string>('')
+  const [title, setTitle] = useState<string>('')
+  const [sop, setSop] = useState<string>('')
+  const [readingMaterial, setReadingMaterial] = useState<string>('')
+  const [checklistItems, setChecklistItems] = useState<string[]>([])
+  const [newChecklistText, setNewChecklistText] = useState<string>('')
+  const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>([])
+  const [newQuestionText, setNewQuestionText] = useState<string>('')
+
+  // Video list state
+  const [videos, setVideos] = useState<ChapterVideoItem[]>([])
+  const [loadingList, setLoadingList] = useState<boolean>(false)
+  const [selectedVideo, setSelectedVideo] = useState<ChapterVideoItem | null>(null)
+
+  // Upload/Saving state
+  const [uploadPhase, setUploadPhase] = useState<'idle' | 'uploading' | 'processing' | 'ready' | 'error'>('idle')
+  const [uploadProgress, setUploadProgress] = useState<number>(0)
+  const [statusMessage, setStatusMessage] = useState<string | null>(null)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [isDragOver, setIsDragOver] = useState<boolean>(false)
+  const [showToast, setShowToast] = useState<boolean>(false)
+
+  // Track creation modal
+  const [showNewCourseModal, setShowNewCourseModal] = useState<boolean>(false)
+  const [newCourseTitle, setNewCourseTitle] = useState<string>('')
+  const [newCourseCategory, setNewCourseCategory] = useState<string>('Technical')
+  const [isCreatingCourse, setIsCreatingCourse] = useState<boolean>(false)
+
+  const activeTrack = tracks.find((t) => t.slug === selectedTrackSlug) || tracks[0]
+  const previewEmbedUrl = parseYouTubeEmbedUrl(youtubeUrl)
+
+  // Fetch courses on mount
+  useEffect(() => {
+    fetchTracks()
+  }, [])
+
+  // Fetch videos whenever track or week selection changes
+  useEffect(() => {
+    fetchVideos()
+  }, [selectedTrackSlug, selectedWeek])
+
+  // Populate title when track/week changes
+  useEffect(() => {
+    const defaultWeeklyQuiz = getWeeklyQuiz(selectedTrackSlug, selectedWeek)
+    const existing = videos.find((v) => v.week_number === selectedWeek)
+    if (existing) {
+      setTitle(existing.title || '')
+      setReadingMaterial(existing.reading_material || '')
+      setSop(existing.sop || '')
+      if (existing.youtube_url) {
+        setYoutubeUrl(existing.youtube_url)
+        setSourceType('youtube')
+      }
+      if (existing.checklist_items && existing.checklist_items.length > 0) {
+        setChecklistItems(existing.checklist_items.map((c) => c.text))
+      }
+      if (existing.quiz_questions && Array.isArray(existing.quiz_questions) && existing.quiz_questions.length > 0) {
+        setQuizQuestions(existing.quiz_questions)
+      } else if (existing.quiz_json && Array.isArray(existing.quiz_json) && existing.quiz_json.length > 0) {
+        setQuizQuestions(existing.quiz_json)
+      } else if (defaultWeeklyQuiz && defaultWeeklyQuiz.questions.length > 0) {
+        setQuizQuestions(defaultWeeklyQuiz.questions)
+      } else {
+        setQuizQuestions([])
+      }
+    } else {
+      setTitle(`${activeTrack.title} - Week ${selectedWeek} Practical Workshop`)
+      setReadingMaterial('')
+      setSop('')
+      setYoutubeUrl('')
+      setFile(null)
+      setChecklistItems([
+        'Verify tool safety and equipment calibration before operation',
+        'Follow Bayelsa State environmental health and safety standards',
+        'Perform quality inspection on finished workpiece/service',
+      ])
+      if (defaultWeeklyQuiz && defaultWeeklyQuiz.questions.length > 0) {
+        setQuizQuestions(defaultWeeklyQuiz.questions)
+      } else {
+        setQuizQuestions([])
+      }
+    }
+  }, [selectedTrackSlug, selectedWeek, activeTrack.title, videos])
+
+  // Auto-hide toast
+  useEffect(() => {
+    if (showToast) {
+      const timer = setTimeout(() => setShowToast(false), 5000)
+      return () => clearTimeout(timer)
+    }
+  }, [showToast])
+
+  async function fetchTracks() {
+    try {
+      const res = await axios.get(`${BASE_URL}/admin/courses/tracks`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+      if (res.data && res.data.tracks && res.data.tracks.length > 0) {
+        setTracks(res.data.tracks)
+      }
+    } catch (err) {
+      console.warn('Using default track roster:', err)
+    }
+  }
+
+  async function fetchVideos() {
+    setLoadingList(true)
+    try {
+      const res = await axios.get(
+        `${BASE_URL}/admin/courses/${selectedTrackSlug}/videos`,
+        { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+      )
+      if (res.data && Array.isArray(res.data.videos)) {
+        setVideos(res.data.videos)
+        const currentWeekVid = res.data.videos.find((v: ChapterVideoItem) => v.week_number === selectedWeek)
+        setSelectedVideo(currentWeekVid || res.data.videos[0] || null)
+      }
+    } catch (err) {
+      setVideos([])
+    } finally {
+      setLoadingList(false)
+    }
+  }
+
+  function handleFileSelect(e: ChangeEvent<HTMLInputElement>) {
+    if (e.target.files && e.target.files[0]) {
+      setFile(e.target.files[0])
+      setErrorMessage(null)
+    }
+  }
+
+  function handleDragOver(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault()
+    setIsDragOver(true)
+  }
+
+  function handleDragLeave(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault()
+    setIsDragOver(false)
+  }
+
+  function handleDrop(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault()
+    setIsDragOver(false)
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      const dropped = e.dataTransfer.files[0]
+      if (dropped.type.startsWith('video/') || /\.(mp4|mov|webm|mkv|avi)$/i.test(dropped.name)) {
+        setFile(dropped)
+        setErrorMessage(null)
+      } else {
+        setErrorMessage('Please drop a valid video file (.mp4, .mov, .webm, .mkv).')
+        setShowToast(true)
+      }
+    }
+  }
+
+  function handleAddChecklistItem() {
+    if (newChecklistText.trim()) {
+      setChecklistItems((prev) => [...prev, newChecklistText.trim()])
+      setNewChecklistText('')
+    }
+  }
+
+  function handleRemoveChecklistItem(idx: number) {
+    setChecklistItems((prev) => prev.filter((_, i) => i !== idx))
+  }
+
+  function handleAddQuestion() {
+    if (!newQuestionText.trim()) return
+    const newQ: QuizQuestion = {
+      id: `q-${Date.now()}`,
+      question: newQuestionText.trim(),
+      options: ['Option A (Correct)', 'Option B', 'Option C', 'Option D'],
+      correctIndex: 0,
+      explanation: 'Key concept from the weekly practical training.',
+    }
+    setQuizQuestions((prev) => [...prev, newQ])
+    setNewQuestionText('')
+  }
+
+  function handleRemoveQuestion(qIndex: number) {
+    setQuizQuestions((prev) => prev.filter((_, idx) => idx !== qIndex))
+  }
+
+  function handleUpdateQuestionText(qIndex: number, text: string) {
+    setQuizQuestions((prev) =>
+      prev.map((q, idx) => (idx === qIndex ? { ...q, question: text } : q))
+    )
+  }
+
+  function handleUpdateOption(qIndex: number, optIndex: number, optText: string) {
+    setQuizQuestions((prev) =>
+      prev.map((q, idx) => {
+        if (idx !== qIndex) return q
+        const newOpts = [...q.options]
+        newOpts[optIndex] = optText
+        return { ...q, options: newOpts }
+      })
+    )
+  }
+
+  function handleUpdateCorrectOption(qIndex: number, optIndex: number) {
+    setQuizQuestions((prev) =>
+      prev.map((q, idx) => (idx === qIndex ? { ...q, correctIndex: optIndex } : q))
+    )
+  }
+
+  function handleUpdateExplanation(qIndex: number, explanation: string) {
+    setQuizQuestions((prev) =>
+      prev.map((q, idx) => (idx === qIndex ? { ...q, explanation } : q))
+    )
+  }
+
+  async function handleCreateNewCourse(e: React.FormEvent) {
+    e.preventDefault()
+    if (!newCourseTitle.trim()) return
+
+    setIsCreatingCourse(true)
+    try {
+      const res = await axios.post(
+        `${BASE_URL}/admin/courses`,
+        {
+          title: newCourseTitle.trim(),
+          category: newCourseCategory,
+          bayelsa_focus: true,
+        },
+        { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+      )
+      if (res.data) {
+        setShowNewCourseModal(false)
+        setNewCourseTitle('')
+        setStatusMessage(`Course "${res.data.title}" created successfully!`)
+        setShowToast(true)
+        await fetchTracks()
+        if (onContentChanged) onContentChanged()
+      }
+    } catch (err: any) {
+      setErrorMessage(err?.response?.data?.detail || 'Failed to create new course.')
+      setShowToast(true)
+    } finally {
+      setIsCreatingCourse(false)
+    }
+  }
+
+  // ── Unified Submission Handler ─────────────────────────────────────────────
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+
+    if (!title.trim()) {
+      setErrorMessage('Please enter a lesson title.')
+      setShowToast(true)
+      return
+    }
+
+    if (sourceType === 'file' && !file) {
+      const existing = videos.find((v) => v.week_number === selectedWeek)
+      if (!existing || !existing.video_url) {
+        setErrorMessage('Please select or drop a video file.')
+        setShowToast(true)
+        return
+      }
+    }
+
+    if (sourceType === 'youtube' && !youtubeUrl.trim()) {
+      const existing = videos.find((v) => v.week_number === selectedWeek)
+      if (!existing || !existing.youtube_url) {
+        setErrorMessage('Please provide a valid YouTube URL.')
+        setShowToast(true)
+        return
+      }
+    }
+
+    setErrorMessage(null)
+    setUploadPhase('uploading')
+    setUploadProgress(0)
+    setStatusMessage(`Publishing ${activeTrack.title} Week ${selectedWeek}...`)
+
+    const formData = new FormData()
+    formData.append('course_id', String(activeTrack.id))
+    formData.append('course_slug', selectedTrackSlug)
+    formData.append('course_name', activeTrack.title)
+    formData.append('week_number', String(selectedWeek))
+    formData.append('title', title.trim())
+    formData.append('source_type', sourceType)
+    formData.append('order_index', String(selectedWeek))
+
+    if (sourceType === 'file' && file) {
+      formData.append('file', file)
+    } else if (sourceType === 'youtube') {
+      formData.append('youtube_url', youtubeUrl.trim())
+      formData.append('video_url', youtubeUrl.trim())
+    }
+
+    if (readingMaterial.trim()) formData.append('reading_material', readingMaterial.trim())
+    if (sop.trim()) formData.append('sop', sop.trim())
+    if (checklistItems.length > 0) {
+      formData.append('checklist_items', JSON.stringify(checklistItems.filter((i) => i.trim().length > 0)))
+    }
+    if (quizQuestions.length > 0) {
+      formData.append('quiz_questions', JSON.stringify(quizQuestions))
+    }
+
+    try {
+      const res = await axios.post(
+        `${BASE_URL}/admin/content/upload`,
+        formData,
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          timeout: 0,
+          maxContentLength: Infinity,
+          maxBodyLength: Infinity,
+          onUploadProgress: (progressEvent) => {
+            if (progressEvent.total) {
+              const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total)
+              setUploadProgress(percent)
+              if (percent >= 100 && sourceType === 'file') {
+                setUploadPhase('processing')
+                setStatusMessage('Transcoding: H.264 High 4.1, AAC 48kHz, 1080p @ 30fps with FastStart moov...')
+              }
+            }
+          },
+        }
+      )
+
+      if (res.status === 200 || res.status === 201) {
+        setUploadPhase('ready')
+        setStatusMessage(`Successfully published Week ${selectedWeek} for ${activeTrack.title}!`)
+        setShowToast(true)
+        setFile(null)
+        await fetchTracks()
+        await fetchVideos()
+        if (res.data && res.data.chapter) {
+          setSelectedVideo(res.data.chapter)
+        }
+        if (onContentChanged) onContentChanged()
+      }
+    } catch (err: any) {
+      setUploadPhase('error')
+      const detail = err?.response?.data?.detail
+      const msg =
+        typeof detail === 'string'
+          ? detail
+          : Array.isArray(detail)
+          ? detail.map((d: any) => d.msg || d.message).join(', ')
+          : err?.message || 'Failed to save and publish course content.'
+      setErrorMessage(msg)
+      setShowToast(true)
+    }
+  }
+
+  async function handleDeleteChapter(chapterId: number) {
+    if (!window.confirm('Are you sure you want to delete this chapter video?')) return
+
+    try {
+      await axios.delete(
+        `${BASE_URL}/admin/courses/${selectedTrackSlug}/weeks/${selectedWeek}/videos/${chapterId}`,
+        { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+      )
+      setStatusMessage('Chapter video successfully removed.')
+      setShowToast(true)
+      await fetchTracks()
+      await fetchVideos()
+      if (onContentChanged) onContentChanged()
+    } catch (err: any) {
+      setErrorMessage(err?.response?.data?.detail || 'Failed to delete video chapter.')
+      setShowToast(true)
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Floating Toast Alert */}
+      {showToast && (
+        <div className="fixed bottom-6 right-6 z-50 max-w-md animate-in fade-in slide-in-from-bottom-5 duration-300">
+          {statusMessage ? (
+            <div className="flex items-start gap-3 p-4 rounded-2xl bg-emerald-950/95 border border-emerald-500/40 text-emerald-100 shadow-2xl backdrop-blur-md">
+              <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+              <div className="space-y-1 text-xs">
+                <p className="font-bold text-sm text-emerald-200">Content Published Successfully</p>
+                <p>{statusMessage}</p>
+              </div>
+              <button onClick={() => setShowToast(false)} className="text-emerald-400/70 hover:text-emerald-200 ml-auto shrink-0">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          ) : errorMessage ? (
+            <div className="flex items-start gap-3 p-4 rounded-2xl bg-rose-950/95 border border-rose-500/40 text-rose-100 shadow-2xl backdrop-blur-md">
+              <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+              <div className="space-y-1 text-xs">
+                <p className="font-bold text-sm text-rose-200">Publishing Notice</p>
+                <p>{errorMessage}</p>
+              </div>
+              <button onClick={() => setShowToast(false)} className="text-rose-400/70 hover:text-rose-200 ml-auto shrink-0">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          ) : null}
+        </div>
+      )}
+
+      {/* Header Banner */}
+      <div className="bg-gradient-to-r from-slate-900 via-slate-900 to-indigo-950/40 border border-slate-800 p-6 rounded-3xl shadow-xl backdrop-blur">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shadow-inner">
+              <Film className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg font-bold text-white">Unified Course Content & Video Studio</h2>
+                <span className="px-2 py-0.5 bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-[10px] font-bold uppercase tracking-wider rounded">
+                  Universal Upload Panel
+                </span>
+              </div>
+              <p className="text-xs text-slate-400 mt-1">
+                Upload direct 1080p MP4 training videos (up to 500MB) or link external YouTube video streams across all 12 curriculum weeks.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowNewCourseModal(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-slate-950 text-xs font-bold hover:brightness-110 shadow-lg shadow-amber-500/20 transition"
+            >
+              <FolderPlus className="w-4 h-4" />
+              <span>Create New Track</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                fetchTracks()
+                fetchVideos()
+              }}
+              className="p-2 rounded-xl border border-white/10 bg-slate-800 text-slate-300 hover:text-white transition"
+              title="Refresh Roster"
+            >
+              <RefreshCw className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Top Track & Week Selector Bar */}
+      <div className="bg-slate-900/90 border border-slate-800 rounded-3xl p-5 shadow-xl space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          {/* Vocational Track Dropdown */}
+          <div className="flex-1">
+            <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
+              Select Vocational Skill Track
+            </label>
+            <div className="relative">
+              <select
+                value={selectedTrackSlug}
+                onChange={(e) => setSelectedTrackSlug(e.target.value)}
+                className="w-full appearance-none bg-slate-800/90 border border-slate-700/80 rounded-xl px-4 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-indigo-500 transition"
+              >
+                {tracks.map((t) => (
+                  <option key={t.slug} value={t.slug}>
+                    {t.title} ({t.category}) — {t.total_chapters} published chapters
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-3.5 pointer-events-none" />
+            </div>
+          </div>
+
+          {/* Track Summary Stats */}
+          <div className="flex items-center gap-3">
+            <div className="px-3.5 py-2 rounded-xl bg-slate-800/80 border border-slate-700/60 text-xs">
+              <span className="text-slate-400">Total Weeks:</span>{' '}
+              <span className="font-bold text-indigo-400">{activeTrack.total_weeks || 12}</span>
+            </div>
+            <div className="px-3.5 py-2 rounded-xl bg-slate-800/80 border border-slate-700/60 text-xs">
+              <span className="text-slate-400">Videos Online:</span>{' '}
+              <span className="font-bold text-emerald-400">{videos.length}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* 12-Week Curriculum Navigation Pills */}
+        <div>
+          <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+            Curriculum Week Selection
+          </label>
+          <div className="flex flex-wrap gap-2">
+            {Array.from({ length: activeTrack.total_weeks || 12 }, (_, i) => i + 1).map((w) => {
+              const isSelected = selectedWeek === w
+              const hasVideo = videos.some((v) => v.week_number === w) || activeTrack.weeks_with_videos.includes(w)
+              return (
+                <button
+                  key={w}
+                  type="button"
+                  onClick={() => setSelectedWeek(w)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                    isSelected
+                      ? 'bg-gradient-to-r from-indigo-500 to-cyan-500 text-white shadow-lg shadow-indigo-500/25 border border-indigo-400/50'
+                      : hasVideo
+                      ? 'bg-slate-800/90 text-emerald-300 border border-emerald-500/30 hover:bg-slate-800'
+                      : 'bg-slate-900 text-slate-400 border border-slate-800 hover:bg-slate-800/60'
+                  }`}
+                >
+                  <span>Week {w}</span>
+                  {hasVideo && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-sm" />}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Main Grid: Upload Block & Live Video Preview */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Left: Streamlined Unified Upload Panel */}
+        <div className="lg:col-span-7 bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-6">
+          <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+            <div>
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <span>Publish Lesson Content</span>
+                <span className="text-xs px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-semibold">
+                  Week {selectedWeek}
+                </span>
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Target Track: <strong className="text-slate-200">{activeTrack.title}</strong>
+              </p>
+            </div>
+
+            {/* Single Source Toggle: File Upload vs YouTube */}
+            <div className="flex items-center p-1 rounded-2xl bg-slate-950 border border-slate-800">
+              <button
+                type="button"
+                onClick={() => setSourceType('file')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                  sourceType === 'file'
+                    ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-md'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <UploadCloud className="w-3.5 h-3.5" />
+                <span>Video File</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSourceType('youtube')}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                  sourceType === 'youtube'
+                    ? 'bg-gradient-to-r from-red-600 to-rose-600 text-white shadow-md'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Link2 className="w-3.5 h-3.5" />
+                <span>YouTube Link</span>
+              </button>
+            </div>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {/* Source Area: File Drag & Drop OR YouTube URL */}
+            {sourceType === 'file' ? (
+              <div className="space-y-2">
+                <label className="block text-xs font-semibold text-slate-300">
+                  Video Binary Upload (.mp4, .mov, .webm, .mkv up to 500MB)
+                </label>
+                <div
+                  onDragOver={handleDragOver}
+                  onDragLeave={handleDragLeave}
+                  onDrop={handleDrop}
+                  className={`border-2 border-dashed rounded-2xl p-6 text-center transition cursor-pointer ${
+                    isDragOver
+                      ? 'border-indigo-500 bg-indigo-500/10'
+                      : file
+                      ? 'border-emerald-500/50 bg-emerald-950/10'
+                      : 'border-slate-700/80 bg-slate-950/50 hover:border-slate-600'
+                  }`}
+                  onClick={() => document.getElementById('unified-video-file-input')?.click()}
+                >
+                  <input
+                    id="unified-video-file-input"
+                    type="file"
+                    accept="video/mp4,video/quicktime,video/webm,video/x-matroska,video/avi"
+                    onChange={handleFileSelect}
+                    className="hidden"
+                  />
+                  {file ? (
+                    <div className="flex flex-col items-center gap-2">
+                      <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                        <CheckCircle2 className="w-6 h-6" />
+                      </div>
+                      <p className="text-sm font-bold text-emerald-300">{file.name}</p>
+                      <p className="text-xs text-slate-400">
+                        Size: {(file.size / (1024 * 1024)).toFixed(2)} MB • Ready for chunked streaming & transcoding
+                      </p>
+                      <span className="text-[11px] text-slate-500 hover:text-slate-300 underline">
+                        Click or drop another video to replace
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center gap-2">
+                      <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
+                        <UploadCloud className="w-6 h-6" />
+                      </div>
+                      <p className="text-sm font-bold text-white">Drag & drop video training file here</p>
+                      <p className="text-xs text-slate-400">or click to browse from your device</p>
+                      <span className="text-[10px] uppercase font-bold text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded-full mt-1">
+                        Up to 500MB • FastStart moov optimization
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <label className="block text-xs font-semibold text-slate-300">
+                  YouTube Video Link or Unlisted Stream URL
+                </label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={youtubeUrl}
+                    onChange={(e) => setYoutubeUrl(e.target.value)}
+                    placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
+                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-red-500 transition"
+                  />
+                  <span className="absolute right-3.5 top-3 text-[11px] font-bold text-red-400 bg-red-500/10 px-2 py-0.5 rounded">
+                    YouTube
+                  </span>
+                </div>
+                {previewEmbedUrl && (
+                  <p className="text-[11px] text-emerald-400 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Valid YouTube stream detected: {previewEmbedUrl}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Lesson Title */}
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
+                Lesson / Chapter Title *
+              </label>
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Week 1: Sanitation, Sterilization, and Tool Safety"
+                required
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition"
+              />
+            </div>
+
+            {/* Reading Material / SOP Accordion */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1 flex items-center gap-1">
+                  <FileText className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>Standard Operating Procedure (SOP)</span>
+                </label>
+                <textarea
+                  value={sop}
+                  onChange={(e) => setSop(e.target.value)}
+                  placeholder="Mandatory workshop safety rules and step-by-step procedures..."
+                  rows={3}
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-indigo-500 transition"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1 flex items-center gap-1">
+                  <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Reading Material / Notes</span>
+                </label>
+                <textarea
+                  value={readingMaterial}
+                  onChange={(e) => setReadingMaterial(e.target.value)}
+                  placeholder="Key technical notes, handbook references, and workshop theory..."
+                  rows={3}
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-indigo-500 transition"
+                />
+              </div>
+            </div>
+
+            {/* Hands-on Practical Checklist Items */}
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-slate-300 flex items-center justify-between">
+                <span className="flex items-center gap-1.5">
+                  <ListChecks className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Practical Lab Checklist Tasks ({checklistItems.length})</span>
+                </span>
+              </label>
+
+              <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                {checklistItems.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-slate-300"
+                  >
+                    <span className="flex items-center gap-2">
+                      <CheckSquare className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span>{item}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveChecklistItem(idx)}
+                      className="text-slate-500 hover:text-rose-400 transition shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newChecklistText}
+                  onChange={(e) => setNewChecklistText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      handleAddChecklistItem()
+                    }
+                  }}
+                  placeholder="Add a new checklist task (e.g., Sanitize clippers in disinfectant)..."
+                  className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddChecklistItem}
+                  className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-400 text-xs font-bold border border-slate-700 transition"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* 3. Interactive Quiz & Summary Questions Builder */}
+            <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 space-y-3">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                  <HelpCircle className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Module Certification Quiz & Summary Questions ({quizQuestions.length})</span>
+                </label>
+                <span className="text-[10px] text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded font-bold">
+                  75% Pass Engine
+                </span>
+              </div>
+
+              {/* Questions List */}
+              <div className="space-y-3 max-h-64 overflow-y-auto pr-1">
+                {quizQuestions.map((q, qIdx) => (
+                  <div
+                    key={q.id || qIdx}
+                    className="p-3 rounded-xl bg-slate-950/90 border border-slate-800 space-y-2 text-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-bold text-cyan-300 text-[11px]">Q{qIdx + 1}:</span>
+                      <input
+                        type="text"
+                        value={q.question}
+                        onChange={(e) => handleUpdateQuestionText(qIdx, e.target.value)}
+                        placeholder="Enter question text..."
+                        className="flex-1 bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none focus:border-cyan-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveQuestion(qIdx)}
+                        className="text-slate-500 hover:text-rose-400 transition"
+                        title="Delete question"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {/* 4 Options */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
+                      {q.options.map((opt, optIdx) => (
+                        <div
+                          key={optIdx}
+                          onClick={() => handleUpdateCorrectOption(qIdx, optIdx)}
+                          className={`flex items-center gap-1.5 p-1.5 rounded-lg border cursor-pointer transition text-[11px] ${
+                            q.correctIndex === optIdx
+                              ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300 font-bold'
+                              : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:border-slate-700'
+                          }`}
+                        >
+                          <span
+                            className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold ${
+                              q.correctIndex === optIdx ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-400'
+                            }`}
+                          >
+                            {String.fromCharCode(65 + optIdx)}
+                          </span>
+                          <input
+                            type="text"
+                            value={opt}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) => handleUpdateOption(qIdx, optIdx, e.target.value)}
+                            className="flex-1 bg-transparent border-none p-0 text-[11px] text-white focus:outline-none"
+                          />
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Explanation */}
+                    <input
+                      type="text"
+                      value={q.explanation || ''}
+                      onChange={(e) => handleUpdateExplanation(qIdx, e.target.value)}
+                      placeholder="Answer explanation for student review..."
+                      className="w-full bg-slate-900/50 border border-slate-800/80 rounded-lg px-2.5 py-1 text-[11px] text-slate-400 italic focus:outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              {/* Add New Question Input */}
+              <div className="flex gap-2 pt-1">
+                <input
+                  type="text"
+                  value={newQuestionText}
+                  onChange={(e) => setNewQuestionText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      handleAddQuestion()
+                    }
+                  }}
+                  placeholder="Add a new summary quiz question..."
+                  className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddQuestion}
+                  className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-400 text-xs font-bold border border-slate-700 transition flex items-center gap-1"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Upload Progress Bar */}
+            {uploadPhase !== 'idle' && (
+              <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-300 font-medium">{statusMessage || 'Processing upload...'}</span>
+                  <span className="text-indigo-400 font-bold">{uploadProgress}%</span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                  <div
+                    className={`h-full transition-all duration-300 ${
+                      uploadPhase === 'error'
+                        ? 'bg-rose-500'
+                        : uploadPhase === 'ready'
+                        ? 'bg-emerald-500'
+                        : 'bg-gradient-to-r from-indigo-500 to-cyan-400'
+                    }`}
+                    style={{ width: `${uploadProgress}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Submit Button */}
+            <button
+              type="submit"
+              disabled={uploadPhase === 'uploading' || uploadPhase === 'processing'}
+              className="w-full inline-flex items-center justify-center gap-2 py-3 px-6 rounded-2xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-cyan-500 text-white text-sm font-bold shadow-xl shadow-indigo-500/25 hover:brightness-110 active:scale-[0.99] disabled:opacity-50 transition"
+            >
+              {uploadPhase === 'uploading' ? (
+                <>
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  <span>Uploading Binary ({uploadProgress}%)...</span>
+                </>
+              ) : uploadPhase === 'processing' ? (
+                <>
+                  <Sparkles className="w-4 h-4 animate-spin text-amber-300" />
+                  <span>Transcoding 1080p MP4...</span>
+                </>
+              ) : (
+                <>
+                  <UploadCloud className="w-4 h-4" />
+                  <span>Publish to {activeTrack.title} (Week {selectedWeek})</span>
+                </>
+              )}
+            </button>
+          </form>
+        </div>
+
+        {/* Right: Live Stream & Published Chapter Preview */}
+        <div className="lg:col-span-5 bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-5">
+          <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+            <h3 className="text-base font-bold text-white flex items-center gap-2">
+              <Play className="w-4 h-4 text-emerald-400" />
+              <span>Week {selectedWeek} Live Player</span>
+              {loadingList && <RefreshCw className="w-3.5 h-3.5 animate-spin text-cyan-400 ml-1" />}
+            </h3>
+            {selectedVideo && (
+              <button
+                onClick={() => handleDeleteChapter(selectedVideo.id)}
+                className="p-1.5 text-slate-500 hover:text-rose-400 transition"
+                title="Delete this chapter"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          {/* Video Player Display */}
+          <div className="aspect-video w-full rounded-2xl bg-black overflow-hidden border border-slate-800 shadow-inner relative flex items-center justify-center">
+            {sourceType === 'youtube' && previewEmbedUrl ? (
+              <iframe
+                src={previewEmbedUrl}
+                title="YouTube Preview"
+                className="w-full h-full border-0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            ) : selectedVideo?.video_url ? (
+              selectedVideo.video_url.includes('youtube.com') || selectedVideo.video_url.includes('youtu.be') ? (
+                <iframe
+                  src={parseYouTubeEmbedUrl(selectedVideo.video_url) || selectedVideo.video_url}
+                  title="Video Player"
+                  className="w-full h-full border-0"
+                  allowFullScreen
+                />
+              ) : (
+                <video
+                  src={selectedVideo.video_url}
+                  controls
+                  poster={selectedVideo.thumbnail_url}
+                  className="w-full h-full object-contain"
+                />
+              )
+            ) : (
+              <div className="text-center p-6 space-y-2">
+                <Film className="w-10 h-10 text-slate-600 mx-auto" />
+                <p className="text-xs text-slate-400">No video published yet for Week {selectedWeek}.</p>
+                <p className="text-[11px] text-slate-500">
+                  Upload an MP4 or paste a YouTube URL on the left to deploy.
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Chapter Metadata Card */}
+          {selectedVideo ? (
+            <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded">
+                    Week {selectedVideo.week_number} Online
+                  </span>
+                  <h4 className="text-sm font-bold text-white mt-1">{selectedVideo.title}</h4>
+                </div>
+                <span className="text-xs text-slate-400 flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5 text-slate-500" />
+                  {Math.round((selectedVideo.duration_seconds || 180) / 60)} min
+                </span>
+              </div>
+
+              {selectedVideo.sop && (
+                <div className="text-xs text-slate-300 bg-slate-900 p-2.5 rounded-xl border border-slate-800">
+                  <strong className="text-slate-400 block text-[10px] uppercase">SOP Protocol:</strong>
+                  {selectedVideo.sop}
+                </div>
+              )}
+
+              {selectedVideo.reading_material && (
+                <p className="text-xs text-slate-400 line-clamp-3">{selectedVideo.reading_material}</p>
+              )}
+
+              {selectedVideo.checklist_items && selectedVideo.checklist_items.length > 0 && (
+                <div className="space-y-1 pt-1">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                    Practical Tasks ({selectedVideo.checklist_items.length})
+                  </span>
+                  <div className="space-y-1">
+                    {selectedVideo.checklist_items.map((it) => (
+                      <div key={it.id} className="text-xs text-slate-300 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0" />
+                        <span>{it.text}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {((selectedVideo.quiz_questions && selectedVideo.quiz_questions.length > 0) || (selectedVideo.quiz_json && selectedVideo.quiz_json.length > 0)) && (
+                <div className="space-y-1 pt-1 border-t border-slate-900">
+                  <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-wider flex items-center gap-1">
+                    <HelpCircle className="w-3 h-3" />
+                    <span>Certification Assessment ({(selectedVideo.quiz_questions || selectedVideo.quiz_json || []).length} Questions)</span>
+                  </span>
+                  <p className="text-[11px] text-slate-400">
+                    Linear quiz automatically embedded in Step 3 for student grading &amp; badge unlock.
+                  </p>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800/80 text-center">
+              <p className="text-xs text-slate-400">Week {selectedWeek} content is currently blank.</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Modal: Create New Course Track */}
+      {showNewCourseModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
+          <div className="w-full max-w-md rounded-3xl bg-slate-900 border border-slate-800 p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <FolderPlus className="w-4 h-4 text-amber-400" />
+                <span>Create New Vocational Track</span>
+              </h3>
+              <button onClick={() => setShowNewCourseModal(false)} className="text-slate-500 hover:text-white">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateNewCourse} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Track Title *</label>
+                <input
+                  type="text"
+                  value={newCourseTitle}
+                  onChange={(e) => setNewCourseTitle(e.target.value)}
+                  placeholder="e.g. Electric Vehicle Maintenance & Battery Repair"
+                  required
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Category</label>
+                <select
+                  value={newCourseCategory}
+                  onChange={(e) => setNewCourseCategory(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500"
+                >
+                  <option value="Technical">Technical</option>
+                  <option value="Energy">Energy</option>
+                  <option value="Agriculture">Agriculture</option>
+                  <option value="Personal Services">Personal Services</option>
+                  <option value="Hospitality">Hospitality</option>
+                  <option value="Creative">Creative</option>
+                </select>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowNewCourseModal(false)}
+                  className="px-4 py-2 rounded-xl text-xs text-slate-400 hover:bg-slate-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isCreatingCourse}
+                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow"
+                >
+                  {isCreatingCourse ? 'Creating...' : 'Create Track'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

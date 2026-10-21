@@ -37,7 +37,7 @@ router = APIRouter(
 )
 
 _ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".webm", ".avi", ".mkv", ".m4v"}
-_MAX_VIDEO_UPLOAD_BYTES = 250 * 1024 * 1024  # 250 MB
+_MAX_VIDEO_UPLOAD_BYTES = 500 * 1024 * 1024  # 500 MB
 
 # Canonical mapping for course slug resolution
 COURSE_SLUG_MAP: Dict[str, Dict[str, Any]] = {
@@ -286,7 +286,7 @@ async def upload_course_week_video(
                         os.remove(temp_input_path)
                     raise HTTPException(
                         status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                        detail="Uploaded video exceeds the 250MB limit.",
+                        detail="Uploaded video exceeds the 500MB limit.",
                     )
                 buffer.write(chunk)
 
@@ -504,6 +504,8 @@ def list_course_week_videos(
             "order_index": ch.order_index,
             "sop": ch.sop,
             "reading_material": ch.reading_material,
+            "quiz_questions": ch.quiz_json,
+            "quiz_json": ch.quiz_json,
             "checklist_items": [
                 {"id": it.id, "text": it.text, "order_index": it.order_index}
                 for it in (ch.checklist_items or [])
@@ -564,6 +566,8 @@ def list_all_course_videos(
             "order_index": ch.order_index,
             "sop": ch.sop,
             "reading_material": ch.reading_material,
+            "quiz_questions": ch.quiz_json,
+            "quiz_json": ch.quiz_json,
             "checklist_items": [
                 {"id": it.id, "text": it.text, "order_index": it.order_index}
                 for it in (ch.checklist_items or [])

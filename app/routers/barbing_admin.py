@@ -35,7 +35,7 @@ router = APIRouter(
 )
 
 _ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".webm", ".avi", ".mkv", ".m4v"}
-_MAX_VIDEO_UPLOAD_BYTES = 250 * 1024 * 1024  # 250 MB
+_MAX_VIDEO_UPLOAD_BYTES = 500 * 1024 * 1024  # 500 MB
 
 
 BARBING_WEEK1_DEFAULT_YOUTUBE_URL = "https://youtu.be/Cn0gMCt5814"
@@ -146,7 +146,7 @@ async def upload_barbing_week1_video(
                         os.remove(temp_input_path)
                     raise HTTPException(
                         status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                        detail="Uploaded video exceeds the 250MB limit.",
+                        detail="Uploaded video exceeds the 500MB limit.",
                     )
                 buffer.write(chunk)
 

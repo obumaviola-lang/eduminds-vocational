@@ -32,13 +32,14 @@ from app.services.video_transcoder import (
     get_video_storage_dir,
     get_thumbnail_storage_dir,
     generate_video_thumbnail,
+    normalize_youtube_embed_url,
     LOCAL_UPLOADS_DIR,
 )
 
 logger = logging.getLogger(__name__)
 
 _ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".webm", ".avi", ".mkv", ".m4v"}
-_MAX_VIDEO_UPLOAD_BYTES = 250 * 1024 * 1024  # 250 MB
+_MAX_VIDEO_UPLOAD_BYTES = 500 * 1024 * 1024  # 500 MB
 
 router = APIRouter(prefix="/api/v1/admin", tags=["Admin & Owner Control Panel"])
 
@@ -287,36 +288,54 @@ def add_or_update_chapter(
     db: Session = Depends(database.get_db),
 ):
     """Add new chapter or update an existing chapter with rich media metadata."""
-    skill = (
-        db.query(models.VocationalSkill)
-        .filter(models.VocationalSkill.id == payload.vocational_skill_id)
-        .first()
-    )
-    if not skill:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Vocational skill ID {payload.vocational_skill_id} not found.",
-        )
-
     chapter = None
     if payload.id:
         chapter = db.query(models.VideoChapter).filter(models.VideoChapter.id == payload.id).first()
 
+    from app.routers.course_videos_admin import resolve_course_skill
+
+    effective_skill_id = payload.vocational_skill_id or payload.course_id or payload.skill_id
+    if not effective_skill_id and chapter:
+        effective_skill_id = chapter.vocational_skill_id
+
+    skill = None
+    if effective_skill_id:
+        skill = db.query(models.VocationalSkill).filter(models.VocationalSkill.id == effective_skill_id).first()
+        if not skill:
+            skill = resolve_course_skill(str(effective_skill_id), db)
+
+    if not skill:
+        skill = db.query(models.VocationalSkill).first()
+        if not skill:
+            skill = resolve_course_skill("barbing", db)
+
+    raw_video = (payload.youtube_url or payload.video_url or payload.stream_url or "").strip()
+    clean_embed = normalize_youtube_embed_url(payload.youtube_url or raw_video) if (payload.youtube_url or raw_video) else None
+    effective_title = (payload.title or "Practical Workshop Module").strip()
+
     if chapter is None:
         # Create new chapter
+        effective_video = clean_embed or payload.video_url or raw_video
+        effective_stream = payload.stream_url or clean_embed or raw_video
+        effective_youtube = payload.youtube_url or (raw_video if "youtu" in raw_video else None)
+        effective_embed = payload.embed_url or clean_embed or raw_video or None
+
         chapter = models.VideoChapter(
-            vocational_skill_id=payload.vocational_skill_id,
-            title=payload.title.strip(),
+            vocational_skill_id=skill.id,
+            title=effective_title,
             week_number=payload.week_number or 1,
-            video_url=payload.video_url,
-            stream_url=payload.stream_url or payload.video_url,
+            video_url=effective_video,
+            stream_url=effective_stream,
+            youtube_url=effective_youtube,
+            embed_url=effective_embed,
             thumbnail_url=payload.thumbnail_url,
-            duration_seconds=payload.duration_seconds or 180.0,
-            start_time=payload.start_time or 0.0,
-            order_index=payload.order_index or 0,
+            duration_seconds=float(payload.duration_seconds or 180.0),
+            start_time=float(payload.start_time or 0.0),
+            order_index=int(payload.order_index or 0),
             reading_material=payload.reading_material,
-            transcript_json=payload.transcript_json,
-            resources_json=payload.resources_json,
+            sop=payload.sop,
+            transcript_json=payload.transcript_json if isinstance(payload.transcript_json, (list, dict)) else None,
+            resources_json=payload.resources_json if isinstance(payload.resources_json, (list, dict)) else None,
         )
         db.add(chapter)
         db.commit()
@@ -324,40 +343,67 @@ def add_or_update_chapter(
         logger.info("Admin %s created new chapter ID %s ('%s')", current_user.username, chapter.id, chapter.title)
     else:
         # Update existing chapter
-        chapter.vocational_skill_id = payload.vocational_skill_id
-        chapter.title = payload.title.strip()
-        chapter.week_number = payload.week_number or chapter.week_number
+        chapter.vocational_skill_id = skill.id
+        chapter.title = effective_title
+        if payload.week_number is not None:
+            chapter.week_number = payload.week_number
+        if payload.youtube_url is not None:
+            chapter.youtube_url = payload.youtube_url
+        if payload.embed_url is not None:
+            chapter.embed_url = payload.embed_url
+        elif clean_embed:
+            chapter.embed_url = clean_embed
+
         if payload.video_url is not None:
-            chapter.video_url = payload.video_url
+            chapter.video_url = clean_embed if (payload.youtube_url or "youtu" in payload.video_url) else payload.video_url
+        elif clean_embed:
+            chapter.video_url = clean_embed
+
         if payload.stream_url is not None:
             chapter.stream_url = payload.stream_url
+        elif payload.video_url is not None:
+            chapter.stream_url = chapter.video_url
         if payload.thumbnail_url is not None:
             chapter.thumbnail_url = payload.thumbnail_url
         if payload.duration_seconds is not None:
-            chapter.duration_seconds = payload.duration_seconds
+            chapter.duration_seconds = float(payload.duration_seconds)
         if payload.start_time is not None:
-            chapter.start_time = payload.start_time
+            chapter.start_time = float(payload.start_time)
         if payload.order_index is not None:
-            chapter.order_index = payload.order_index
+            chapter.order_index = int(payload.order_index)
         if payload.reading_material is not None:
             chapter.reading_material = payload.reading_material
+        if payload.sop is not None:
+            chapter.sop = payload.sop
         if payload.transcript_json is not None:
-            chapter.transcript_json = payload.transcript_json
+            chapter.transcript_json = payload.transcript_json if isinstance(payload.transcript_json, (list, dict)) else None
         if payload.resources_json is not None:
-            chapter.resources_json = payload.resources_json
+            chapter.resources_json = payload.resources_json if isinstance(payload.resources_json, (list, dict)) else None
 
     # Handle checklist items if provided
     if payload.checklist_items is not None:
-        # Clear existing checklist items and replace
         db.query(models.ChecklistItem).filter(models.ChecklistItem.chapter_id == chapter.id).delete()
-        for idx, item_text in enumerate(payload.checklist_items):
-            if item_text and item_text.strip():
-                chk = models.ChecklistItem(
-                    chapter_id=chapter.id,
-                    text=item_text.strip(),
-                    order_index=idx + 1,
-                )
-                db.add(chk)
+        items_list = payload.checklist_items
+        if isinstance(items_list, str):
+            items_list = [s.strip() for s in items_list.split(",") if s.strip()]
+        if isinstance(items_list, list):
+            for idx, item in enumerate(items_list, 1):
+                if isinstance(item, dict):
+                    text_val = str(item.get("text") or item.get("title") or "").strip()
+                    ord_idx = int(item.get("order_index") or idx)
+                elif hasattr(item, "text"):
+                    text_val = str(item.text).strip()
+                    ord_idx = int(getattr(item, "order_index", idx) or idx)
+                else:
+                    text_val = str(item).strip()
+                    ord_idx = idx
+                if text_val:
+                    chk = models.ChecklistItem(
+                        chapter_id=chapter.id,
+                        text=text_val,
+                        order_index=ord_idx,
+                    )
+                    db.add(chk)
 
     db.commit()
     db.refresh(chapter)
@@ -483,6 +529,291 @@ def update_chapter_video(
 
 
 @router.post(
+    "/content/upload",
+    status_code=status.HTTP_200_OK,
+    summary="Unified Course Content & Video Ingestion API",
+    description="Single streamlined endpoint accepting either direct video binary files (with 500MB chunked streaming & transcoding) or YouTube URLs, validating against the Vocational Track and Week, and saving immediately.",
+)
+async def unified_content_upload(
+    course_id: Optional[int] = Form(None),
+    course_slug: Optional[str] = Form(None),
+    course_name: Optional[str] = Form(None),
+    week_number: int = Form(1),
+    title: Optional[str] = Form(None),
+    source_type: Optional[str] = Form("auto"),
+    video_url: Optional[str] = Form(None),
+    youtube_url: Optional[str] = Form(None),
+    file: Optional[UploadFile] = File(None),
+    description: Optional[str] = Form(None),
+    reading_material: Optional[str] = Form(None),
+    sop: Optional[str] = Form(None),
+    order_index: Optional[int] = Form(None),
+    duration_seconds: Optional[float] = Form(None),
+    checklist_items: Optional[str] = Form(None),
+    quiz_questions: Optional[str] = Form(None),
+    quiz_json: Optional[str] = Form(None),
+    transcript_json: Optional[str] = Form(None),
+    resources_json: Optional[str] = Form(None),
+    replace_existing: Optional[bool] = Form(True),
+    current_user: models.User = Depends(auth.admin_required),
+    db: Session = Depends(database.get_db),
+):
+    """
+    Unified course ingestion handler:
+    Accepts either direct video binary file or YouTube URL, validates course & week,
+    transcodes/normalizes, and commits immediately to the curriculum.
+    """
+    from app.routers.course_videos_admin import resolve_course_skill
+    from app.services.video_transcoder import transcode_to_web_mp4
+
+    week_number = max(1, min(int(week_number or 1), 52))
+    effective_identifier = course_id or course_slug or course_name or "barbing"
+    skill = resolve_course_skill(str(effective_identifier), db)
+    clean_slug = re.sub(r"[^a-z0-9]+", "-", skill.title.lower()).strip("-")
+
+    effective_title = (title or f"{skill.title} - Week {week_number} Practical Lab").strip()
+    effective_reading = (reading_material or description or "").strip() or None
+    effective_sop = (sop or "").strip() or None
+
+    public_video_url = None
+    public_stream_url = None
+    public_youtube_url = None
+    public_embed_url = None
+    public_thumb_url = f"/static/thumbnails/{clean_slug}_w{week_number}.jpg"
+    final_duration = float(duration_seconds or 180.0)
+
+    # 1. Direct Binary File Upload
+    if file and file.filename:
+        orig_name = file.filename or "lesson_video.mp4"
+        ext = os.path.splitext(orig_name)[1].lower()
+        if ext not in _ALLOWED_VIDEO_EXTENSIONS:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Unsupported video extension '{ext}'. Allowed formats: {', '.join(sorted(_ALLOWED_VIDEO_EXTENSIONS))}",
+            )
+
+        unique_tag = f"{clean_slug}_w{week_number}_{uuid.uuid4().hex[:8]}"
+        import tempfile
+        temp_input_path = os.path.join(tempfile.gettempdir(), f"{unique_tag}_raw{ext}")
+
+        total_bytes = 0
+        with open(temp_input_path, "wb") as buffer:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                total_bytes += len(chunk)
+                if total_bytes > _MAX_VIDEO_UPLOAD_BYTES:
+                    buffer.close()
+                    if os.path.exists(temp_input_path):
+                        os.remove(temp_input_path)
+                    raise HTTPException(
+                        status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                        detail="Uploaded video exceeds the 500MB limit.",
+                    )
+                buffer.write(chunk)
+
+        if total_bytes == 0:
+            if os.path.exists(temp_input_path):
+                os.remove(temp_input_path)
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Uploaded video file is empty.",
+            )
+
+        target_video_dir = get_video_storage_dir(clean_slug, week_number)
+        target_mp4_name = f"{unique_tag}_web.mp4"
+        target_mp4_path = os.path.join(target_video_dir, target_mp4_name)
+
+        transcode_meta = transcode_to_web_mp4(
+            input_path=temp_input_path,
+            output_path=target_mp4_path,
+            target_width=1920,
+            target_height=1080,
+            target_fps=30,
+            audio_sample_rate=48000,
+        )
+
+        target_thumb_dir = get_thumbnail_storage_dir(clean_slug, week_number)
+        target_thumb_name = f"{unique_tag}_poster.jpg"
+        target_thumb_path = os.path.join(target_thumb_dir, target_thumb_name)
+        thumb_generated = generate_video_thumbnail(target_mp4_path, target_thumb_path, time_offset="00:00:01")
+
+        if os.path.exists(temp_input_path):
+            try:
+                os.remove(temp_input_path)
+            except Exception:
+                pass
+
+        public_video_url = f"/uploads/videos/{clean_slug}/week{week_number}/{target_mp4_name}"
+        public_stream_url = public_video_url
+        public_embed_url = public_video_url
+        if thumb_generated:
+            public_thumb_url = f"/uploads/thumbnails/{clean_slug}/week{week_number}/{target_thumb_name}"
+        final_duration = float(transcode_meta.get("duration_seconds") or final_duration)
+
+    # 2. YouTube or External Stream URL
+    else:
+        raw_url = (youtube_url or video_url or "").strip()
+        if raw_url:
+            clean_embed = normalize_youtube_embed_url(raw_url) or raw_url
+            public_video_url = clean_embed
+            public_stream_url = clean_embed
+            public_embed_url = clean_embed
+            public_youtube_url = raw_url
+        else:
+            public_video_url = "/uploads/sample_video.mp4"
+            public_stream_url = public_video_url
+
+    # 3. Find or Create Chapter
+    chapter = (
+        db.query(models.VideoChapter)
+        .filter(
+            models.VideoChapter.vocational_skill_id == skill.id,
+            models.VideoChapter.week_number == week_number,
+        )
+        .first()
+    )
+
+    # Parse optional json
+    parsed_transcript = None
+    if transcript_json:
+        try:
+            parsed_transcript = json.loads(transcript_json) if isinstance(transcript_json, str) else transcript_json
+        except Exception:
+            pass
+
+    parsed_resources = None
+    if resources_json:
+        try:
+            parsed_resources = json.loads(resources_json) if isinstance(resources_json, str) else resources_json
+        except Exception:
+            pass
+
+    parsed_quiz = None
+    raw_quiz_input = quiz_questions or quiz_json
+    if raw_quiz_input:
+        try:
+            parsed_quiz = json.loads(raw_quiz_input) if isinstance(raw_quiz_input, str) else raw_quiz_input
+        except Exception:
+            pass
+
+    if chapter is None:
+        chapter = models.VideoChapter(
+            vocational_skill_id=skill.id,
+            week_number=week_number,
+            title=effective_title,
+            video_url=public_video_url,
+            stream_url=public_stream_url,
+            youtube_url=public_youtube_url,
+            embed_url=public_embed_url,
+            thumbnail_url=public_thumb_url,
+            duration_seconds=final_duration,
+            start_time=0.0,
+            order_index=int(order_index or week_number),
+            reading_material=effective_reading,
+            sop=effective_sop,
+            quiz_json=parsed_quiz if isinstance(parsed_quiz, (list, dict)) else None,
+            transcript_json=parsed_transcript if isinstance(parsed_transcript, (list, dict)) else None,
+            resources_json=parsed_resources if isinstance(parsed_resources, (list, dict)) else None,
+        )
+        db.add(chapter)
+    else:
+        chapter.title = effective_title
+        if public_video_url:
+            chapter.video_url = public_video_url
+            chapter.stream_url = public_stream_url
+        if public_embed_url:
+            chapter.embed_url = public_embed_url
+        if public_youtube_url:
+            chapter.youtube_url = public_youtube_url
+        if public_thumb_url:
+            chapter.thumbnail_url = public_thumb_url
+        if final_duration:
+            chapter.duration_seconds = final_duration
+        if effective_reading is not None:
+            chapter.reading_material = effective_reading
+        if effective_sop is not None:
+            chapter.sop = effective_sop
+        if order_index is not None:
+            chapter.order_index = int(order_index)
+        if parsed_quiz is not None:
+            chapter.quiz_json = parsed_quiz if isinstance(parsed_quiz, (list, dict)) else None
+        if parsed_transcript is not None:
+            chapter.transcript_json = parsed_transcript if isinstance(parsed_transcript, (list, dict)) else None
+        if parsed_resources is not None:
+            chapter.resources_json = parsed_resources if isinstance(parsed_resources, (list, dict)) else None
+
+    db.commit()
+    db.refresh(chapter)
+
+    # 4. Handle Checklist Items
+    if checklist_items:
+        db.query(models.ChecklistItem).filter(models.ChecklistItem.chapter_id == chapter.id).delete()
+        items_list = None
+        if isinstance(checklist_items, str):
+            try:
+                items_list = json.loads(checklist_items)
+            except Exception:
+                items_list = [s.strip() for s in checklist_items.split("\n") if s.strip()]
+        elif isinstance(checklist_items, list):
+            items_list = checklist_items
+
+        if isinstance(items_list, list):
+            for idx, item in enumerate(items_list, 1):
+                if isinstance(item, dict):
+                    text_val = str(item.get("text") or item.get("title") or "").strip()
+                    ord_idx = int(item.get("order_index") or idx)
+                else:
+                    text_val = str(item).strip()
+                    ord_idx = idx
+                if text_val:
+                    db.add(models.ChecklistItem(chapter_id=chapter.id, text=text_val, order_index=ord_idx))
+            db.commit()
+            db.refresh(chapter)
+
+    logger.info(
+        "Admin %s unified content uploaded for %s Week %s ('%s')",
+        current_user.username,
+        skill.title,
+        week_number,
+        chapter.title,
+    )
+
+    return {
+        "status": "success",
+        "message": f"Successfully published Week {week_number} for {skill.title}.",
+        "source_type": "file" if (file and file.filename) else "youtube",
+        "course": {
+            "id": skill.id,
+            "title": skill.title,
+            "slug": clean_slug,
+            "week_number": week_number,
+        },
+        "chapter": {
+            "id": chapter.id,
+            "title": chapter.title,
+            "week_number": chapter.week_number,
+            "order_index": chapter.order_index,
+            "video_url": chapter.video_url,
+            "stream_url": chapter.stream_url,
+            "youtube_url": chapter.youtube_url,
+            "embed_url": chapter.embed_url,
+            "thumbnail_url": chapter.thumbnail_url,
+            "duration_seconds": chapter.duration_seconds,
+            "reading_material": chapter.reading_material,
+            "sop": chapter.sop,
+            "quiz_questions": chapter.quiz_json,
+            "quiz_json": chapter.quiz_json,
+            "checklist_items": [
+                {"id": it.id, "text": it.text, "order_index": it.order_index}
+                for it in (chapter.checklist_items or [])
+            ],
+        },
+    }
+
+
+@router.post(
     "/upload-video-file",
     status_code=status.HTTP_201_CREATED,
     summary="Sequential one-by-one direct video file uploader for any course and week",
@@ -558,7 +889,7 @@ async def upload_direct_video_file(
                     os.remove(saved_file_path)
                 raise HTTPException(
                     status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                    detail="Uploaded video exceeds the 250MB limit.",
+                    detail="Uploaded video exceeds the 500MB limit.",
                 )
             buffer.write(chunk)
 
@@ -773,6 +1104,14 @@ async def upload_multiple_videos(
                     if not chunk:
                         break
                     total_bytes += len(chunk)
+                    if total_bytes > _MAX_VIDEO_UPLOAD_BYTES:
+                        buffer.close()
+                        if os.path.exists(saved_file_path):
+                            os.remove(saved_file_path)
+                        raise HTTPException(
+                            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                            detail=f"Video file '{orig_name}' exceeds the 500MB limit.",
+                        )
                     buffer.write(chunk)
 
             # Mirror to /var/www/eduminds/uploads/ if available

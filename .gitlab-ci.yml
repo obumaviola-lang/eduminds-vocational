@@ -1,21 +1,96 @@
+# ==============================================================================
+# EduMinds Vocational Platform — GitLab CI/CD Pipeline
+# Optimized for GitLab Shared Runners (Free Tier: 400 compute min/month)
+# ==============================================================================
+
 stages:
+  - build
   - test
+  - deploy
 
 variables:
+  # Pipeline Optimization Variables
+  CI_DISPOSITION: "pipeline"
+  NODE_ENV: "production"
+  # NPM configuration to optimize CI speed & bandwidth
+  npm_config_cache: "$CI_PROJECT_DIR/.npm"
+  npm_config_prefer_offline: "true"
+  npm_config_audit: "false"
+  npm_config_fund: "false"
+  npm_config_update_notifier: "false"
+  # Pip cache directory for backend jobs
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
-  NODE_ENV: "test"
+  # Default Node image (using lightweight Alpine: ~50MB vs ~400MB standard Debian)
+  # Note: Vite 8.x requires Node >=20.19.0; node:20-alpine satisfies lightweight Alpine + Vite engine
+  NODE_IMAGE: "node:20-alpine"
 
-# ── Backend: FastAPI pytest suite ──────────────────────────────────────────
+default:
+  # Auto-cancel redundant pipelines when a new commit is pushed to the same branch
+  # This saves up to 50-70% of monthly free runner minutes
+  interruptible: true
+
+# ── Shared Dependency Caching Anchors ──────────────────────────────────────────
+
+.frontend_cache: &frontend_cache
+  cache:
+    key:
+      files:
+        - frontend/web/package-lock.json
+    paths:
+      - frontend/web/node_modules/
+      - .npm/
+    policy: pull-push
+
+.pip_cache: &pip_cache
+  cache:
+    key:
+      files:
+        - requirements.txt
+    paths:
+      - .cache/pip/
+    policy: pull-push
+
+# ── Stage 1: Build Frontend (Vite + TypeScript) ────────────────────────────────
+
+build_frontend:
+  stage: build
+  image: $NODE_IMAGE
+  <<: *frontend_cache
+  rules:
+    - when: on_success
+  before_script:
+    - cd frontend/web
+  script:
+    - echo "=== [CI/CD Build] Installing frontend dependencies ==="
+    - npm ci --prefer-offline --no-audit --progress=false
+    - echo "=== [CI/CD Build] Compiling TypeScript & Bundling Vite production assets ==="
+    - npm run build
+    - echo "=== [CI/CD Build] Verifying production build artifacts ==="
+    - test -f dist/index.html || (echo "Error: dist/index.html not found" && exit 1)
+    - du -sh dist/
+  artifacts:
+    name: "frontend-dist-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - frontend/web/dist/
+    expire_in: 3 days  # Conserves GitLab Free-Tier 5GB artifact storage quota
+    when: on_success
+
+# ── Stage 2: Test Suites (Backend & Frontend) ─────────────────────────────────
 
 backend_tests:
   stage: test
-  image: python:3.10
+  image: python:3.10-slim
+  <<: *pip_cache
   rules:
-    - when: on_success
-  script:
-    - apt-get update -y && apt-get install -y build-essential curl && rm -rf /var/lib/apt/lists/*
-    - pip install --upgrade pip
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - when: manual
+      allow_failure: true
+  before_script:
+    - python -m pip install --upgrade pip
     - pip install -r requirements.txt
+  script:
+    - echo "=== [CI/CD Test] Running Backend Pytest Suite ==="
     - pytest -q --tb=short
   artifacts:
     when: on_failure
@@ -23,37 +98,76 @@ backend_tests:
       - test-results/
     reports:
       junit: test-results/junit.xml
-
-# ── Frontend: Playwright E2E cross-device suite ────────────────────────────
+    expire_in: 3 days
 
 frontend_e2e:
   stage: test
   image: mcr.microsoft.com/playwright:v1.40.0-jammy
-  rules:
-    - when: on_success
+  needs:
+    - build_frontend
   cache:
-    key: ${CI_COMMIT_REF_SLUG}-frontend
+    key:
+      files:
+        - frontend/web/package-lock.json
     paths:
       - frontend/web/node_modules/
-  script:
-    # Navigate to the frontend web project
+    policy: pull  # Read-only cache to avoid re-uploading duplicate cache
+  rules:
+    # Only run heavy E2E tests automatically on default branch and MRs to conserve runner quotas
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: on_success
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: on_success
+    - when: manual
+      allow_failure: true
+  before_script:
     - cd frontend/web
-
-    # Install project dependencies (--prefer-offline uses cache when available)
-    - npm ci --prefer-offline
-
-    # Install Playwright browsers (Chromium, Firefox, WebKit)
-    - npx playwright install --with-deps
-
-    # Run the E2E test suite (config: frontend/web/e2e/playwright.config.ts)
+  script:
+    - echo "=== [CI/CD Test] Running Playwright E2E Suite ==="
+    - npm ci --prefer-offline --no-audit
+    - npx playwright install --with-deps chromium
     - npx playwright test
-
   artifacts:
     when: on_failure
     paths:
       - frontend/web/playwright-report/
       - frontend/web/test-results/
-    expire_in: 7 days
+    expire_in: 3 days
     reports:
       junit: frontend/web/test-results/junit.xml
 
+# ── Stage 3: Deployment (DigitalOcean Droplet Production Sync) ─────────────────
+
+deploy_droplet:
+  stage: deploy
+  image: alpine:latest  # Lightweight (~5MB) image for fast deploy execution
+  needs:
+    - build_frontend
+  rules:
+    # Manual gate for production deployments to avoid unintended runner consumption
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: manual
+  before_script:
+    - apk add --no-cache openssh-client tar
+    - eval $(ssh-agent -s)
+    - echo "$DROPLET_SSH_KEY" | tr -d '\r' | ssh-add - > /dev/null 2>&1 || true
+    - mkdir -p ~/.ssh
+    - chmod 700 ~/.ssh
+    - echo "$DROPLET_HOST_KEY" >> ~/.ssh/known_hosts || ssh-keyscan -H 67.205.146.185 >> ~/.ssh/known_hosts 2>/dev/null || true
+  script:
+    - echo "=== [CI/CD Deploy] Deploying compiled bundle to DigitalOcean Droplet (67.205.146.185) ==="
+    - tar -czf dist.tar.gz -C frontend/web/dist .
+    - scp -o BatchMode=yes dist.tar.gz root@67.205.146.185:/tmp/dist.tar.gz
+    - |
+      ssh -o BatchMode=yes root@67.205.146.185 "
+        set -e
+        mkdir -p /var/www/eduminds /var/www/eduminds-vocational/frontend/web/dist
+        tar -xzf /tmp/dist.tar.gz -C /var/www/eduminds/
+        tar -xzf /tmp/dist.tar.gz -C /var/www/eduminds-vocational/frontend/web/dist/
+        rm -f /tmp/dist.tar.gz
+        nginx -t && systemctl reload nginx
+        echo 'Production deployment finished successfully!'
+      "
+  environment:
+    name: production
+    url: http://67.205.146.185

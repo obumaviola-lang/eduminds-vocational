@@ -2,64 +2,125 @@
 chapters.py — CRUD endpoints for VideoChapter and ChecklistItem.
 Admins manage chapters; students read them.
 """
-from fastapi import APIRouter, Depends, HTTPException
+import json
+import logging
+from typing import Any, Dict, List, Optional
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from typing import List
 
 from app import auth, database, models, schemas
+from app.services.video_transcoder import normalize_youtube_embed_url
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/chapters", tags=["chapters"])
 
 
 def _resolve_chapter_transcript(ch: models.VideoChapter) -> List[schemas.TranscriptSegmentOut]:
-    if ch.transcript_json and isinstance(ch.transcript_json, list):
-        return [schemas.TranscriptSegmentOut(**seg) for seg in ch.transcript_json]
-    
-    # Generate contextual interactive transcript segments based on chapter title and reading material
+    """Safely adapt chapter transcript cues without failing on missing or mismatched optional fields."""
+    if ch.transcript_json:
+        raw_items = ch.transcript_json
+        if isinstance(raw_items, str):
+            try:
+                raw_items = json.loads(raw_items)
+            except Exception:
+                raw_items = None
+        if isinstance(raw_items, list) and len(raw_items) > 0:
+            parsed: List[schemas.TranscriptSegmentOut] = []
+            for idx, seg in enumerate(raw_items, 1):
+                if isinstance(seg, dict):
+                    seg_id = str(seg.get("id") or seg.get("_id") or f"seg-{ch.id}-{idx}")
+                    try:
+                        s_sec = float(seg.get("startSec") or seg.get("start") or seg.get("start_time") or seg.get("startTime") or 0.0)
+                    except (ValueError, TypeError):
+                        s_sec = 0.0
+                    try:
+                        e_sec = float(seg.get("endSec") or seg.get("end") or seg.get("end_time") or seg.get("endTime") or (s_sec + 45.0))
+                    except (ValueError, TypeError):
+                        e_sec = s_sec + 45.0
+                    text_val = str(seg.get("text") or seg.get("cue") or seg.get("content") or seg.get("label") or "")
+                    parsed.append(schemas.TranscriptSegmentOut(id=seg_id, startSec=s_sec, endSec=e_sec, text=text_val))
+                elif isinstance(seg, str) and seg.strip():
+                    parsed.append(
+                        schemas.TranscriptSegmentOut(
+                            id=f"seg-{ch.id}-{idx}",
+                            startSec=float((idx - 1) * 30),
+                            endSec=float(idx * 30),
+                            text=seg.strip(),
+                        )
+                    )
+            if parsed:
+                return parsed
+
+    # Default contextual interactive transcript segments based on chapter title and reading material
     base_time = float(ch.start_time or 0.0)
     topic = ch.title or "Vocational Practical Training"
     reading = ch.reading_material or ""
     first_sentence = reading.split(".")[0].strip() if reading else f"Welcome to {topic} workshop session"
-    
+
     return [
         schemas.TranscriptSegmentOut(
             id=f"seg-{ch.id}-1",
             startSec=base_time,
             endSec=base_time + 45.0,
-            text=f"Instructor Introduction: Overview of {topic} and required workshop safety protocols."
+            text=f"Instructor Introduction: Overview of {topic} and required workshop safety protocols.",
         ),
         schemas.TranscriptSegmentOut(
             id=f"seg-{ch.id}-2",
             startSec=base_time + 45.0,
             endSec=base_time + 110.0,
-            text=f"Key Demonstration: {first_sentence}. Pay close attention to tool alignment and measurement."
+            text=f"Key Demonstration: {first_sentence}. Pay close attention to tool alignment and measurement.",
         ),
         schemas.TranscriptSegmentOut(
             id=f"seg-{ch.id}-3",
             startSec=base_time + 110.0,
             endSec=base_time + 180.0,
-            text="Field Practice & Quality Inspection: Verify all checklist criteria before power-up or handover."
+            text="Field Practice & Quality Inspection: Verify all checklist criteria before power-up or handover.",
         ),
     ]
 
 
 def _resolve_chapter_resources(ch: models.VideoChapter) -> List[schemas.MediaResourceOut]:
-    if ch.resources_json and isinstance(ch.resources_json, list):
-        return [schemas.MediaResourceOut(**res) for res in ch.resources_json]
+    """Safely adapt workshop media resources without throwing validation errors."""
+    if ch.resources_json:
+        raw_res = ch.resources_json
+        if isinstance(raw_res, str):
+            try:
+                raw_res = json.loads(raw_res)
+            except Exception:
+                raw_res = None
+        if isinstance(raw_res, list) and len(raw_res) > 0:
+            parsed: List[schemas.MediaResourceOut] = []
+            for idx, res in enumerate(raw_res, 1):
+                if isinstance(res, dict):
+                    title_val = str(res.get("title") or res.get("name") or res.get("label") or f"Resource {idx}")
+                    url_val = str(res.get("url") or res.get("link") or res.get("file_url") or "")
+                    type_val = str(res.get("type") or "guide")
+                    size_val = res.get("size_kb") or res.get("size")
+                    try:
+                        size_val = int(size_val) if size_val is not None else None
+                    except (ValueError, TypeError):
+                        size_val = None
+                    parsed.append(schemas.MediaResourceOut(title=title_val, url=url_val, type=type_val, size_kb=size_val))
+                elif isinstance(res, str) and res.strip():
+                    parsed.append(schemas.MediaResourceOut(title=f"Resource {idx}", url=res.strip(), type="guide", size_kb=None))
+            if parsed:
+                return parsed
 
-    # Generate practical workshop resources
+    # Default practical workshop resources
     skill_title = ch.skill.title if ch.skill else "Vocational Track"
     week_num = ch.week_number or 1
+    skill_id = ch.vocational_skill_id or 1
     return [
         schemas.MediaResourceOut(
             title=f"{skill_title} - Week {week_num} Standard Operating Guide",
-            url=f"/api/v1/handbook/{ch.vocational_skill_id}/pdf?week={week_num}",
+            url=f"/api/v1/handbook/{skill_id}/pdf?week={week_num}",
             type="pdf",
             size_kb=245,
         ),
         schemas.MediaResourceOut(
-            title=f"Workshop Technical Schematic: {ch.title}",
-            url=f"/static/schematics/skill_{ch.vocational_skill_id}_week_{week_num}.svg",
+            title=f"Workshop Technical Schematic: {ch.title or 'Practical Blueprint'}",
+            url=f"/static/schematics/skill_{skill_id}_week_{week_num}.svg",
             type="diagram",
             size_kb=85,
         ),
@@ -77,8 +138,7 @@ def _build_chapter_out(
     completed_ids: set,
     checked_checklist_ids: set,
 ) -> schemas.VideoChapterOut:
-    from app.services.video_transcoder import normalize_youtube_embed_url
-
+    """Build a complete, resilient VideoChapterOut response model."""
     chk_items = [
         schemas.ChecklistItemOut(
             id=item.id,
@@ -87,21 +147,24 @@ def _build_chapter_out(
             order_index=item.order_index,
             is_checked=(item.id in checked_checklist_ids),
         )
-        for item in sorted(ch.checklist_items, key=lambda x: x.order_index)
+        for item in sorted(ch.checklist_items or [], key=lambda x: getattr(x, "order_index", 0) or 0)
     ]
 
     skill_title = (ch.skill.title if ch.skill else "").lower()
     is_barbing_w1 = "barbing" in skill_title and ch.week_number == 1
+    raw_video = ch.youtube_url or ch.video_url or ch.stream_url
     ch_youtube = ch.youtube_url or (ch.video_url if ch.video_url and "youtu" in ch.video_url else None) or ("https://youtu.be/Cn0gMCt5814" if is_barbing_w1 else None)
-    ch_embed = ch.embed_url or normalize_youtube_embed_url(ch.video_url or ch_youtube) or ("https://www.youtube.com/embed/Cn0gMCt5814" if is_barbing_w1 else None)
+    ch_embed = ch.embed_url or normalize_youtube_embed_url(raw_video or ch_youtube) or ("https://www.youtube.com/embed/Cn0gMCt5814" if is_barbing_w1 else None)
+    effective_video = ch.video_url or ch_embed or ch_youtube or ""
+    effective_stream = ch.stream_url or effective_video
 
     return schemas.VideoChapterOut(
         id=ch.id,
         vocational_skill_id=ch.vocational_skill_id,
-        title=ch.title,
-        week_number=ch.week_number,
-        video_url=ch.video_url,
-        stream_url=ch.stream_url or ch.video_url,
+        title=ch.title or f"Chapter {ch.id}",
+        week_number=ch.week_number or 1,
+        video_url=effective_video,
+        stream_url=effective_stream,
         youtube_url=ch_youtube,
         embed_url=ch_embed,
         thumbnail_url=ch.thumbnail_url or f"/static/thumbnails/ch_{ch.id}.jpg",
@@ -109,8 +172,10 @@ def _build_chapter_out(
         reading_material=ch.reading_material,
         sop=ch.sop,
         diagram_url=ch.diagram_url,
-        start_time=ch.start_time,
-        order_index=ch.order_index,
+        quiz_json=ch.quiz_json,
+        quiz_questions=ch.quiz_json,
+        start_time=ch.start_time or 0.0,
+        order_index=ch.order_index or 0,
         is_completed=(ch.id in completed_ids),
         checklist_items=chk_items,
         transcript=_resolve_chapter_transcript(ch),
@@ -151,7 +216,7 @@ def list_chapters(
     chapters = (
         db.query(models.VideoChapter)
         .filter(models.VideoChapter.vocational_skill_id == skill_id)
-        .order_by(models.VideoChapter.order_index)
+        .order_by(models.VideoChapter.order_index.asc(), models.VideoChapter.id.asc())
         .all()
     )
 
@@ -168,36 +233,64 @@ def create_chapter(
     db: Session = Depends(database.get_db),
 ):
     """Create a new chapter with optional checklist items. Admin only."""
-    from app.services.video_transcoder import normalize_youtube_embed_url
+    from app.routers.course_videos_admin import resolve_course_skill
 
-    skill = db.query(models.VocationalSkill).filter(models.VocationalSkill.id == payload.vocational_skill_id).first()
+    effective_skill_id = payload.vocational_skill_id or payload.course_id or payload.skill_id
+    skill = None
+    if effective_skill_id:
+        skill = db.query(models.VocationalSkill).filter(models.VocationalSkill.id == effective_skill_id).first()
+        if not skill:
+            skill = resolve_course_skill(str(effective_skill_id), db)
+
     if not skill:
-        raise HTTPException(status_code=404, detail="Vocational skill not found")
+        skill = db.query(models.VocationalSkill).first()
+        if not skill:
+            skill = resolve_course_skill("barbing", db)
 
-    effective_youtube = payload.youtube_url or (payload.video_url if (payload.video_url and "youtu" in payload.video_url) else None)
-    effective_embed = payload.embed_url or normalize_youtube_embed_url(effective_youtube)
+    raw_video = payload.youtube_url or payload.video_url or payload.stream_url or ""
+    effective_youtube = payload.youtube_url or (raw_video if "youtu" in raw_video else None)
+    effective_embed = payload.embed_url or normalize_youtube_embed_url(raw_video) or raw_video
 
     chapter = models.VideoChapter(
-        vocational_skill_id=payload.vocational_skill_id,
-        title=payload.title,
-        week_number=payload.week_number,
-        video_url=payload.video_url,
-        stream_url=payload.stream_url or payload.video_url,
+        vocational_skill_id=skill.id,
+        title=(payload.title or "Practical Workshop Module").strip(),
+        week_number=payload.week_number or 1,
+        video_url=effective_embed or raw_video,
+        stream_url=effective_embed or raw_video,
         youtube_url=effective_youtube,
-        embed_url=effective_embed,
+        embed_url=effective_embed or raw_video,
         thumbnail_url=payload.thumbnail_url,
-        duration_seconds=payload.duration_seconds or 0.0,
+        duration_seconds=float(payload.duration_seconds or 180.0),
         reading_material=payload.reading_material,
         sop=payload.sop,
         diagram_url=payload.diagram_url,
-        start_time=payload.start_time,
-        order_index=payload.order_index,
+        quiz_json=(payload.quiz_json or payload.quiz_questions) if isinstance(payload.quiz_json or payload.quiz_questions, (list, dict)) else None,
+        start_time=float(payload.start_time or 0.0),
+        order_index=int(payload.order_index or 0),
+        transcript_json=payload.transcript_json if isinstance(payload.transcript_json, (list, dict)) else None,
+        resources_json=payload.resources_json if isinstance(payload.resources_json, (list, dict)) else None,
     )
     db.add(chapter)
     db.flush()
 
-    for item in payload.checklist_items:
-        db.add(models.ChecklistItem(chapter_id=chapter.id, text=item.text, order_index=item.order_index))
+    # Handle checklist items gracefully
+    if payload.checklist_items:
+        items_list = payload.checklist_items
+        if isinstance(items_list, str):
+            items_list = [s.strip() for s in items_list.split(",") if s.strip()]
+        if isinstance(items_list, list):
+            for idx, item in enumerate(items_list, 1):
+                if isinstance(item, dict):
+                    text_val = str(item.get("text") or item.get("title") or "").strip()
+                    ord_idx = int(item.get("order_index") or idx)
+                elif hasattr(item, "text"):
+                    text_val = str(item.text).strip()
+                    ord_idx = int(getattr(item, "order_index", idx) or idx)
+                else:
+                    text_val = str(item).strip()
+                    ord_idx = idx
+                if text_val:
+                    db.add(models.ChecklistItem(chapter_id=chapter.id, text=text_val, order_index=ord_idx))
 
     db.commit()
     db.refresh(chapter)
@@ -212,39 +305,65 @@ def update_chapter(
     db: Session = Depends(database.get_db),
 ):
     """Update chapter metadata. Admin only."""
-    from app.services.video_transcoder import normalize_youtube_embed_url
-
     chapter = db.query(models.VideoChapter).filter(models.VideoChapter.id == chapter_id).first()
     if not chapter:
         raise HTTPException(status_code=404, detail="Chapter not found")
 
     if payload.title is not None:
-        chapter.title = payload.title
+        chapter.title = payload.title.strip()
     if payload.week_number is not None:
         chapter.week_number = payload.week_number
-    if payload.video_url is not None:
-        chapter.video_url = payload.video_url
-    if payload.stream_url is not None:
-        chapter.stream_url = payload.stream_url
-    if payload.youtube_url is not None:
-        chapter.youtube_url = payload.youtube_url
-        chapter.embed_url = normalize_youtube_embed_url(payload.youtube_url)
+
+    raw_video = payload.youtube_url or payload.video_url or payload.stream_url
+    if raw_video is not None:
+        clean_embed = normalize_youtube_embed_url(raw_video) or raw_video
+        chapter.video_url = clean_embed
+        chapter.stream_url = clean_embed
+        chapter.embed_url = clean_embed
+        chapter.youtube_url = payload.youtube_url or raw_video
+
     if payload.embed_url is not None:
         chapter.embed_url = payload.embed_url
     if payload.thumbnail_url is not None:
         chapter.thumbnail_url = payload.thumbnail_url
     if payload.duration_seconds is not None:
-        chapter.duration_seconds = payload.duration_seconds
+        chapter.duration_seconds = float(payload.duration_seconds)
     if payload.reading_material is not None:
         chapter.reading_material = payload.reading_material
     if payload.sop is not None:
         chapter.sop = payload.sop
     if payload.diagram_url is not None:
         chapter.diagram_url = payload.diagram_url
+    if payload.quiz_json is not None or payload.quiz_questions is not None:
+        quiz_data = payload.quiz_json or payload.quiz_questions
+        chapter.quiz_json = quiz_data if isinstance(quiz_data, (list, dict)) else None
     if payload.start_time is not None:
-        chapter.start_time = payload.start_time
+        chapter.start_time = float(payload.start_time)
     if payload.order_index is not None:
-        chapter.order_index = payload.order_index
+        chapter.order_index = int(payload.order_index)
+    if payload.transcript_json is not None:
+        chapter.transcript_json = payload.transcript_json if isinstance(payload.transcript_json, (list, dict)) else None
+    if payload.resources_json is not None:
+        chapter.resources_json = payload.resources_json if isinstance(payload.resources_json, (list, dict)) else None
+
+    if payload.checklist_items is not None:
+        db.query(models.ChecklistItem).filter(models.ChecklistItem.chapter_id == chapter.id).delete()
+        items_list = payload.checklist_items
+        if isinstance(items_list, str):
+            items_list = [s.strip() for s in items_list.split(",") if s.strip()]
+        if isinstance(items_list, list):
+            for idx, item in enumerate(items_list, 1):
+                if isinstance(item, dict):
+                    text_val = str(item.get("text") or item.get("title") or "").strip()
+                    ord_idx = int(item.get("order_index") or idx)
+                elif hasattr(item, "text"):
+                    text_val = str(item.text).strip()
+                    ord_idx = int(getattr(item, "order_index", idx) or idx)
+                else:
+                    text_val = str(item).strip()
+                    ord_idx = idx
+                if text_val:
+                    db.add(models.ChecklistItem(chapter_id=chapter.id, text=text_val, order_index=ord_idx))
 
     db.commit()
     db.refresh(chapter)
@@ -263,3 +382,4 @@ def delete_chapter(
         raise HTTPException(status_code=404, detail="Chapter not found")
     db.delete(chapter)
     db.commit()
+

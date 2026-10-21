@@ -153,7 +153,7 @@ def transcode_to_web_mp4(
                 stderr=subprocess.PIPE,
                 text=True,
                 check=False,
-                timeout=300,
+                timeout=900,
             )
 
             if process.returncode == 0 and os.path.exists(output_path) and os.path.getsize(output_path) > 0:
