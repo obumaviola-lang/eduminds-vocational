@@ -919,23 +919,27 @@ export default function Classroom() {
       // localStorage may be disabled
     }
 
-    if (mode !== 'en' && !fallbackPidginReading && readingMaterial) {
+    if (mode !== 'en' && readingMaterial) {
       setFallbackTranslating(true)
       try {
+        const targetDialect = mode === 'dual' ? 'pcm' : mode
         const res = await translateLessonModule({
           title: `Week ${selectedWeek} Technical Guide`,
           reading_material: readingMaterial,
           trackSlug,
           weekNumber: selectedWeek,
-        })
-        if (res.pidgin?.reading_material) {
-          setFallbackPidginReading(res.pidgin.reading_material)
+        }, targetDialect)
+        const translatedContent = res.localized?.reading_material || res.pidgin?.reading_material
+        if (translatedContent) {
+          setFallbackPidginReading(translatedContent)
         }
       } catch (err) {
         console.warn('Fallback reading translation error:', err)
       } finally {
         setFallbackTranslating(false)
       }
+    } else {
+      setFallbackPidginReading(null)
     }
   }
 
@@ -2288,27 +2292,36 @@ export default function Classroom() {
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => scrollToSection('section-video', 2)}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      padding: '10px 18px',
-                      borderRadius: '12px',
-                      background: 'rgba(34,211,238,0.12)',
-                      border: '1px solid rgba(34,211,238,0.4)',
-                      color: '#22d3ee',
-                      fontSize: '0.85rem',
-                      fontWeight: 800,
-                      cursor: 'pointer',
-                      transition: 'all 0.15s ease',
-                    }}
-                  >
-                    <span>Jump to Video ↓</span>
-                    <ArrowRight size={16} />
-                  </button>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <LocalizedLessonToggle
+                      id="classroom-step1-banner-lang-toggle"
+                      currentLanguage={classroomLangMode}
+                      onLanguageChange={handleClassroomLangChange}
+                      isLoading={fallbackTranslating}
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('section-video', 2)}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        padding: '10px 18px',
+                        borderRadius: '12px',
+                        background: 'rgba(34,211,238,0.12)',
+                        border: '1px solid rgba(34,211,238,0.4)',
+                        color: '#22d3ee',
+                        fontSize: '0.85rem',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                        transition: 'all 0.15s ease',
+                      }}
+                    >
+                      <span>Jump to Video ↓</span>
+                      <ArrowRight size={16} />
+                    </button>
+                  </div>
                 </div>
 
                 {/* Standard Operating Procedure (SOP) Callout */}

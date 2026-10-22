@@ -18,20 +18,26 @@ interface VideoTranscriptSyncProps {
 export const VideoTranscriptSync: React.FC<VideoTranscriptSyncProps> = ({ segments, currentTime, onSeek }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [languageMode, setLanguageMode] = useState<LessonLanguageMode>('en');
+  const [currentTranslatedLang, setCurrentTranslatedLang] = useState<string>('en');
   const [translatedSegments, setTranslatedSegments] = useState<Record<string, string>>({});
   const [isTranslating, setIsTranslating] = useState(false);
 
   const handleLanguageChange = async (mode: LessonLanguageMode) => {
     setLanguageMode(mode);
-    if (mode !== 'en' && Object.keys(translatedSegments).length === 0 && segments.length > 0) {
+    if (mode !== 'en' && segments.length > 0) {
+      const targetLang = mode === 'dual' ? 'pcm' : mode;
+      if (currentTranslatedLang === targetLang && Object.keys(translatedSegments).length > 0) {
+        return;
+      }
       setIsTranslating(true);
       try {
         const translations: Record<string, string> = {};
         for (const seg of segments) {
-          const res = await translateText(seg.text, 'pcm', 'video chapter transcript, vocational workshop');
+          const res = await translateText(seg.text, targetLang, 'video chapter transcript, vocational workshop');
           translations[seg.id] = res.translated;
         }
         setTranslatedSegments(translations);
+        setCurrentTranslatedLang(targetLang);
       } catch (err) {
         console.warn('Transcript translation error:', err);
       } finally {
@@ -40,8 +46,10 @@ export const VideoTranscriptSync: React.FC<VideoTranscriptSyncProps> = ({ segmen
     }
   };
 
+  const isVernacular = languageMode !== 'en' && languageMode !== 'dual';
+
   const filteredSegments = segments.filter(seg => {
-    const textToMatch = languageMode === 'pcm' && translatedSegments[seg.id]
+    const textToMatch = isVernacular && translatedSegments[seg.id]
       ? translatedSegments[seg.id]
       : seg.text;
     return textToMatch.toLowerCase().includes(searchTerm.toLowerCase());
@@ -71,7 +79,7 @@ export const VideoTranscriptSync: React.FC<VideoTranscriptSyncProps> = ({ segmen
       <div className="flex-1 overflow-y-auto space-y-1.5 pr-1 custom-scrollbar">
         {filteredSegments.map(seg => {
           const isActive = currentTime >= seg.startSec && currentTime < seg.endSec;
-          const pidginText = translatedSegments[seg.id];
+          const localizedText = translatedSegments[seg.id];
 
           return (
             <button
@@ -87,14 +95,14 @@ export const VideoTranscriptSync: React.FC<VideoTranscriptSyncProps> = ({ segmen
                 {Math.floor(seg.startSec / 60)}:{String(Math.floor(seg.startSec % 60)).padStart(2, '0')}
               </span>
               <div className="flex-1 leading-relaxed space-y-0.5">
-                {languageMode === 'pcm' ? (
-                  <span className="text-emerald-300">{pidginText || seg.text}</span>
+                {isVernacular ? (
+                  <span className="text-emerald-300">{localizedText || seg.text}</span>
                 ) : languageMode === 'dual' ? (
                   <>
                     <div>{seg.text}</div>
-                    {pidginText && (
+                    {localizedText && (
                       <div className="text-[11px] text-emerald-400 font-medium">
-                        🇳🇬 {pidginText}
+                        🇳🇬 {localizedText}
                       </div>
                     )}
                   </>

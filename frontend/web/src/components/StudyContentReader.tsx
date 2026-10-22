@@ -29,7 +29,24 @@ import { exportModuleAsPdf, exportTrackFullCurriculumPdf } from '../utils/pdfExp
 import { getWeeklyQuiz } from '../data/quizzes/trackQuizzes'
 import AutomatedQuizModal from './AutomatedQuizModal'
 import { LocalizedLessonToggle, type LessonLanguageMode } from './LocalizedLessonToggle'
-import { translateLessonModule, type LessonTranslationResult } from '../services/translationApi'
+import { translateLessonModule, translateText, type LessonTranslationResult } from '../services/translationApi'
+
+function getLanguageDialectLabel(mode: LessonLanguageMode): { name: string; flag: string; badge: string; prefix: string } {
+  switch (mode) {
+    case 'yo':
+      return { name: 'Yorùbá', flag: '🇳🇬', badge: 'Yorùbá • NKENNEAi', prefix: '🇳🇬 Yorùbá' }
+    case 'ha':
+      return { name: 'Hausa', flag: '🇳🇬', badge: 'Hausa • NKENNEAi', prefix: '🇳🇬 Hausa' }
+    case 'ig':
+      return { name: 'Igbo', flag: '🇳🇬', badge: 'Igbo • NKENNEAi', prefix: '🇳🇬 Igbo' }
+    case 'pcm':
+      return { name: 'Naijá', flag: '🇳🇬', badge: 'Naijá • NKENNEAi', prefix: '🇳🇬 Naijá' }
+    case 'dual':
+      return { name: 'Dual View', flag: '🔀', badge: 'Dual View (🇬🇧 & 🇳🇬)', prefix: '🇳🇬 Naijá' }
+    default:
+      return { name: 'English', flag: '🇬🇧', badge: 'English Standard', prefix: '🇬🇧 English' }
+  }
+}
 
 interface StudyContentReaderProps {
   studyModule: StudyModuleData
@@ -74,19 +91,28 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
       // localStorage may be disabled
     }
 
-    if (mode !== 'en' && !translatedData) {
+    if (mode !== 'en') {
+      const targetLang = mode === 'dual' ? 'pcm' : mode
+      // If already cached in state for this target language, don't re-fetch
+      if (translatedData && translatedData.target_lang === targetLang) {
+        return
+      }
+
       setIsTranslating(true)
       try {
-        const res = await translateLessonModule({
-          title: studyModule.title,
-          subtitle: studyModule.subtitle,
-          overview: studyModule.overview,
-          keyTakeaways: studyModule.keyTakeaways,
-          technicalSops: studyModule.technicalSops,
-          reading_material: studyModule.markdownBody,
-          trackSlug: studyModule.trackSlug,
-          weekNumber: studyModule.weekNumber,
-        })
+        const res = await translateLessonModule(
+          {
+            title: studyModule.title,
+            subtitle: studyModule.subtitle,
+            overview: studyModule.overview,
+            keyTakeaways: studyModule.keyTakeaways,
+            technicalSops: studyModule.technicalSops,
+            reading_material: studyModule.markdownBody,
+            trackSlug: studyModule.trackSlug,
+            weekNumber: studyModule.weekNumber,
+          },
+          targetLang
+        )
         setTranslatedData(res)
       } catch (err) {
         console.warn('Could not fetch lesson translation:', err)
@@ -102,6 +128,10 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
       handleLanguageChange(languageMode)
     }
   }, [studyModule.id])
+
+  const isVernacular = languageMode !== 'en' && languageMode !== 'dual'
+  const activeLocalized = translatedData?.localized || translatedData?.pidgin
+  const dialectInfo = getLanguageDialectLabel(languageMode)
 
   useEffect(() => {
     if ('speechSynthesis' in window) {
@@ -121,11 +151,11 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
       window.speechSynthesis.cancel()
       setIsSpeaking(false)
     } else {
-      const titleToRead = languageMode === 'pcm' && translatedData?.pidgin?.title ? translatedData.pidgin.title : studyModule.title
-      const subtitleToRead = languageMode === 'pcm' && translatedData?.pidgin?.subtitle ? translatedData.pidgin.subtitle : studyModule.subtitle
-      const overviewToRead = languageMode === 'pcm' && translatedData?.pidgin?.overview ? translatedData.pidgin.overview : studyModule.overview
-      const takeawaysToRead = languageMode === 'pcm' && translatedData?.pidgin?.keyTakeaways?.length
-        ? translatedData.pidgin.keyTakeaways.join('. ')
+      const titleToRead = isVernacular && activeLocalized?.title ? activeLocalized.title : studyModule.title
+      const subtitleToRead = isVernacular && activeLocalized?.subtitle ? activeLocalized.subtitle : studyModule.subtitle
+      const overviewToRead = isVernacular && activeLocalized?.overview ? activeLocalized.overview : studyModule.overview
+      const takeawaysToRead = isVernacular && activeLocalized?.keyTakeaways?.length
+        ? activeLocalized.keyTakeaways.join('. ')
         : studyModule.keyTakeaways.join('. ')
       const textToRead = `${titleToRead}. ${subtitleToRead}. Overview: ${overviewToRead}. Key takeaways: ${takeawaysToRead}`
       const utterance = new SpeechSynthesisUtterance(textToRead)
@@ -571,6 +601,23 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
               Offline Ready
             </span>
           </div>
+
+          {/* Prominent Localized Lesson Toggle (Multi-Dialect: Naijá, Yorùbá, Hausa, Igbo) */}
+          <div id="reader-top-toggle-container" style={{ display: 'flex', alignItems: 'center' }}>
+            <LocalizedLessonToggle
+              id="reader-top-lang-toggle"
+              currentLanguage={languageMode}
+              onLanguageChange={handleLanguageChange}
+              isLoading={isTranslating}
+              weekNumber={studyModule.weekNumber}
+              courseId={studyModule.trackSlug}
+              currentText={studyModule.title}
+              onTranslate={async (txt, lang) => {
+                const res = await translateText(txt, lang === 'dual' ? 'pcm' : lang)
+                return res.translated
+              }}
+            />
+          </div>
         </div>
 
         {/* Title, Subtitle, and Quick Reader Controls */}
@@ -586,13 +633,13 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
                 letterSpacing: '-0.01em',
               }}
             >
-              {languageMode === 'pcm' && translatedData?.pidgin?.title
-                ? translatedData.pidgin.title
+              {isVernacular && activeLocalized?.title
+                ? activeLocalized.title
                 : studyModule.title}
             </h2>
-            {languageMode === 'dual' && translatedData?.pidgin?.title && (
+            {languageMode === 'dual' && activeLocalized?.title && (
               <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: '#34d399', fontWeight: 600 }}>
-                🇳🇬 Naijá: {translatedData.pidgin.title}
+                {dialectInfo.prefix}: {activeLocalized.title}
               </p>
             )}
             <p
@@ -603,13 +650,13 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
                 lineHeight: 1.45,
               }}
             >
-              {languageMode === 'pcm' && translatedData?.pidgin?.subtitle
-                ? translatedData.pidgin.subtitle
+              {isVernacular && activeLocalized?.subtitle
+                ? activeLocalized.subtitle
                 : studyModule.subtitle}
             </p>
-            {languageMode === 'dual' && translatedData?.pidgin?.subtitle && (
+            {languageMode === 'dual' && activeLocalized?.subtitle && (
               <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: '#6ee7b7' }}>
-                🇳🇬 Naijá: {translatedData.pidgin.subtitle}
+                {dialectInfo.prefix}: {activeLocalized.subtitle}
               </p>
             )}
           </div>
@@ -707,8 +754,20 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
               </button>
             </div>
 
-            {/* Localized Language / Nigerian Pidgin Toggle (NKENNEAi) - unconditionally injected */}
-            <LocalizedLessonToggle currentLanguage={languageMode} onLanguageChange={handleLanguageChange} isLoading={isTranslating} />
+            {/* Localized Language / Multi-Dialect Toggle (NKENNEAi) */}
+            <LocalizedLessonToggle
+              id="reader-toolbar-lang-toggle"
+              currentLanguage={languageMode}
+              onLanguageChange={handleLanguageChange}
+              isLoading={isTranslating}
+              weekNumber={studyModule.weekNumber}
+              courseId={studyModule.trackSlug}
+              currentText={studyModule.title}
+              onTranslate={async (txt, lang) => {
+                const res = await translateText(txt, lang === 'dual' ? 'pcm' : lang)
+                return res.translated
+              }}
+            />
 
             {/* TTS Listen Button */}
             <button
@@ -867,10 +926,10 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
             <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#06d6a0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              {languageMode === 'pcm'
-                ? 'Important Points to Remember (Naijá • NKENNEAi)'
+              {isVernacular
+                ? `Important Points to Remember (${dialectInfo.badge})`
                 : languageMode === 'dual'
-                ? 'Core Study Takeaways (English 🇬🇧 & Nigerian Pidgin 🇳🇬)'
+                ? `Core Study Takeaways (Dual View 🇬🇧 & ${dialectInfo.name})`
                 : 'Core Study Takeaways'}
             </span>
             {languageMode !== 'en' && (
@@ -880,8 +939,8 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
             )}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            {(languageMode === 'pcm' && translatedData?.pidgin?.keyTakeaways?.length
-              ? translatedData.pidgin.keyTakeaways
+            {(isVernacular && activeLocalized?.keyTakeaways?.length
+              ? activeLocalized.keyTakeaways
               : studyModule.keyTakeaways
             ).slice(0, 3).map((takeaway, idx) => (
               <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
@@ -889,9 +948,9 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
                   <CheckCircle2 size={13} style={{ color: '#06d6a0', marginTop: '2px', flexShrink: 0 }} />
                   <span>{takeaway}</span>
                 </div>
-                {languageMode === 'dual' && translatedData?.pidgin?.keyTakeaways?.[idx] && (
+                {languageMode === 'dual' && activeLocalized?.keyTakeaways?.[idx] && (
                   <div style={{ marginLeft: '19px', fontSize: '0.78rem', color: '#34d399', fontStyle: 'italic' }}>
-                    🇳🇬 Naijá: {translatedData.pidgin.keyTakeaways[idx]}
+                    {dialectInfo.prefix}: {activeLocalized.keyTakeaways[idx]}
                   </div>
                 )}
               </div>
@@ -979,20 +1038,20 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
             ) : (
               <div>
                 <h3 style={{ margin: '0 0 12px', fontSize: '1.2rem', fontWeight: 800, color: '#ffffff' }}>
-                  {languageMode === 'pcm'
-                    ? 'Module Overview & Learning Concepts (Naijá • NKENNEAi)'
+                  {isVernacular
+                    ? `Module Overview & Learning Concepts (${dialectInfo.badge})`
                     : languageMode === 'dual'
-                    ? 'Module Overview & Learning Concepts (Dual View 🇬🇧 & 🇳🇬)'
+                    ? `Module Overview & Learning Concepts (Dual View 🇬🇧 & ${dialectInfo.name})`
                     : 'Module Overview & Learning Concepts'}
                 </h3>
                 <p style={{ margin: '0 0 16px', color: '#cbd5e1' }}>
-                  {languageMode === 'pcm' && translatedData?.pidgin?.overview
-                    ? translatedData.pidgin.overview
+                  {isVernacular && activeLocalized?.overview
+                    ? activeLocalized.overview
                     : studyModule.overview}
                 </p>
 
-                {/* Dual View Pidgin Overview Box */}
-                {languageMode === 'dual' && translatedData?.pidgin?.overview && (
+                {/* Dual View Localized Overview Box */}
+                {languageMode === 'dual' && activeLocalized?.overview && (
                   <div
                     style={{
                       margin: '12px 0 16px',
@@ -1007,9 +1066,9 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.74rem', fontWeight: 800, color: '#06d6a0', textTransform: 'uppercase', marginBottom: '6px' }}>
                       <Sparkles size={12} />
-                      <span>NKENNEAi Nigerian Pidgin (Naijá) Translation</span>
+                      <span>NKENNEAi {dialectInfo.name} Translation</span>
                     </div>
-                    <p style={{ margin: 0 }}>{translatedData.pidgin.overview}</p>
+                    <p style={{ margin: 0 }}>{activeLocalized.overview}</p>
                   </div>
                 )}
                 {studyModule.markdownBody && (
@@ -1047,10 +1106,10 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Wrench size={16} style={{ color: '#06d6a0' }} />
                 <span style={{ fontSize: '0.88rem', fontWeight: 800, color: '#f8fafc' }}>
-                  {languageMode === 'pcm'
-                    ? `Technical Standard Operating Procedures (SOPs) — Naijá Pidgin Guide (${studyModule.technicalSops.length} Steps)`
+                  {isVernacular
+                    ? `Technical Standard Operating Procedures (SOPs) — ${dialectInfo.name} Guide (${studyModule.technicalSops.length} Steps)`
                     : languageMode === 'dual'
-                    ? `Technical Standard Operating Procedures (SOPs) — Dual English & Naijá (${studyModule.technicalSops.length} Steps)`
+                    ? `Technical Standard Operating Procedures (SOPs) — Dual English & ${dialectInfo.name} (${studyModule.technicalSops.length} Steps)`
                     : `Technical Standard Operating Procedures (SOPs) — ${studyModule.technicalSops.length} Steps`}
                 </span>
               </div>
@@ -1066,11 +1125,11 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
               <div style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 {studyModule.technicalSops.map((sop, idx) => {
                   const isChecked = !!completedSopSteps[sop.stepNumber]
-                  const translatedSop = translatedData?.pidgin?.technicalSops?.[idx]
-                  const titleToDisplay = languageMode === 'pcm' && translatedSop?.title ? translatedSop.title : sop.title
-                  const actionToDisplay = languageMode === 'pcm' && translatedSop?.action ? translatedSop.action : sop.action
-                  const cautionToDisplay = languageMode === 'pcm' && translatedSop?.caution ? translatedSop.caution : sop.caution
-                  const metricToDisplay = languageMode === 'pcm' && translatedSop?.standardMetric ? translatedSop.standardMetric : sop.standardMetric
+                  const translatedSop = activeLocalized?.technicalSops?.[idx]
+                  const titleToDisplay = isVernacular && translatedSop?.title ? translatedSop.title : sop.title
+                  const actionToDisplay = isVernacular && translatedSop?.action ? translatedSop.action : sop.action
+                  const cautionToDisplay = isVernacular && translatedSop?.caution ? translatedSop.caution : sop.caution
+                  const metricToDisplay = isVernacular && translatedSop?.standardMetric ? translatedSop.standardMetric : sop.standardMetric
 
                   return (
                     <div
@@ -1115,7 +1174,7 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
                           {actionToDisplay}
                         </p>
 
-                        {/* Dual View Naijá SOP Pill */}
+                        {/* Dual View Localized SOP Pill */}
                         {languageMode === 'dual' && translatedSop && (
                           <div
                             style={{
@@ -1130,7 +1189,7 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
                             }}
                           >
                             <span style={{ fontSize: '0.7rem', fontWeight: 800, color: '#06d6a0', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                              🇳🇬 Naijá Step Instruction
+                              {dialectInfo.prefix} Step Instruction
                             </span>
                             <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#f8fafc' }}>
                               {translatedSop.title}
@@ -1175,7 +1234,7 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
                               marginTop: '2px',
                             }}
                           >
-                            <span style={{ color: '#f59e0b' }}>⚠️ Naijá Warning:</span>
+                            <span style={{ color: '#f59e0b' }}>⚠️ {dialectInfo.name} Warning:</span>
                             <span>{translatedSop.caution}</span>
                           </div>
                         )}

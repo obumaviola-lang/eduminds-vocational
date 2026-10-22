@@ -61,6 +61,14 @@ export interface LessonTranslationResult {
     technicalSops: SopStepTranslation[]
     reading_material: string
   }
+  localized?: {
+    title: string
+    subtitle: string
+    overview: string
+    keyTakeaways: string[]
+    technicalSops: SopStepTranslation[]
+    reading_material: string
+  }
 }
 
 export interface PreviewTranslationResult {
@@ -211,32 +219,108 @@ function generateFallbackPidginLesson(
       .replace(/marine workshop safety/gi, 'marine workshop safety rules')
   }
 
-  const pidginSops: SopStepTranslation[] = (lesson.technicalSops || []).map((sop, idx) => ({
-    stepNumber: sop.stepNumber || idx + 1,
-    title: toPidgin(sop.title || `Step ${idx + 1}`),
-    action: toPidgin(sop.action || ''),
-    caution: sop.caution ? toPidgin(sop.caution) : null,
-    standardMetric: sop.standardMetric || null,
-    original: {
-      title: sop.title || '',
-      action: sop.action || '',
-      caution: sop.caution || null,
-      standardMetric: sop.standardMetric || null,
-    },
-    pidgin: {
-      title: toPidgin(sop.title || `Step ${idx + 1}`),
-      action: toPidgin(sop.action || ''),
-      caution: sop.caution ? toPidgin(sop.caution) : null,
-      standardMetric: sop.standardMetric || null,
-    },
-  }))
+  const toYoruba = (text: string = '') => {
+    return text
+      .replace(/standard operating procedures?/gi, 'àwọn ọ̀nà tó tọ́ láti ṣe iṣẹ́ náà (SOPs)')
+      .replace(/operating procedures?/gi, 'ìlànà iṣẹ́')
+      .replace(/learning objectives/gi, 'àwọn ohun tí a ó kọ́')
+      .replace(/key takeaways/gi, 'àwọn kókó pàtàkì')
+      .replace(/core study takeaways/gi, 'àwọn ẹ̀kọ́ pàtàkì tí o gbọ́dọ̀ mọ̀')
+      .replace(/module overview/gi, 'àkópọ̀ ẹ̀kọ́ náà')
+      .replace(/caution/gi, 'ìkìlọ̀ / kíyèsára')
+      .replace(/warning/gi, 'ìkìlọ̀ pàtàkì')
+      .replace(/standard metric/gi, 'ìwọ̀n tó péye')
+      .replace(/action/gi, 'ohun tí o gbọ́dọ̀ ṣe')
+      .replace(/marine engine/gi, 'ẹ́ńjìnnì ọkọ̀ ojú omi')
+      .replace(/disconnect/gi, 'pa iná tàbí yọ okun')
+      .replace(/ensure/gi, 'rí i dájú pé o')
+      .replace(/inspect/gi, 'ṣe àyẹ̀wò dáadáa')
+  }
+
+  const toHausa = (text: string = '') => {
+    return text
+      .replace(/standard operating procedures?/gi, 'daidaitattun tsare-tsaren aiki (SOPs)')
+      .replace(/operating procedures?/gi, 'tsarin aiki')
+      .replace(/learning objectives/gi, 'abubuwan da za a koya')
+      .replace(/key takeaways/gi, 'muhimman abubuwan da aka koya')
+      .replace(/core study takeaways/gi, 'muhimman abubuwan da ya kamata a sani')
+      .replace(/module overview/gi, 'taƙaitaccen bayanin darasi')
+      .replace(/caution/gi, 'kula sosai / gargaɗi')
+      .replace(/warning/gi, 'gargaɗi mai ƙarfi')
+      .replace(/standard metric/gi, 'daidai gwargwado')
+      .replace(/action/gi, 'abin da za a yi')
+      .replace(/marine engine/gi, 'injiniyar jirgin ruwa')
+      .replace(/disconnect/gi, 'kashe ko cire waya')
+      .replace(/ensure/gi, 'tabbatar cewa ka')
+      .replace(/inspect/gi, 'bincika da kyau')
+  }
+
+  const toIgbo = (text: string = '') => {
+    return text
+      .replace(/standard operating procedures?/gi, 'usoro ziri ezi eji arụ ọrụ (SOPs)')
+      .replace(/operating procedures?/gi, 'usoro ọrụ')
+      .replace(/learning objectives/gi, 'ihe ndị a ga-amụta')
+      .replace(/key takeaways/gi, 'isi ihe ndị dị mkpa')
+      .replace(/core study takeaways/gi, 'ihe ndị kacha mkpa ị ga-ejide n\'aka')
+      .replace(/module overview/gi, 'nchịkọta nkuzi')
+      .replace(/caution/gi, 'kpachara anya / ịdọ aka na ntị')
+      .replace(/warning/gi, 'oke ịdọ aka na ntị')
+      .replace(/standard metric/gi, 'ọtụtụ ziri ezi')
+      .replace(/action/gi, 'ihe ị ga-eme')
+      .replace(/marine engine/gi, 'igwe ụgbọ mmiri')
+      .replace(/disconnect/gi, 'gbanyụọ ma ọ bụ kwupu')
+      .replace(/ensure/gi, 'gbaa mbọ hụ na ị')
+      .replace(/inspect/gi, 'nyochaa nke ọma')
+  }
+
+  const translateTextByLang = (txt: string = '') => {
+    if (targetLang === 'yo') return toYoruba(txt)
+    if (targetLang === 'ha') return toHausa(txt)
+    if (targetLang === 'ig') return toIgbo(txt)
+    return toPidgin(txt)
+  }
+
+  const localizedSops: SopStepTranslation[] = (lesson.technicalSops || []).map((sop, idx) => {
+    const transTitle = translateTextByLang(sop.title || `Step ${idx + 1}`)
+    const transAction = translateTextByLang(sop.action || '')
+    const transCaution = sop.caution ? translateTextByLang(sop.caution) : null
+    const transMetric = sop.standardMetric || null
+    return {
+      stepNumber: sop.stepNumber || idx + 1,
+      title: transTitle,
+      action: transAction,
+      caution: transCaution,
+      standardMetric: transMetric,
+      original: {
+        title: sop.title || '',
+        action: sop.action || '',
+        caution: sop.caution || null,
+        standardMetric: sop.standardMetric || null,
+      },
+      pidgin: {
+        title: transTitle,
+        action: transAction,
+        caution: transCaution,
+        standardMetric: transMetric,
+      },
+    }
+  })
+
+  const localizedData = {
+    title: translateTextByLang(lesson.title || 'Lesson Guide'),
+    subtitle: translateTextByLang(lesson.subtitle || ''),
+    overview: translateTextByLang(lesson.overview || ''),
+    keyTakeaways: (lesson.keyTakeaways || []).map(translateTextByLang),
+    technicalSops: localizedSops,
+    reading_material: translateTextByLang(lesson.reading_material || ''),
+  }
 
   return {
     trackSlug: lesson.trackSlug,
     weekNumber: lesson.weekNumber,
     source_lang: 'en',
     target_lang: targetLang,
-    provider: 'NKENNEAi (Offline Fallback Engine)',
+    provider: `NKENNEAi (${targetLang.toUpperCase()} Fallback Engine)`,
     english: {
       title: lesson.title,
       subtitle: lesson.subtitle,
@@ -245,14 +329,8 @@ function generateFallbackPidginLesson(
       technicalSops: lesson.technicalSops,
       reading_material: lesson.reading_material,
     },
-    pidgin: {
-      title: toPidgin(lesson.title || 'Lesson Guide'),
-      subtitle: toPidgin(lesson.subtitle || ''),
-      overview: toPidgin(lesson.overview || ''),
-      keyTakeaways: (lesson.keyTakeaways || []).map(toPidgin),
-      technicalSops: pidginSops,
-      reading_material: toPidgin(lesson.reading_material || ''),
-    },
+    pidgin: localizedData,
+    localized: localizedData,
   }
 }
 

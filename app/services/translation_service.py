@@ -118,6 +118,135 @@ VOCATIONAL_PIDGIN_DICTIONARY: Dict[str, str] = {
     "sourcing": "where to buy quality raw materials cheap",
 }
 
+VOCATIONAL_YORUBA_DICTIONARY: Dict[str, str] = {
+    "standard operating procedure": "ọ̀nà tó tọ́ láti ṣe iṣẹ́ náà (SOP)",
+    "standard operating procedures": "àwọn ọ̀nà tó tọ́ láti ṣe iṣẹ́ náà (SOPs)",
+    "operating procedure": "ìlànà iṣẹ́",
+    "learning objectives": "àwọn ohun tí a ó kọ́",
+    "key takeaways": "àwọn kókó pàtàkì",
+    "key takeaway": "kókó pàtàkì",
+    "core study takeaways": "àwọn ẹ̀kọ́ pàtàkì tí o gbọ́dọ̀ mọ̀",
+    "module overview": "àkópọ̀ ẹ̀kọ́ náà",
+    "lesson summary": "àkópọ̀ ẹ̀kọ́",
+    "overview": "àkópọ̀",
+    "instructions": "àwọn ìtọ́ni",
+    "safety warning": "ìkìlọ̀ nípa ààbò",
+    "safety guidelines": "àwọn ìlànà ààbò",
+    "caution": "ìkìlọ̀ / kíyèsára",
+    "warning": "ìkìlọ̀ pàtàkì",
+    "standard metric": "ìwọ̀n tó péye",
+    "action": "ohun tí o gbọ́dọ̀ ṣe",
+    "equipment blueprint": "àwòrán ẹ̀rọ àti irinṣẹ́",
+    "technical schematic": "àwòrán ẹ̀rọ",
+    "step-by-step": "ní tẹ̀léléra",
+    "practical lab": "ibi iṣẹ́ àṣeṣe",
+    "quality control": "àyẹ̀wò dídára iṣẹ́",
+    "best practices": "àwọn àṣà iṣẹ́ tó dára jù",
+    "troubleshooting": "wíwá àbùkù àti àtúnṣe ẹ̀rọ",
+    "maintenance": "ìtọ́jú irinṣẹ́",
+    "personal protective equipment": "irinṣẹ́ ààbò ara (gúgù, ìbọwọ́, àpòró)",
+    "wear safety goggles": "wọ gíláàsì ààbò",
+    "wear gloves": "wọ ìbọwọ́",
+    "disconnect power": "pa iná tàbí yọ waya kúrò ní pọ́ọ̀kí",
+    "turn off": "pa ẹ̀rọ náà",
+    "turn on": "tan ẹ̀rọ náà",
+    "marine engine": "ẹ́ńjìnnì ọkọ̀ ojú omi",
+    "spark plug": "sipáàkì pulọ́ọ̀gì",
+    "propeller": "abẹ́fẹ́fẹ́ ọkọ̀ ojú omi",
+    "carburetor": "kábíréètọ̀",
+    "solar panel": "pánẹ́ẹ̀lì oòrùn",
+    "inverter": "ìńfátà",
+    "customer": "oníbàárà",
+    "revenue": "owó tí wọ́n rí",
+    "profit margin": "èrè tó kù",
+}
+
+VOCATIONAL_HAUSA_DICTIONARY: Dict[str, str] = {
+    "standard operating procedure": "daidaitaccen tsarin aiki (SOP)",
+    "standard operating procedures": "daidaitattun tsare-tsaren aiki (SOPs)",
+    "operating procedure": "tsarin gudanar da aiki",
+    "learning objectives": "abubuwan da za a koya",
+    "key takeaways": "muhimman abubuwan da aka koya",
+    "key takeaway": "muhimmin abu da aka koya",
+    "core study takeaways": "muhimman abubuwan da ya kamata a sani",
+    "module overview": "taƙaitaccen bayanin darasi",
+    "lesson summary": "taƙaitaccen darasi",
+    "overview": "bayanin darasi",
+    "instructions": "umarni da jagora",
+    "safety warning": "gargaɗin kiyaye lafiya",
+    "safety guidelines": "ƙa'idodin tsaro da kariya",
+    "caution": "kula sosai / gargaɗi",
+    "warning": "gargaɗi mai ƙarfi",
+    "standard metric": "daidai gwargwado",
+    "action": "abin da za a yi",
+    "equipment blueprint": "tsarin zanen kayan aiki",
+    "technical schematic": "zanen injiniya da inji",
+    "step-by-step": "mataki-mataki",
+    "practical lab": "wurin aikin hannu",
+    "quality control": "duba ingancin aiki",
+    "best practices": "hanya mafi kyau ta aiki",
+    "troubleshooting": "gano matsala da gyarawa",
+    "maintenance": "kula da kayan aiki",
+    "personal protective equipment": "kayan kariya na jiki (gilashin ido, safar hannu, rigar kariya)",
+    "wear safety goggles": "saka gilashin kariya",
+    "wear gloves": "saka safar hannu",
+    "disconnect power": "kashe wutar lantarki ko cire waya",
+    "turn off": "kashe inji",
+    "turn on": "kunna inji",
+    "marine engine": "injiniyar jirgin ruwa",
+    "spark plug": "filogin inji",
+    "propeller": "fankan jirgin ruwa",
+    "carburetor": "kabireta",
+    "solar panel": "falon hasken rana (solar)",
+    "inverter": "inbata",
+    "customer": "abokin ciniki",
+    "revenue": "kudin shiga",
+    "profit margin": "ribar da ta rage",
+}
+
+VOCATIONAL_IGBO_DICTIONARY: Dict[str, str] = {
+    "standard operating procedure": "usoro ziri ezi eji arụ ọrụ (SOP)",
+    "standard operating procedures": "usoro ziri ezi dị iche iche eji arụ ọrụ (SOPs)",
+    "operating procedure": "usoro ọrụ",
+    "learning objectives": "ihe ndị a ga-amụta",
+    "key takeaways": "isi ihe ndị dị mkpa",
+    "key takeaway": "isi ihe dị mkpa",
+    "core study takeaways": "ihe ndị kacha mkpa ị ga-ejide n'aka",
+    "module overview": "nchịkọta nkuzi a",
+    "lesson summary": "nchịkọta nkuzi",
+    "overview": "nchịkọta",
+    "instructions": "ntụziaka ọrụ",
+    "safety warning": "ịdọ aka na ntị maka nchekwa",
+    "safety guidelines": "iwu nchekwa ka ahụ ghara ịgbawa gị",
+    "caution": "kpachara anya / ịdọ aka na ntị",
+    "warning": "oke ịdọ aka na ntị",
+    "standard metric": "ọtụtụ ziri ezi",
+    "action": "ihe ị ga-eme",
+    "equipment blueprint": "eserese ngwá ọrụ",
+    "technical schematic": "eserese igwe oru",
+    "step-by-step": "otu n'otu",
+    "practical lab": "ebe a na-eme omume aka ọrụ",
+    "quality control": "nyocha ịhụ na ọrụ dị mma",
+    "best practices": "ụzọ kacha mma isi rụọ ọrụ",
+    "troubleshooting": "ịchọpụta ebe mebiri na idozi ya",
+    "maintenance": "nlekọta ngwá ọrụ",
+    "personal protective equipment": "ngwá nchekwa onwe (ugogbe anya, uwe aka, ákwà nchedo)",
+    "wear safety goggles": "yiri ugogbe anya nchekwa",
+    "wear gloves": "yiri uwe aka",
+    "disconnect power": "gbanyụọ ọkụ eletrik ma ọ bụ kwupu waya",
+    "turn off": "gbanyụọ",
+    "turn on": "gbanye",
+    "marine engine": "igwe ụgbọ mmiri",
+    "spark plug": "spak plọọgụ",
+    "propeller": "igwe fannụ ụgbọ mmiri",
+    "carburetor": "kabulatọ",
+    "solar panel": "ngwá ọrụ anyanwụ (solar)",
+    "inverter": "invata",
+    "customer": "onye ahịa",
+    "revenue": "ego nile batara",
+    "profit margin": "uru fọrọ n'aka",
+}
+
 # Common English to Pidgin verb & connector replacements
 PIDGIN_GRAMMAR_MAP: List[Tuple[re.Pattern, str]] = [
     # Imperatives and modals
@@ -195,8 +324,8 @@ class NKENNEAiTranslationService:
         context: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
-        Translate plain text into Nigerian Pidgin (pcm) using NKENNEAi API,
-        with graceful fallback to high-fidelity vocational translation engine.
+        Translate plain text into Nigerian Pidgin (pcm), Yoruba (yo), Hausa (ha), or Igbo (ig)
+        using NKENNEAi API, with graceful fallback to high-fidelity vocational translation engine.
         """
         if not text or not text.strip():
             return {
@@ -242,7 +371,7 @@ class NKENNEAiTranslationService:
                 "text": cleaned,
                 "source_lang": source_lang,
                 "target_lang": target_lang,
-                "dialect": "nigerian_pidgin",
+                "dialect": "nigerian_pidgin" if target_lang == "pcm" else target_lang,
                 "domain": "vocational_education",
                 "context": context or "vocational trade training, technical SOP, and workshop safety guidelines",
             }
@@ -257,7 +386,6 @@ class NKENNEAiTranslationService:
 
             if resp.status_code == 200:
                 data = resp.json()
-                # NKENNEAi typical response formats: {"translated_text": "..."} or {"data": {"translation": "..."}}
                 translated_text = (
                     data.get("translated_text")
                     or data.get("translation")
@@ -267,17 +395,18 @@ class NKENNEAiTranslationService:
                     logger.info("NKENNEAi live translation succeeded in %.2fs", time.time() - start_time)
             else:
                 logger.warning(
-                    "NKENNEAi API returned status %d. Falling back to local Pidgin engine.",
+                    "NKENNEAi API returned status %d for target_lang %s. Falling back to local engine.",
                     resp.status_code,
+                    target_lang,
                 )
         except Exception as exc:
-            logger.info("NKENNEAi API call deferred (%s); activating authentic Nigerian Pidgin engine.", exc)
+            logger.info("NKENNEAi API call deferred (%s); activating localized engine.", exc)
 
-        # 3. Fallback to authentic Nigerian Pidgin Vocational Engine
+        # 3. Fallback to authentic Nigerian Vocational Engine (PCM, YO, HA, IG)
         if not translated_text:
             self._cache_stats["fallback_calls"] += 1
-            provider = "NKENNEAi (Vocational Neural Fallback)"
-            translated_text = self._translate_rule_based_pidgin(cleaned)
+            provider = f"NKENNEAi ({target_lang.upper()} Vocational Fallback)"
+            translated_text = self._translate_rule_based(cleaned, target_lang=target_lang)
 
         # Cache result
         self._cache[cache_key] = translated_text
@@ -291,6 +420,31 @@ class NKENNEAiTranslationService:
             "cached": False,
             "latency_ms": int((time.time() - start_time) * 1000),
         }
+
+    def _translate_rule_based(self, text: str, target_lang: str = "pcm") -> str:
+        """Dispatch rule-based dictionary substitution based on target dialect."""
+        lang = (target_lang or "pcm").lower()
+        if lang == "yo":
+            return self._apply_dict_translation(text, VOCATIONAL_YORUBA_DICTIONARY)
+        elif lang == "ha":
+            return self._apply_dict_translation(text, VOCATIONAL_HAUSA_DICTIONARY)
+        elif lang == "ig":
+            return self._apply_dict_translation(text, VOCATIONAL_IGBO_DICTIONARY)
+        return self._translate_rule_based_pidgin(text)
+
+    def _apply_dict_translation(self, text: str, dictionary: Dict[str, str]) -> str:
+        """Apply dictionary replacement cleanly preserving casing where possible."""
+        output = text
+        sorted_dict = sorted(dictionary.items(), key=lambda x: len(x[0]), reverse=True)
+        dict_lower = {k.lower(): v for k, v in sorted_dict}
+        combined_pattern = re.compile(
+            r"\b(" + "|".join(re.escape(k) for k in dict_lower.keys()) + r")\b",
+            re.IGNORECASE,
+        )
+        output = combined_pattern.sub(lambda m: dict_lower.get(m.group(0).lower(), m.group(0)), output)
+        if output and len(output) > 1:
+            output = output[0].upper() + output[1:]
+        return output
 
     def _translate_rule_based_pidgin(self, text: str) -> str:
         """
@@ -327,35 +481,38 @@ class NKENNEAiTranslationService:
         """Translate a batch of strings efficiently."""
         return [self.translate_text(t, source_lang=source_lang, target_lang=target_lang) for t in texts]
 
-    def translate_sop_item(self, sop: Dict[str, Any]) -> Dict[str, Any]:
-        """Translate a single Technical SOP item into Nigerian Pidgin."""
-        translated_title = self.translate_text(sop.get("title", ""))["translated"]
-        translated_action = self.translate_text(sop.get("action", ""))["translated"]
+    def translate_sop_item(self, sop: Dict[str, Any], target_lang: str = "pcm") -> Dict[str, Any]:
+        """Translate a single Technical SOP item into Nigerian Pidgin or selected vernacular."""
+        translated_title = self.translate_text(sop.get("title", ""), target_lang=target_lang)["translated"]
+        translated_action = self.translate_text(sop.get("action", ""), target_lang=target_lang)["translated"]
         translated_caution = (
-            self.translate_text(sop.get("caution", ""))["translated"]
+            self.translate_text(sop.get("caution", ""), target_lang=target_lang)["translated"]
             if sop.get("caution")
             else None
         )
         translated_metric = (
-            self.translate_text(sop.get("standardMetric", ""))["translated"]
+            self.translate_text(sop.get("standardMetric", ""), target_lang=target_lang)["translated"]
             if sop.get("standardMetric")
             else None
         )
+        res_dict = {
+            "title": translated_title,
+            "action": translated_action,
+            "caution": translated_caution,
+            "standardMetric": translated_metric,
+        }
 
         return {
             "stepNumber": sop.get("stepNumber"),
+            "target_lang": target_lang,
             "original": {
                 "title": sop.get("title"),
                 "action": sop.get("action"),
                 "caution": sop.get("caution"),
                 "standardMetric": sop.get("standardMetric"),
             },
-            "pidgin": {
-                "title": translated_title,
-                "action": translated_action,
-                "caution": translated_caution,
-                "standardMetric": translated_metric,
-            },
+            "pidgin": res_dict,
+            "localized": res_dict,
             # Convenience keys for direct substitution
             "title": translated_title,
             "action": translated_action,
@@ -366,8 +523,9 @@ class NKENNEAiTranslationService:
     def translate_lesson_content(self, lesson: Dict[str, Any]) -> Dict[str, Any]:
         """
         Translates a complete modular lesson structure (overview, key takeaways, SOPs, reading material)
-        returning an enriched object containing both English and Nigerian Pidgin versions.
+        returning an enriched object containing both English and localized versions (Naijá, Yorùbá, Hausa, Igbo).
         """
+        target_lang = lesson.get("target_lang") or "pcm"
         title = lesson.get("title") or ""
         subtitle = lesson.get("subtitle") or ""
         overview = lesson.get("overview") or ""
@@ -375,32 +533,41 @@ class NKENNEAiTranslationService:
         technical_sops = lesson.get("technicalSops") or []
         reading_material = lesson.get("reading_material") or lesson.get("markdownBody") or ""
 
-        # Translate components
-        pidgin_title = self.translate_text(title)["translated"] if title else ""
-        pidgin_subtitle = self.translate_text(subtitle)["translated"] if subtitle else ""
-        pidgin_overview = self.translate_text(overview)["translated"] if overview else ""
+        # Translate components with chosen target_lang
+        loc_title = self.translate_text(title, target_lang=target_lang)["translated"] if title else ""
+        loc_subtitle = self.translate_text(subtitle, target_lang=target_lang)["translated"] if subtitle else ""
+        loc_overview = self.translate_text(overview, target_lang=target_lang)["translated"] if overview else ""
 
-        pidgin_takeaways = [
-            self.translate_text(t)["translated"]
+        loc_takeaways = [
+            self.translate_text(t, target_lang=target_lang)["translated"]
             for t in key_takeaways
         ]
 
-        pidgin_sops = [
-            self.translate_sop_item(sop)
+        loc_sops = [
+            self.translate_sop_item(sop, target_lang=target_lang)
             for sop in technical_sops
         ]
 
-        pidgin_reading = (
-            self.translate_text(reading_material)["translated"]
+        loc_reading = (
+            self.translate_text(reading_material, target_lang=target_lang)["translated"]
             if reading_material
             else ""
         )
+
+        localized_dict = {
+            "title": loc_title,
+            "subtitle": loc_subtitle,
+            "overview": loc_overview,
+            "keyTakeaways": loc_takeaways,
+            "technicalSops": loc_sops,
+            "reading_material": loc_reading,
+        }
 
         return {
             "trackSlug": lesson.get("trackSlug"),
             "weekNumber": lesson.get("weekNumber"),
             "source_lang": "en",
-            "target_lang": "pcm",
+            "target_lang": target_lang,
             "provider": "NKENNEAi",
             "english": {
                 "title": title,
@@ -410,14 +577,8 @@ class NKENNEAiTranslationService:
                 "technicalSops": technical_sops,
                 "reading_material": reading_material,
             },
-            "pidgin": {
-                "title": pidgin_title,
-                "subtitle": pidgin_subtitle,
-                "overview": pidgin_overview,
-                "keyTakeaways": pidgin_takeaways,
-                "technicalSops": pidgin_sops,
-                "reading_material": pidgin_reading,
-            },
+            "pidgin": localized_dict,
+            "localized": localized_dict,
         }
 
     def get_service_status(self) -> Dict[str, Any]:
