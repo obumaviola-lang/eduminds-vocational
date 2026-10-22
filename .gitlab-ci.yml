@@ -67,7 +67,7 @@ build_frontend:
     - echo "=== [CI/CD Build] Compiling TypeScript & Bundling Vite production assets ==="
     - npm run build
     - echo "=== [CI/CD Build] Verifying production build artifacts ==="
-    - test -f dist/index.html || (echo "Error: dist/index.html not found" && exit 1)
+    - 'test -f dist/index.html || (echo "Error: dist/index.html not found" && exit 1)'
     - du -sh dist/
   artifacts:
     name: "frontend-dist-$CI_COMMIT_SHORT_SHA"
