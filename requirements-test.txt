@@ -1,0 +1,4 @@
+# Test dependencies for GitLab CI / local test runners
+pytest==8.3.4
+pytest-asyncio==0.25.3
+httpx==0.28.1
