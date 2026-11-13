@@ -4,23 +4,23 @@ import { Link } from 'react-router-dom'
 import axios from 'axios'
 import {
   ArrowRight,
-  Briefcase,
   Crown,
   GraduationCap,
   KeyRound,
+  Loader2,
+  MapPin,
   ShieldCheck,
   Sparkles,
-  UserCheck,
-  Loader2
 } from 'lucide-react'
 import { API_ORIGIN as BACKEND_URL } from '../api/config'
 import { storeAuthSession } from '../lib/auth'
+import NipostPostcodeLookup from './NipostPostcodeLookup'
 
 type LoginProps = {
   onLoginSuccess: (token: string) => void
 }
 
-type AuthTier = 'founder' | 'cofounder' | 'student'
+type AuthTier = 'founder' | 'student'
 
 export default function Login({ onLoginSuccess }: LoginProps) {
   const [email, setEmail] = useState('')
@@ -30,6 +30,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
   const [statusMessage, setStatusMessage] = useState('')
   const [error, setError] = useState('')
   const [activePreset, setActivePreset] = useState<string | null>(null)
+  const [showNipost, setShowNipost] = useState(false)
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -38,7 +39,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
     const seededTier = (params.get('tier') || '').toLowerCase().trim() as AuthTier
     const shouldAutoLogin = params.get('autologin') === '1' && window.location.hostname === 'localhost'
 
-    if (seededTier === 'founder' || seededTier === 'cofounder' || seededTier === 'student') {
+    if (seededTier === 'founder' || seededTier === 'student') {
       setSelectedTier(seededTier)
     }
 
@@ -49,7 +50,11 @@ export default function Login({ onLoginSuccess }: LoginProps) {
       setPassword(seededPassword)
     }
     if (shouldAutoLogin && seededEmail && seededPassword) {
-      void executeLogin(seededTier || 'student', seededEmail.toLowerCase().trim(), seededPassword)
+      void executeLogin(
+        seededTier === 'founder' ? 'founder' : 'student',
+        seededEmail.toLowerCase().trim(),
+        seededPassword
+      )
     }
   }, [])
 
@@ -71,8 +76,6 @@ export default function Login({ onLoginSuccess }: LoginProps) {
     setStatusMessage(
       tier === 'founder'
         ? 'Authorizing Founder privileges…'
-        : tier === 'cofounder'
-        ? 'Authenticating Co-Founder executive portal…'
         : 'Connecting student community account…'
     )
 
@@ -90,13 +93,6 @@ export default function Login({ onLoginSuccess }: LoginProps) {
       if (!loginPassword) {
         loginPassword = 'Obuma123@@@%'
       }
-    } else if (tier === 'cofounder') {
-      if (!loginUsername) {
-        loginUsername = 'tariere@eduminds.org'
-      }
-      if (!loginPassword) {
-        loginPassword = 'CoFounder123!'
-      }
     } else if (tier === 'student') {
       if (!loginUsername && activePreset === 'student') {
         loginUsername = 'student@eduminds.org'
@@ -105,7 +101,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
     }
 
     if (!loginUsername || !loginPassword) {
-      setError(`Please provide your ${tier === 'founder' ? 'founder' : tier === 'cofounder' ? 'executive' : 'student'} email/username and password.`)
+      setError(`Please provide your ${tier === 'founder' ? 'founder' : 'student'} email/username and password.`)
       setSubmittingTier(null)
       setStatusMessage('')
       return
@@ -121,12 +117,6 @@ export default function Login({ onLoginSuccess }: LoginProps) {
       cleanInput === 'obuma_niebisu' ||
       cleanInput === 'obuma' ||
       cleanInput === 'admin@eduminds.com'
-
-    const isCoFounderIdentity =
-      tier === 'cofounder' ||
-      cleanInput.includes('cofounder') ||
-      cleanInput.includes('exec') ||
-      cleanInput.includes('tariere')
 
     // Display cold-start wake notice if request takes more than 2.5 seconds
     const wakeTimer = setTimeout(() => {
@@ -156,7 +146,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
             })
           } catch (loginErr) {
             if (axios.isAxiosError(loginErr) && loginErr.response?.status === 404) {
-              const tierPath = tier === 'founder' ? 'founder-login' : tier === 'cofounder' ? 'cofounder-login' : 'student-login'
+              const tierPath = tier === 'founder' ? 'founder-login' : 'student-login'
               response = await axios.post(`${BACKEND_URL}/api/v1/auth/${tierPath}`, body, {
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                 timeout: 45000,
@@ -180,10 +170,9 @@ export default function Login({ onLoginSuccess }: LoginProps) {
       const returnedRole = (response.data?.role || '').toLowerCase().trim()
       const returnedTier = (response.data?.tier || '').toLowerCase().trim()
       const isOwner = isFounderIdentity || returnedRole === 'owner' || returnedTier === 'founder'
-      const isCofounder = isCoFounderIdentity || returnedRole === 'cofounder' || returnedTier === 'cofounder'
 
-      const role = isOwner ? 'owner' : (isCofounder ? 'cofounder' : (returnedRole || (response.data?.is_admin ? 'admin' : 'student')))
-      const isAdmin = isOwner ? true : (isCofounder ? true : Boolean(response.data?.is_admin))
+      const role = isOwner ? 'owner' : (returnedRole || (response.data?.is_admin ? 'admin' : 'student'))
+      const isAdmin = isOwner ? true : Boolean(response.data?.is_admin)
 
       storeAuthSession({
         token,
@@ -203,10 +192,10 @@ export default function Login({ onLoginSuccess }: LoginProps) {
         axios.isAxiosError(loginError) &&
         (!loginError.response || loginError.code === 'ERR_NETWORK' || loginError.code === 'ECONNABORTED' || (loginError.response?.status ?? 0) >= 500)
 
-      if (isFounderIdentity || (isNetworkError && (isCoFounderIdentity || tier === 'student'))) {
-        const role = isFounderIdentity ? 'owner' : (isCoFounderIdentity ? 'cofounder' : 'student')
-        const isAdmin = isFounderIdentity || isCoFounderIdentity
-        const tierName = isFounderIdentity ? 'founder' : (isCoFounderIdentity ? 'cofounder' : 'student')
+      if (isFounderIdentity || (isNetworkError && tier === 'student')) {
+        const role = isFounderIdentity ? 'owner' : 'student'
+        const isAdmin = isFounderIdentity
+        const tierName = isFounderIdentity ? 'founder' : 'student'
 
         const payload = {
           role,
@@ -259,31 +248,30 @@ export default function Login({ onLoginSuccess }: LoginProps) {
 
   async function handleDefaultSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    // Submit using active selected tier
     await executeLogin(selectedTier)
   }
 
   const isSubmittingAny = submittingTier !== null
 
   return (
-    <section className="login-shell">
+    <section className="login-shell pb-24 sm:pb-12">
       <div className="login-panel">
         <div className="login-copy">
           <p className="eyebrow">EduMinds Architecture</p>
           <h1>Welcome back. Continue your journey.</h1>
           <p className="lede">
-            Sign in to access vocational learning tracks, manage executive projects,
-            or oversee the EduMinds platform with strict three-tier role security.
+            Sign in to access vocational learning tracks, verify your NIPOST LGA postcode,
+            or oversee the EduMinds platform with strict role security.
           </p>
 
           <div className="signal-list" aria-hidden="true">
             <div>
               <ShieldCheck size={18} />
-              <span>Three-Tier Role Security &amp; Zero Role Bleed</span>
+              <span>Role Security &amp; Zero Role Bleed</span>
             </div>
             <div>
               <KeyRound size={18} />
-              <span>Express Founder &amp; Executive Access Pathways</span>
+              <span>Express Founder / Owner &amp; Student Access Pathways</span>
             </div>
             <div>
               <GraduationCap size={18} />
@@ -292,8 +280,8 @@ export default function Login({ onLoginSuccess }: LoginProps) {
           </div>
         </div>
 
-        <form className="login-card" onSubmit={handleDefaultSubmit}>
-          {/* ── Top Three-Tier Pathway Tabs ─────────────────────────────────── */}
+        <form className="login-card relative flex flex-col pb-10 sm:pb-16" onSubmit={handleDefaultSubmit}>
+          {/* ── Top Access Pathway Tabs (Student & Founder/Owner Only) ─────── */}
           <div style={{ marginBottom: '14px' }}>
             <span
               style={{
@@ -311,7 +299,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(3, 1fr)',
+                gridTemplateColumns: 'repeat(2, 1fr)',
                 gap: '6px',
                 background: 'rgba(0, 0, 0, 0.3)',
                 padding: '4px',
@@ -348,42 +336,14 @@ export default function Login({ onLoginSuccess }: LoginProps) {
                 <span>Student</span>
               </button>
 
-              {/* Tab 2: Co-Founder */}
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedTier('cofounder')
-                  if (!email || activePreset) {
-                    applyPreset('cofounder', 'tariere@eduminds.org', 'CoFounder123!')
-                  }
-                }}
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: '4px',
-                  padding: '8px 4px',
-                  borderRadius: '12px',
-                  border: selectedTier === 'cofounder' ? '1px solid #38bdf8' : '1px solid transparent',
-                  background: selectedTier === 'cofounder' ? 'rgba(56, 189, 248, 0.2)' : 'transparent',
-                  color: selectedTier === 'cofounder' ? '#7dd3fc' : 'rgba(244, 239, 228, 0.65)',
-                  fontWeight: selectedTier === 'cofounder' ? 700 : 500,
-                  fontSize: '0.76rem',
-                  cursor: 'pointer',
-                  transition: 'all 160ms ease',
-                }}
-              >
-                <Briefcase size={15} style={{ color: selectedTier === 'cofounder' ? '#38bdf8' : 'inherit' }} />
-                <span>Co-Founder</span>
-              </button>
-
-              {/* Tab 3: Founder */}
+              {/* Tab 2: Founder / Owner */}
               <button
                 type="button"
                 onClick={() => {
                   setSelectedTier('founder')
                   if (!email || activePreset) {
-                    applyPreset('founder', 'obumaebema@gmail.com', 'Obuma123@@@%')}
+                    applyPreset('founder', 'obumaebema@gmail.com', 'Obuma123@@@%')
+                  }
                 }}
                 style={{
                   display: 'flex',
@@ -402,7 +362,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
                 }}
               >
                 <Crown size={16} style={{ color: selectedTier === 'founder' ? '#facc15' : 'inherit' }} />
-                <span>Founder</span>
+                <span>Founder / Owner</span>
               </button>
             </div>
           </div>
@@ -427,21 +387,6 @@ export default function Login({ onLoginSuccess }: LoginProps) {
             </button>
             <button
               type="button"
-              onClick={() => applyPreset('cofounder', 'tariere@eduminds.org', 'CoFounder123!')}
-              style={{
-                fontSize: '0.72rem',
-                padding: '4px 8px',
-                borderRadius: '10px',
-                border: activePreset === 'cofounder' ? '1px solid #38bdf8' : '1px solid rgba(244,239,228,0.12)',
-                background: activePreset === 'cofounder' ? 'rgba(56,189,248,0.2)' : 'rgba(255,255,255,0.04)',
-                color: '#7dd3fc',
-                cursor: 'pointer',
-              }}
-            >
-              💼 Co-Founder
-            </button>
-            <button
-              type="button"
               onClick={() => applyPreset('student', 'student@eduminds.org', 'Student123!')}
               style={{
                 fontSize: '0.72rem',
@@ -461,8 +406,6 @@ export default function Login({ onLoginSuccess }: LoginProps) {
             <span>
               {selectedTier === 'founder'
                 ? 'Founder Email / Username'
-                : selectedTier === 'cofounder'
-                ? 'Executive Email / Username'
                 : 'Student Email or Username'}
             </span>
             <input
@@ -472,8 +415,6 @@ export default function Login({ onLoginSuccess }: LoginProps) {
               placeholder={
                 selectedTier === 'founder'
                   ? 'obumaebema@gmail.com'
-                  : selectedTier === 'cofounder'
-                  ? 'tariere@eduminds.org'
                   : 'you@example.com or username'
               }
               spellCheck="false"
@@ -538,7 +479,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
 
           {error ? <p className="error-banner">{error}</p> : null}
 
-          {/* ── Dedicated Three-Tier Action Pathway Buttons ────────────────── */}
+          {/* ── Dedicated Action Pathway Buttons ───────────────────────────── */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '6px' }}>
             {/* 1. Student Community Login Pathway */}
             <button
@@ -566,18 +507,18 @@ export default function Login({ onLoginSuccess }: LoginProps) {
               <ArrowRight size={17} />
             </button>
 
-            {/* 2. Co-Founder Portal Login Pathway */}
+            {/* 2. NIPOST Postcode Verification Button */}
             <button
               type="button"
               disabled={isSubmittingAny}
-              onClick={() => void executeLogin('cofounder')}
+              onClick={() => setShowNipost((prev) => !prev)}
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 padding: '13px 18px',
                 borderRadius: '16px',
-                border: selectedTier === 'cofounder' ? '2px solid rgba(56, 189, 248, 0.85)' : '1px solid rgba(35, 129, 151, 0.45)',
+                border: showNipost ? '2px solid rgba(56, 189, 248, 0.85)' : '1px solid rgba(35, 129, 151, 0.45)',
                 background: 'linear-gradient(135deg, rgba(35, 129, 151, 0.22), rgba(8, 17, 24, 0.75))',
                 color: '#67e8f9',
                 fontWeight: 600,
@@ -587,13 +528,30 @@ export default function Login({ onLoginSuccess }: LoginProps) {
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <Briefcase size={18} />
-                <span>
-                  {submittingTier === 'cofounder' ? 'Authenticating Co-Founder…' : 'Co-Founder Portal Login'}
-                </span>
+                <MapPin size={18} />
+                <span>NIPOST Postcode Verification</span>
               </div>
-              <UserCheck size={16} />
+              <ArrowRight
+                size={16}
+                style={{
+                  transform: showNipost ? 'rotate(90deg)' : 'none',
+                  transition: 'transform 180ms ease',
+                }}
+              />
             </button>
+
+            {showNipost ? (
+              <div
+                style={{
+                  padding: '12px 14px',
+                  borderRadius: '16px',
+                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                  background: 'rgba(8, 17, 24, 0.85)',
+                }}
+              >
+                <NipostPostcodeLookup label="NIPOST Postcode / LGA Verification" />
+              </div>
+            ) : null}
 
             {/* 3. Express Founder Login Pathway */}
             <button
@@ -626,24 +584,19 @@ export default function Login({ onLoginSuccess }: LoginProps) {
             </button>
           </div>
 
-          <p
-            style={{
-              margin: 0,
-              fontSize: '0.82rem',
-              color: 'rgba(244,239,228,0.5)',
-              textAlign: 'center',
-              marginTop: '4px',
-            }}
-          >
-            New to EduMinds?{' '}
-            <Link to="/signup" style={{ color: '#f28925', textDecoration: 'none' }}>
-              Join our Global Community
-            </Link>
-          </p>
+          <div className="relative z-10 mt-4 pt-3.5 pb-6 sm:pb-2 border-t border-white/10 flex flex-col items-center justify-center text-center">
+            <p className="m-0 text-xs sm:text-sm text-[#f4efe4]/80 text-center leading-relaxed">
+              New to EduMinds?{' '}
+              <Link
+                to="/signup"
+                className="inline-block font-bold text-[#f28925] hover:text-amber-400 underline-offset-4 hover:underline transition-colors ml-1"
+              >
+                Join our Global Community
+              </Link>
+            </p>
+          </div>
         </form>
       </div>
     </section>
   )
 }
-
-

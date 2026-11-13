@@ -148,9 +148,8 @@ deploy_droplet:
   needs:
     - build_frontend
   rules:
-    # Manual gate for production deployments to avoid unintended runner consumption
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
-      when: manual
+      when: on_success
   before_script:
     - apk add --no-cache openssh-client tar
     - eval $(ssh-agent -s)

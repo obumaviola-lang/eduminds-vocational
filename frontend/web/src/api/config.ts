@@ -18,14 +18,10 @@ const envOrigin =
   metaEnv?.VITE_APP_API_URL
 
 function resolveApiOrigin(): string {
-  const cleanedEnv = cleanApiOrigin(envOrigin)
-  if (cleanedEnv) {
-    return cleanedEnv
-  }
   if (typeof window !== 'undefined') {
     const globalCustom = (window as unknown as { __EDUMINDS_API_ORIGIN__?: string }).__EDUMINDS_API_ORIGIN__
     const cleanedCustom = cleanApiOrigin(globalCustom)
-    if (cleanedCustom) {
+    if (cleanedCustom && !cleanedCustom.includes('onrender.com')) {
       return cleanedCustom
     }
     const host = window.location.hostname
@@ -36,9 +32,13 @@ function resolveApiOrigin(): string {
       return `http://${host}:8000`
     }
     // When served via Nginx on DigitalOcean / custom domain, route via same origin
-    if (window.location.origin && window.location.origin !== 'null') {
+    if (window.location.origin && window.location.origin !== 'null' && !host.includes('netlify.app')) {
       return window.location.origin
     }
+  }
+  const cleanedEnv = cleanApiOrigin(envOrigin)
+  if (cleanedEnv && !cleanedEnv.includes('onrender.com')) {
+    return cleanedEnv
   }
   return 'http://67.205.146.185'
 }
