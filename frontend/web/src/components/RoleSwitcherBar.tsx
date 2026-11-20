@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Crown, Briefcase, GraduationCap, RotateCcw, Sparkles, ChevronDown, ChevronUp, Eye } from 'lucide-react'
+import { Crown, GraduationCap, RotateCcw, Sparkles, ChevronDown, ChevronUp, Eye } from 'lucide-react'
 import {
   getActualUserTier,
   getRoleOverrideView,
@@ -47,7 +47,7 @@ export default function RoleSwitcherBar() {
     }
   }, [])
 
-  // Only render for genuine founders or co-founders
+  // Only render for genuine founders
   if (!isAuthorized) {
     return null
   }
@@ -172,37 +172,7 @@ export default function RoleSwitcherBar() {
               <span>Founder<span className="hidden sm:inline"> View</span></span>
             </button>
 
-            {/* 2. 💼 Co-Founder View Button */}
-            <button
-              type="button"
-              onClick={() => handleSelectView('cofounder')}
-              title="Switch to Co-Founder Executive View (Executive summaries & project controls)"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-                padding: '6px 10px',
-                borderRadius: '16px',
-                fontSize: '0.76rem',
-                fontWeight: effectiveTier === 'cofounder' ? 700 : 500,
-                border: effectiveTier === 'cofounder'
-                  ? '1px solid rgba(35, 129, 151, 0.8)'
-                  : '1px solid rgba(244, 239, 228, 0.1)',
-                background: effectiveTier === 'cofounder'
-                  ? 'linear-gradient(135deg, rgba(35, 129, 151, 0.35), rgba(8, 17, 24, 0.6))'
-                  : 'rgba(255, 255, 255, 0.04)',
-                color: effectiveTier === 'cofounder' ? '#67e8f9' : 'rgba(244, 239, 228, 0.75)',
-                cursor: 'pointer',
-                transition: 'all 160ms ease',
-                boxShadow: effectiveTier === 'cofounder' ? '0 0 12px rgba(35, 129, 151, 0.3)' : 'none',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              <Briefcase size={13} style={{ color: '#38bdf8' }} />
-              <span>Co-Founder<span className="hidden sm:inline"> View</span></span>
-            </button>
-
-            {/* 3. 🎓 Student View Button */}
+            {/* 2. 🎓 Student View Button */}
             <button
               type="button"
               onClick={() => handleSelectView('student')}
@@ -237,7 +207,7 @@ export default function RoleSwitcherBar() {
               <button
                 type="button"
                 onClick={handleReset}
-                title={`Reset view back to your actual ${actualTier === 'founder' ? 'Founder' : 'Co-Founder'} role`}
+                title="Reset view back to your actual Founder role"
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',

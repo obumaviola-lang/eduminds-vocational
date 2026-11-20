@@ -14,7 +14,7 @@ export type JwtPayload = {
   is_admin?: boolean
 }
 
-export type RoleViewTier = 'founder' | 'cofounder' | 'student'
+export type RoleViewTier = 'founder' | 'student'
 
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY)
@@ -92,7 +92,7 @@ export function decodeTokenPayload(token?: string | null): JwtPayload | null {
 
 export function getRoleOverrideView(): RoleViewTier | null {
   const raw = localStorage.getItem(ROLE_OVERRIDE_KEY)
-  if (raw === 'founder' || raw === 'cofounder' || raw === 'student') {
+  if (raw === 'founder' || raw === 'student') {
     return raw
   }
   return null
@@ -147,7 +147,12 @@ export function getActualUserTier(token?: string | null): RoleViewTier {
     if (
       role === 'owner' ||
       role === 'founder' ||
+      role === 'admin' ||
+      role === 'administrator' ||
+      role === 'learning architect' ||
+      role === 'executive' ||
       tier === 'founder' ||
+      isAdmin ||
       username === 'obumaniebisu' ||
       username === 'obuma' ||
       username === 'obuma_niebisu' ||
@@ -157,32 +162,17 @@ export function getActualUserTier(token?: string | null): RoleViewTier {
     ) {
       return 'founder'
     }
-
-    if (
-      role === 'cofounder' ||
-      role === 'co-founder' ||
-      role === 'admin' ||
-      role === 'administrator' ||
-      role === 'learning architect' ||
-      role === 'executive' ||
-      tier === 'cofounder' ||
-      isAdmin
-    ) {
-      return 'cofounder'
-    }
   }
 
-  // Co-Founder & Admin checks from local storage
+  // Founder & Admin checks from local storage
   if (
-    storedRole === 'cofounder' ||
-    storedRole === 'co-founder' ||
     storedRole === 'admin' ||
     storedRole === 'administrator' ||
     storedRole === 'learning architect' ||
     storedRole === 'executive' ||
     storedIsAdmin
   ) {
-    return 'cofounder'
+    return 'founder'
   }
 
   return 'student'
@@ -190,10 +180,10 @@ export function getActualUserTier(token?: string | null): RoleViewTier {
 
 export function isActualExecutiveOrOwner(token?: string | null): boolean {
   const tier = getActualUserTier(token)
-  if (tier === 'founder' || tier === 'cofounder') return true
+  if (tier === 'founder') return true
   if (localStorage.getItem(IS_ADMIN_KEY) === 'true') return true
   const payload = decodeTokenPayload(token)
-  if (payload?.is_admin || payload?.role === 'owner' || payload?.role === 'admin' || payload?.role === 'founder' || payload?.role === 'cofounder') {
+  if (payload?.is_admin || payload?.role === 'owner' || payload?.role === 'admin' || payload?.role === 'founder') {
     return true
   }
   return false
@@ -204,7 +194,7 @@ export function isActualExecutiveOrOwner(token?: string | null): boolean {
 export function isOwnerUser(token?: string | null): boolean {
   const override = getRoleOverrideView()
   if (override === 'founder') return true
-  if (override === 'cofounder' || override === 'student') return false
+  if (override === 'student') return false
 
   return getActualUserTier(token) === 'founder'
 }
@@ -212,7 +202,7 @@ export function isOwnerUser(token?: string | null): boolean {
 export function isAdminOrOwner(token?: string | null): boolean {
   const actualAdmin = isActualExecutiveOrOwner(token)
   const override = getRoleOverrideView()
-  if (override === 'founder' || override === 'cofounder') return true
+  if (override === 'founder') return true
   if (override === 'student') return false
 
   return actualAdmin
@@ -221,12 +211,10 @@ export function isAdminOrOwner(token?: string | null): boolean {
 export function decodeRoleFromToken(token?: string | null): string {
   const override = getRoleOverrideView()
   if (override === 'founder') return 'Owner'
-  if (override === 'cofounder') return 'Co-Founder'
   if (override === 'student') return 'Student'
 
   const actualTier = getActualUserTier(token)
   if (actualTier === 'founder') return 'Owner'
-  if (actualTier === 'cofounder') return 'Co-Founder'
   return 'Student'
 }
 
@@ -236,15 +224,9 @@ export function isFounderTier(token?: string | null): boolean {
   return getActualUserTier(token) === 'founder'
 }
 
-export function isCoFounderTier(token?: string | null): boolean {
-  const override = getRoleOverrideView()
-  if (override) return override === 'cofounder'
-  return getActualUserTier(token) === 'cofounder'
-}
-
 export function isExecutiveTier(token?: string | null): boolean {
   const override = getRoleOverrideView()
-  if (override) return override === 'founder' || override === 'cofounder'
+  if (override) return override === 'founder'
   return isActualExecutiveOrOwner(token)
 }
 

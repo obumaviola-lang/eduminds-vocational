@@ -59,7 +59,7 @@ type ActiveTab = 'overview' | 'learners' | 'content_studio' | 'cms' | 'curriculu
 type AnalyticsOverview = {
   total_students: number
   total_users: number
-  total_cofounders: number
+  total_executives?: number
   active_enrollments: number
   total_chapters: number
   total_completions: number
@@ -209,7 +209,7 @@ export default function AdminDashboard() {
   const [newMemberName, setNewMemberName] = useState('')
   const [newMemberEmail, setNewMemberEmail] = useState('')
   const [newMemberRoleTitle, setNewMemberRoleTitle] = useState('')
-  const [newMemberRole, setNewMemberRole] = useState('cofounder')
+  const [newMemberRole, setNewMemberRole] = useState('executive')
   const [newMemberEquity, setNewMemberEquity] = useState(10.0)
   const [newMemberCliff, setNewMemberCliff] = useState(12)
   const [newMemberVesting, setNewMemberVesting] = useState(48)
@@ -417,7 +417,7 @@ export default function AdminDashboard() {
       await axios.post(`${BASE_URL}/admin/team`, payload, {
         headers: { Authorization: `Bearer ${token}` },
       })
-      setSuccessBanner(`Co-Founder ${newMemberName} added with ${newMemberEquity}% equity!`)
+      setSuccessBanner(`Team member ${newMemberName} added with ${newMemberEquity}% equity!`)
       setShowAddTeamModal(false)
       setNewMemberName('')
       setNewMemberEmail('')
@@ -443,10 +443,10 @@ export default function AdminDashboard() {
         { status: nextStatus },
         { headers: { Authorization: `Bearer ${token}` } }
       )
-      setSuccessBanner(`Co-Founder ${name} status updated to ${nextStatus}.`)
+      setSuccessBanner(`Team member ${name} status updated to ${nextStatus}.`)
       await refreshDashboardData()
     } catch (err: any) {
-      setErrorBanner(err.response?.data?.detail || 'Failed to update co-founder status.')
+      setErrorBanner(err.response?.data?.detail || 'Failed to update team member status.')
     }
   }
 
@@ -457,7 +457,7 @@ export default function AdminDashboard() {
       await axios.delete(`${BASE_URL}/admin/team/${memberId}`, {
         headers: { Authorization: `Bearer ${token}` },
       })
-      setSuccessBanner(`Co-Founder ${name} removed from cap table.`)
+      setSuccessBanner(`Team member ${name} removed from cap table.`)
       await refreshDashboardData()
     } catch (err: any) {
       setErrorBanner(err.response?.data?.detail || 'Failed to remove team member.')
@@ -481,9 +481,9 @@ export default function AdminDashboard() {
   }
 
   async function handleDeleteUser(userId: number, username: string, role: string, email: string) {
-    const isCofounder = role === 'cofounder' || role === 'admin'
-    const confirmMessage = isCofounder
-      ? `Are you sure you want to permanently delete Co-Founder "${username}" (${email})?\n\nThis will remove their executive access, cap table links, and all associated records.`
+    const isExecutive = role === 'admin'
+    const confirmMessage = isExecutive
+      ? `Are you sure you want to permanently delete executive "${username}" (${email})?\n\nThis will remove their executive access, cap table links, and all associated records.`
       : `Are you sure you want to permanently delete student "${username}" (${email})?\n\nThis will remove all their enrollments, practical project submissions, progress, and certificates.`
 
     if (!window.confirm(confirmMessage)) return
@@ -562,7 +562,7 @@ export default function AdminDashboard() {
     const students = usersList.filter((u) => (u.role || 'student').toLowerCase() === 'student').length
     const executives = usersList.filter((u) => {
       const r = (u.role || '').toLowerCase()
-      return r === 'owner' || r === 'cofounder' || r === 'admin'
+      return r === 'owner' || r === 'admin'
     }).length
     const verified = usersList.filter((u) => Boolean(u.is_verified || u.email_verified || (u.role || '').toLowerCase() === 'owner')).length
     const pending = total - verified
@@ -955,7 +955,7 @@ export default function AdminDashboard() {
                         { type: 'user_registration', description: 'Obuma Ni-ebisu authenticated as Owner', timestamp: 'Just now', user: 'obumaniebisu' },
                         { type: 'chapter_completion', description: 'Welding Week 1 Safety checklist verified', timestamp: '5 mins ago', user: 'student_delta' },
                         { type: 'practical_submission', description: 'Marine Engine Valve alignment photo submitted', timestamp: '12 mins ago', user: 'bayelsa_apprentice' },
-                        { type: 'equity_cap', description: 'Co-founder cap table sync verified at 100%', timestamp: '1 hour ago', user: 'system' },
+                        { type: 'equity_cap', description: 'Team equity cap table sync verified at 100%', timestamp: '1 hour ago', user: 'system' },
                       ]
                   ).map((act, i) => (
                     <div key={i} className="flex items-start gap-3 rounded-2xl border border-white/5 bg-slate-950/50 p-3">
@@ -1409,7 +1409,7 @@ export default function AdminDashboard() {
           <BarbingWeek1VideoManager />
         )}
 
-        {/* ── TAB 3: Team Oversight & Co-Founder Equity ────────────────────────── */}
+        {/* ── TAB 3: Team & Equity Oversight ────────────────────────── */}
         {activeTab === 'team' && (
           <div className="space-y-6">
             {/* Equity Cap Table Overview */}
@@ -1423,7 +1423,7 @@ export default function AdminDashboard() {
                     </span>
                   </div>
                   <p className="text-xs text-slate-400 mt-1">
-                    Strict governance and vesting terms for founders, co-founders, and advisory option pool
+                    Strict governance and vesting terms for founders, team members, and advisory option pool
                   </p>
                 </div>
 
@@ -1433,7 +1433,7 @@ export default function AdminDashboard() {
                     className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 px-4 py-2.5 text-xs font-bold text-white shadow-lg transition hover:brightness-110"
                   >
                     <UserPlus size={16} />
-                    <span>Add Co-Founder / Allocate Equity</span>
+                    <span>Add Team Member / Allocate Equity</span>
                   </button>
                 )}
               </div>
@@ -1630,7 +1630,7 @@ export default function AdminDashboard() {
                   <span className="text-3xl font-black text-white">{userMetrics.executives}</span>
                   <span className="text-xs text-slate-400">Leaders</span>
                 </div>
-                <p className="mt-1 text-[11px] text-slate-400">Platform owner, co-founders & admins</p>
+                <p className="mt-1 text-[11px] text-slate-400">Platform owner & admins</p>
               </div>
 
               <div className="rounded-3xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/10 via-slate-900/80 to-slate-950 p-5 shadow-lg backdrop-blur">
@@ -1672,7 +1672,6 @@ export default function AdminDashboard() {
                   >
                     <option value="all">All Roles</option>
                     <option value="student">Students</option>
-                    <option value="cofounder">Co-Founders</option>
                     <option value="admin">Admins</option>
                     <option value="owner">Owners</option>
                   </select>
@@ -1765,8 +1764,6 @@ export default function AdminDashboard() {
                                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-bold text-xs ${
                                     isUserOwner
                                       ? 'bg-amber-400/20 text-amber-300 border border-amber-400/40 shadow-sm'
-                                      : user.role === 'cofounder'
-                                      ? 'bg-emerald-400/20 text-emerald-300 border border-emerald-400/30'
                                       : user.role === 'admin'
                                       ? 'bg-cyan-400/20 text-cyan-300 border border-cyan-400/30'
                                       : 'bg-slate-800 text-slate-300 border border-white/5'
@@ -1807,8 +1804,6 @@ export default function AdminDashboard() {
                                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider ${
                                   user.role === 'owner'
                                     ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30'
-                                    : user.role === 'cofounder'
-                                    ? 'bg-emerald-400/20 text-emerald-300 border border-emerald-400/30'
                                     : user.role === 'admin'
                                     ? 'bg-cyan-400/20 text-cyan-300 border border-cyan-400/30'
                                     : 'bg-slate-800 text-slate-300 border border-white/10'
@@ -1816,8 +1811,6 @@ export default function AdminDashboard() {
                               >
                                 {isUserOwner ? (
                                   <Crown size={10} className="text-amber-400" />
-                                ) : user.role === 'cofounder' ? (
-                                  <Sparkles size={10} className="text-emerald-400" />
                                 ) : user.role === 'admin' ? (
                                   <ShieldCheck size={10} className="text-cyan-400" />
                                 ) : (
@@ -1874,15 +1867,6 @@ export default function AdminDashboard() {
                                 </span>
                               ) : (
                                 <div className="inline-flex items-center justify-end gap-1.5 flex-wrap">
-                                  {user.role !== 'cofounder' && isOwner && (
-                                    <button
-                                      type="button"
-                                      onClick={() => void handleUpdateUserRole(userId, 'cofounder')}
-                                      className="rounded-lg bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25 transition"
-                                    >
-                                      Make Co-Founder
-                                    </button>
-                                  )}
                                   {user.role !== 'admin' && (
                                     <button
                                       type="button"
@@ -1940,7 +1924,7 @@ export default function AdminDashboard() {
       {showAddTeamModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
           <div className="w-full max-w-lg rounded-3xl border border-white/10 bg-slate-900 p-6 shadow-2xl">
-            <h3 className="text-lg font-bold text-white">Add Co-Founder & Allocate Equity</h3>
+            <h3 className="text-lg font-bold text-white">Add Team Member & Allocate Equity</h3>
             <p className="text-xs text-slate-400 mt-1">Owner-only authorization required by Obuma Ni-ebisu.</p>
 
             <form onSubmit={handleAddTeamMember} className="mt-4 space-y-3">
@@ -1975,7 +1959,7 @@ export default function AdminDashboard() {
                   required
                   value={newMemberRoleTitle}
                   onChange={(e) => setNewMemberRoleTitle(e.target.value)}
-                  placeholder="e.g. Co-Founder & Head of Vocational Labs"
+                  placeholder="e.g. Head of Vocational Labs"
                   className="mt-1 w-full rounded-xl border border-white/15 bg-slate-950 p-2.5 text-xs text-white focus:border-emerald-400 focus:outline-none"
                 />
               </div>
@@ -1987,9 +1971,9 @@ export default function AdminDashboard() {
                   onChange={(e) => setNewMemberRole(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-white/15 bg-slate-950 p-2.5 text-xs text-white focus:border-emerald-400 focus:outline-none"
                 >
-                  <option value="cofounder">Co-Founder (Executive)</option>
+                  <option value="executive">Executive Team</option>
                   <option value="advisor">Strategic Advisor</option>
-                  <option value="owner">Co-Owner</option>
+                  <option value="owner">Owner</option>
                 </select>
               </div>
 

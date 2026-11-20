@@ -585,15 +585,15 @@ export default function Classroom() {
 
   const [isAdminView, setIsAdminView] = useState<boolean>(() => {
     const tier = getUserTier()
-    return tier === 'founder' || tier === 'cofounder' || isExecutiveTier() || isAdminOrOwner() || isActualExecutiveOrOwner()
+    return tier === 'founder' || isExecutiveTier() || isAdminOrOwner() || isActualExecutiveOrOwner()
   })
   const [showAdminUploader, setShowAdminUploader] = useState<boolean>(false)
 
-  // Listen to role switch changes (Founder View / Co-Founder View / Student View) & auth changes
+  // Listen to role switch changes (Founder View / Student View) & auth changes
   useEffect(() => {
     function handleRoleChange() {
       const tier = getUserTier()
-      setIsAdminView(tier === 'founder' || tier === 'cofounder' || isExecutiveTier() || isAdminOrOwner() || isActualExecutiveOrOwner())
+      setIsAdminView(tier === 'founder' || isExecutiveTier() || isAdminOrOwner() || isActualExecutiveOrOwner())
     }
     window.addEventListener('eduminds:role-override-changed', handleRoleChange)
     window.addEventListener('eduminds:auth-changed', handleRoleChange)

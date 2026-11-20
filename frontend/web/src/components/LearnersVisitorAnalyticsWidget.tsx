@@ -114,7 +114,7 @@ export default function LearnersVisitorAnalyticsWidget({
   // Filters & State
   const [activeTab, setActiveTab] = useState<'all' | 'learners' | 'visitors'>(defaultView)
   const [searchQuery, setSearchQuery] = useState('')
-  const [roleFilter, setRoleFilter] = useState<'all' | 'student' | 'admin' | 'cofounder'>('all')
+  const [roleFilter, setRoleFilter] = useState<'all' | 'student' | 'admin' | 'owner'>('all')
   const [verifiedFilter, setVerifiedFilter] = useState<'all' | 'verified' | 'unverified'>('all')
   const [sortField, setSortField] = useState<SortField>('created_at')
   const [sortOrder, setSortOrder] = useState<SortOrder>('desc')
@@ -220,7 +220,7 @@ export default function LearnersVisitorAnalyticsWidget({
           roleFilter === 'all' ||
           (roleFilter === 'student' && learner.role.toLowerCase() === 'student') ||
           (roleFilter === 'admin' && learner.role.toLowerCase() === 'admin') ||
-          (roleFilter === 'cofounder' && (learner.role.toLowerCase() === 'cofounder' || learner.role.toLowerCase() === 'owner'))
+          (roleFilter === 'owner' && learner.role.toLowerCase() === 'owner')
 
         const matchesVerified =
           verifiedFilter === 'all' ||
@@ -673,7 +673,7 @@ export default function LearnersVisitorAnalyticsWidget({
                 <option value="all">All Roles</option>
                 <option value="student">Students</option>
                 <option value="admin">Admins</option>
-                <option value="cofounder">Co-Founders & Owner</option>
+                <option value="owner">Founder & Owner</option>
               </select>
 
               {/* Verification Filter */}
@@ -755,7 +755,7 @@ export default function LearnersVisitorAnalyticsWidget({
                         .slice(0, 2)
                         .toUpperCase()
                       const isOwnerRole = learner.role === 'owner' || learner.username.toLowerCase().includes('obuma')
-                      const isCoFounderRole = learner.role === 'cofounder' || learner.role === 'admin'
+                      const isExecutiveRole = learner.role === 'admin'
 
                       return (
                         <tr
@@ -769,7 +769,7 @@ export default function LearnersVisitorAnalyticsWidget({
                                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-black shadow-sm ${
                                   isOwnerRole
                                     ? 'bg-amber-400/20 text-amber-300 border border-amber-400/40'
-                                    : isCoFounderRole
+                                    : isExecutiveRole
                                       ? 'bg-purple-400/20 text-purple-300 border border-purple-400/40'
                                       : 'bg-cyan-400/20 text-cyan-300 border border-cyan-400/30'
                                 }`}
@@ -786,7 +786,7 @@ export default function LearnersVisitorAnalyticsWidget({
                                       Founder
                                     </span>
                                   )}
-                                  {isCoFounderRole && !isOwnerRole && (
+                                  {isExecutiveRole && !isOwnerRole && (
                                     <span className="rounded bg-purple-400/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-purple-300 border border-purple-400/30">
                                       Executive
                                     </span>

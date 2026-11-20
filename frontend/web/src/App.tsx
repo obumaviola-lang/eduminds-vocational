@@ -36,7 +36,6 @@ import UnifiedCourseVideoStudio from './components/UnifiedCourseVideoStudio'
 import RecruiterPortal from './components/RecruiterPortal'
 import WorkshopSandbox from './components/WorkshopSandbox'
 import ShowcaseGallery from './components/ShowcaseGallery'
-import CoFounderPortal from './components/CoFounderPortal'
 import RoleSwitcherBar from './components/RoleSwitcherBar'
 
 
@@ -195,8 +194,6 @@ function App() {
         <Route path="/workshop-sandbox" element={<WorkshopSandbox />} />
         <Route path="/showcase" element={<ShowcaseGallery />} />
         <Route path="/showcase-gallery" element={<ShowcaseGallery />} />
-        <Route path="/cofounder" element={<CoFounderPortal />} />
-        <Route path="/co-founder" element={<CoFounderPortal />} />
 
         {/* Catch-all fallback */}
         <Route path="*" element={<Navigate to="/" replace />} />

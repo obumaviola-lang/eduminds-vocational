@@ -18,7 +18,6 @@ import {
   Rocket,
   Sparkles,
   TrendingUp,
-  Briefcase,
   Search,
   Filter,
   ArrowRight,
@@ -27,7 +26,7 @@ import {
   Clock,
 } from 'lucide-react'
 import { API_ORIGIN, BASE_URL } from '../api/config'
-import { decodeRoleFromToken, isAdminOrOwner, isExecutiveTier, isOwnerUser } from '../lib/auth'
+import { decodeRoleFromToken, isAdminOrOwner, isOwnerUser } from '../lib/auth'
 import { DEFAULT_VOCATIONAL_TRACKS, getTrackDirectoryMeta } from '../data/vocationalCurricula'
 import GamificationHUD from './GamificationHUD'
 import RoleSwitcherBar from './RoleSwitcherBar'
@@ -249,18 +248,6 @@ export default function Dashboard({ role, onLogout }: DashboardProps) {
               >
                 <Crown size={16} className="text-amber-400" />
                 <span>{isOwnerUser() ? 'Owner Control Panel' : 'Admin Panel'}</span>
-              </Link>
-            )}
-
-            {/* Co-Founder Portal: Strictly hidden when in Student view */}
-            {isExecutiveTier() && (
-              <Link
-                to="/cofounder"
-                className="ghost-button"
-                style={{ display: 'inline-flex', textDecoration: 'none', border: '1px solid rgba(251,191,36,0.35)', color: '#fbbf24' }}
-              >
-                <Briefcase size={16} />
-                <span>Co-Founder Portal</span>
               </Link>
             )}
 
