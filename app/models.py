@@ -626,7 +626,7 @@ class StudentChecklistProgress(Base):
 
 
 class TeamMember(Base):
-    """Team member profile and equity distribution tracking for EduMinds co-founders and key personnel."""
+    """Team member profile and equity distribution tracking for EduMinds leadership and key personnel."""
 
     __tablename__ = "team_members"
 
@@ -634,8 +634,8 @@ class TeamMember(Base):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     name = Column(String(120), nullable=False)
     email = Column(String(150), unique=True, index=True, nullable=False)
-    role_title = Column(String(120), nullable=False)  # e.g. "Founder & Lead Architect", "Co-Founder & Chief Technology Officer"
-    role = Column(String(50), default="cofounder", nullable=False)  # owner, cofounder, advisor
+    role_title = Column(String(120), nullable=False)  # e.g. "Founder & Lead Architect", "Chief Technology Officer"
+    role = Column(String(50), default="executive", nullable=False)  # owner, executive, advisor
     equity_percentage = Column(Float, nullable=False, default=0.0)  # e.g. 51.0, 24.5
     cliff_months = Column(Integer, default=12, nullable=False)
     vesting_months = Column(Integer, default=48, nullable=False)

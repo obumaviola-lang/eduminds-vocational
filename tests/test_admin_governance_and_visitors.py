@@ -197,7 +197,7 @@ def test_get_all_registered_users_and_delete(
             "username": admin_user.username,
             "role": "admin",
             "is_admin": True,
-            "tier": "cofounder",
+            "tier": "founder",
         },
         expires_delta=timedelta(days=7),
     )

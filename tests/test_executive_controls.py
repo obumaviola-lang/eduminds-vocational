@@ -1,8 +1,8 @@
 """
-tests/test_cofounder_and_executive_controls.py
+tests/test_executive_controls.py
 
 Automated tests for:
-1. Co-Founder Special Entry Point & Summary (/api/v1/admin/cofounder/summary)
+1. Executive Summary Endpoint (/api/v1/admin/executive/summary)
 2. Executive Suspension & Removal Controls (Owner-Only)
    - PATCH /api/v1/admin/team/{id}/status
    - DELETE /api/v1/admin/team/{id}
@@ -38,15 +38,15 @@ def _create_user(client: TestClient, db: Session, username: str, email: str, rol
     return user, {"Authorization": f"Bearer {access_token}"}
 
 
-# ── 1. Co-Founder Portal & Summary Tests ──────────────────────────────────────
+# ── 1. Executive Summary Tests ────────────────────────────────────────────────
 
-def test_cofounder_portal_summary_access(client: TestClient, db: Session):
+def test_executive_summary_access(client: TestClient, db: Session):
     owner, owner_headers = _create_user(client, db, "obumaniebisu", "obumaniebisu@eduminds.com", role="owner", is_admin=True)
-    cofounder, cofounder_headers = _create_user(client, db, "tariere_exec", "tariere.exec@eduminds.com", role="cofounder", is_admin=True)
+    exec_user, exec_headers = _create_user(client, db, "tariere_exec", "tariere.exec@eduminds.com", role="executive", is_admin=True)
     student, student_headers = _create_user(client, db, "reg_student", "reg.student@eduminds.com", role="student", is_admin=False)
 
-    # 1. Owner can access cofounder summary
-    res_owner = client.get("/api/v1/admin/cofounder/summary", headers=owner_headers)
+    # 1. Owner can access executive summary
+    res_owner = client.get("/api/v1/admin/executive/summary", headers=owner_headers)
     assert res_owner.status_code == 200
     data_owner = res_owner.json()
     assert "cap_table" in data_owner
@@ -54,12 +54,12 @@ def test_cofounder_portal_summary_access(client: TestClient, db: Session):
     assert "regional_impact_metrics" in data_owner
     assert data_owner["cap_table"]["owner_equity_percentage"] >= 50.0
 
-    # 2. Co-Founder can access cofounder summary
-    res_co = client.get("/api/v1/admin/cofounder/summary", headers=cofounder_headers)
-    assert res_co.status_code == 200
+    # 2. Executive can access executive summary
+    res_ex = client.get("/api/v1/admin/executive/summary", headers=exec_headers)
+    assert res_ex.status_code == 200
 
     # 3. Regular student is rejected
-    res_stu = client.get("/api/v1/admin/cofounder/summary", headers=student_headers)
+    res_stu = client.get("/api/v1/admin/executive/summary", headers=student_headers)
     assert res_stu.status_code == 403
 
 
@@ -67,16 +67,16 @@ def test_cofounder_portal_summary_access(client: TestClient, db: Session):
 
 def test_executive_founder_suspension_and_removal(client: TestClient, db: Session):
     owner, owner_headers = _create_user(client, db, "obuma_boss", "obumaebema@gmail.com", role="owner", is_admin=True)
-    cofounder_user, cofounder_headers = _create_user(client, db, "partner_tariere", "partner.tariere@eduminds.com", role="cofounder", is_admin=True)
+    exec_user, exec_headers = _create_user(client, db, "partner_tariere", "partner.tariere@eduminds.com", role="executive", is_admin=True)
     student_user, student_headers = _create_user(client, db, "random_student", "random.student@eduminds.com", role="student")
 
     # Add team member record for partner
     member = models.TeamMember(
-        user_id=cofounder_user.id,
+        user_id=exec_user.id,
         name="Tariere Executive",
-        email=cofounder_user.email,
-        role_title="Co-Founder & CTO",
-        role="cofounder",
+        email=exec_user.email,
+        role_title="Chief Technology Officer",
+        role="executive",
         equity_percentage=20.0,
         cliff_months=12,
         vesting_months=48,
@@ -86,15 +86,15 @@ def test_executive_founder_suspension_and_removal(client: TestClient, db: Sessio
     db.commit()
     db.refresh(member)
 
-    # 1. Non-owner (co-founder) cannot suspend another co-founder
+    # 1. Non-owner cannot suspend another team member
     res_unauth = client.patch(
         f"/api/v1/admin/team/{member.id}/status",
         json={"status": "suspended", "reason": "Unauthorized attempt"},
-        headers=cofounder_headers,
+        headers=exec_headers,
     )
     assert res_unauth.status_code == 403
 
-    # 2. Owner can suspend co-founder
+    # 2. Owner can suspend team member
     res_suspend = client.patch(
         f"/api/v1/admin/team/{member.id}/status",
         json={"status": "suspended", "reason": "Contract dispute"},
@@ -104,11 +104,11 @@ def test_executive_founder_suspension_and_removal(client: TestClient, db: Sessio
     assert res_suspend.json()["status"] == "suspended"
 
     # Verify linked user account has been demoted and locked out of admin
-    db.refresh(cofounder_user)
-    assert cofounder_user.role == "student"
-    assert cofounder_user.is_admin is False
+    db.refresh(exec_user)
+    assert exec_user.role == "student"
+    assert exec_user.is_admin is False
 
-    # 3. Owner can reactivate co-founder
+    # 3. Owner can reactivate team member
     res_reactivate = client.patch(
         f"/api/v1/admin/team/{member.id}/status",
         json={"status": "active"},
@@ -118,9 +118,9 @@ def test_executive_founder_suspension_and_removal(client: TestClient, db: Sessio
     assert res_reactivate.json()["status"] == "active"
 
     # Verify linked user account has been restored
-    db.refresh(cofounder_user)
-    assert cofounder_user.role == "cofounder"
-    assert cofounder_user.is_admin is True
+    db.refresh(exec_user)
+    assert exec_user.role == "executive"
+    assert exec_user.is_admin is True
 
     # 4. Owner cannot suspend themselves
     owner_member = db.query(models.TeamMember).filter(models.TeamMember.role == "owner").first()
@@ -132,7 +132,7 @@ def test_executive_founder_suspension_and_removal(client: TestClient, db: Sessio
         )
         assert res_self.status_code == 400
 
-    # 5. Owner can revoke and remove co-founder
+    # 5. Owner can revoke and remove team member
     res_delete = client.delete(f"/api/v1/admin/team/{member.id}", headers=owner_headers)
     assert res_delete.status_code == 200
     del_data = res_delete.json()
@@ -203,10 +203,10 @@ def test_gamification_user_aliases_and_badges(client: TestClient, db: Session):
     assert "streak_3" in student.gamification_badges
 
 
-# ── 5. Three-Tier Authentication Architecture Tests ───────────────────────────
+# ── 5. Two-Tier Authentication Architecture Tests ─────────────────────────────
 
-def test_three_tier_authentication_architecture(client: TestClient, db: Session):
-    """Verify strict three-tier architecture: Founder, Co-Founder, and Student with zero role bleed."""
+def test_two_tier_authentication_architecture(client: TestClient, db: Session):
+    """Verify strict two-tier architecture: Founder and Student with zero role bleed."""
     # 1. Founder Tier: Express login, absolute control
     founder_login = client.post(
         "/api/v1/auth/founder-login",
@@ -230,31 +230,7 @@ def test_three_tier_authentication_architecture(client: TestClient, db: Session)
     assert f_tier_data["permissions"]["can_manage_team"] is True
     assert f_tier_data["permissions"]["can_suspend_executives"] is True
 
-    # 2. Co-Founder Tier: Executive pathway, project controls, restricted from founder-only actions
-    cofounder, cofounder_headers = _create_user(
-        client, db, "tariere_partner", "tariere.partner@eduminds.com", role="cofounder", is_admin=True
-    )
-    co_login = client.post(
-        "/api/v1/auth/cofounder-login",
-        data={"username": "tariere.partner@eduminds.com", "password": "SecurePass123!"},
-    )
-    assert co_login.status_code == 200
-    co_data = co_login.json()
-    assert co_data["role"] == "cofounder"
-    assert co_data["is_admin"] is True
-    assert co_data["tier"] == "cofounder"
-
-    # Verify Co-Founder Tier Endpoint & Permissions
-    co_tier = client.get("/api/v1/auth/tier", headers=cofounder_headers)
-    assert co_tier.status_code == 200
-    co_tier_data = co_tier.json()
-    assert co_tier_data["tier"] == "cofounder"
-    assert co_tier_data["permissions"]["is_founder"] is False
-    assert co_tier_data["permissions"]["is_executive"] is True
-    assert co_tier_data["permissions"]["can_manage_team"] is False
-    assert co_tier_data["permissions"]["can_view_cofounder_summary"] is True
-
-    # 3. Student Tier: Community learner, access to learning, zero role bleed into admin/executive
+    # 2. Student Tier: Community learner, access to learning, zero role bleed into admin/executive
     student, student_headers = _create_user(
         client, db, "student_tester", "student.tester@eduminds.com", role="student", is_admin=False
     )
@@ -268,13 +244,6 @@ def test_three_tier_authentication_architecture(client: TestClient, db: Session)
     assert stu_data["is_admin"] is False
     assert stu_data["tier"] == "student"
 
-    # Student accessing cofounder login route is rejected
-    unauth_co_login = client.post(
-        "/api/v1/auth/cofounder-login",
-        data={"username": "student.tester@eduminds.com", "password": "SecurePass123!"},
-    )
-    assert unauth_co_login.status_code == 403
-
     # Student Tier Endpoint & Permissions
     stu_tier = client.get("/api/v1/auth/tier", headers=student_headers)
     assert stu_tier.status_code == 200
@@ -282,11 +251,11 @@ def test_three_tier_authentication_architecture(client: TestClient, db: Session)
     assert stu_tier_data["tier"] == "student"
     assert stu_tier_data["permissions"]["is_founder"] is False
     assert stu_tier_data["permissions"]["is_executive"] is False
-    assert stu_tier_data["permissions"]["can_view_cofounder_summary"] is False
+    assert stu_tier_data["permissions"]["can_view_executive_summary"] is False
     assert stu_tier_data["permissions"]["can_access_learning_tracks"] is True
 
     # Zero Role Bleed: Student cannot access executive summaries or admin controls
-    assert client.get("/api/v1/admin/cofounder/summary", headers=student_headers).status_code == 403
+    assert client.get("/api/v1/admin/executive/summary", headers=student_headers).status_code == 403
     assert client.get("/api/v1/admin/dashboard", headers=student_headers).status_code == 403
     assert client.get("/api/v1/admin/team", headers=student_headers).status_code == 403
 

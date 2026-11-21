@@ -5,7 +5,7 @@ Automated tests for Founder & Executive Dashboard:
 1. GET /api/v1/admin/learners (Protected endpoint fetching registered learners and visitor analytics)
 2. GET /admin/learners (Direct alias)
 3. GET /api/admin/learners (API prefix alias)
-4. Role permissions check (Founder/Co-Founder/Admin vs regular Student)
+4. Role permissions check (Founder/Admin vs regular Student)
 """
 
 import pytest

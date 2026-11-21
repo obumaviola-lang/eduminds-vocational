@@ -843,7 +843,7 @@ class DashboardResponse(BaseModel):
 class AdminDashboardAnalyticsOut(BaseModel):
     total_students: int
     total_users: int
-    total_cofounders: int
+    total_executives: int = 0
     active_enrollments: int
     total_chapters: int
     total_completions: int
@@ -880,7 +880,7 @@ class TeamMemberCreate(BaseModel):
     name: str
     email: str
     role_title: str
-    role: str = "cofounder"
+    role: str = "executive"
     equity_percentage: float = Field(ge=0.0, le=100.0)
     cliff_months: int = 12
     vesting_months: int = 48
@@ -933,7 +933,7 @@ class EquityDistributionOut(BaseModel):
     members: List[TeamMemberOut]
 
 
-class CoFounderDashboardSummaryOut(BaseModel):
+class ExecutiveDashboardSummaryOut(BaseModel):
     total_students: int
     total_active_learners: int
     total_certificates_issued: int

@@ -2,10 +2,10 @@
 tests/test_admin_control_panel.py
 
 Verification test suite for EduMinds Owner & Admin Control Panel:
-1. RBAC permissions (Owner Obuma Ni-ebisu, Co-Founders, Student 403 Forbidden).
+1. RBAC permissions (Owner Obuma Ni-ebisu, Executive Admins, Student 403 Forbidden).
 2. GET /api/v1/admin/dashboard analytics telemetry.
 3. POST /api/v1/admin/chapters creating & updating video stream URLs, transcripts, resources.
-4. GET & POST /api/v1/admin/team co-founder equity tracking and cap table distribution.
+4. GET & POST /api/v1/admin/team team equity tracking and cap table distribution.
 5. User role management & promotions.
 """
 
@@ -42,8 +42,8 @@ def owner_user(db: Session):
 
 
 @pytest.fixture
-def cofounder_user(db: Session):
-    return create_user_with_role(db, "tariere_cto", "tariere@eduminds.com", role="cofounder", is_admin=True)
+def executive_user(db: Session):
+    return create_user_with_role(db, "tariere_cto", "tariere@eduminds.com", role="executive", is_admin=True)
 
 
 @pytest.fixture
@@ -92,8 +92,8 @@ def test_owner_can_access_admin_dashboard(client: TestClient, owner_user: models
     assert len(data["track_stats"]) >= 1
 
 
-def test_cofounder_can_access_admin_dashboard(client: TestClient, cofounder_user: models.User):
-    headers = get_auth_header(cofounder_user)
+def test_executive_can_access_admin_dashboard(client: TestClient, executive_user: models.User):
+    headers = get_auth_header(executive_user)
     response = client.get("/api/v1/admin/dashboard", headers=headers)
     assert response.status_code == 200
 
@@ -186,7 +186,7 @@ def test_student_cannot_view_or_modify_team(client: TestClient, normal_student: 
             "name": "Intruder",
             "email": "intruder@example.com",
             "role_title": "Fake CTO",
-            "role": "cofounder",
+            "role": "executive",
             "equity_percentage": 10.0,
         },
         headers=headers,
@@ -194,20 +194,20 @@ def test_student_cannot_view_or_modify_team(client: TestClient, normal_student: 
     assert res_post.status_code == 403
 
 
-def test_owner_can_add_cofounder_and_allocate_equity(client: TestClient, owner_user: models.User):
+def test_owner_can_add_team_member_and_allocate_equity(client: TestClient, owner_user: models.User):
     headers = get_auth_header(owner_user)
-    new_cofounder_payload = {
+    new_member_payload = {
         "name": "Dr. Perebo Alabrah",
         "email": "perebo@eduminds.com",
-        "role_title": "Co-Founder & VP of Research",
-        "role": "cofounder",
+        "role_title": "VP of Research",
+        "role": "executive",
         "equity_percentage": 5.0,
         "cliff_months": 12,
         "vesting_months": 48,
         "status": "active",
         "bio": "Expert in AI-driven pedagogy and rural vocational intelligence.",
     }
-    res = client.post("/api/v1/admin/team", json=new_cofounder_payload, headers=headers)
+    res = client.post("/api/v1/admin/team", json=new_member_payload, headers=headers)
     assert res.status_code == 201
     member = res.json()
     assert member["name"] == "Dr. Perebo Alabrah"
@@ -231,15 +231,15 @@ def test_admin_can_manage_user_roles(
     assert users_res.status_code == 200
     assert len(users_res.json()) >= 2
 
-    # 2. Promote student to cofounder
+    # 2. Promote student to executive
     promote_res = client.put(
         f"/api/v1/admin/users/{normal_student.id}/role",
-        json={"role": "cofounder"},
+        json={"role": "executive"},
         headers=headers,
     )
     assert promote_res.status_code == 200
     updated_user = promote_res.json()
-    assert updated_user["role"] == "cofounder"
+    assert updated_user["role"] == "executive"
     assert updated_user["is_admin"] is True
 
 
@@ -274,20 +274,20 @@ def test_owner_can_delete_student_user(client: TestClient, db: Session, owner_us
     assert db.query(models.UserProgress).filter(models.UserProgress.user_id == normal_student.id).first() is None
 
 
-def test_owner_can_delete_cofounder_user(client: TestClient, db: Session, owner_user: models.User, cofounder_user: models.User):
+def test_owner_can_delete_executive_user(client: TestClient, db: Session, owner_user: models.User, executive_user: models.User):
     headers = get_auth_header(owner_user)
-    delete_res = client.delete(f"/api/v1/admin/users/{cofounder_user.id}", headers=headers)
+    delete_res = client.delete(f"/api/v1/admin/users/{executive_user.id}", headers=headers)
     assert delete_res.status_code == 200
-    assert delete_res.json()["deleted_user_id"] == cofounder_user.id
-    assert db.query(models.User).filter(models.User.id == cofounder_user.id).first() is None
+    assert delete_res.json()["deleted_user_id"] == executive_user.id
+    assert db.query(models.User).filter(models.User.id == executive_user.id).first() is None
 
 
-def test_cannot_delete_platform_founder(client: TestClient, owner_user: models.User, cofounder_user: models.User):
-    # Co-founder attempting to delete founder
-    cf_headers = get_auth_header(cofounder_user)
-    res_cf = client.delete(f"/api/v1/admin/users/{owner_user.id}", headers=cf_headers)
-    assert res_cf.status_code == 403
-    assert "Cannot delete the platform founder Obuma Ni-ebisu" in res_cf.json()["detail"]
+def test_cannot_delete_platform_founder(client: TestClient, owner_user: models.User, executive_user: models.User):
+    # Executive attempting to delete founder
+    ex_headers = get_auth_header(executive_user)
+    res_ex = client.delete(f"/api/v1/admin/users/{owner_user.id}", headers=ex_headers)
+    assert res_ex.status_code == 403
+    assert "Cannot delete the platform founder Obuma Ni-ebisu" in res_ex.json()["detail"]
 
     # Owner attempting to delete own founder account
     owner_headers = get_auth_header(owner_user)
@@ -296,17 +296,17 @@ def test_cannot_delete_platform_founder(client: TestClient, owner_user: models.U
     assert "Cannot delete the platform founder Obuma Ni-ebisu" in res_owner.json()["detail"]
 
 
-def test_non_owner_cannot_delete_cofounder(client: TestClient, db: Session, cofounder_user: models.User):
-    other_cofounder = create_user_with_role(db, "tariere_eng", "tariere_eng@eduminds.com", role="cofounder", is_admin=True)
-    headers = get_auth_header(cofounder_user)
-    res = client.delete(f"/api/v1/admin/users/{other_cofounder.id}", headers=headers)
+def test_non_owner_cannot_delete_executive(client: TestClient, db: Session, executive_user: models.User):
+    other_executive = create_user_with_role(db, "tariere_eng", "tariere_eng@eduminds.com", role="executive", is_admin=True)
+    headers = get_auth_header(executive_user)
+    res = client.delete(f"/api/v1/admin/users/{other_executive.id}", headers=headers)
     assert res.status_code == 403
-    assert "Only the platform founder Obuma Ni-ebisu can delete Co-Founder" in res.json()["detail"]
+    assert "Only the platform founder Obuma Ni-ebisu can delete Executive" in res.json()["detail"]
 
 
-def test_student_cannot_delete_users(client: TestClient, normal_student: models.User, cofounder_user: models.User):
+def test_student_cannot_delete_users(client: TestClient, normal_student: models.User, executive_user: models.User):
     headers = get_auth_header(normal_student)
-    res = client.delete(f"/api/v1/admin/users/{cofounder_user.id}", headers=headers)
+    res = client.delete(f"/api/v1/admin/users/{executive_user.id}", headers=headers)
     assert res.status_code == 403
     assert "Administrative access required" in res.json()["detail"]
 

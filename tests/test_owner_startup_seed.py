@@ -97,8 +97,8 @@ def test_ensure_owner_user_updates_obumaebema_email(db: Session, client: TestCli
     users_resp = client.get("/api/v1/admin/users", headers=headers)
     assert users_resp.status_code == 200
 
-    # 5. /api/v1/admin/cofounder/summary
-    summary_resp = client.get("/api/v1/admin/cofounder/summary", headers=headers)
+    # 5. /api/v1/admin/executive/summary
+    summary_resp = client.get("/api/v1/admin/executive/summary", headers=headers)
     assert summary_resp.status_code == 200
 
 

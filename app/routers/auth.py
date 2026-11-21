@@ -293,7 +293,7 @@ def login_student(
                 tier="founder",
             )
 
-    # ── Regular Student / Co-Founder Authentication ──────────────────────────
+    # ── Regular Student / Executive Authentication ──────────────────────────
     user = (
         db.query(models.User)
         .filter(
@@ -368,17 +368,17 @@ def login_student(
             tier="founder",
         )
 
-    is_cofounder_role = user.role in ["cofounder", "admin", "Learning Architect"]
-    if is_cofounder_role:
-        final_role = user.role or "cofounder"
+    is_executive_role = user.role in ["executive", "admin", "Learning Architect"]
+    if is_executive_role:
+        final_role = user.role or "admin"
         final_is_admin = True
-        user_tier = "cofounder"
+        user_tier = "founder"
     else:
         final_role = user.role or "student"
         final_is_admin = bool(user.is_admin)
         user_tier = "student"
 
-    if not user.is_verified and not user.is_admin and not is_cofounder_role:
+    if not user.is_verified and not user.is_admin and not is_executive_role:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Email is not verified. Please verify your email before logging in.",
@@ -422,26 +422,6 @@ def founder_login(
 
 
 @router.post(
-    "/auth/cofounder-login",
-    response_model=schemas.Token,
-    summary="Co-founder team login route",
-    description="Dedicated authentication route for executive co-founders.",
-)
-def cofounder_login(
-    form_data: OAuth2PasswordRequestForm = Depends(),
-    db: Session = Depends(get_db),
-):
-    """Authentication route for executive co-founders."""
-    token = login_student(form_data=form_data, db=db)
-    if token.role not in ["owner", "cofounder", "admin", "Learning Architect"]:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Access restricted to co-founder and executive team members.",
-        )
-    return token
-
-
-@router.post(
     "/auth/student-login",
     response_model=schemas.Token,
     summary="Student community login route",
@@ -459,15 +439,15 @@ def student_login(
     "/auth/tier",
     response_model=schemas.AuthTierResponse,
     summary="Get authenticated user tier and role permissions",
-    description="Returns the 3-tier classification (founder, cofounder, student) and granular permission flags.",
+    description="Returns the 2-tier classification (founder, student) and granular permission flags.",
 )
 def get_auth_tier(
     current_user: models.User = Depends(auth_utils.get_current_user),
 ):
-    """Return the authenticated user's three-tier classification and permissions."""
+    """Return the authenticated user's tier classification and permissions."""
     tier = auth_utils.get_user_tier(current_user)
     is_founder = tier == "founder"
-    is_executive = tier in ["founder", "cofounder"]
+    is_executive = tier == "founder"
 
     return schemas.AuthTierResponse(
         tier=tier,
@@ -481,7 +461,7 @@ def get_auth_tier(
             "is_executive": is_executive,
             "can_manage_team": is_founder,
             "can_suspend_executives": is_founder,
-            "can_view_cofounder_summary": is_executive,
+            "can_view_executive_summary": is_executive,
             "can_access_learning_tracks": True,
         },
     )

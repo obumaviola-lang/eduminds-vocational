@@ -6,11 +6,11 @@ Owner & Administrative Control Panel Router for EduMinds:
 - POST /api/v1/admin/chapters: Add/Update chapters, stream URLs, transcripts, resources
 - GET /api/v1/admin/chapters: List chapters for CMS management
 - DELETE /api/v1/admin/chapters/{chapter_id}: Remove chapter
-- GET /api/v1/admin/team: Co-founder profiles & equity distribution cap table
-- POST /api/v1/admin/team: Add co-founder / team member (Owner only)
-- PUT /api/v1/admin/team/{member_id}: Update co-founder profile / equity (Owner only)
+- GET /api/v1/admin/team: Team profiles & equity distribution cap table
+- POST /api/v1/admin/team: Add team member (Owner only)
+- PUT /api/v1/admin/team/{member_id}: Update team member profile / equity (Owner only)
 - GET /api/v1/admin/users: User search and listing
-- PUT /api/v1/admin/users/{user_id}/role: Role management (student, cofounder, admin)
+- PUT /api/v1/admin/users/{user_id}/role: Role management (student, executive, admin)
 - DELETE /api/v1/admin/users/{user_id}: Permanent user deletion with cascade & founder protection
 """
 
@@ -59,9 +59,9 @@ def get_admin_dashboard(
     """Retrieve live platform metrics, module completions, and telemetry."""
     total_students = db.query(models.User).filter(func.lower(models.User.role) == "student").count()
     total_users = db.query(models.User).count()
-    total_cofounders = (
+    total_executives = (
         db.query(models.User)
-        .filter(func.lower(models.User.role).in_(["cofounder", "owner", "admin"]))
+        .filter(func.lower(models.User.role).in_(["executive", "owner", "admin"]))
         .count()
     )
     active_enrollments = (
@@ -135,7 +135,7 @@ def get_admin_dashboard(
     return schemas.AdminDashboardAnalyticsOut(
         total_students=total_students,
         total_users=total_users,
-        total_cofounders=total_cofounders,
+        total_executives=total_executives,
         active_enrollments=active_enrollments,
         total_chapters=total_chapters,
         total_completions=total_completions,
@@ -1225,7 +1225,7 @@ def list_admin_course_week_videos(
     }
 
 
-# ── 3. Team & Co-Founder Equity Management ───────────────────────────────────
+# ── 3. Team & Equity Oversight Management ───────────────────────────────────
 
 def _seed_default_team_if_empty(db: Session) -> None:
     """Ensure standard initial cap table and founding team roster is populated."""
@@ -1261,8 +1261,8 @@ def _seed_default_team_if_empty(db: Session) -> None:
         models.TeamMember(
             name="Tariere Ebimobowei",
             email="tariere.ebimobowei@eduminds.com",
-            role_title="Co-Founder & Chief Technology Officer",
-            role="cofounder",
+            role_title="Chief Technology Officer",
+            role="executive",
             equity_percentage=24.5,
             cliff_months=12,
             vesting_months=48,
@@ -1273,8 +1273,8 @@ def _seed_default_team_if_empty(db: Session) -> None:
         models.TeamMember(
             name="Ebiware Doubra",
             email="ebiware.doubra@eduminds.com",
-            role_title="Co-Founder & Head of Operations",
-            role="cofounder",
+            role_title="Head of Operations",
+            role="executive",
             equity_percentage=14.5,
             cliff_months=12,
             vesting_months=48,
@@ -1291,8 +1291,8 @@ def _seed_default_team_if_empty(db: Session) -> None:
 @router.get(
     "/team",
     response_model=schemas.EquityDistributionOut,
-    summary="Get co-founder profiles and equity distribution",
-    description="Manages co-founder profiles and equity distribution tracking across the founding team.",
+    summary="Get team profiles and equity distribution",
+    description="Manages team member profiles and equity distribution tracking across the leadership team.",
 )
 def get_team_and_equity(
     current_user: models.User = Depends(auth.admin_required),
@@ -1320,7 +1320,7 @@ def get_team_and_equity(
     "/team",
     response_model=schemas.TeamMemberOut,
     status_code=status.HTTP_201_CREATED,
-    summary="Add co-founder or team member (Owner only)",
+    summary="Add team member (Owner only)",
     description="Adds a new team member and allocates equity stake. Restricted strictly to owner Obuma Ni-ebisu.",
 )
 def add_team_member(
@@ -1328,7 +1328,7 @@ def add_team_member(
     current_user: models.User = Depends(auth.owner_required),
     db: Session = Depends(database.get_db),
 ):
-    """Add a new co-founder or team member with equity parameters."""
+    """Add a new team member with equity parameters."""
     clean_email = payload.email.lower().strip()
     existing = db.query(models.TeamMember).filter(func.lower(models.TeamMember.email) == clean_email).first()
     if existing:
@@ -1365,8 +1365,8 @@ def add_team_member(
     db.commit()
     db.refresh(member)
 
-    # If matching user account exists, sync role to cofounder
-    if user_account and user_account.role == "student" and payload.role in ["cofounder", "owner"]:
+    # If matching user account exists, sync role to executive
+    if user_account and user_account.role == "student" and payload.role in ["executive", "owner"]:
         user_account.role = payload.role
         user_account.is_admin = True
         db.commit()
@@ -1385,7 +1385,7 @@ def update_team_member(
     current_user: models.User = Depends(auth.owner_required),
     db: Session = Depends(database.get_db),
 ):
-    """Update co-founder details or adjust equity terms (Owner exclusive)."""
+    """Update team member details or adjust equity terms (Owner exclusive)."""
     member = db.query(models.TeamMember).filter(models.TeamMember.id == member_id).first()
     if not member:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Team member not found")
@@ -1426,7 +1426,7 @@ def update_team_member(
 @router.patch(
     "/team/{member_id}/status",
     response_model=schemas.TeamMemberOut,
-    summary="Suspend, revoke, or reactivate co-founder status (Owner only)",
+    summary="Suspend, revoke, or reactivate team member status (Owner only)",
     description="Owner-only control to change executive access status (e.g. suspended, active, revoked, terminated). Instantly locks out executive permissions.",
 )
 def update_team_member_status(
@@ -1435,7 +1435,7 @@ def update_team_member_status(
     current_user: models.User = Depends(auth.owner_required),
     db: Session = Depends(database.get_db),
 ):
-    """Suspend or restore co-founder executive privileges (Owner exclusive)."""
+    """Suspend or restore team member executive privileges (Owner exclusive)."""
     member = db.query(models.TeamMember).filter(models.TeamMember.id == member_id).first()
     if not member:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Team member not found")
@@ -1470,8 +1470,8 @@ def update_team_member_status(
             linked_user.is_admin = False
             logger.warning("Revoked executive privileges for user %s (status: %s)", linked_user.email, new_status)
         elif new_status == "active":
-            # Restore cofounder privileges
-            linked_user.role = member.role or "cofounder"
+            # Restore executive privileges
+            linked_user.role = member.role or "executive"
             linked_user.is_admin = True
             logger.info("Restored executive privileges for user %s", linked_user.email)
 
@@ -1483,7 +1483,7 @@ def update_team_member_status(
 @router.delete(
     "/team/{member_id}",
     status_code=status.HTTP_200_OK,
-    summary="Remove co-founder and reallocate cap table shares (Owner only)",
+    summary="Remove team member and reallocate cap table shares (Owner only)",
 )
 def delete_team_member(
     member_id: int,
@@ -1524,19 +1524,19 @@ def delete_team_member(
     unallocated_reserve = max(0.0, round(100.0 - total_allocated, 2))
 
     return {
-        "message": f"Co-founder {member_name} removed successfully.",
+        "message": f"Team member {member_name} removed successfully.",
         "reallocated_equity_percentage": reallocated_equity,
         "new_unallocated_reserve_percentage": unallocated_reserve,
     }
 
 
 @router.get(
-    "/cofounder/summary",
-    response_model=schemas.CoFounderDashboardSummaryOut,
-    summary="Strategic executive dashboard summary for co-founders & owner",
+    "/executive/summary",
+    response_model=schemas.ExecutiveDashboardSummaryOut,
+    summary="Strategic executive dashboard summary for owner & admins",
 )
-def get_cofounder_summary(
-    current_user: models.User = Depends(auth.cofounder_or_owner_required),
+def get_executive_summary(
+    current_user: models.User = Depends(auth.executive_or_owner_required),
     db: Session = Depends(database.get_db),
 ):
     """Returns strategic platform analytics, global enrollment stats, and cap table breakdown."""
@@ -1590,7 +1590,7 @@ def get_cofounder_summary(
         {"title": "Global Employer Recruiter Pipeline Deployed", "date": "2026-08-18", "status": "live"},
     ]
 
-    return schemas.CoFounderDashboardSummaryOut(
+    return schemas.ExecutiveDashboardSummaryOut(
         total_students=total_students,
         total_active_learners=total_active_learners,
         total_certificates_issued=total_certs,
@@ -1612,7 +1612,7 @@ def get_cofounder_summary(
 )
 def get_all_registered_users(
     query: Optional[str] = Query(None, description="Search term for username or email"),
-    role: Optional[str] = Query(None, description="Filter by role: student, cofounder, admin, owner"),
+    role: Optional[str] = Query(None, description="Filter by role: student, executive, admin, owner"),
     status: Optional[str] = Query(None, description="Filter by status: active, pending, verified"),
     is_verified: Optional[bool] = Query(None, description="Filter by verification state"),
     db: Session = Depends(database.get_db),
@@ -1658,13 +1658,13 @@ def update_user_role(
     current_user: models.User = Depends(auth.admin_required),
     db: Session = Depends(database.get_db),
 ):
-    """Promote or demote user roles between student, cofounder, admin."""
+    """Promote or demote user roles between student, executive, admin."""
     target_user = db.query(models.User).filter(models.User.id == user_id).first()
     if not target_user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
 
     new_role = payload.role.lower().strip()
-    valid_roles = {"student", "cofounder", "admin", "owner", "mentor", "instructor"}
+    valid_roles = {"student", "executive", "admin", "owner", "mentor", "instructor"}
     if new_role not in valid_roles:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -1678,15 +1678,15 @@ def update_user_role(
             detail="Cannot demote the platform owner Obuma Ni-ebisu. Owner privileges are permanent and absolute.",
         )
 
-    # Only owner can assign owner or cofounder role
-    if new_role in ["owner", "cofounder"] and not auth.is_owner_user(current_user):
+    # Only owner can assign owner or executive role
+    if new_role in ["owner", "executive"] and not auth.is_owner_user(current_user):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only owner Obuma Ni-ebisu can assign Owner or Co-Founder roles.",
+            detail="Only owner Obuma Ni-ebisu can assign Owner or Executive roles.",
         )
 
     target_user.role = new_role
-    target_user.is_admin = new_role in ["owner", "cofounder", "admin"]
+    target_user.is_admin = new_role in ["owner", "executive", "admin"]
     db.commit()
     db.refresh(target_user)
 
@@ -1726,11 +1726,11 @@ def delete_user_account(
             detail="Cannot delete the platform founder Obuma Ni-ebisu. Platform founder accounts are permanent and protected.",
         )
 
-    # 2. Only platform owner Obuma Ni-ebisu can delete Co-Founder / Admin accounts
-    if target_user.role in ["cofounder", "admin", "owner"] and not auth.is_owner_user(current_user):
+    # 2. Only platform owner Obuma Ni-ebisu can delete Executive / Admin accounts
+    if target_user.role in ["executive", "admin", "owner"] and not auth.is_owner_user(current_user):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only the platform founder Obuma Ni-ebisu can delete Co-Founder accounts.",
+            detail="Only the platform founder Obuma Ni-ebisu can delete Executive or Admin accounts.",
         )
 
     username = target_user.username
@@ -1882,7 +1882,7 @@ def get_learners_and_visitor_analytics(
     offset: int = Query(0, ge=0, description="Pagination offset"),
     role_filter: Optional[str] = Query(None, description="Optional role filter (e.g. student)"),
     db: Session = Depends(database.get_db),
-    current_user: models.User = Depends(auth.cofounder_or_owner_required),
+    current_user: models.User = Depends(auth.executive_or_owner_required),
 ):
     """
     Returns registered learners (name, email, sign-up timestamp, verification, progress)

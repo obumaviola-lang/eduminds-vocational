@@ -478,8 +478,8 @@ get_current_active_owner = owner_required
 
 
 def admin_required(current_user: models.User = Depends(get_current_user)) -> models.User:
-    """Dependency verifying that the current user has administrative, cofounder, or owner privileges."""
-    is_admin_role = current_user.role in ["owner", "cofounder", "admin", "Learning Architect"]
+    """Dependency verifying that the current user has administrative, executive, or owner privileges."""
+    is_admin_role = current_user.role in ["owner", "executive", "admin", "Learning Architect"]
     if not current_user.is_admin and not is_admin_role and not is_owner_user(current_user):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -488,29 +488,26 @@ def admin_required(current_user: models.User = Depends(get_current_user)) -> mod
     return current_user
 
 
-def cofounder_or_owner_required(current_user: models.User = Depends(get_current_user)) -> models.User:
-    """Dependency verifying that the user has co-founder or platform owner privileges."""
-    is_executive = current_user.role in ["owner", "cofounder", "admin", "Learning Architect"] or is_owner_user(current_user)
+def executive_or_owner_required(current_user: models.User = Depends(get_current_user)) -> models.User:
+    """Dependency verifying that the user has executive or platform owner privileges."""
+    is_executive = current_user.role in ["owner", "executive", "admin", "Learning Architect"] or is_owner_user(current_user)
     if not is_executive:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Co-founder or owner access required.",
+            detail="Executive or owner access required.",
         )
     return current_user
 
 
 def get_user_tier(user: Optional[models.User]) -> str:
-    """Return the exact three-tier authentication classification for a user:
-    - 'founder': Express and absolute platform founder (Obuma Ni-ebisu)
-    - 'cofounder': Executive team and partner controls (Tariere & co-founders)
+    """Return the authentication classification for a user:
+    - 'founder': Express and absolute platform founder (Obuma Ni-ebisu) and admins
     - 'student': Regular community vocational learners
     """
     if not user:
         return "student"
-    if is_owner_user(user) or getattr(user, "role", None) == "owner":
+    if is_owner_user(user) or getattr(user, "role", None) in ["owner", "executive", "admin", "Learning Architect"] or getattr(user, "is_admin", False):
         return "founder"
-    if getattr(user, "role", None) in ["cofounder", "admin", "Learning Architect"]:
-        return "cofounder"
     return "student"
 
 
