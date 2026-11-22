@@ -22,10 +22,16 @@ import {
   CheckSquare,
   HelpCircle,
 } from 'lucide-react'
-import { BASE_URL } from '../api/config'
+import { BASE_URL, API_ORIGIN } from '../api/config'
 import { getStoredToken } from '../lib/auth'
 import { parseYouTubeEmbedUrl } from './AdminVideoUploader'
 import { getWeeklyQuiz, type QuizQuestion } from '../data/quizzes/trackQuizzes'
+import {
+  FIREBASE_CONFIG,
+  INITIAL_VOCATIONAL_VIDEO_PACKAGES,
+  generateCourseVideoPackageWithGemini,
+  type VideoProductionPackage,
+} from '../lib/firebase'
 
 export interface VocationalTrackMeta {
   id: number
@@ -114,6 +120,50 @@ export default function UnifiedContentStudio({
   const [newCourseTitle, setNewCourseTitle] = useState<string>('')
   const [newCourseCategory, setNewCourseCategory] = useState<string>('Technical')
   const [isCreatingCourse, setIsCreatingCourse] = useState<boolean>(false)
+
+  // Firebase / Gemini Vocational Video Production Packages State
+  const [videoPackages, setVideoPackages] = useState<VideoProductionPackage[]>(INITIAL_VOCATIONAL_VIDEO_PACKAGES)
+  const [activePackageId, setActivePackageId] = useState<string>(INITIAL_VOCATIONAL_VIDEO_PACKAGES[0].packageId)
+  const [isGeneratingPackage, setIsGeneratingPackage] = useState<boolean>(false)
+
+  const activePackage =
+    videoPackages.find((p) => p.packageId === activePackageId) || videoPackages[0]
+
+  function handleApplyPackageToStudio(pkg: VideoProductionPackage) {
+    setSelectedTrackSlug(pkg.trackSlug)
+    setSelectedWeek(pkg.weekNumber)
+    setTitle(pkg.lessonTitle)
+    setSop(pkg.safetyProtocolSop)
+    setReadingMaterial(
+      `LEARNING OBJECTIVES:\n${pkg.learningObjectives.map((o, i) => `${i + 1}. ${o}`).join('\n')}\n\nTOOLS & MATERIALS:\n${pkg.toolsAndMaterials.map((t) => `• ${t}`).join('\n')}\n\nBAYELSA INDUSTRY INSIGHT:\n${pkg.bayelsaMarketNote}`
+    )
+    setChecklistItems(pkg.practicalChecklist)
+    setStatusMessage(`Loaded "${pkg.courseTitle}" Video Production Package into Week ${pkg.weekNumber} Studio!`)
+    setShowToast(true)
+  }
+
+  async function handleGenerateGeminiPackage() {
+    setIsGeneratingPackage(true)
+    try {
+      const generated = await generateCourseVideoPackageWithGemini({
+        trackSlug: selectedTrackSlug,
+        courseTitle: activeTrack.title,
+        category: activeTrack.category,
+        weekNumber: selectedWeek,
+        customTopic: title,
+        backendOrigin: API_ORIGIN,
+        authToken: token,
+      })
+      setVideoPackages((prev) => {
+        const filtered = prev.filter((p) => p.packageId !== generated.packageId)
+        return [generated, ...filtered]
+      })
+      setActivePackageId(generated.packageId)
+      handleApplyPackageToStudio(generated)
+    } finally {
+      setIsGeneratingPackage(false)
+    }
+  }
 
   const activeTrack = tracks.find((t) => t.slug === selectedTrackSlug) || tracks[0]
   const previewEmbedUrl = parseYouTubeEmbedUrl(youtubeUrl)
@@ -597,6 +647,156 @@ export default function UnifiedContentStudio({
             })}
           </div>
         </div>
+      </div>
+
+      {/* ── Firebase AI & Gemini Vocational Course + Video Production Packages ── */}
+      <div className="bg-gradient-to-br from-slate-900/95 via-indigo-950/30 to-slate-900/95 border border-indigo-500/30 rounded-3xl p-6 shadow-xl space-y-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Sparkles className="w-4 h-4 text-amber-400" />
+              <h3 className="text-base font-bold text-white">
+                Firebase &amp; Gemini AI — Vocational Course &amp; Video Production Packages
+              </h3>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                Project: {FIREBASE_CONFIG.projectId}
+              </span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                App Check / Fraud Defense Active
+              </span>
+            </div>
+            <p className="text-xs text-slate-400 mt-1">
+              Ready-to-shoot 1080p video production scripts, bilingual English + Nigerian Pidgin voiceovers, Veo prompts, and SOP checklists for our first 3 flagship vocational courses.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleGenerateGeminiPackage()}
+              disabled={isGeneratingPackage}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 text-white text-xs font-bold shadow-lg shadow-indigo-500/20 hover:brightness-110 disabled:opacity-50 transition"
+            >
+              <Sparkles className={`w-3.5 h-3.5 ${isGeneratingPackage ? 'animate-spin' : ''}`} />
+              <span>{isGeneratingPackage ? 'Generating via Gemini...' : `Generate ${activeTrack.title} Package`}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Package Selector Tabs (First 3 Vocational Courses) */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {videoPackages.map((pkg, idx) => {
+            const isSelected = pkg.packageId === activePackage.packageId
+            return (
+              <div
+                key={pkg.packageId}
+                onClick={() => setActivePackageId(pkg.packageId)}
+                className={`cursor-pointer rounded-2xl border p-4 transition flex flex-col justify-between gap-3 ${
+                  isSelected
+                    ? 'border-amber-400/70 bg-amber-500/10 shadow-lg shadow-amber-500/10'
+                    : 'border-slate-800 bg-slate-950/60 hover:border-slate-700'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300">
+                      Course #{idx + 1} • {pkg.category}
+                    </span>
+                    <span className="text-[10px] font-semibold text-emerald-400">{pkg.targetDuration}</span>
+                  </div>
+                  <h4 className="text-sm font-bold text-white">{pkg.courseTitle}</h4>
+                  <p className="text-xs text-slate-300 mt-1 line-clamp-2">{pkg.lessonTitle}</p>
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-white/5">
+                  <span className="text-[10px] text-slate-400">{pkg.scenes.length} Timestamped Scenes</span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setActivePackageId(pkg.packageId)
+                      handleApplyPackageToStudio(pkg)
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/30 text-[11px] font-bold transition"
+                  >
+                    Load into Studio →
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+
+        {/* Active Production Package Breakdown */}
+        {activePackage && (
+          <div className="rounded-2xl bg-slate-950/80 border border-slate-800 p-5 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800 pb-3">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400">
+                  Active Production Package • {activePackage.videoSpecs.resolution} • {activePackage.videoSpecs.codec}
+                </span>
+                <h4 className="text-base font-bold text-white mt-0.5">{activePackage.lessonTitle}</h4>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleApplyPackageToStudio(activePackage)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Apply SOP, Objectives &amp; Checklist to Editor</span>
+              </button>
+            </div>
+
+            {/* Scene-by-Scene Storyboard & Dual-Language Script */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+              {activePackage.scenes.map((scene) => (
+                <div
+                  key={scene.sceneNumber}
+                  className="rounded-xl bg-slate-900/90 border border-slate-800 p-3.5 space-y-2 text-xs"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-indigo-300">
+                      Scene {scene.sceneNumber} ({scene.timestamp})
+                    </span>
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">
+                      {scene.shotType}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    <strong className="text-slate-300">Visual:</strong> {scene.visualDirection}
+                  </p>
+                  <div className="p-2 rounded-lg bg-slate-950 border border-slate-800/80 space-y-1">
+                    <p className="text-[11px] text-slate-200">
+                      <strong className="text-cyan-400">EN Script:</strong> &ldquo;{scene.narrationScriptEn}&rdquo;
+                    </p>
+                    <p className="text-[11px] text-emerald-300">
+                      <strong className="text-emerald-400">Pidgin (PCM):</strong> &ldquo;{scene.narrationScriptPidgin}&rdquo;
+                    </p>
+                  </div>
+                  <div className="text-[10px] font-mono text-amber-300 bg-amber-500/10 border border-amber-500/20 px-2 py-1 rounded">
+                    {scene.onScreenCallout}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Veo / AI Video Prompt & Bayelsa Market Note */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1 text-xs">
+              <div className="p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-purple-300 block mb-1">
+                  Gemini / Veo 1080p Video Generation Prompt
+                </span>
+                <p className="text-slate-300 text-[11px] leading-relaxed">{activePackage.veoPrompt}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300 block mb-1">
+                  Bayelsa Regional Enterprise &amp; Pricing Note
+                </span>
+                <p className="text-slate-300 text-[11px] leading-relaxed">{activePackage.bayelsaMarketNote}</p>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Main Grid: Upload Block & Live Video Preview */}
