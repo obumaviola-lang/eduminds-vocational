@@ -14,6 +14,12 @@ import {
   getToken as getAppCheckToken,
   type AppCheck,
 } from 'firebase/app-check'
+import {
+  BARBING_FULL_CHAPTERS,
+  getStructuredTrackSyllabus,
+  resolveCanonicalTrackSlug,
+} from '../data/vocationalCurricula'
+import { getWeeklyQuiz } from '../data/quizzes/trackQuizzes'
 
 const metaEnv = (import.meta as unknown as { env?: Record<string, string> })?.env || {}
 
@@ -610,82 +616,208 @@ export const INITIAL_VOCATIONAL_VIDEO_PACKAGES: VocationalProductionPackage[] = 
   },
 ]
 
+/**
+ * Resolve the exact curriculum week title, SOP, reading material, objectives, and checklist
+ * for any track and week number (Week 1 through Week 8).
+ */
+export function resolveCurriculumWeekSpec(
+  trackSlug: string,
+  courseTitle: string,
+  weekNumber: number
+): {
+  weekTitle: string
+  lessonTitle: string
+  sop: string
+  readingMaterial: string
+  learningObjectives: string[]
+  practicalChecklist: string[]
+  bayelsaInsight: string
+} {
+  const canonicalSlug = resolveCanonicalTrackSlug(courseTitle || trackSlug)
+  const isBarbing = canonicalSlug === 'modern-grooming' || trackSlug.toLowerCase().includes('barb')
+
+  if (isBarbing) {
+    const barbCh =
+      BARBING_FULL_CHAPTERS.find((c) => Number(c.week_number) === Number(weekNumber)) ||
+      BARBING_FULL_CHAPTERS[0]
+    const cleanTitle = barbCh.title.replace(/^Week\s+\d+\s*:\s*/i, '').trim()
+    const checklist = (barbCh.checklist_items || []).map((c) => c.text).slice(0, 3)
+    return {
+      weekTitle: cleanTitle,
+      lessonTitle: `Week ${weekNumber}: ${cleanTitle}`,
+      sop:
+        barbCh.sop ||
+        `SOP-BARB-W${weekNumber}: Follow strict clinical sanitation, tool calibration, and symmetrical execution for ${cleanTitle}.`,
+      readingMaterial: barbCh.reading_material || barbCh.description || '',
+      learningObjectives: [
+        `Master ${cleanTitle} principles and standard operating procedures`,
+        `Execute precision hands-on workshop calibration and technique drills for Week ${weekNumber}`,
+        `Apply Bayelsa salon quality standards and safety compliance checks`,
+      ],
+      practicalChecklist:
+        checklist.length >= 3
+          ? checklist
+          : [
+              `Prepare and sanitize workstation tools for ${cleanTitle}`,
+              `Execute Week ${weekNumber} practical technique drill to tolerance specifications`,
+              `Perform final quality and symmetry inspection with client mirror check`,
+            ],
+      bayelsaInsight:
+        'In Yenagoa (Tombia Roundabout, Amarata, and Biogbolo), barbers who combine hospital-grade hygiene with precision Week ' +
+        weekNumber +
+        ' mastery command ₦3,500–₦10,000 per VIP client session.',
+    }
+  }
+
+  const structured = getStructuredTrackSyllabus(canonicalSlug, 1, courseTitle)
+  const ch =
+    structured.chapters.find((c) => Number(c.week_number) === Number(weekNumber)) ||
+    structured.chapters[0]
+  const rw =
+    structured.roadmap.weeks.find((w) => Number(w.week) === Number(weekNumber)) ||
+    structured.roadmap.weeks[0]
+
+  const cleanTitle = (ch?.title || rw?.title || `${courseTitle} Practical Module`)
+    .replace(/^Week\s+\d+\s*:\s*/i, '')
+    .trim()
+  const checklist = (ch?.checklist_items || []).map((c) => c.text).slice(0, 3)
+
+  return {
+    weekTitle: cleanTitle,
+    lessonTitle: `Week ${weekNumber}: ${cleanTitle}`,
+    sop:
+      ch?.sop ||
+      `SOP-${trackSlug.toUpperCase()}-W${weekNumber}: Verify PPE, calibrate tools, and follow step-by-step safety procedures for ${cleanTitle}.`,
+    readingMaterial: ch?.reading_material || ch?.description || '',
+    learningObjectives:
+      rw?.objectives && rw.objectives.length >= 3
+        ? rw.objectives.slice(0, 3)
+        : [
+            `Master ${cleanTitle} technical workflow and safety standards`,
+            `Execute calibrated hands-on practical exercises for Week ${weekNumber}`,
+            `Verify finished output against Bayelsa industry tolerances`,
+          ],
+    practicalChecklist:
+      checklist.length >= 3
+        ? checklist
+        : [
+            `Inspect and calibrate tools and PPE for ${cleanTitle}`,
+            `Execute Week ${weekNumber} hands-on practical procedure according to SOP`,
+            `Perform final quality verification and log measurements`,
+          ],
+    bayelsaInsight:
+      rw?.bayelsa_insight ||
+      structured.roadmap.bayelsa_insights[0] ||
+      `Certified Week ${weekNumber} ${courseTitle} specialists are in high demand across Yenagoa and Niger Delta enterprises.`,
+  }
+}
+
 function buildDefaultQuizQuestionsForTrack(
   trackSlug: string,
   courseTitle: string,
   weekNumber: number,
-  presetQuestions: PackageQuizQuestion[]
+  weekTopicTitle: string,
+  presetQuestions?: PackageQuizQuestion[]
 ): PackageQuizQuestion[] {
-  if (presetQuestions && presetQuestions.length >= 5) {
+  if (weekNumber === 1 && presetQuestions && presetQuestions.length >= 5) {
     return presetQuestions.slice(0, 5)
   }
-  return [
+
+  // Check if trackQuizzes has week-specific questions (e.g., Barbing Weeks 1-8)
+  const weeklyQuiz = getWeeklyQuiz(trackSlug, weekNumber)
+  const mappedFromWeekly: PackageQuizQuestion[] = (weeklyQuiz?.questions || [])
+    .filter((q) => !q.id.startsWith('gen-'))
+    .map((q, idx) => {
+      const opts = [...q.options]
+      while (opts.length < 4) {
+        opts.push(`Unverified procedure option ${opts.length + 1}`)
+      }
+      return {
+        id: `${trackSlug}-w${weekNumber}-q${idx + 1}`,
+        question: q.question,
+        options: [opts[0], opts[1], opts[2], opts[3]],
+        correctIndex: (q.correctIndex >= 0 && q.correctIndex <= 3 ? q.correctIndex : 0) as 0 | 1 | 2 | 3,
+        explanation: q.explanation,
+      }
+    })
+
+  const spec = resolveCurriculumWeekSpec(trackSlug, courseTitle, weekNumber)
+  const topicLabel = weekTopicTitle || spec.weekTitle
+
+  const weekSpecificPool: PackageQuizQuestion[] = [
+    ...mappedFromWeekly,
     {
-      id: `${trackSlug}-w${weekNumber}-q1`,
-      question: `What is the primary workshop safety requirement before beginning ${courseTitle} Week ${weekNumber} practical operations?`,
+      id: `${trackSlug}-w${weekNumber}-q-sop`,
+      question: `According to the Week ${weekNumber} SOP for "${topicLabel}", what mandatory action must be completed before active execution?`,
       options: [
-        'Inspect and sanitize/calibrate all tools, wear required PPE, and verify workspace safety protocols',
-        'Bypass tool inspections to finish the job faster',
-        'Operate uncalibrated equipment without protective gear',
-        'Skip the Standard Operating Procedure checklist',
+        spec.sop,
+        'Skip pre-operation inspections and work without calibrated tools',
+        'Bypass protective barriers to finish in half the time',
+        'Use unsterilized or uncalibrated equipment directly on the client/workpiece',
       ],
       correctIndex: 0,
-      explanation: 'Every EduMinds vocational session mandates pre-operation tool calibration, sanitation, and PPE compliance.',
+      explanation: `Week ${weekNumber} SOP strictly mandates: ${spec.sop}`,
     },
     {
-      id: `${trackSlug}-w${weekNumber}-q2`,
-      question: `Why must technicians follow the exact measurement tolerances specified in the Week ${weekNumber} ${courseTitle} SOP?`,
+      id: `${trackSlug}-w${weekNumber}-q-obj`,
+      question: `Which of the following is a core technical objective of Week ${weekNumber} (${topicLabel}) in ${courseTitle}?`,
       options: [
-        'To guarantee client safety, repeatable quality, and equipment longevity',
-        'Measurement tolerances are optional estimates',
-        'To increase material waste during production',
-        'Only apprentices need to measure tolerances',
+        spec.learningObjectives[0] || `Master ${topicLabel} execution and safety tolerances`,
+        'Ignore dimensional accuracy and safety checkpoints',
+        'Skip client consultation and technical blueprint verification',
+        'Operate tools outside their rated electrical or mechanical limits',
       ],
       correctIndex: 0,
-      explanation: 'Precision tolerances separate certified vocational specialists from unverified informal operators.',
+      explanation: `A primary objective of Week ${weekNumber} is: ${spec.learningObjectives[0]}.`,
     },
     {
-      id: `${trackSlug}-w${weekNumber}-q3`,
-      question: `In Bayelsa State’s humid coastal environment, how should ${courseTitle} tools and equipment be stored after daily workshop use?`,
+      id: `${trackSlug}-w${weekNumber}-q-chk`,
+      question: `During the Week ${weekNumber} hands-on practical workshop for "${topicLabel}", which verification step is required on the checklist?`,
       options: [
-        'Cleaned, disinfected or lubricated/insulated, and stored in a dry, moisture-protected case',
-        'Left damp on the workshop floor overnight',
-        'Stored outdoors exposed to rain and humidity',
-        'Packed away without cleaning off debris',
+        spec.practicalChecklist[0] || `Complete pre-operation calibration for ${topicLabel}`,
+        'Store tools damp and uncleaned immediately after use',
+        'Skip final quality inspection before client handover',
+        'Discard safety PPE during high-speed operations',
       ],
       correctIndex: 0,
-      explanation: 'High Niger Delta humidity accelerates corrosion and contamination unless tools are cleaned, oiled/sanitized, and stored dry.',
+      explanation: `Every student must verify: "${spec.practicalChecklist[0]}" during the Week ${weekNumber} practical lab.`,
     },
     {
-      id: `${trackSlug}-w${weekNumber}-q4`,
-      question: `What is the minimum passing score required on this 5-question Week ${weekNumber} certification assessment to unlock your module badge?`,
+      id: `${trackSlug}-w${weekNumber}-q-bayelsa`,
+      question: `How does mastering Week ${weekNumber} (${topicLabel}) directly impact professional operations in Yenagoa and Bayelsa State?`,
       options: [
-        '75% or higher',
-        '20% or higher',
+        spec.bayelsaInsight,
+        'Regional climate and client standards have zero effect on tool maintenance or pricing',
+        'Clients prefer uncalibrated work with no hygiene or safety protocols',
+        'Preventive maintenance reduces equipment lifespan in tropical humidity',
+      ],
+      correctIndex: 0,
+      explanation: spec.bayelsaInsight,
+    },
+    {
+      id: `${trackSlug}-w${weekNumber}-q-pass`,
+      question: `What minimum assessment score is required on the Week ${weekNumber} (${topicLabel}) technical quiz to earn your Week ${weekNumber} specialist badge?`,
+      options: [
+        '75% or higher on the Week ' + weekNumber + ' technical assessment',
+        '25% or higher',
         '40% or higher',
-        'No passing score is required',
+        'No assessment is required to earn the badge',
       ],
       correctIndex: 0,
-      explanation: 'EduMinds enforces a 75% mastery threshold across all weekly certification quizzes.',
-    },
-    {
-      id: `${trackSlug}-w${weekNumber}-q5`,
-      question: `How does documenting your completed Week ${weekNumber} practical checklist benefit your professional career in Bayelsa and beyond?`,
-      options: [
-        'It builds a verified digital portfolio for employers, clients, and the EduMinds Recruiter Portal',
-        'It has no impact on your certification or portfolio',
-        'It deletes your previous course progress',
-        'It is only visible on offline devices',
-      ],
-      correctIndex: 0,
-      explanation: 'Completed practical checklists and quiz badges feed directly into your verified EduMinds professional portfolio.',
+      explanation: `EduMinds requires a 75% minimum pass mark on Week ${weekNumber} to verify technical competency and unlock the module badge.`,
     },
   ]
+
+  return weekSpecificPool.slice(0, 5).map((q, i) => ({
+    ...q,
+    id: `${trackSlug}-w${weekNumber}-q${i + 1}`,
+  }))
 }
 
 /**
  * Generate a customized Vocational Course & Video Production Package (including 5 Q1–Q5
- * certification quiz questions) using the Firebase / Gemini 2.5 Flash API or backend AI service.
+ * certification quiz questions, 3-step hands-on checklist, SOP, study guide notes, and Leadde.ai script)
+ * strictly isolated to the target weekNumber (Week 1 through Week 8).
  */
 export async function generateVocationalProductionPackage(params: {
   trackSlug: string
@@ -698,18 +830,75 @@ export async function generateVocationalProductionPackage(params: {
 }): Promise<VocationalProductionPackage> {
   const { trackSlug, courseTitle, category, weekNumber, customTopic, backendOrigin, authToken } = params
 
-  const matchedPreset =
+  // 1. If exact Week 1 flagship preset matches and no custom topic override, check preset
+  const exactWeekPreset = INITIAL_VOCATIONAL_VIDEO_PACKAGES.find(
+    (p) => p.trackSlug === trackSlug && Number(p.weekNumber) === Number(weekNumber)
+  )
+  const baseTemplate =
+    exactWeekPreset ||
     INITIAL_VOCATIONAL_VIDEO_PACKAGES.find((p) => p.trackSlug === trackSlug) ||
     INITIAL_VOCATIONAL_VIDEO_PACKAGES[0]
 
+  // 2. Resolve exact curriculum week specification for Week 1..8
+  const weekSpec = resolveCurriculumWeekSpec(trackSlug, courseTitle, weekNumber)
+  const cleanCustomTopic = (customTopic || '')
+    .replace(/^Week\s+\d+\s*:\s*/i, '')
+    .trim()
+  const effectiveWeekTopic =
+    cleanCustomTopic &&
+    !cleanCustomTopic.toLowerCase().includes('week 1') &&
+    !cleanCustomTopic.toLowerCase().includes('practical workshop')
+      ? cleanCustomTopic
+      : weekSpec.weekTitle
+
+  const effectiveLessonTitle = `Week ${weekNumber}: ${effectiveWeekTopic}`
+
+  const weekScenes: VideoSceneShot[] =
+    exactWeekPreset && Number(weekNumber) === 1
+      ? exactWeekPreset.scenes
+      : [
+          {
+            sceneNumber: 1,
+            timestamp: '00:00 - 03:30',
+            shotType: 'Macro Workbench & Safety SOP Setup Shot',
+            visualDirection: `Instructor introduces ${courseTitle} — ${effectiveLessonTitle} in the Yenagoa training studio, demonstrating required PPE and pre-check step: "${weekSpec.practicalChecklist[0]}".`,
+            narrationScriptEn: `Welcome to Week ${weekNumber} of ${courseTitle}: ${effectiveWeekTopic}. Our first priority is strict compliance with our SOP: ${weekSpec.sop}`,
+            narrationScriptPidgin: `Welcome to Week ${weekNumber} for ${courseTitle}: ${effectiveWeekTopic}. First thing wey we must do na follow our safety rule: ${weekSpec.sop}`,
+            onScreenCallout: `WEEK ${weekNumber} SOP: ${weekSpec.practicalChecklist[0]}`,
+          },
+          {
+            sceneNumber: 2,
+            timestamp: '03:30 - 08:30',
+            shotType: '45-Degree Close-Up Technical Execution Shot',
+            visualDirection: `Detailed camera close-up demonstrating core Week ${weekNumber} technique: "${weekSpec.learningObjectives[0]}" and "${weekSpec.practicalChecklist[1]}".`,
+            narrationScriptEn: `Now let us execute our core Week ${weekNumber} technique: ${weekSpec.learningObjectives[0]}. Pay close attention to your calibration tolerances as you perform: ${weekSpec.practicalChecklist[1]}.`,
+            narrationScriptPidgin: `Now make we do the main Week ${weekNumber} practical work: ${weekSpec.learningObjectives[0]}. Watch your hand and gauge well-well as you dey do: ${weekSpec.practicalChecklist[1]}.`,
+            onScreenCallout: `TECHNIQUE DRILL: ${weekSpec.practicalChecklist[1]}`,
+          },
+          {
+            sceneNumber: 3,
+            timestamp: '08:30 - 12:30',
+            shotType: 'Quality Inspection & Bayelsa Enterprise Finish Shot',
+            visualDirection: `Instructor completes final verification ("${weekSpec.practicalChecklist[2] || weekSpec.practicalChecklist[0]}") and reviews Bayelsa market standards.`,
+            narrationScriptEn: `To complete Week ${weekNumber}, verify your work against our final checklist point: ${weekSpec.practicalChecklist[2] || weekSpec.practicalChecklist[0]}. ${weekSpec.bayelsaInsight}`,
+            narrationScriptPidgin: `Before you finish Week ${weekNumber} work, cross-check the last step: ${weekSpec.practicalChecklist[2] || weekSpec.practicalChecklist[0]}. ${weekSpec.bayelsaInsight}`,
+            onScreenCallout: `FINAL QA & BAYELSA MARKET STANDARD — WEEK ${weekNumber}`,
+          },
+        ]
+
+  const weekVeoPrompt =
+    exactWeekPreset && Number(weekNumber) === 1
+      ? exactWeekPreset.veoPrompt
+      : `Cinematic 1080p vocational instructional video in a modern Nigerian workshop in Yenagoa, Bayelsa State. Master instructor demonstrating ${courseTitle} — ${effectiveLessonTitle}, executing "${weekSpec.practicalChecklist[0]}" and "${weekSpec.practicalChecklist[1]}" under crisp studio lighting.`
+
   const appCheckHeaders = await getFirebaseAppCheckHeader()
-  const prompt = `Generate a complete 1080p Vocational Video Production Package in JSON for "${courseTitle}" (Week ${weekNumber}${customTopic ? `: ${customTopic}` : ''}) tailored for Bayelsa State, Nigeria.
+  const prompt = `Generate a complete 1080p Vocational Video Production Package in JSON for "${courseTitle}" — "${effectiveLessonTitle}" (Week ${weekNumber}) tailored for Bayelsa State, Nigeria.
 Include:
-1. Lesson title & 3 measurable learning objectives
-2. Required workshop tools & SOP safety rule
-3. 3 timestamped video scenes with camera shot types, visual direction, English narration, and Nigerian Pidgin narration
-4. Veo 1080p video generation prompt & 3 practical checklist items
-5. quizQuestions: Exactly 5 certification multiple-choice quiz questions (Q1 to Q5), each with "question" (string), "options" (array of 4 strings A-D), "correctIndex" (0, 1, 2, or 3), and "explanation" (string).`
+1. Lesson title ("${effectiveLessonTitle}") & 3 measurable learning objectives specific to Week ${weekNumber}
+2. Required workshop tools & Week ${weekNumber} SOP safety rule
+3. 3 timestamped video scenes with camera shot types, visual direction, English narration, and Nigerian Pidgin narration for Week ${weekNumber}
+4. Veo 1080p video generation prompt & 3-step hands-on practical checklist for Week ${weekNumber}
+5. quizQuestions: Exactly 5 certification multiple-choice quiz questions (Q1 to Q5) strictly testing Week ${weekNumber} (${effectiveWeekTopic}), each with "question" (string), "options" (array of 4 strings A-D), "correctIndex" (0, 1, 2, or 3), and "explanation" (string).`
 
   if (authToken) {
     try {
@@ -722,7 +911,7 @@ Include:
         },
         body: JSON.stringify({
           question: prompt,
-          topic: customTopic || `Week ${weekNumber} ${courseTitle}`,
+          topic: effectiveLessonTitle,
           week_number: weekNumber,
           trade_category: category,
           mode: 'general',
@@ -732,53 +921,65 @@ Include:
       if (response.ok) {
         const data = await response.json()
         return {
-          ...matchedPreset,
-          packageId: `pkg-${trackSlug}-w${weekNumber}-${Date.now()}`,
+          ...baseTemplate,
+          packageId: `pkg-${trackSlug}-w${weekNumber}`,
           trackSlug,
           courseTitle,
           category,
           weekNumber,
-          lessonTitle: customTopic
-            ? `Week ${weekNumber}: ${customTopic}`
-            : `Week ${weekNumber}: ${courseTitle} Practical Masterclass`,
+          lessonTitle: effectiveLessonTitle,
           learningObjectives:
-            Array.isArray(data.practical_tips) && data.practical_tips.length >= 2
+            Array.isArray(data.practical_tips) && data.practical_tips.length >= 3
               ? data.practical_tips.slice(0, 3)
-              : matchedPreset.learningObjectives,
-          safetyProtocolSop: data.safety_warning || matchedPreset.safetyProtocolSop,
+              : weekSpec.learningObjectives,
+          toolsAndMaterials:
+            Array.isArray(data.tools_required) && data.tools_required.length >= 2
+              ? data.tools_required
+              : baseTemplate.toolsAndMaterials,
+          safetyProtocolSop: data.safety_warning || weekSpec.sop,
+          scenes: weekScenes,
+          veoPrompt: weekVeoPrompt,
+          practicalChecklist: weekSpec.practicalChecklist.slice(0, 3),
           quizQuestions: buildDefaultQuizQuestionsForTrack(
             trackSlug,
             courseTitle,
             weekNumber,
-            matchedPreset.quizQuestions
+            effectiveWeekTopic,
+            exactWeekPreset?.quizQuestions
           ),
+          bayelsaMarketNote: weekSpec.bayelsaInsight,
         }
       }
     } catch (err) {
-      console.warn('[Firebase/Gemini Package Generator] Using curated local production package:', err)
+      console.warn('[Firebase/Gemini Package Generator] Using curated week-specific production package:', err)
     }
   }
 
-  if (matchedPreset.trackSlug === trackSlug && matchedPreset.weekNumber === weekNumber && !customTopic) {
-    return matchedPreset
+  if (exactWeekPreset && Number(weekNumber) === 1) {
+    return exactWeekPreset
   }
 
   return {
-    ...matchedPreset,
+    ...baseTemplate,
     packageId: `pkg-${trackSlug}-w${weekNumber}`,
     trackSlug,
     courseTitle,
     category,
     weekNumber,
-    lessonTitle: customTopic
-      ? `Week ${weekNumber}: ${customTopic}`
-      : `Week ${weekNumber}: ${courseTitle} Practical Lab & SOPs`,
+    lessonTitle: effectiveLessonTitle,
+    learningObjectives: weekSpec.learningObjectives,
+    safetyProtocolSop: weekSpec.sop,
+    scenes: weekScenes,
+    veoPrompt: weekVeoPrompt,
+    practicalChecklist: weekSpec.practicalChecklist.slice(0, 3),
     quizQuestions: buildDefaultQuizQuestionsForTrack(
       trackSlug,
       courseTitle,
       weekNumber,
-      matchedPreset.quizQuestions
+      effectiveWeekTopic,
+      exactWeekPreset?.quizQuestions
     ),
+    bayelsaMarketNote: weekSpec.bayelsaInsight,
   }
 }
 

@@ -33,6 +33,7 @@ import {
   INITIAL_VOCATIONAL_VIDEO_PACKAGES,
   generateVocationalProductionPackage,
   formatLeaddeVoiceoverScript,
+  resolveCurriculumWeekSpec,
   type VocationalProductionPackage,
 } from '../lib/firebase'
 
@@ -75,16 +76,16 @@ export interface VideoQueueEntry {
   partTitle: string
 }
 
-const DEFAULT_TRACKS: VocationalTrackMeta[] = [
-  { id: 1, slug: 'barbing', title: 'Barbing & Modern Grooming', category: 'Personal Services', total_weeks: 12, total_chapters: 0, weeks_with_videos: [1] },
-  { id: 2, slug: 'catering', title: 'Catering & Culinary Arts', category: 'Hospitality', total_weeks: 12, total_chapters: 0, weeks_with_videos: [] },
-  { id: 3, slug: 'hairdressing', title: 'Hairdressing & Cosmetology', category: 'Personal Services', total_weeks: 12, total_chapters: 0, weeks_with_videos: [] },
-  { id: 4, slug: 'tailoring', title: 'Fashion Design & Tailoring', category: 'Creative', total_weeks: 12, total_chapters: 0, weeks_with_videos: [] },
-  { id: 5, slug: 'solar', title: 'Solar Energy Installation', category: 'Energy', total_weeks: 12, total_chapters: 0, weeks_with_videos: [] },
-  { id: 6, slug: 'marine-engine', title: 'Marine Engine Maintenance', category: 'Technical', total_weeks: 12, total_chapters: 0, weeks_with_videos: [] },
-  { id: 7, slug: 'aquaculture', title: 'Aquaculture & Fish Farming', category: 'Agriculture', total_weeks: 12, total_chapters: 0, weeks_with_videos: [] },
-  { id: 8, slug: 'welding', title: 'Welding & Fabrication', category: 'Technical', total_weeks: 12, total_chapters: 0, weeks_with_videos: [] },
-  { id: 9, slug: 'plumbing', title: 'Plumbing & Pipefitting', category: 'Technical', total_weeks: 12, total_chapters: 0, weeks_with_videos: [] },
+  const DEFAULT_TRACKS: VocationalTrackMeta[] = [
+  { id: 1, slug: 'barbing', title: 'Barbing & Modern Grooming', category: 'Personal Services', total_weeks: 8, total_chapters: 0, weeks_with_videos: [1] },
+  { id: 2, slug: 'catering', title: 'Catering & Culinary Arts', category: 'Hospitality', total_weeks: 8, total_chapters: 0, weeks_with_videos: [] },
+  { id: 3, slug: 'hairdressing', title: 'Hairdressing & Cosmetology', category: 'Personal Services', total_weeks: 8, total_chapters: 0, weeks_with_videos: [] },
+  { id: 4, slug: 'tailoring', title: 'Fashion Design & Tailoring', category: 'Creative', total_weeks: 8, total_chapters: 0, weeks_with_videos: [] },
+  { id: 5, slug: 'solar', title: 'Solar Energy Installation', category: 'Energy', total_weeks: 8, total_chapters: 0, weeks_with_videos: [] },
+  { id: 6, slug: 'marine-engine', title: 'Marine Engine Maintenance', category: 'Technical', total_weeks: 8, total_chapters: 0, weeks_with_videos: [] },
+  { id: 7, slug: 'aquaculture', title: 'Aquaculture & Fish Farming', category: 'Agriculture', total_weeks: 8, total_chapters: 0, weeks_with_videos: [] },
+  { id: 8, slug: 'welding', title: 'Welding & Fabrication', category: 'Technical', total_weeks: 8, total_chapters: 0, weeks_with_videos: [] },
+  { id: 9, slug: 'plumbing', title: 'Plumbing & Pipefitting', category: 'Technical', total_weeks: 8, total_chapters: 0, weeks_with_videos: [] },
 ]
 
 function createEmptyVideoRow(index: number, defaultTitle = ''): VideoQueueEntry {
@@ -199,42 +200,120 @@ export default function UnifiedContentStudio({
       explanation: q.explanation,
     }))
 
+    const weekSpec = resolveCurriculumWeekSpec(pkg.trackSlug, pkg.courseTitle, pkg.weekNumber)
+    const fullStudyGuideNotes = [
+      weekSpec.readingMaterial ? `${weekSpec.readingMaterial}\n` : '',
+      `LEARNING OBJECTIVES (WEEK ${pkg.weekNumber}):\n${pkg.learningObjectives.map((o, i) => `${i + 1}. ${o}`).join('\n')}`,
+      `\nTOOLS & MATERIALS:\n${pkg.toolsAndMaterials.map((t) => `• ${t}`).join('\n')}`,
+      `\nBAYELSA INDUSTRY INSIGHT:\n${pkg.bayelsaMarketNote}`,
+      `\nLEADDE.AI VIDEO VOICEOVER SCRIPT:\n${formatLeaddeVoiceoverScript(pkg)}`,
+    ]
+      .filter(Boolean)
+      .join('\n')
+
     setAppliedPackageQuiz(mappedQuiz)
     setSelectedTrackSlug(pkg.trackSlug)
     setSelectedWeek(pkg.weekNumber)
     setTitle(pkg.lessonTitle)
     setSop(pkg.safetyProtocolSop)
-    setReadingMaterial(
-      `LEARNING OBJECTIVES:\n${pkg.learningObjectives.map((o, i) => `${i + 1}. ${o}`).join('\n')}\n\nTOOLS & MATERIALS:\n${pkg.toolsAndMaterials.map((t) => `• ${t}`).join('\n')}\n\nBAYELSA INDUSTRY INSIGHT:\n${pkg.bayelsaMarketNote}`
-    )
-    setChecklistItems(pkg.practicalChecklist)
+    setReadingMaterial(fullStudyGuideNotes)
+    setChecklistItems(pkg.practicalChecklist.slice(0, 3))
     if (mappedQuiz.length > 0) {
       setQuizQuestions(mappedQuiz)
     }
     setStatusMessage(
-      `Loaded "${pkg.courseTitle}" Video Package + ${mappedQuiz.length} Certification Quiz Questions (Q1–Q${mappedQuiz.length}) into Week ${pkg.weekNumber} Studio!`
+      `Loaded "${pkg.lessonTitle}" (Week ${pkg.weekNumber}) SOP, Study Notes, 3-Step Checklist, Leadde.ai Script & ${mappedQuiz.length} Quiz Questions into Studio!`
     )
     setShowToast(true)
+  }
+
+  async function saveGeneratedPackageToWeekBackend(pkg: VocationalProductionPackage) {
+    const mappedQuiz: QuizQuestion[] = (pkg.quizQuestions || []).map((q, idx) => ({
+      id: q.id || `pkg-${pkg.trackSlug}-w${pkg.weekNumber}-q${idx + 1}`,
+      question: q.question,
+      options: [...q.options],
+      correctIndex: q.correctIndex,
+      explanation: q.explanation,
+    }))
+
+    const weekSpec = resolveCurriculumWeekSpec(pkg.trackSlug, pkg.courseTitle, pkg.weekNumber)
+    const fullStudyGuideNotes = [
+      weekSpec.readingMaterial ? `${weekSpec.readingMaterial}\n` : '',
+      `LEARNING OBJECTIVES (WEEK ${pkg.weekNumber}):\n${pkg.learningObjectives.map((o, i) => `${i + 1}. ${o}`).join('\n')}`,
+      `\nTOOLS & MATERIALS:\n${pkg.toolsAndMaterials.map((t) => `• ${t}`).join('\n')}`,
+      `\nBAYELSA INDUSTRY INSIGHT:\n${pkg.bayelsaMarketNote}`,
+      `\nLEADDE.AI VIDEO VOICEOVER SCRIPT:\n${formatLeaddeVoiceoverScript(pkg)}`,
+    ]
+      .filter(Boolean)
+      .join('\n')
+
+    const existingWeekVid = videos
+      .filter((v) => Number(v.week_number) === Number(pkg.weekNumber))
+      .sort((a, b) => (a.order_index || 0) - (b.order_index || 0) || a.id - b.id)[0]
+
+    const formData = new FormData()
+    formData.append('course_id', String(activeTrack.id))
+    formData.append('course_slug', pkg.trackSlug)
+    formData.append('course_name', pkg.courseTitle)
+    formData.append('week_number', String(pkg.weekNumber))
+    formData.append('title', pkg.lessonTitle)
+    formData.append('order_index', String(existingWeekVid?.order_index || 1))
+    formData.append('replace_existing', 'true')
+    formData.append('reading_material', fullStudyGuideNotes)
+    formData.append('sop', pkg.safetyProtocolSop)
+    formData.append('checklist_items', JSON.stringify(pkg.practicalChecklist.slice(0, 3)))
+    formData.append('quiz_questions', JSON.stringify(mappedQuiz))
+
+    // Preserve any existing uploaded video for this week; otherwise leave video_url empty so Week 2+ shows clean "Coming Soon" video placeholder until video is uploaded
+    if (existingWeekVid?.youtube_url) {
+      formData.append('source_type', 'youtube')
+      formData.append('youtube_url', existingWeekVid.youtube_url)
+      formData.append('video_url', existingWeekVid.youtube_url)
+    } else if (existingWeekVid?.video_url) {
+      formData.append('source_type', 'file')
+      formData.append('video_url', existingWeekVid.video_url)
+    }
+
+    try {
+      await axios.post(`${BASE_URL}/admin/content/upload`, formData, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+      await fetchTracks()
+      await fetchVideos()
+      if (onContentChanged) onContentChanged()
+    } catch (err) {
+      console.warn('Auto-save of generated week package to backend deferred until manual publish:', err)
+    }
   }
 
   async function handleGenerateGeminiPackage() {
     setIsGeneratingPackage(true)
     try {
+      const weekSpec = resolveCurriculumWeekSpec(selectedTrackSlug, activeTrack.title, selectedWeek)
       const generated = await generateVocationalProductionPackage({
         trackSlug: selectedTrackSlug,
         courseTitle: activeTrack.title,
         category: activeTrack.category,
         weekNumber: selectedWeek,
-        customTopic: title,
+        customTopic: weekSpec.lessonTitle,
         backendOrigin: API_ORIGIN,
         authToken: token,
       })
       setVideoPackages((prev) => {
-        const filtered = prev.filter((p) => p.packageId !== generated.packageId)
+        const filtered = prev.filter(
+          (p) =>
+            p.packageId !== generated.packageId &&
+            !(p.trackSlug === generated.trackSlug && Number(p.weekNumber) === Number(generated.weekNumber))
+        )
         return [generated, ...filtered]
       })
       setActivePackageId(generated.packageId)
       handleApplyPackageToStudio(generated)
+      await saveGeneratedPackageToWeekBackend(generated)
+      setStatusMessage(
+        `Generated & saved "${generated.lessonTitle}" (SOP, Study Guide, 3-Step Checklist, 5 Quiz Qs & Leadde.ai Script) directly to Week ${selectedWeek}!`
+      )
+      setShowToast(true)
     } finally {
       setIsGeneratingPackage(false)
     }
@@ -321,10 +400,11 @@ export default function UnifiedContentStudio({
     }
   }
 
-  // Populate title & metadata when track/week changes
+  // Populate title & metadata when track/week changes (Strictly isolated per week 1..8)
   useEffect(() => {
+    const weekSpec = resolveCurriculumWeekSpec(selectedTrackSlug, activeTrack.title, selectedWeek)
     const matchingPkg = videoPackages.find(
-      (p) => p.trackSlug === selectedTrackSlug && p.weekNumber === selectedWeek
+      (p) => p.trackSlug === selectedTrackSlug && Number(p.weekNumber) === Number(selectedWeek)
     )
     const pkgQuiz: QuizQuestion[] | null =
       matchingPkg && matchingPkg.quizQuestions?.length
@@ -344,11 +424,13 @@ export default function UnifiedContentStudio({
     const primaryExisting = existingForWeek[0]
 
     if (primaryExisting) {
-      setTitle(primaryExisting.title || '')
-      setReadingMaterial(primaryExisting.reading_material || '')
-      setSop(primaryExisting.sop || '')
+      setTitle(primaryExisting.title || weekSpec.lessonTitle)
+      setReadingMaterial(primaryExisting.reading_material || weekSpec.readingMaterial)
+      setSop(primaryExisting.sop || weekSpec.sop)
       if (primaryExisting.checklist_items && primaryExisting.checklist_items.length > 0) {
         setChecklistItems(primaryExisting.checklist_items.map((c) => c.text))
+      } else {
+        setChecklistItems(weekSpec.practicalChecklist.slice(0, 3))
       }
       if (appliedPackageQuiz && appliedPackageQuiz.length > 0) {
         setQuizQuestions(appliedPackageQuiz)
@@ -369,18 +451,14 @@ export default function UnifiedContentStudio({
         setTitle(matchingPkg.lessonTitle)
         setSop(matchingPkg.safetyProtocolSop)
         setReadingMaterial(
-          `LEARNING OBJECTIVES:\n${matchingPkg.learningObjectives.map((o, i) => `${i + 1}. ${o}`).join('\n')}\n\nTOOLS & MATERIALS:\n${matchingPkg.toolsAndMaterials.map((t) => `• ${t}`).join('\n')}\n\nBAYELSA INDUSTRY INSIGHT:\n${matchingPkg.bayelsaMarketNote}`
+          `${weekSpec.readingMaterial ? `${weekSpec.readingMaterial}\n\n` : ''}LEARNING OBJECTIVES (WEEK ${selectedWeek}):\n${matchingPkg.learningObjectives.map((o, i) => `${i + 1}. ${o}`).join('\n')}\n\nTOOLS & MATERIALS:\n${matchingPkg.toolsAndMaterials.map((t) => `• ${t}`).join('\n')}\n\nBAYELSA INDUSTRY INSIGHT:\n${matchingPkg.bayelsaMarketNote}`
         )
-        setChecklistItems(matchingPkg.practicalChecklist)
+        setChecklistItems(matchingPkg.practicalChecklist.slice(0, 3))
       } else {
-        setTitle(`${activeTrack.title} - Week ${selectedWeek} Practical Workshop`)
-        setReadingMaterial('')
-        setSop('')
-        setChecklistItems([
-          'Verify tool safety and equipment calibration before operation',
-          'Follow Bayelsa State environmental health and safety standards',
-          'Perform quality inspection on finished workpiece/service',
-        ])
+        setTitle(weekSpec.lessonTitle)
+        setReadingMaterial(weekSpec.readingMaterial)
+        setSop(weekSpec.sop)
+        setChecklistItems(weekSpec.practicalChecklist.slice(0, 3))
       }
       if (appliedPackageQuiz && appliedPackageQuiz.length > 0) {
         setQuizQuestions(appliedPackageQuiz)
@@ -611,9 +689,15 @@ export default function UnifiedContentStudio({
         (entry.sourceType === 'youtube' && entry.youtubeUrl.trim().length > 0)
     )
 
-    // If no new video rows are filled, check if we're updating metadata on an existing week video
-    if (validEntries.length === 0 && weekVideos.length === 0) {
-      setErrorMessage('Please select a video file (.mp4) or paste a YouTube link for at least 1 video.')
+    // Allow saving week-specific SOP, reading material, checklist, and quiz even before a video is uploaded for Week 2–8
+    if (
+      validEntries.length === 0 &&
+      weekVideos.length === 0 &&
+      !sop.trim() &&
+      !readingMaterial.trim() &&
+      quizQuestions.length === 0
+    ) {
+      setErrorMessage('Please select a video file (.mp4), paste a YouTube link, or generate/fill module SOP & Quiz content.')
       setShowToast(true)
       return
     }
@@ -973,7 +1057,11 @@ export default function UnifiedContentStudio({
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 text-white text-xs font-bold shadow-lg shadow-indigo-500/20 hover:brightness-110 disabled:opacity-50 transition"
             >
               <Sparkles className={`w-3.5 h-3.5 ${isGeneratingPackage ? 'animate-spin' : ''}`} />
-              <span>{isGeneratingPackage ? 'Generating via Gemini...' : `Generate ${activeTrack.title} Package`}</span>
+              <span>
+                {isGeneratingPackage
+                  ? `Generating Week ${selectedWeek} via Gemini...`
+                  : `Generate ${activeTrack.title} — Week ${selectedWeek} Package`}
+              </span>
             </button>
           </div>
         </div>

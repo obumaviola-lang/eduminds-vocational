@@ -323,7 +323,7 @@ function formatInline(text: string): ReactElement {
 
 // ── Fallback Video Registry for All Tracks & Weeks ───────────────────────────
 
-const TRACK_VIDEO_REGISTRY: Record<string, Record<number, { title: string; url: string; parts?: { title: string; url: string }[] }>> = {
+export const TRACK_VIDEO_REGISTRY: Record<string, Record<number, { title: string; url: string; parts?: { title: string; url: string }[] }>> = {
   'barbing': {
     1: { title: 'Sanitation, Sterilization & Tool Safety', url: 'https://youtu.be/Cn0gMCt5814' },
     2: { title: 'Head Anatomy, Hair Types & Client Consultation', url: 'https://www.youtube.com/watch?v=kYJyb8c4J8Q' },
@@ -878,15 +878,29 @@ export default function Classroom() {
 
   const weekChapters = useMemo(() => {
     return chapters
-      .filter((ch) => ch.week_number === selectedWeek)
+      .filter((ch) => Number(ch.week_number) === Number(selectedWeek))
       .sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0) || a.id - b.id)
   }, [chapters, selectedWeek])
 
+  // Structured fallback chapter strictly for the selected week (for SOP/Reading/Checklist when DB has no row for selectedWeek yet)
+  const fallbackWeekChapter = useMemo(() => {
+    const slug = resolveCanonicalTrackSlug(selectedSkill?.title)
+    if (slug === 'modern-grooming') {
+      return BARBING_FULL_CHAPTERS.find((ch) => Number(ch.week_number) === Number(selectedWeek)) || null
+    }
+    const structured = getStructuredTrackSyllabus(
+      slug,
+      selectedSkillId || 1,
+      selectedSkill?.title || 'Vocational Track'
+    )
+    return structured.chapters.find((ch) => Number(ch.week_number) === Number(selectedWeek)) || null
+  }, [selectedSkill, selectedSkillId, selectedWeek])
+
+  // Strict Week Isolation: NEVER fall back to chapters[0] (Week 1) when viewing Week 2–8
   const activeChapter = useMemo(() => {
-    if (chapters.length === 0) return null
     if (weekChapters.length > 0) return weekChapters[0]
-    return chapters[0]
-  }, [chapters, weekChapters])
+    return fallbackWeekChapter
+  }, [weekChapters, fallbackWeekChapter])
 
   const roadmapWeek = useMemo(
     () => roadmap?.weeks.find((w) => w.week === selectedWeek) ?? null,
@@ -987,10 +1001,13 @@ export default function Classroom() {
     }
   }
 
-  // ── Weekly Quiz and Badge Definition ─────────────────────────────────────────
+  // ── Weekly Quiz and Badge Definition (Strictly Isolated by selectedWeek) ──
   const currentWeeklyQuiz: WeeklyQuizData = useMemo(() => {
-    // 1. Check if the activeChapter has custom quiz questions saved from CMS/backend
-    const customQuiz = (activeChapter as any)?.quiz_questions || (activeChapter as any)?.quiz_json
+    // 1. Only inspect chapters that belong strictly to selectedWeek
+    const weekChapterWithQuiz = weekChapters.find(
+      (ch) => Boolean((ch as any)?.quiz_questions) || Boolean((ch as any)?.quiz_json)
+    )
+    const customQuiz = (weekChapterWithQuiz as any)?.quiz_questions || (weekChapterWithQuiz as any)?.quiz_json
     let parsedCustomQuestions: any[] | null = null
     if (customQuiz) {
       if (typeof customQuiz === 'string') {
@@ -1012,7 +1029,9 @@ export default function Classroom() {
       return {
         trackSlug,
         weekNumber: selectedWeek,
-        title: activeChapter?.title ? `${activeChapter.title} — Technical Assessment` : `Week ${selectedWeek} Technical Certification Assessment`,
+        title: weekChapterWithQuiz?.title
+          ? `${weekChapterWithQuiz.title} — Technical Assessment`
+          : `Week ${selectedWeek} Technical Certification Assessment`,
         subtitle: `Demonstrate mastery of Week ${selectedWeek} standard procedures, safety rules, and techniques.`,
         passPercentage: 75,
         xpReward: 150,
@@ -1089,63 +1108,49 @@ export default function Classroom() {
         },
       ],
     }
-  }, [activeChapter, trackSlug, selectedWeek])
+  }, [weekChapters, trackSlug, selectedWeek])
 
-  // ── Sequential Video Parts for Active Week ───────────────────────────────────
+  // ── Sequential Video Parts for Active Week (Strict Week Isolation: No Week 1 Fallback) ──
   const videoParts: VideoPart[] = useMemo(() => {
-    // 1. Check if chapters exist in DB/state for this week (supports 1, 3, 5+ videos)
-    if (weekChapters.length >= 1) {
-      return weekChapters.map((ch, idx) => ({
+    const isPlaceholderVideoUrl = (url?: string | null): boolean => {
+      if (!url) return true
+      const trimmed = url.trim()
+      if (!trimmed) return true
+      // Exclude demo/sample fallback URLs that were never explicitly uploaded for this week
+      if (
+        trimmed === '/uploads/sample_video.mp4' ||
+        trimmed.includes('commondatastorage.googleapis.com/gtv-videos-bucket/sample/') ||
+        trimmed.includes('TFOutBiXvFI')
+      ) {
+        return true
+      }
+      return false
+    }
+
+    // Filter weekChapters strictly to those for selectedWeek that have a real uploaded/linked video URL
+    const validWeekVideoChapters = weekChapters.filter((ch) => {
+      const candidateUrl = ch.embed_url || ch.youtube_url || ch.video_url || ch.stream_url || ''
+      return !isPlaceholderVideoUrl(candidateUrl)
+    })
+
+    if (validWeekVideoChapters.length >= 1) {
+      return validWeekVideoChapters.map((ch, idx) => ({
         id: `ch-${ch.id}`,
         partNumber: idx + 1,
-        title: ch.title || `Video ${idx + 1}: Practical Demonstration`,
-        videoUrl: ch.embed_url || ch.youtube_url || ch.video_url || ch.stream_url || '',
+        title: ch.title || `Week ${selectedWeek} — Video ${idx + 1}`,
+        videoUrl: (ch.embed_url || ch.youtube_url || ch.video_url || ch.stream_url || '').trim(),
         duration: ch.duration_seconds ? `${Math.round(ch.duration_seconds / 60)} min` : '15 min',
-        description: ch.description || ch.reading_material || 'Masterclass instructional breakdown',
+        description: ch.description || ch.reading_material || `Week ${selectedWeek} practical demonstration`,
         checklistItems: ch.checklist_items,
       }))
     }
 
-    // 2. Primary video URL from chapter or track registry
-    const registryEntry = TRACK_VIDEO_REGISTRY[trackSlug]?.[selectedWeek] || TRACK_VIDEO_REGISTRY['barbing']?.[selectedWeek]
-    const primaryUrl =
-      activeChapter?.embed_url ||
-      activeChapter?.youtube_url ||
-      activeChapter?.video_url ||
-      activeChapter?.stream_url ||
-      registryEntry?.url ||
-      'https://www.youtube.com/watch?v=TFOutBiXvFI'
-
-    const primaryTitle =
-      activeChapter?.title ||
-      registryEntry?.title ||
-      `Week ${selectedWeek} Demonstration`
-
-    // Provide sequential breakdown: Part 1 (Theory & Master Demonstration) and Part 2 (Workshop Practical Application)
-    return [
-      {
-        id: `week-${selectedWeek}-p1`,
-        partNumber: 1,
-        title: `Part 1 • ${primaryTitle}`,
-        videoUrl: primaryUrl,
-        duration: '18 min',
-        description: 'Comprehensive video masterclass covering core theory, safety protocols, and live technical execution.',
-        checklistItems: activeChapter?.checklist_items?.slice(0, 3),
-      },
-      {
-        id: `week-${selectedWeek}-p2`,
-        partNumber: 2,
-        title: `Part 2 • Hands-On Workshop Calibration & Technique Drill`,
-        videoUrl: primaryUrl,
-        duration: '12 min',
-        description: 'In-depth breakdown of tool handling, speed calibration, edge angles, and quality checkpoints.',
-        checklistItems: activeChapter?.checklist_items?.slice(3),
-      },
-    ]
-  }, [weekChapters, activeChapter, trackSlug, selectedWeek])
+    // Strict Week Isolation: When selectedWeek has 0 uploaded videos, return empty array (NEVER fall back to Week 1)
+    return []
+  }, [weekChapters, selectedWeek])
 
   const activeVideoPart = useMemo(() => {
-    return videoParts[activeVideoPartIndex] || videoParts[0]
+    return videoParts[activeVideoPartIndex] || videoParts[0] || null
   }, [videoParts, activeVideoPartIndex])
 
   // ── Step Completion Computations ─────────────────────────────────────────────
@@ -2904,11 +2909,13 @@ export default function Classroom() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <PlayCircle size={18} style={{ color: '#06d6a0' }} />
                       <span style={{ fontSize: '0.92rem', fontWeight: 800, color: '#f8fafc' }}>
-                        {activeVideoPart.title}
+                        {activeVideoPart
+                          ? activeVideoPart.title
+                          : `Week ${selectedWeek}: ${getWeekTitle(selectedWeek)}`}
                       </span>
                     </div>
                     <span style={{ fontSize: '0.72rem', color: '#06d6a0', fontWeight: 700, background: 'rgba(6,214,160,0.15)', padding: '3px 8px', borderRadius: '6px' }}>
-                      Direct Video &amp; YouTube HD Stream
+                      {activeVideoPart ? `Week ${selectedWeek} • Part ${activeVideoPart.partNumber} of ${videoParts.length}` : `Week ${selectedWeek} Module`}
                     </span>
                   </div>
 
@@ -2918,13 +2925,13 @@ export default function Classroom() {
                         <Loader2 size={20} className="spin" />
                         <span style={{ fontSize: '0.85rem' }}>Loading demonstration stream…</span>
                       </div>
-                    ) : activeVideoPart.videoUrl ? (
+                    ) : activeVideoPart && activeVideoPart.videoUrl ? (
                       <VideoPlayer
                         key={`vp-${activeVideoPart.id}-${activeVideoPart.videoUrl}`}
                         src={activeVideoPart.videoUrl}
                         autoPlay={autoPlayNextPart}
                         onEnded={() => handleCompleteVideoPart(activeVideoPartIndex, true)}
-                        chapters={chapters}
+                        chapters={weekChapters}
                         transcript={activeChapter?.transcript}
                         weekNumber={selectedWeek}
                         canUpload={isAdminView}
@@ -2933,65 +2940,124 @@ export default function Classroom() {
                         title={`${selectedSkill?.title || 'Vocational Track'} — Week ${selectedWeek} (Part ${activeVideoPart.partNumber} of ${videoParts.length})`}
                       />
                     ) : (
-                      <div style={{ padding: '50px 20px', textAlign: 'center', color: 'rgba(244,239,228,0.85)' }}>
-                        <PlayCircle size={40} style={{ color: '#06d6a0', opacity: 0.6, margin: '0 auto 12px', display: 'block' }} />
-                        <p style={{ margin: 0, fontSize: '0.92rem', fontWeight: 700 }}>
-                          Video demonstration stream is active.
+                      /* Clean Week-Isolated Placeholder Card when selectedWeek has 0 uploaded videos */
+                      <div
+                        style={{
+                          padding: '54px 28px',
+                          textAlign: 'center',
+                          color: 'rgba(244,239,228,0.9)',
+                          maxWidth: '540px',
+                          margin: '0 auto',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: '14px',
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: '64px',
+                            height: '64px',
+                            borderRadius: '18px',
+                            background: 'rgba(6,214,160,0.12)',
+                            border: '1px solid rgba(6,214,160,0.35)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            color: '#06d6a0',
+                          }}
+                        >
+                          <Video size={32} />
+                        </div>
+                        <div style={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#38bdf8' }}>
+                          {selectedSkill?.title || 'Vocational Track'} • Week {selectedWeek} of 8
+                        </div>
+                        <h4 style={{ margin: 0, fontSize: '1.18rem', fontWeight: 900, color: '#f8fafc' }}>
+                          Week {selectedWeek} Video Demonstration Coming Soon
+                        </h4>
+                        <p style={{ margin: 0, fontSize: '0.85rem', color: 'rgba(244,239,228,0.68)', lineHeight: 1.55 }}>
+                          No video has been uploaded yet for <strong>Week {selectedWeek}: {getWeekTitle(selectedWeek)}</strong>. Review the Week {selectedWeek} SOP, technical schematics, and study notes above, then proceed to the Week {selectedWeek} assessment below.
                         </p>
+                        {isAdminView && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAdminUploader(true)}
+                            style={{
+                              marginTop: '6px',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '8px',
+                              padding: '11px 22px',
+                              borderRadius: '12px',
+                              background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+                              color: '#0f172a',
+                              fontSize: '0.84rem',
+                              fontWeight: 900,
+                              border: 'none',
+                              cursor: 'pointer',
+                              boxShadow: '0 4px 16px rgba(245,158,11,0.3)',
+                            }}
+                          >
+                            <Crown size={16} />
+                            <span>Upload Week {selectedWeek} Video</span>
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
 
                   {/* Active Part Action & Completion Bar */}
-                  <div
-                    style={{
-                      padding: '14px 18px',
-                      background: 'rgba(15, 23, 42, 0.95)',
-                      borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      flexWrap: 'wrap',
-                      gap: '12px',
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#f8fafc' }}>
-                        {activeVideoPart.title}
-                      </div>
-                      <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: 'rgba(244,239,228,0.6)' }}>
-                        {activeVideoPart.description}
-                      </p>
-                    </div>
-
-                    <button
-                      onClick={() => handleCompleteVideoPart(activeVideoPartIndex)}
+                  {activeVideoPart && (
+                    <div
                       style={{
-                        display: 'inline-flex',
+                        padding: '14px 18px',
+                        background: 'rgba(15, 23, 42, 0.95)',
+                        borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                        display: 'flex',
                         alignItems: 'center',
-                        gap: '8px',
-                        padding: '10px 20px',
-                        borderRadius: '12px',
-                        background: isVideoPartCompleted(activeVideoPartIndex)
-                          ? 'rgba(34,197,94,0.18)'
-                          : 'linear-gradient(135deg, #06d6a0 0%, #059669 100%)',
-                        border: isVideoPartCompleted(activeVideoPartIndex) ? '1px solid rgba(34,197,94,0.5)' : 'none',
-                        color: isVideoPartCompleted(activeVideoPartIndex) ? '#4ade80' : '#042f2e',
-                        fontSize: '0.85rem',
-                        fontWeight: 800,
-                        cursor: 'pointer',
-                        transition: 'all 0.15s ease',
-                        boxShadow: isVideoPartCompleted(activeVideoPartIndex) ? 'none' : '0 4px 16px rgba(6,214,160,0.3)',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: '12px',
                       }}
                     >
-                      <Check size={16} strokeWidth={3} />
-                      <span>
-                        {isVideoPartCompleted(activeVideoPartIndex)
-                          ? `Part ${activeVideoPart.partNumber} Watched &amp; Completed ✓`
-                          : `Mark Part ${activeVideoPart.partNumber} Completed`}
-                      </span>
-                    </button>
-                  </div>
+                      <div>
+                        <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#f8fafc' }}>
+                          {activeVideoPart.title}
+                        </div>
+                        <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: 'rgba(244,239,228,0.6)' }}>
+                          {activeVideoPart.description}
+                        </p>
+                      </div>
+
+                      <button
+                        onClick={() => handleCompleteVideoPart(activeVideoPartIndex)}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          padding: '10px 20px',
+                          borderRadius: '12px',
+                          background: isVideoPartCompleted(activeVideoPartIndex)
+                            ? 'rgba(34,197,94,0.18)'
+                            : 'linear-gradient(135deg, #06d6a0 0%, #059669 100%)',
+                          border: isVideoPartCompleted(activeVideoPartIndex) ? '1px solid rgba(34,197,94,0.5)' : 'none',
+                          color: isVideoPartCompleted(activeVideoPartIndex) ? '#4ade80' : '#042f2e',
+                          fontSize: '0.85rem',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                          transition: 'all 0.15s ease',
+                          boxShadow: isVideoPartCompleted(activeVideoPartIndex) ? 'none' : '0 4px 16px rgba(6,214,160,0.3)',
+                        }}
+                      >
+                        <Check size={16} strokeWidth={3} />
+                        <span>
+                          {isVideoPartCompleted(activeVideoPartIndex)
+                            ? `Part ${activeVideoPart.partNumber} Watched & Completed ✓`
+                            : `Mark Part ${activeVideoPart.partNumber} Completed`}
+                        </span>
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {/* 👑 Founder Inline Video Studio Card */}
@@ -3001,7 +3067,7 @@ export default function Classroom() {
                     initialCourseSlug={uploaderCourseSlug}
                     initialCourseId={selectedSkillId || selectedSkill?.id}
                     initialWeekNumber={selectedWeek}
-                    currentVideoUrl={activeVideoPart.videoUrl || ''}
+                    currentVideoUrl={activeVideoPart?.videoUrl || ''}
                     isCollapsible={true}
                     defaultExpanded={true}
                     onClose={() => setShowAdminUploader(false)}

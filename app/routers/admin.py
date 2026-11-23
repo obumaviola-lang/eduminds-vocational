@@ -681,8 +681,8 @@ async def unified_content_upload(
             public_embed_url = clean_embed
             public_youtube_url = raw_url
         else:
-            public_video_url = "/uploads/sample_video.mp4"
-            public_stream_url = public_video_url
+            public_video_url = ""
+            public_stream_url = ""
 
     # 3. Find or Create Chapter (respect replace_existing flag so multiple videos per week can be appended)
     chapter = None

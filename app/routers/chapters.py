@@ -5,7 +5,7 @@ Admins manage chapters; students read them.
 import json
 import logging
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app import auth, database, models, schemas
@@ -151,12 +151,20 @@ def _build_chapter_out(
     ]
 
     skill_title = (ch.skill.title if ch.skill else "").lower()
-    is_barbing_w1 = "barbing" in skill_title and ch.week_number == 1
-    raw_video = ch.youtube_url or ch.video_url or ch.stream_url
-    ch_youtube = ch.youtube_url or (ch.video_url if ch.video_url and "youtu" in ch.video_url else None) or ("https://youtu.be/Cn0gMCt5814" if is_barbing_w1 else None)
-    ch_embed = ch.embed_url or normalize_youtube_embed_url(raw_video or ch_youtube) or ("https://www.youtube.com/embed/Cn0gMCt5814" if is_barbing_w1 else None)
-    effective_video = ch.video_url or ch_embed or ch_youtube or ""
-    effective_stream = ch.stream_url or effective_video
+    raw_video = (ch.youtube_url or ch.video_url or ch.stream_url or "").strip()
+    is_placeholder = raw_video in ("", "/uploads/sample_video.mp4", "https://www.youtube.com/watch?v=TFOutBiXvFI")
+    ch_youtube = (
+        None
+        if is_placeholder
+        else (ch.youtube_url or (ch.video_url if ch.video_url and "youtu" in ch.video_url else None))
+    )
+    ch_embed = (
+        None
+        if is_placeholder
+        else (ch.embed_url or normalize_youtube_embed_url(raw_video or ch_youtube))
+    )
+    effective_video = "" if is_placeholder else (ch.video_url or ch_embed or ch_youtube or "")
+    effective_stream = "" if is_placeholder else (ch.stream_url or effective_video)
 
     return schemas.VideoChapterOut(
         id=ch.id,
@@ -186,10 +194,11 @@ def _build_chapter_out(
 @router.get("/{skill_id}", response_model=List[schemas.VideoChapterOut])
 def list_chapters(
     skill_id: int,
+    week_number: Optional[int] = Query(None, description="Optional week_number filter (1-8) for strict week isolation"),
     current_user: models.User = Depends(auth.get_current_user),
     db: Session = Depends(database.get_db),
 ):
-    """Return all chapters for a vocational skill with rich media metadata and student's live completion status."""
+    """Return chapters for a vocational skill (optionally filtered strictly by week_number) sorted by week_number ASC, order_index ASC, id ASC."""
     skill = db.query(models.VocationalSkill).filter(models.VocationalSkill.id == skill_id).first()
     if not skill:
         raise HTTPException(status_code=404, detail="Vocational skill not found")
@@ -213,10 +222,16 @@ def list_chapters(
         .all()
     }
 
+    query = db.query(models.VideoChapter).filter(models.VideoChapter.vocational_skill_id == skill_id)
+    if week_number is not None:
+        query = query.filter(models.VideoChapter.week_number == week_number)
+
     chapters = (
-        db.query(models.VideoChapter)
-        .filter(models.VideoChapter.vocational_skill_id == skill_id)
-        .order_by(models.VideoChapter.order_index.asc(), models.VideoChapter.id.asc())
+        query.order_by(
+            models.VideoChapter.week_number.asc(),
+            models.VideoChapter.order_index.asc(),
+            models.VideoChapter.id.asc(),
+        )
         .all()
     )
 
