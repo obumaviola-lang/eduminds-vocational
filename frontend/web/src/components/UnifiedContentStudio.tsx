@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import type { FormEvent, ChangeEvent, DragEvent } from 'react'
 import axios from 'axios'
 import {
@@ -130,6 +130,9 @@ export default function UnifiedContentStudio({
   const [loadingList, setLoadingList] = useState<boolean>(false)
   const [selectedVideo, setSelectedVideo] = useState<ChapterVideoItem | null>(null)
   const [deletingVideoId, setDeletingVideoId] = useState<number | null>(null)
+  const [autoPlayLive, setAutoPlayLive] = useState<boolean>(false)
+  const liveVideoRef = useRef<HTMLVideoElement | null>(null)
+  const liveYtIframeRef = useRef<HTMLIFrameElement | null>(null)
 
   // Upload/Saving state
   const [uploadPhase, setUploadPhase] = useState<'idle' | 'uploading' | 'processing' | 'ready' | 'error'>('idle')
@@ -244,8 +247,79 @@ export default function UnifiedContentStudio({
 
   // Fetch videos whenever track or week selection changes
   useEffect(() => {
+    setAutoPlayLive(false)
     fetchVideos()
   }, [selectedTrackSlug, selectedWeek])
+
+  // Continuous auto-advance handler when a video finishes in Live Player
+  function handleLiveVideoEnded() {
+    if (!selectedVideo || weekVideos.length <= 1) {
+      setAutoPlayLive(false)
+      return
+    }
+    const currentIdx = weekVideos.findIndex((v) => v.id === selectedVideo.id)
+    if (currentIdx >= 0 && currentIdx + 1 < weekVideos.length) {
+      const nextVideo = weekVideos[currentIdx + 1]
+      setAutoPlayLive(true)
+      setSelectedVideo(nextVideo)
+    } else {
+      // Final video in the module finished
+      setAutoPlayLive(false)
+    }
+  }
+
+  // Trigger HTML5 video .play() when auto-advancing to the next video in sequence
+  useEffect(() => {
+    if (!autoPlayLive || !liveVideoRef.current) return
+    const vid = liveVideoRef.current
+    const startPlay = () => {
+      vid.play().catch(() => undefined)
+    }
+    if (vid.readyState >= 2) {
+      startPlay()
+    } else {
+      vid.addEventListener('loadeddata', startPlay, { once: true })
+    }
+  }, [selectedVideo?.id, autoPlayLive])
+
+  // Listen for YouTube IFrame Player API state === 0 (ENDED) in Live Player
+  useEffect(() => {
+    const isYt =
+      selectedVideo?.video_url &&
+      (selectedVideo.video_url.includes('youtube.com') || selectedVideo.video_url.includes('youtu.be'))
+    if (!isYt) return
+
+    function onYtMessage(event: MessageEvent) {
+      if (!event.origin.includes('youtube.com') && !event.origin.includes('youtube-nocookie.com')) return
+      if (liveYtIframeRef.current?.contentWindow && event.source && event.source !== liveYtIframeRef.current.contentWindow) return
+      try {
+        const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data
+        if (!data) return
+        const isEnded =
+          (data.event === 'onStateChange' && data.info === 0) ||
+          (data.event === 'infoDelivery' && data.info && data.info.playerState === 0)
+        if (isEnded) {
+          handleLiveVideoEnded()
+        }
+      } catch {
+        // Ignore non-JSON postMessage payloads
+      }
+    }
+
+    window.addEventListener('message', onYtMessage)
+    return () => window.removeEventListener('message', onYtMessage)
+  }, [selectedVideo?.id, selectedVideo?.video_url, weekVideos.length])
+
+  function registerLiveYtBridge() {
+    const win = liveYtIframeRef.current?.contentWindow
+    if (!win) return
+    try {
+      win.postMessage(JSON.stringify({ event: 'listening', id: 'eduminds-studio-yt' }), '*')
+      win.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }), '*')
+    } catch {
+      // Ignore cross-origin errors
+    }
+  }
 
   // Populate title & metadata when track/week changes
   useEffect(() => {
@@ -264,7 +338,9 @@ export default function UnifiedContentStudio({
         : null
 
     const defaultWeeklyQuiz = getWeeklyQuiz(selectedTrackSlug, selectedWeek)
-    const existingForWeek = videos.filter((v) => Number(v.week_number) === Number(selectedWeek))
+    const existingForWeek = videos
+      .filter((v) => Number(v.week_number) === Number(selectedWeek))
+      .sort((a, b) => (a.order_index || 0) - (b.order_index || 0) || a.id - b.id)
     const primaryExisting = existingForWeek[0]
 
     if (primaryExisting) {
@@ -348,8 +424,12 @@ export default function UnifiedContentStudio({
         { headers: token ? { Authorization: `Bearer ${token}` } : {} }
       )
       if (res.data && Array.isArray(res.data.videos)) {
-        setVideos(res.data.videos)
-        const currentWeekVids = res.data.videos.filter(
+        const sortedAll = [...res.data.videos].sort(
+          (a: ChapterVideoItem, b: ChapterVideoItem) =>
+            (a.order_index || 0) - (b.order_index || 0) || a.id - b.id
+        )
+        setVideos(sortedAll)
+        const currentWeekVids = sortedAll.filter(
           (v: ChapterVideoItem) => Number(v.week_number) === Number(selectedWeek)
         )
         if (currentWeekVids.length > 0) {
@@ -1544,18 +1624,31 @@ export default function UnifiedContentStudio({
               />
             ) : selectedVideo?.video_url ? (
               selectedVideo.video_url.includes('youtube.com') || selectedVideo.video_url.includes('youtu.be') ? (
-                <iframe
-                  key={`yt-${selectedVideo.id}`}
-                  src={parseYouTubeEmbedUrl(selectedVideo.video_url) || selectedVideo.video_url}
-                  title={selectedVideo.title || 'Video Player'}
-                  className="w-full h-full border-0"
-                  allowFullScreen
-                />
+                (() => {
+                  const baseYt = parseYouTubeEmbedUrl(selectedVideo.video_url) || selectedVideo.video_url
+                  const sep = baseYt.includes('?') ? '&' : '?'
+                  const ytSrc = `${baseYt}${sep}enablejsapi=1&rel=0${autoPlayLive ? '&autoplay=1' : ''}`
+                  return (
+                    <iframe
+                      key={`yt-${selectedVideo.id}`}
+                      ref={liveYtIframeRef}
+                      src={ytSrc}
+                      onLoad={registerLiveYtBridge}
+                      title={selectedVideo.title || 'Video Player'}
+                      className="w-full h-full border-0"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  )
+                })()
               ) : (
                 <video
                   key={`mp4-${selectedVideo.id}-${selectedVideo.video_url}`}
+                  ref={liveVideoRef}
                   src={resolveVideoSrc(selectedVideo.video_url)}
                   controls
+                  autoPlay={autoPlayLive}
+                  onEnded={handleLiveVideoEnded}
                   poster={selectedVideo.thumbnail_url ? resolveVideoSrc(selectedVideo.thumbnail_url) : undefined}
                   className="w-full h-full object-contain"
                 />
@@ -1589,52 +1682,75 @@ export default function UnifiedContentStudio({
               </div>
 
               <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                {weekVideos.map((vid, idx) => {
-                  const isCurrent = selectedVideo?.id === vid.id
-                  const isDeleting = deletingVideoId === vid.id
-                  return (
-                    <div
-                      key={vid.id}
-                      onClick={() => setSelectedVideo(vid)}
-                      className={`flex items-center justify-between gap-2.5 p-3 rounded-2xl border cursor-pointer transition ${
-                        isCurrent
-                          ? 'border-emerald-500/60 bg-emerald-500/10 text-white shadow'
-                          : 'border-slate-800 bg-slate-950/70 text-slate-300 hover:border-slate-700'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span
-                          className={`w-7 h-7 rounded-xl flex items-center justify-center text-xs font-extrabold shrink-0 ${
-                            isCurrent
-                              ? 'bg-emerald-500 text-slate-950'
-                              : 'bg-slate-800 text-slate-300'
-                          }`}
-                        >
-                          {idx + 1}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold truncate">{vid.title || `Video Part ${idx + 1}`}</p>
-                          <p className="text-[10px] text-slate-400 truncate">
-                            {vid.video_url?.includes('youtu') ? 'YouTube Stream' : '1080p MP4'} • ID #{vid.id}
-                          </p>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        disabled={isDeleting}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          void handleDeleteChapter(vid.id)
+                {(() => {
+                  const activeIdx = weekVideos.findIndex((v) => v.id === selectedVideo?.id)
+                  return weekVideos.map((vid, idx) => {
+                    const isCurrent = selectedVideo?.id === vid.id
+                    const isUpNext = activeIdx >= 0 && idx === activeIdx + 1
+                    const isDeleting = deletingVideoId === vid.id
+                    return (
+                      <div
+                        key={vid.id}
+                        onClick={() => {
+                          setAutoPlayLive(true)
+                          setSelectedVideo(vid)
                         }}
-                        title="Delete this video from PostgreSQL"
-                        className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/25 text-rose-400 border border-rose-500/20 transition shrink-0 disabled:opacity-50"
+                        className={`flex items-center justify-between gap-2.5 p-3 rounded-2xl border cursor-pointer transition ${
+                          isCurrent
+                            ? 'border-emerald-500/60 bg-emerald-500/10 text-white shadow'
+                            : isUpNext
+                            ? 'border-cyan-500/50 bg-cyan-500/10 text-slate-100'
+                            : 'border-slate-800 bg-slate-950/70 text-slate-300 hover:border-slate-700'
+                        }`}
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  )
-                })}
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className={`w-7 h-7 rounded-xl flex items-center justify-center text-xs font-extrabold shrink-0 ${
+                              isCurrent
+                                ? 'bg-emerald-500 text-slate-950'
+                                : isUpNext
+                                ? 'bg-cyan-500/25 text-cyan-300 border border-cyan-500/40'
+                                : 'bg-slate-800 text-slate-300'
+                            }`}
+                          >
+                            {idx + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <p className="text-xs font-bold truncate">{vid.title || `Video Part ${idx + 1}`}</p>
+                              {isCurrent && (
+                                <span className="px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 text-[9px] font-black uppercase tracking-wider shrink-0">
+                                  ▶ Now Playing
+                                </span>
+                              )}
+                              {isUpNext && (
+                                <span className="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 text-[9px] font-extrabold uppercase tracking-wider shrink-0">
+                                  Up Next
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[10px] text-slate-400 truncate">
+                              {vid.video_url?.includes('youtu') ? 'YouTube Stream' : '1080p MP4'} • Order #{idx + 1} (ID #{vid.id})
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={isDeleting}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            void handleDeleteChapter(vid.id)
+                          }}
+                          title="Delete this video from PostgreSQL"
+                          className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/25 text-rose-400 border border-rose-500/20 transition shrink-0 disabled:opacity-50"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )
+                  })
+                })()}
               </div>
             </div>
           )}

@@ -552,7 +552,10 @@ export default function Classroom() {
     setQuizFeedbackScore(null)
     setQuizFeedbackPassed(false)
     setActiveVideoPartIndex(0)
+    setAutoPlayNextPart(false)
   }, [selectedWeek, selectedSkillId])
+
+  const [autoPlayNextPart, setAutoPlayNextPart] = useState<boolean>(false)
 
   const [isMobile, setIsMobile] = useState<boolean>(() => typeof window !== 'undefined' ? window.innerWidth < 768 : false)
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => typeof window !== 'undefined' ? window.innerWidth >= 768 : true)
@@ -874,14 +877,16 @@ export default function Classroom() {
       : 0
 
   const weekChapters = useMemo(() => {
-    return chapters.filter((ch) => ch.week_number === selectedWeek)
+    return chapters
+      .filter((ch) => ch.week_number === selectedWeek)
+      .sort((a, b) => (a.order_index ?? 0) - (b.order_index ?? 0) || a.id - b.id)
   }, [chapters, selectedWeek])
 
   const activeChapter = useMemo(() => {
     if (chapters.length === 0) return null
-    const byWeek = chapters.find((ch) => ch.week_number === selectedWeek)
-    return byWeek || chapters[0]
-  }, [chapters, selectedWeek])
+    if (weekChapters.length > 0) return weekChapters[0]
+    return chapters[0]
+  }, [chapters, weekChapters])
 
   const roadmapWeek = useMemo(
     () => roadmap?.weeks.find((w) => w.week === selectedWeek) ?? null,
@@ -1278,7 +1283,7 @@ export default function Classroom() {
   }
 
   // Complete a Video Part in Step 2
-  const handleCompleteVideoPart = (partIndex: number) => {
+  const handleCompleteVideoPart = (partIndex: number, autoAdvance = false) => {
     const part = videoParts[partIndex]
     if (!part) return
     const key = `${trackSlug}_w${selectedWeek}_p${part.partNumber}`
@@ -1289,10 +1294,12 @@ export default function Classroom() {
       return next
     })
 
-    // If there is a next part, automatically select it
+    // If there is a next part, automatically select it and play continuously in upload order
     if (partIndex + 1 < videoParts.length) {
+      setAutoPlayNextPart(autoAdvance)
       setActiveVideoPartIndex(partIndex + 1)
     } else {
+      setAutoPlayNextPart(false)
       // Mark chapter milestone completed if last part
       if (activeChapter) {
         handleProgressMilestone(activeChapter.id, true)
@@ -2772,13 +2779,17 @@ export default function Classroom() {
                         const isUnlocked = isVideoPartUnlocked(pIdx)
                         const isCompleted = isVideoPartCompleted(pIdx)
                         const isCurrent = activeVideoPartIndex === pIdx
+                        const isUpNext = pIdx === activeVideoPartIndex + 1
 
                         return (
                           <button
                             key={part.id}
                             type="button"
                             onClick={() => {
-                              if (isUnlocked) setActiveVideoPartIndex(pIdx)
+                              if (isUnlocked) {
+                                setAutoPlayNextPart(true)
+                                setActiveVideoPartIndex(pIdx)
+                              }
                             }}
                             disabled={!isUnlocked}
                             style={{
@@ -2787,9 +2798,29 @@ export default function Classroom() {
                               gap: '8px',
                               padding: '8px 12px',
                               borderRadius: '10px',
-                              border: isCurrent ? '1px solid #06d6a0' : isCompleted ? '1px solid rgba(34,197,94,0.4)' : '1px solid rgba(255,255,255,0.08)',
-                              background: isCurrent ? 'rgba(6,214,160,0.18)' : isCompleted ? 'rgba(34,197,94,0.08)' : 'rgba(255,255,255,0.02)',
-                              color: isCurrent ? '#06d6a0' : isCompleted ? '#4ade80' : !isUnlocked ? 'rgba(244,239,228,0.35)' : 'rgba(244,239,228,0.7)',
+                              border: isCurrent
+                                ? '1px solid #06d6a0'
+                                : isUpNext
+                                ? '1px solid rgba(56,189,248,0.45)'
+                                : isCompleted
+                                ? '1px solid rgba(34,197,94,0.4)'
+                                : '1px solid rgba(255,255,255,0.08)',
+                              background: isCurrent
+                                ? 'rgba(6,214,160,0.18)'
+                                : isUpNext
+                                ? 'rgba(56,189,248,0.08)'
+                                : isCompleted
+                                ? 'rgba(34,197,94,0.08)'
+                                : 'rgba(255,255,255,0.02)',
+                              color: isCurrent
+                                ? '#06d6a0'
+                                : isUpNext
+                                ? '#38bdf8'
+                                : isCompleted
+                                ? '#4ade80'
+                                : !isUnlocked
+                                ? 'rgba(244,239,228,0.35)'
+                                : 'rgba(244,239,228,0.7)',
                               cursor: isUnlocked ? 'pointer' : 'not-allowed',
                               textAlign: 'left',
                               transition: 'all 0.15s ease',
@@ -2801,8 +2832,8 @@ export default function Classroom() {
                                 width: '22px',
                                 height: '22px',
                                 borderRadius: '6px',
-                                background: isCompleted ? '#4ade80' : isCurrent ? '#06d6a0' : 'rgba(255,255,255,0.08)',
-                                color: isCompleted || isCurrent ? '#060d13' : '#f4efe4',
+                                background: isCompleted ? '#4ade80' : isCurrent ? '#06d6a0' : isUpNext ? 'rgba(56,189,248,0.22)' : 'rgba(255,255,255,0.08)',
+                                color: isCompleted || isCurrent ? '#060d13' : isUpNext ? '#38bdf8' : '#f4efe4',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
@@ -2814,11 +2845,29 @@ export default function Classroom() {
                               {isCompleted ? <Check size={13} strokeWidth={3.5} /> : !isUnlocked ? <Lock size={12} /> : part.partNumber}
                             </div>
                             <div style={{ minWidth: 0, flex: 1 }}>
-                              <div style={{ fontSize: '0.78rem', fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                Part {part.partNumber}
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.78rem', fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                <span>Part {part.partNumber}</span>
+                                {isCurrent && (
+                                  <span style={{ fontSize: '0.62rem', background: '#06d6a0', color: '#042f2e', padding: '1px 5px', borderRadius: '4px', fontWeight: 900 }}>
+                                    ▶ NOW PLAYING
+                                  </span>
+                                )}
+                                {isUpNext && (
+                                  <span style={{ fontSize: '0.62rem', background: 'rgba(56,189,248,0.2)', color: '#38bdf8', padding: '1px 5px', borderRadius: '4px', fontWeight: 900 }}>
+                                    UP NEXT
+                                  </span>
+                                )}
                               </div>
                               <div style={{ fontSize: '0.68rem', opacity: 0.7, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                {isCompleted ? 'Completed ✓' : isUnlocked ? 'Ready to Watch' : 'Locked 🔒'}
+                                {isCurrent
+                                  ? 'Playing Now'
+                                  : isUpNext
+                                  ? 'Up Next (Auto-Play)'
+                                  : isCompleted
+                                  ? 'Completed ✓'
+                                  : isUnlocked
+                                  ? 'Ready to Watch'
+                                  : 'Locked 🔒'}
                               </div>
                             </div>
                           </button>
@@ -2871,14 +2920,17 @@ export default function Classroom() {
                       </div>
                     ) : activeVideoPart.videoUrl ? (
                       <VideoPlayer
+                        key={`vp-${activeVideoPart.id}-${activeVideoPart.videoUrl}`}
                         src={activeVideoPart.videoUrl}
+                        autoPlay={autoPlayNextPart}
+                        onEnded={() => handleCompleteVideoPart(activeVideoPartIndex, true)}
                         chapters={chapters}
                         transcript={activeChapter?.transcript}
                         weekNumber={selectedWeek}
                         canUpload={isAdminView}
                         onOpenUploader={() => setShowAdminUploader(true)}
                         onProgressMilestone={handleProgressMilestone}
-                        title={`${selectedSkill?.title || 'Vocational Track'} — Week ${selectedWeek} (Part ${activeVideoPart.partNumber})`}
+                        title={`${selectedSkill?.title || 'Vocational Track'} — Week ${selectedWeek} (Part ${activeVideoPart.partNumber} of ${videoParts.length})`}
                       />
                     ) : (
                       <div style={{ padding: '50px 20px', textAlign: 'center', color: 'rgba(244,239,228,0.85)' }}>

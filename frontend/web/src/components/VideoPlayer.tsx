@@ -134,6 +134,10 @@ export interface VideoPlayerProps {
   onProgressMilestone?: (chapterId: number, completed: boolean) => void
   onOpenUploader?: () => void
   canUpload?: boolean
+  /** Callback fired when playback reaches the end of the current video (HTML5 onEnded or YouTube state === 0). */
+  onEnded?: () => void
+  /** Automatically begin playback when switching to the next video in a module playlist. */
+  autoPlay?: boolean
 }
 
 function formatTime(seconds: number): string {
@@ -202,11 +206,16 @@ export default function VideoPlayer({
   onProgressMilestone,
   onOpenUploader,
   canUpload = false,
+  onEnded,
+  autoPlay = false,
 }: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
+  const ytIframeRef = useRef<HTMLIFrameElement>(null)
   const hlsRef = useRef<Hls | null>(null)
   const rafRef = useRef<number | null>(null)
   const completedMilestoneIds = useRef<Set<number>>(new Set())
+  const onEndedRef = useRef(onEnded)
+  onEndedRef.current = onEnded
 
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
@@ -224,9 +233,14 @@ export default function VideoPlayer({
   // Support both `videoUrl` (spec) and `src` (legacy) for the source URL.
   const resolvedSrc = (src ?? videoUrl ?? '').trim()
   const effectiveRawSrc = (videoUrl || src || activeChapter?.stream_url || activeChapter?.video_url || activeChapter?.embed_url || '').trim()
-  const youtubeEmbedSrc = getYouTubeEmbedUrl(
+  const baseYoutubeEmbedSrc = getYouTubeEmbedUrl(
     embedUrl || youtubeUrl || activeChapter?.embed_url || activeChapter?.youtube_url || effectiveRawSrc
   )
+  const youtubeEmbedSrc = useMemo(() => {
+    if (!baseYoutubeEmbedSrc) return null
+    const sep = baseYoutubeEmbedSrc.includes('?') ? '&' : '?'
+    return `${baseYoutubeEmbedSrc}${sep}enablejsapi=1&rel=0${autoPlay ? '&autoplay=1' : ''}`
+  }, [baseYoutubeEmbedSrc, autoPlay])
 
   const hasDirectVideo = !youtubeEmbedSrc && !!resolvedSrc && resolvedSrc.length > 0 && !resolvedSrc.startsWith('blob:null')
   const hasValidVideo = !!youtubeEmbedSrc || hasDirectVideo
@@ -235,6 +249,42 @@ export default function VideoPlayer({
   useEffect(() => {
     setVideoLoadError(false)
   }, [resolvedSrc, youtubeEmbedSrc])
+
+  // Listen for YouTube IFrame Player API state changes (YT.PlayerState.ENDED === 0)
+  useEffect(() => {
+    if (!youtubeEmbedSrc) return
+
+    function handleYouTubeMessage(event: MessageEvent) {
+      if (!event.origin.includes('youtube.com') && !event.origin.includes('youtube-nocookie.com')) return
+      if (ytIframeRef.current?.contentWindow && event.source && event.source !== ytIframeRef.current.contentWindow) return
+      try {
+        const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data
+        if (!data) return
+        const isEnded =
+          (data.event === 'onStateChange' && data.info === 0) ||
+          (data.event === 'infoDelivery' && data.info && data.info.playerState === 0)
+        if (isEnded) {
+          onEndedRef.current?.()
+        }
+      } catch {
+        // Ignore non-JSON postMessage payloads
+      }
+    }
+
+    window.addEventListener('message', handleYouTubeMessage)
+    return () => window.removeEventListener('message', handleYouTubeMessage)
+  }, [youtubeEmbedSrc])
+
+  function registerYouTubePlayerBridge() {
+    const win = ytIframeRef.current?.contentWindow
+    if (!win) return
+    try {
+      win.postMessage(JSON.stringify({ event: 'listening', id: 'eduminds-yt-player' }), '*')
+      win.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }), '*')
+    } catch {
+      // ignore cross-origin postMessage errors
+    }
+  }
 
   useEffect(() => {
     const video = videoRef.current
@@ -268,6 +318,17 @@ export default function VideoPlayer({
       }
     } else {
       video.src = resolvedSrc
+    }
+
+    if (autoPlay) {
+      const tryAutoPlay = () => {
+        video.play().catch(() => undefined)
+      }
+      if (video.readyState >= 2) {
+        tryAutoPlay()
+      } else {
+        video.addEventListener('loadeddata', tryAutoPlay, { once: true })
+      }
     }
 
     return () => {
@@ -331,6 +392,7 @@ export default function VideoPlayer({
         onProgressMilestone(activeChapter.id, true)
       }
     }
+    onEndedRef.current?.()
   }
 
   function handleLoadedMetadata() {
@@ -449,7 +511,9 @@ export default function VideoPlayer({
         ) : youtubeEmbedSrc ? (
           /* YouTube Embed Player */
           <iframe
+            ref={ytIframeRef}
             src={youtubeEmbedSrc}
+            onLoad={registerYouTubePlayerBridge}
             title={title ?? 'YouTube video player'}
             className="block h-full w-full bg-black border-0"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -461,6 +525,7 @@ export default function VideoPlayer({
             ref={videoRef}
             poster={poster}
             controls
+            autoPlay={autoPlay}
             playsInline
             webkit-playsinline="true"
             preload="metadata"
