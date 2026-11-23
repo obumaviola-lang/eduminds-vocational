@@ -421,14 +421,33 @@ def delete_chapter(
     current_user: models.User = Depends(auth.admin_required),
     db: Session = Depends(database.get_db),
 ):
-    """Delete a video chapter by ID."""
+    """Delete a video chapter by ID with full cascade cleanup of checklist and student progress."""
     chapter = db.query(models.VideoChapter).filter(models.VideoChapter.id == chapter_id).first()
     if not chapter:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chapter not found")
-    
-    db.delete(chapter)
-    db.commit()
-    return {"message": f"Chapter ID {chapter_id} successfully deleted"}
+
+    try:
+        chk_ids = [
+            c.id for c in db.query(models.ChecklistItem).filter(models.ChecklistItem.chapter_id == chapter.id).all()
+        ]
+        if chk_ids:
+            db.query(models.StudentChecklistProgress).filter(
+                models.StudentChecklistProgress.checklist_item_id.in_(chk_ids)
+            ).delete(synchronize_session=False)
+        db.query(models.ChecklistItem).filter(models.ChecklistItem.chapter_id == chapter.id).delete(
+            synchronize_session=False
+        )
+        db.query(models.StudentChapterProgress).filter(
+            models.StudentChapterProgress.chapter_id == chapter.id
+        ).delete(synchronize_session=False)
+        db.delete(chapter)
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        logger.exception("Error deleting chapter %s: %s", chapter_id, exc)
+        raise HTTPException(status_code=500, detail=f"Failed to delete chapter: {exc}")
+
+    return {"message": f"Chapter ID {chapter_id} successfully deleted", "deleted_id": chapter_id}
 
 
 @router.put(
@@ -665,14 +684,26 @@ async def unified_content_upload(
             public_video_url = "/uploads/sample_video.mp4"
             public_stream_url = public_video_url
 
-    # 3. Find or Create Chapter
-    chapter = (
+    # 3. Find or Create Chapter (respect replace_existing flag so multiple videos per week can be appended)
+    chapter = None
+    if replace_existing:
+        chapter = (
+            db.query(models.VideoChapter)
+            .filter(
+                models.VideoChapter.vocational_skill_id == skill.id,
+                models.VideoChapter.week_number == week_number,
+            )
+            .order_by(models.VideoChapter.order_index.asc(), models.VideoChapter.id.asc())
+            .first()
+        )
+
+    existing_week_count = (
         db.query(models.VideoChapter)
         .filter(
             models.VideoChapter.vocational_skill_id == skill.id,
             models.VideoChapter.week_number == week_number,
         )
-        .first()
+        .count()
     )
 
     # Parse optional json
@@ -699,6 +730,7 @@ async def unified_content_upload(
             pass
 
     if chapter is None:
+        resolved_order_index = int(order_index) if order_index is not None else (existing_week_count + 1)
         chapter = models.VideoChapter(
             vocational_skill_id=skill.id,
             week_number=week_number,
@@ -710,7 +742,7 @@ async def unified_content_upload(
             thumbnail_url=public_thumb_url,
             duration_seconds=final_duration,
             start_time=0.0,
-            order_index=int(order_index or week_number),
+            order_index=resolved_order_index,
             reading_material=effective_reading,
             sop=effective_sop,
             quiz_json=parsed_quiz if isinstance(parsed_quiz, (list, dict)) else None,

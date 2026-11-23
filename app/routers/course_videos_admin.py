@@ -596,27 +596,46 @@ def delete_course_week_video(
     current_user: models.User = Depends(auth.admin_required),
     db: Session = Depends(database.get_db),
 ):
-    """Delete a video chapter for a given course and week."""
+    """Delete a video chapter for a given course and week with cascade cleanup."""
     skill = resolve_course_skill(course_slug, db)
 
     chapter = (
         db.query(models.VideoChapter)
-        .filter(
-            models.VideoChapter.id == chapter_id,
-            models.VideoChapter.vocational_skill_id == skill.id,
-        )
+        .filter(models.VideoChapter.id == chapter_id)
         .first()
     )
 
     if not chapter:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Video chapter ID {chapter_id} not found in course '{skill.title}'.",
+            detail=f"Video chapter ID {chapter_id} not found.",
         )
 
-    db.delete(chapter)
-    db.commit()
-    return {"message": f"Video chapter {chapter_id} successfully removed from {skill.title}."}
+    try:
+        chk_ids = [
+            c.id for c in db.query(models.ChecklistItem).filter(models.ChecklistItem.chapter_id == chapter.id).all()
+        ]
+        if chk_ids:
+            db.query(models.StudentChecklistProgress).filter(
+                models.StudentChecklistProgress.checklist_item_id.in_(chk_ids)
+            ).delete(synchronize_session=False)
+        db.query(models.ChecklistItem).filter(models.ChecklistItem.chapter_id == chapter.id).delete(
+            synchronize_session=False
+        )
+        db.query(models.StudentChapterProgress).filter(
+            models.StudentChapterProgress.chapter_id == chapter.id
+        ).delete(synchronize_session=False)
+        db.delete(chapter)
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        logger.exception("Error deleting video chapter %s: %s", chapter_id, exc)
+        raise HTTPException(status_code=500, detail=f"Failed to delete video chapter: {exc}")
+
+    return {
+        "message": f"Video chapter {chapter_id} successfully removed from {skill.title}.",
+        "deleted_id": chapter_id,
+    }
 
 
 @router.post(

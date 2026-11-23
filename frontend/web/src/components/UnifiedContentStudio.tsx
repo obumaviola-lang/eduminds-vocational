@@ -67,6 +67,14 @@ export interface ChapterVideoItem {
   created_at?: string
 }
 
+export interface VideoQueueEntry {
+  id: string
+  sourceType: 'file' | 'youtube'
+  file: File | null
+  youtubeUrl: string
+  partTitle: string
+}
+
 const DEFAULT_TRACKS: VocationalTrackMeta[] = [
   { id: 1, slug: 'barbing', title: 'Barbing & Modern Grooming', category: 'Personal Services', total_weeks: 12, total_chapters: 0, weeks_with_videos: [1] },
   { id: 2, slug: 'catering', title: 'Catering & Culinary Arts', category: 'Hospitality', total_weeks: 12, total_chapters: 0, weeks_with_videos: [] },
@@ -78,6 +86,16 @@ const DEFAULT_TRACKS: VocationalTrackMeta[] = [
   { id: 8, slug: 'welding', title: 'Welding & Fabrication', category: 'Technical', total_weeks: 12, total_chapters: 0, weeks_with_videos: [] },
   { id: 9, slug: 'plumbing', title: 'Plumbing & Pipefitting', category: 'Technical', total_weeks: 12, total_chapters: 0, weeks_with_videos: [] },
 ]
+
+function createEmptyVideoRow(index: number, defaultTitle = ''): VideoQueueEntry {
+  return {
+    id: `vid-row-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`,
+    sourceType: 'file',
+    file: null,
+    youtubeUrl: '',
+    partTitle: defaultTitle,
+  }
+}
 
 export default function UnifiedContentStudio({
   onContentChanged,
@@ -91,12 +109,14 @@ export default function UnifiedContentStudio({
   const [selectedTrackSlug, setSelectedTrackSlug] = useState<string>('barbing')
   const [selectedWeek, setSelectedWeek] = useState<number>(1)
 
-  // Source Type Mode Toggle: 'file' | 'youtube'
-  const [sourceType, setSourceType] = useState<'file' | 'youtube'>('file')
+  // Dynamic Multi-Video Rows State (supports 1, 3, 5+ videos without limit)
+  const [videoEntries, setVideoEntries] = useState<VideoQueueEntry[]>(() => [
+    createEmptyVideoRow(1, ''),
+  ])
+  const [dragOverRowId, setDragOverRowId] = useState<string | null>(null)
+  const [appendMode, setAppendMode] = useState<boolean>(true)
 
-  // Form state
-  const [file, setFile] = useState<File | null>(null)
-  const [youtubeUrl, setYoutubeUrl] = useState<string>('')
+  // Module Metadata Form state
   const [title, setTitle] = useState<string>('')
   const [sop, setSop] = useState<string>('')
   const [readingMaterial, setReadingMaterial] = useState<string>('')
@@ -105,17 +125,17 @@ export default function UnifiedContentStudio({
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[]>([])
   const [newQuestionText, setNewQuestionText] = useState<string>('')
 
-  // Video list state
+  // Published Video list state
   const [videos, setVideos] = useState<ChapterVideoItem[]>([])
   const [loadingList, setLoadingList] = useState<boolean>(false)
   const [selectedVideo, setSelectedVideo] = useState<ChapterVideoItem | null>(null)
+  const [deletingVideoId, setDeletingVideoId] = useState<number | null>(null)
 
   // Upload/Saving state
   const [uploadPhase, setUploadPhase] = useState<'idle' | 'uploading' | 'processing' | 'ready' | 'error'>('idle')
   const [uploadProgress, setUploadProgress] = useState<number>(0)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
-  const [isDragOver, setIsDragOver] = useState<boolean>(false)
   const [showToast, setShowToast] = useState<boolean>(false)
 
   // Track creation modal
@@ -133,6 +153,28 @@ export default function UnifiedContentStudio({
 
   const activePackage =
     videoPackages.find((p) => p.packageId === activePackageId) || videoPackages[0]
+
+  const activeTrack = tracks.find((t) => t.slug === selectedTrackSlug) || tracks[0]
+
+  // Videos published specifically for the currently selected week
+  const weekVideos = videos
+    .filter((v) => Number(v.week_number) === Number(selectedWeek))
+    .sort((a, b) => (a.order_index || 0) - (b.order_index || 0) || a.id - b.id)
+
+  // Determine whether at least 1 video is present (either in the upload queue or already published for this week)
+  const hasAtLeastOneVideoReady =
+    weekVideos.length > 0 ||
+    videoEntries.some(
+      (entry) =>
+        (entry.sourceType === 'file' && entry.file !== null) ||
+        (entry.sourceType === 'youtube' && entry.youtubeUrl.trim().length > 0)
+    )
+
+  // Preview embed URL from the first YouTube entry in queue if present
+  const firstYoutubeEntry = videoEntries.find(
+    (entry) => entry.sourceType === 'youtube' && entry.youtubeUrl.trim().length > 0
+  )
+  const previewEmbedUrl = firstYoutubeEntry ? parseYouTubeEmbedUrl(firstYoutubeEntry.youtubeUrl) : null
 
   function handleCopyLeaddeScript(pkg: VocationalProductionPackage) {
     const scriptText = formatLeaddeVoiceoverScript(pkg)
@@ -195,9 +237,6 @@ export default function UnifiedContentStudio({
     }
   }
 
-  const activeTrack = tracks.find((t) => t.slug === selectedTrackSlug) || tracks[0]
-  const previewEmbedUrl = parseYouTubeEmbedUrl(youtubeUrl)
-
   // Fetch courses on mount
   useEffect(() => {
     fetchTracks()
@@ -208,7 +247,7 @@ export default function UnifiedContentStudio({
     fetchVideos()
   }, [selectedTrackSlug, selectedWeek])
 
-  // Populate title when track/week changes
+  // Populate title & metadata when track/week changes
   useEffect(() => {
     const matchingPkg = videoPackages.find(
       (p) => p.trackSlug === selectedTrackSlug && p.weekNumber === selectedWeek
@@ -225,25 +264,23 @@ export default function UnifiedContentStudio({
         : null
 
     const defaultWeeklyQuiz = getWeeklyQuiz(selectedTrackSlug, selectedWeek)
-    const existing = videos.find((v) => v.week_number === selectedWeek)
-    if (existing) {
-      setTitle(existing.title || '')
-      setReadingMaterial(existing.reading_material || '')
-      setSop(existing.sop || '')
-      if (existing.youtube_url) {
-        setYoutubeUrl(existing.youtube_url)
-        setSourceType('youtube')
-      }
-      if (existing.checklist_items && existing.checklist_items.length > 0) {
-        setChecklistItems(existing.checklist_items.map((c) => c.text))
+    const existingForWeek = videos.filter((v) => Number(v.week_number) === Number(selectedWeek))
+    const primaryExisting = existingForWeek[0]
+
+    if (primaryExisting) {
+      setTitle(primaryExisting.title || '')
+      setReadingMaterial(primaryExisting.reading_material || '')
+      setSop(primaryExisting.sop || '')
+      if (primaryExisting.checklist_items && primaryExisting.checklist_items.length > 0) {
+        setChecklistItems(primaryExisting.checklist_items.map((c) => c.text))
       }
       if (appliedPackageQuiz && appliedPackageQuiz.length > 0) {
         setQuizQuestions(appliedPackageQuiz)
         setAppliedPackageQuiz(null)
-      } else if (existing.quiz_questions && Array.isArray(existing.quiz_questions) && existing.quiz_questions.length > 0) {
-        setQuizQuestions(existing.quiz_questions)
-      } else if (existing.quiz_json && Array.isArray(existing.quiz_json) && existing.quiz_json.length > 0) {
-        setQuizQuestions(existing.quiz_json)
+      } else if (primaryExisting.quiz_questions && Array.isArray(primaryExisting.quiz_questions) && primaryExisting.quiz_questions.length > 0) {
+        setQuizQuestions(primaryExisting.quiz_questions)
+      } else if (primaryExisting.quiz_json && Array.isArray(primaryExisting.quiz_json) && primaryExisting.quiz_json.length > 0) {
+        setQuizQuestions(primaryExisting.quiz_json)
       } else if (pkgQuiz && pkgQuiz.length > 0) {
         setQuizQuestions(pkgQuiz)
       } else if (defaultWeeklyQuiz && defaultWeeklyQuiz.questions.length > 0) {
@@ -269,8 +306,6 @@ export default function UnifiedContentStudio({
           'Perform quality inspection on finished workpiece/service',
         ])
       }
-      setYoutubeUrl('')
-      setFile(null)
       if (appliedPackageQuiz && appliedPackageQuiz.length > 0) {
         setQuizQuestions(appliedPackageQuiz)
         setAppliedPackageQuiz(null)
@@ -314,40 +349,75 @@ export default function UnifiedContentStudio({
       )
       if (res.data && Array.isArray(res.data.videos)) {
         setVideos(res.data.videos)
-        const currentWeekVid = res.data.videos.find((v: ChapterVideoItem) => v.week_number === selectedWeek)
-        setSelectedVideo(currentWeekVid || res.data.videos[0] || null)
+        const currentWeekVids = res.data.videos.filter(
+          (v: ChapterVideoItem) => Number(v.week_number) === Number(selectedWeek)
+        )
+        if (currentWeekVids.length > 0) {
+          setSelectedVideo((prev) =>
+            prev && currentWeekVids.some((v: ChapterVideoItem) => v.id === prev.id)
+              ? prev
+              : currentWeekVids[0]
+          )
+        } else {
+          setSelectedVideo(null)
+        }
       }
-    } catch (err) {
+    } catch {
       setVideos([])
     } finally {
       setLoadingList(false)
     }
   }
 
-  function handleFileSelect(e: ChangeEvent<HTMLInputElement>) {
+  // ── Multi-Video Queue Handlers ─────────────────────────────────────────────
+
+  function handleAddAnotherVideoRow() {
+    setVideoEntries((prev) => [
+      ...prev,
+      createEmptyVideoRow(prev.length + 1, ''),
+    ])
+  }
+
+  function handleRemoveVideoRow(rowId: string) {
+    setVideoEntries((prev) => {
+      if (prev.length <= 1) {
+        return [createEmptyVideoRow(1, '')]
+      }
+      return prev.filter((r) => r.id !== rowId)
+    })
+  }
+
+  function handleUpdateVideoRow(rowId: string, patch: Partial<VideoQueueEntry>) {
+    setVideoEntries((prev) =>
+      prev.map((row) => (row.id === rowId ? { ...row, ...patch } : row))
+    )
+  }
+
+  function handleRowFileSelect(rowId: string, e: ChangeEvent<HTMLInputElement>) {
     if (e.target.files && e.target.files[0]) {
-      setFile(e.target.files[0])
+      const selectedFile = e.target.files[0]
+      handleUpdateVideoRow(rowId, { file: selectedFile })
       setErrorMessage(null)
     }
   }
 
-  function handleDragOver(e: DragEvent<HTMLDivElement>) {
+  function handleRowDragOver(rowId: string, e: DragEvent<HTMLDivElement>) {
     e.preventDefault()
-    setIsDragOver(true)
+    setDragOverRowId(rowId)
   }
 
-  function handleDragLeave(e: DragEvent<HTMLDivElement>) {
+  function handleRowDragLeave(e: DragEvent<HTMLDivElement>) {
     e.preventDefault()
-    setIsDragOver(false)
+    setDragOverRowId(null)
   }
 
-  function handleDrop(e: DragEvent<HTMLDivElement>) {
+  function handleRowDrop(rowId: string, e: DragEvent<HTMLDivElement>) {
     e.preventDefault()
-    setIsDragOver(false)
+    setDragOverRowId(null)
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       const dropped = e.dataTransfer.files[0]
       if (dropped.type.startsWith('video/') || /\.(mp4|mov|webm|mkv|avi)$/i.test(dropped.name)) {
-        setFile(dropped)
+        handleUpdateVideoRow(rowId, { sourceType: 'file', file: dropped })
         setErrorMessage(null)
       } else {
         setErrorMessage('Please drop a valid video file (.mp4, .mov, .webm, .mkv).')
@@ -444,7 +514,7 @@ export default function UnifiedContentStudio({
     }
   }
 
-  // ── Unified Submission Handler ─────────────────────────────────────────────
+  // ── Unified Multi-Video Submission Handler ─────────────────────────────────
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
 
@@ -454,88 +524,137 @@ export default function UnifiedContentStudio({
       return
     }
 
-    if (sourceType === 'file' && !file) {
-      const existing = videos.find((v) => v.week_number === selectedWeek)
-      if (!existing || !existing.video_url) {
-        setErrorMessage('Please select or drop a video file.')
-        setShowToast(true)
-        return
-      }
-    }
+    // Filter valid video entries that have a file or a YouTube URL
+    const validEntries = videoEntries.filter(
+      (entry) =>
+        (entry.sourceType === 'file' && entry.file !== null) ||
+        (entry.sourceType === 'youtube' && entry.youtubeUrl.trim().length > 0)
+    )
 
-    if (sourceType === 'youtube' && !youtubeUrl.trim()) {
-      const existing = videos.find((v) => v.week_number === selectedWeek)
-      if (!existing || !existing.youtube_url) {
-        setErrorMessage('Please provide a valid YouTube URL.')
-        setShowToast(true)
-        return
-      }
+    // If no new video rows are filled, check if we're updating metadata on an existing week video
+    if (validEntries.length === 0 && weekVideos.length === 0) {
+      setErrorMessage('Please select a video file (.mp4) or paste a YouTube link for at least 1 video.')
+      setShowToast(true)
+      return
     }
 
     setErrorMessage(null)
     setUploadPhase('uploading')
     setUploadProgress(0)
-    setStatusMessage(`Publishing ${activeTrack.title} Week ${selectedWeek}...`)
 
-    const formData = new FormData()
-    formData.append('course_id', String(activeTrack.id))
-    formData.append('course_slug', selectedTrackSlug)
-    formData.append('course_name', activeTrack.title)
-    formData.append('week_number', String(selectedWeek))
-    formData.append('title', title.trim())
-    formData.append('source_type', sourceType)
-    formData.append('order_index', String(selectedWeek))
-
-    if (sourceType === 'file' && file) {
-      formData.append('file', file)
-    } else if (sourceType === 'youtube') {
-      formData.append('youtube_url', youtubeUrl.trim())
-      formData.append('video_url', youtubeUrl.trim())
-    }
-
-    if (readingMaterial.trim()) formData.append('reading_material', readingMaterial.trim())
-    if (sop.trim()) formData.append('sop', sop.trim())
-    if (checklistItems.length > 0) {
-      formData.append('checklist_items', JSON.stringify(checklistItems.filter((i) => i.trim().length > 0)))
-    }
-    if (quizQuestions.length > 0) {
-      formData.append('quiz_questions', JSON.stringify(quizQuestions))
-    }
+    const entriesToUpload: Array<VideoQueueEntry | null> =
+      validEntries.length > 0 ? validEntries : [null]
 
     try {
-      const res = await axios.post(
-        `${BASE_URL}/admin/content/upload`,
-        formData,
-        {
+      let lastPublishedChapter: ChapterVideoItem | null = null
+      const startingOrder = appendMode ? weekVideos.length : 0
+
+      for (let idx = 0; idx < entriesToUpload.length; idx++) {
+        const entry = entriesToUpload[idx]
+        const partNumber = startingOrder + idx + 1
+        const totalParts = entriesToUpload.length
+
+        const resolvedPartTitle =
+          entry?.partTitle?.trim() ||
+          (totalParts > 1 || (appendMode && weekVideos.length > 0 && entry !== null)
+            ? `${title.trim()} — Video ${partNumber}`
+            : title.trim())
+
+        setStatusMessage(
+          entry
+            ? `Publishing Video ${idx + 1} of ${totalParts}: "${resolvedPartTitle}"...`
+            : `Updating Week ${selectedWeek} lesson metadata & quiz...`
+        )
+
+        const formData = new FormData()
+        formData.append('course_id', String(activeTrack.id))
+        formData.append('course_slug', selectedTrackSlug)
+        formData.append('course_name', activeTrack.title)
+        formData.append('week_number', String(selectedWeek))
+        formData.append('title', resolvedPartTitle)
+        formData.append('order_index', String(partNumber))
+
+        // When adding multiple videos or appending to existing videos, set replace_existing=false
+        const shouldReplaceExisting =
+          entry === null
+            ? true
+            : !appendMode && idx === 0
+
+        formData.append('replace_existing', String(shouldReplaceExisting))
+
+        if (entry) {
+          formData.append('source_type', entry.sourceType)
+          if (entry.sourceType === 'file' && entry.file) {
+            formData.append('file', entry.file)
+          } else if (entry.sourceType === 'youtube') {
+            formData.append('youtube_url', entry.youtubeUrl.trim())
+            formData.append('video_url', entry.youtubeUrl.trim())
+          }
+        } else if (weekVideos[0]) {
+          formData.append('source_type', weekVideos[0].youtube_url ? 'youtube' : 'file')
+          if (weekVideos[0].youtube_url) {
+            formData.append('youtube_url', weekVideos[0].youtube_url)
+          }
+          if (weekVideos[0].video_url) {
+            formData.append('video_url', weekVideos[0].video_url)
+          }
+        }
+
+        if (readingMaterial.trim()) formData.append('reading_material', readingMaterial.trim())
+        if (sop.trim()) formData.append('sop', sop.trim())
+        if (checklistItems.length > 0) {
+          formData.append(
+            'checklist_items',
+            JSON.stringify(checklistItems.filter((i) => i.trim().length > 0))
+          )
+        }
+        if (quizQuestions.length > 0) {
+          formData.append('quiz_questions', JSON.stringify(quizQuestions))
+        }
+
+        const res = await axios.post(`${BASE_URL}/admin/content/upload`, formData, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
           timeout: 0,
           maxContentLength: Infinity,
           maxBodyLength: Infinity,
           onUploadProgress: (progressEvent) => {
             if (progressEvent.total) {
-              const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total)
-              setUploadProgress(percent)
-              if (percent >= 100 && sourceType === 'file') {
+              const itemPercent = Math.round((progressEvent.loaded * 100) / progressEvent.total)
+              const overallPercent = Math.round(
+                ((idx + itemPercent / 100) / totalParts) * 100
+              )
+              setUploadProgress(overallPercent)
+              if (itemPercent >= 100 && entry?.sourceType === 'file') {
                 setUploadPhase('processing')
-                setStatusMessage('Transcoding: H.264 High 4.1, AAC 48kHz, 1080p @ 30fps with FastStart moov...')
+                setStatusMessage(
+                  `Transcoding Video ${idx + 1}/${totalParts}: H.264 High 4.1, AAC 48kHz, 1080p @ 30fps...`
+                )
               }
             }
           },
-        }
-      )
+        })
 
-      if (res.status === 200 || res.status === 201) {
-        setUploadPhase('ready')
-        setStatusMessage(`Successfully published Week ${selectedWeek} for ${activeTrack.title}!`)
-        setShowToast(true)
-        setFile(null)
-        await fetchTracks()
-        await fetchVideos()
-        if (res.data && res.data.chapter) {
-          setSelectedVideo(res.data.chapter)
+        if (res.data?.chapter) {
+          lastPublishedChapter = res.data.chapter
         }
-        if (onContentChanged) onContentChanged()
       }
+
+      setUploadPhase('ready')
+      setUploadProgress(100)
+      setStatusMessage(
+        validEntries.length > 0
+          ? `Successfully published ${validEntries.length} video(s) to ${activeTrack.title} Week ${selectedWeek}!`
+          : `Successfully updated ${activeTrack.title} Week ${selectedWeek}!`
+      )
+      setShowToast(true)
+      // Reset queue to a clean single row ready for adding more videos
+      setVideoEntries([createEmptyVideoRow(1, '')])
+      await fetchTracks()
+      await fetchVideos()
+      if (lastPublishedChapter) {
+        setSelectedVideo(lastPublishedChapter)
+      }
+      if (onContentChanged) onContentChanged()
     } catch (err: any) {
       setUploadPhase('error')
       const detail = err?.response?.data?.detail
@@ -551,14 +670,30 @@ export default function UnifiedContentStudio({
   }
 
   async function handleDeleteChapter(chapterId: number) {
-    if (!window.confirm('Are you sure you want to delete this chapter video?')) return
+    if (!window.confirm('Are you sure you want to delete this video from the module?')) return
 
+    setDeletingVideoId(chapterId)
     try {
-      await axios.delete(
-        `${BASE_URL}/admin/courses/${selectedTrackSlug}/weeks/${selectedWeek}/videos/${chapterId}`,
-        { headers: token ? { Authorization: `Bearer ${token}` } : {} }
-      )
-      setStatusMessage('Chapter video successfully removed.')
+      try {
+        await axios.delete(
+          `${BASE_URL}/admin/courses/${selectedTrackSlug}/weeks/${selectedWeek}/videos/${chapterId}`,
+          { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+        )
+      } catch {
+        // Fallback direct chapter delete endpoint
+        await axios.delete(`${BASE_URL}/admin/chapters/${chapterId}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        })
+      }
+
+      // Immediately update local UI state
+      setVideos((prev) => prev.filter((v) => v.id !== chapterId))
+      if (selectedVideo?.id === chapterId) {
+        const remaining = weekVideos.filter((v) => v.id !== chapterId)
+        setSelectedVideo(remaining[0] || null)
+      }
+
+      setStatusMessage('Video successfully deleted from PostgreSQL and removed from Live Player.')
       setShowToast(true)
       await fetchTracks()
       await fetchVideos()
@@ -566,7 +701,17 @@ export default function UnifiedContentStudio({
     } catch (err: any) {
       setErrorMessage(err?.response?.data?.detail || 'Failed to delete video chapter.')
       setShowToast(true)
+    } finally {
+      setDeletingVideoId(null)
     }
+  }
+
+  function resolveVideoSrc(url?: string): string {
+    if (!url) return ''
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      return url
+    }
+    return `${API_ORIGIN}${url}`
   }
 
   return (
@@ -578,7 +723,7 @@ export default function UnifiedContentStudio({
             <div className="flex items-start gap-3 p-4 rounded-2xl bg-emerald-950/95 border border-emerald-500/40 text-emerald-100 shadow-2xl backdrop-blur-md">
               <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
               <div className="space-y-1 text-xs">
-                <p className="font-bold text-sm text-emerald-200">Content Published Successfully</p>
+                <p className="font-bold text-sm text-emerald-200">Studio Update</p>
                 <p>{statusMessage}</p>
               </div>
               <button onClick={() => setShowToast(false)} className="text-emerald-400/70 hover:text-emerald-200 ml-auto shrink-0">
@@ -609,13 +754,13 @@ export default function UnifiedContentStudio({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-lg font-bold text-white">Unified Course Content & Video Studio</h2>
+                <h2 className="text-lg font-bold text-white">Unified Course Content &amp; Multi-Video Studio</h2>
                 <span className="px-2 py-0.5 bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-[10px] font-bold uppercase tracking-wider rounded">
-                  Universal Upload Panel
+                  Unlimited Module Videos (1, 3, 5+)
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-1">
-                Upload direct 1080p MP4 training videos (up to 500MB) or link external YouTube video streams across all 12 curriculum weeks.
+                Upload 1 or multiple 1080p MP4 training videos (up to 500MB each) or YouTube streams per week module.
               </p>
             </div>
           </div>
@@ -660,7 +805,7 @@ export default function UnifiedContentStudio({
               >
                 {tracks.map((t) => (
                   <option key={t.slug} value={t.slug}>
-                    {t.title} ({t.category}) — {t.total_chapters} published chapters
+                    {t.title} ({t.category}) — {t.total_chapters} published videos
                   </option>
                 ))}
               </select>
@@ -671,11 +816,11 @@ export default function UnifiedContentStudio({
           {/* Track Summary Stats */}
           <div className="flex items-center gap-3">
             <div className="px-3.5 py-2 rounded-xl bg-slate-800/80 border border-slate-700/60 text-xs">
-              <span className="text-slate-400">Total Weeks:</span>{' '}
-              <span className="font-bold text-indigo-400">{activeTrack.total_weeks || 12}</span>
+              <span className="text-slate-400">Week {selectedWeek} Videos:</span>{' '}
+              <span className="font-bold text-cyan-400">{weekVideos.length}</span>
             </div>
             <div className="px-3.5 py-2 rounded-xl bg-slate-800/80 border border-slate-700/60 text-xs">
-              <span className="text-slate-400">Videos Online:</span>{' '}
+              <span className="text-slate-400">Track Total:</span>{' '}
               <span className="font-bold text-emerald-400">{videos.length}</span>
             </div>
           </div>
@@ -689,7 +834,8 @@ export default function UnifiedContentStudio({
           <div className="flex flex-wrap gap-2">
             {Array.from({ length: activeTrack.total_weeks || 12 }, (_, i) => i + 1).map((w) => {
               const isSelected = selectedWeek === w
-              const hasVideo = videos.some((v) => v.week_number === w) || activeTrack.weeks_with_videos.includes(w)
+              const weekCount = videos.filter((v) => Number(v.week_number) === w).length
+              const hasVideo = weekCount > 0 || activeTrack.weeks_with_videos.includes(w)
               return (
                 <button
                   key={w}
@@ -704,7 +850,13 @@ export default function UnifiedContentStudio({
                   }`}
                 >
                   <span>Week {w}</span>
-                  {hasVideo && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-sm" />}
+                  {weekCount > 0 ? (
+                    <span className="px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px]">
+                      {weekCount}
+                    </span>
+                  ) : hasVideo ? (
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-sm" />
+                  ) : null}
                 </button>
               )
             })}
@@ -885,143 +1037,238 @@ export default function UnifiedContentStudio({
 
       {/* Main Grid: Upload Block & Live Video Preview */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: Streamlined Unified Upload Panel */}
+        {/* Left: Dynamic Multi-Video Upload Panel */}
         <div className="lg:col-span-7 bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-6">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
             <div>
               <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <span>Publish Lesson Content</span>
+                <span>Publish Lesson Content &amp; Videos</span>
                 <span className="text-xs px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-semibold">
                   Week {selectedWeek}
                 </span>
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">
-                Target Track: <strong className="text-slate-200">{activeTrack.title}</strong>
+                Target Track: <strong className="text-slate-200">{activeTrack.title}</strong> • Add 1, 3, 5, or more videos to this module
               </p>
             </div>
 
-            {/* Single Source Toggle: File Upload vs YouTube */}
-            <div className="flex items-center p-1 rounded-2xl bg-slate-950 border border-slate-800">
-              <button
-                type="button"
-                onClick={() => setSourceType('file')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                  sourceType === 'file'
-                    ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-md'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <UploadCloud className="w-3.5 h-3.5" />
-                <span>Video File</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setSourceType('youtube')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                  sourceType === 'youtube'
-                    ? 'bg-gradient-to-r from-red-600 to-rose-600 text-white shadow-md'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <Link2 className="w-3.5 h-3.5" />
-                <span>YouTube Link</span>
-              </button>
-            </div>
+            {/* Append vs Replace Mode Toggle when week already has videos */}
+            {weekVideos.length > 0 && (
+              <label className="flex items-center gap-2 text-xs text-slate-300 bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-xl cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={appendMode}
+                  onChange={(e) => setAppendMode(e.target.checked)}
+                  className="rounded border-slate-700 text-indigo-500 focus:ring-indigo-500"
+                />
+                <span>Append to existing Week {selectedWeek} videos ({weekVideos.length})</span>
+              </label>
+            )}
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Source Area: File Drag & Drop OR YouTube URL */}
-            {sourceType === 'file' ? (
-              <div className="space-y-2">
-                <label className="block text-xs font-semibold text-slate-300">
-                  Video Binary Upload (.mp4, .mov, .webm, .mkv up to 500MB)
-                </label>
-                <div
-                  onDragOver={handleDragOver}
-                  onDragLeave={handleDragLeave}
-                  onDrop={handleDrop}
-                  className={`border-2 border-dashed rounded-2xl p-6 text-center transition cursor-pointer ${
-                    isDragOver
-                      ? 'border-indigo-500 bg-indigo-500/10'
-                      : file
-                      ? 'border-emerald-500/50 bg-emerald-950/10'
-                      : 'border-slate-700/80 bg-slate-950/50 hover:border-slate-600'
-                  }`}
-                  onClick={() => document.getElementById('unified-video-file-input')?.click()}
-                >
-                  <input
-                    id="unified-video-file-input"
-                    type="file"
-                    accept="video/mp4,video/quicktime,video/webm,video/x-matroska,video/avi"
-                    onChange={handleFileSelect}
-                    className="hidden"
-                  />
-                  {file ? (
-                    <div className="flex flex-col items-center gap-2">
-                      <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
-                        <CheckCircle2 className="w-6 h-6" />
-                      </div>
-                      <p className="text-sm font-bold text-emerald-300">{file.name}</p>
-                      <p className="text-xs text-slate-400">
-                        Size: {(file.size / (1024 * 1024)).toFixed(2)} MB • Ready for chunked streaming & transcoding
-                      </p>
-                      <span className="text-[11px] text-slate-500 hover:text-slate-300 underline">
-                        Click or drop another video to replace
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center gap-2">
-                      <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center">
-                        <UploadCloud className="w-6 h-6" />
-                      </div>
-                      <p className="text-sm font-bold text-white">Drag & drop video training file here</p>
-                      <p className="text-xs text-slate-400">or click to browse from your device</p>
-                      <span className="text-[10px] uppercase font-bold text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded-full mt-1">
-                        Up to 500MB • FastStart moov optimization
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                <label className="block text-xs font-semibold text-slate-300">
-                  YouTube Video Link or Unlisted Stream URL
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    value={youtubeUrl}
-                    onChange={(e) => setYoutubeUrl(e.target.value)}
-                    placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-red-500 transition"
-                  />
-                  <span className="absolute right-3.5 top-3 text-[11px] font-bold text-red-400 bg-red-500/10 px-2 py-0.5 rounded">
-                    YouTube
-                  </span>
-                </div>
-                {previewEmbedUrl && (
-                  <p className="text-[11px] text-emerald-400 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    Valid YouTube stream detected: {previewEmbedUrl}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {/* Lesson Title */}
+            {/* Base Lesson / Module Title */}
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1">
-                Lesson / Chapter Title *
+                Module / Week Lesson Title *
               </label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Week 1: Sanitation, Sterilization, and Tool Safety"
+                placeholder="e.g. Week 1: Hospital-Grade Clipper Sanitation, Zero-Gap Calibration & Bald Fade Foundations"
                 required
                 className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition"
               />
+            </div>
+
+            {/* ── Dynamic Multi-Video Rows (Unlimited: 1, 3, 5+) ─────────────── */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                  <Film className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>Module Video Playlist Queue ({videoEntries.length} {videoEntries.length === 1 ? 'Video' : 'Videos'})</span>
+                </label>
+                {weekVideos.length > 0 && (
+                  <span className="text-[11px] text-emerald-400 font-semibold">
+                    {weekVideos.length} video(s) already live in Week {selectedWeek}
+                  </span>
+                )}
+              </div>
+
+              {videoEntries.map((row, idx) => {
+                const displayNum = (appendMode ? weekVideos.length : 0) + idx + 1
+                const rowEmbedPreview =
+                  row.sourceType === 'youtube' ? parseYouTubeEmbedUrl(row.youtubeUrl) : null
+                const isRowReady =
+                  (row.sourceType === 'file' && row.file !== null) ||
+                  (row.sourceType === 'youtube' && row.youtubeUrl.trim().length > 0)
+
+                return (
+                  <div
+                    key={row.id}
+                    className={`rounded-2xl border p-4 space-y-3 transition ${
+                      isRowReady
+                        ? 'border-emerald-500/40 bg-slate-950/90'
+                        : 'border-slate-800 bg-slate-950/60'
+                    }`}
+                  >
+                    {/* Video Row Header */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="px-2.5 py-0.5 rounded-lg bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-xs font-extrabold">
+                          Video #{displayNum}
+                        </span>
+                        {isRowReady && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Ready
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {/* Per-Video Source Toggle: File Upload vs YouTube */}
+                        <div className="flex items-center p-0.5 rounded-xl bg-slate-900 border border-slate-800">
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateVideoRow(row.id, { sourceType: 'file' })}
+                            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
+                              row.sourceType === 'file'
+                                ? 'bg-indigo-600 text-white shadow'
+                                : 'text-slate-400 hover:text-slate-200'
+                            }`}
+                          >
+                            <UploadCloud className="w-3 h-3" />
+                            <span>MP4 File</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateVideoRow(row.id, { sourceType: 'youtube' })}
+                            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
+                              row.sourceType === 'youtube'
+                                ? 'bg-red-600 text-white shadow'
+                                : 'text-slate-400 hover:text-slate-200'
+                            }`}
+                          >
+                            <Link2 className="w-3 h-3" />
+                            <span>YouTube</span>
+                          </button>
+                        </div>
+
+                        {/* Remove Video Row Button */}
+                        {(videoEntries.length > 1 || isRowReady) && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveVideoRow(row.id)}
+                            title="Remove this video row"
+                            className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Optional Video Part Title */}
+                    <div>
+                      <input
+                        type="text"
+                        value={row.partTitle}
+                        onChange={(e) => handleUpdateVideoRow(row.id, { partTitle: e.target.value })}
+                        placeholder={`Optional Video #${displayNum} Part Title (e.g., Part ${displayNum}: Practical Demonstration)`}
+                        className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                      />
+                    </div>
+
+                    {/* File Dropzone OR YouTube URL Input */}
+                    {row.sourceType === 'file' ? (
+                      <div
+                        onDragOver={(e) => handleRowDragOver(row.id, e)}
+                        onDragLeave={handleRowDragLeave}
+                        onDrop={(e) => handleRowDrop(row.id, e)}
+                        className={`border-2 border-dashed rounded-xl p-4 text-center transition cursor-pointer ${
+                          dragOverRowId === row.id
+                            ? 'border-indigo-500 bg-indigo-500/10'
+                            : row.file
+                            ? 'border-emerald-500/50 bg-emerald-950/10'
+                            : 'border-slate-700/80 bg-slate-900/50 hover:border-slate-600'
+                        }`}
+                        onClick={() => document.getElementById(`video-file-input-${row.id}`)?.click()}
+                      >
+                        <input
+                          id={`video-file-input-${row.id}`}
+                          type="file"
+                          accept="video/mp4,video/quicktime,video/webm,video/x-matroska,video/avi"
+                          onChange={(e) => handleRowFileSelect(row.id, e)}
+                          className="hidden"
+                        />
+                        {row.file ? (
+                          <div className="flex items-center justify-between gap-3 text-left">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                                <CheckCircle2 className="w-5 h-5" />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-emerald-300 truncate">{row.file.name}</p>
+                                <p className="text-[11px] text-slate-400">
+                                  {(row.file.size / (1024 * 1024)).toFixed(2)} MB • 1080p FastStart ready
+                                </p>
+                              </div>
+                            </div>
+                            <span className="text-[11px] text-slate-400 hover:text-white underline shrink-0">
+                              Replace file
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="flex flex-col items-center gap-1.5 py-2">
+                            <UploadCloud className="w-6 h-6 text-indigo-400" />
+                            <p className="text-xs font-bold text-white">
+                              Drag &amp; drop Video #{displayNum} (.mp4, .mov, .webm) or click to browse
+                            </p>
+                            <span className="text-[10px] text-slate-400">
+                              Up to 500MB • Transcoded to 1080p @ 30fps
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        <div className="relative">
+                          <input
+                            type="text"
+                            value={row.youtubeUrl}
+                            onChange={(e) => handleUpdateVideoRow(row.id, { youtubeUrl: e.target.value })}
+                            placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
+                            className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-red-500 transition"
+                          />
+                          <span className="absolute right-3 top-2.5 text-[10px] font-bold text-red-400 bg-red-500/10 px-2 py-0.5 rounded">
+                            YouTube
+                          </span>
+                        </div>
+                        {rowEmbedPreview && (
+                          <p className="text-[11px] text-emerald-400 flex items-center gap-1">
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>Valid stream: {rowEmbedPreview}</span>
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+
+              {/* ── Prominent "+ Add Another Video" Button (Shown whenever >=1 video is added/published) ── */}
+              {hasAtLeastOneVideoReady && (
+                <button
+                  type="button"
+                  onClick={handleAddAnotherVideoRow}
+                  className="w-full py-3 px-4 rounded-2xl border-2 border-dashed border-emerald-500/50 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-xs font-extrabold flex items-center justify-center gap-2 transition shadow-lg shadow-emerald-950/30"
+                >
+                  <Plus className="w-4 h-4 text-emerald-400" />
+                  <span>+ Add Another Video to Week {selectedWeek} (Unlimited — 1, 3, 5+ Videos)</span>
+                </button>
+              )}
             </div>
 
             {/* Reading Material / SOP Accordion */}
@@ -1114,7 +1361,7 @@ export default function UnifiedContentStudio({
               <div className="flex items-center justify-between">
                 <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
                   <HelpCircle className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Module Certification Quiz & Summary Questions ({quizQuestions.length})</span>
+                  <span>Module Certification Quiz &amp; Summary Questions ({quizQuestions.length})</span>
                 </label>
                 <span className="text-[10px] text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded font-bold">
                   75% Pass Engine
@@ -1246,7 +1493,7 @@ export default function UnifiedContentStudio({
               {uploadPhase === 'uploading' ? (
                 <>
                   <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>Uploading Binary ({uploadProgress}%)...</span>
+                  <span>Uploading Videos ({uploadProgress}%)...</span>
                 </>
               ) : uploadPhase === 'processing' ? (
                 <>
@@ -1263,28 +1510,31 @@ export default function UnifiedContentStudio({
           </form>
         </div>
 
-        {/* Right: Live Stream & Published Chapter Preview */}
+        {/* Right: Live Player & Multi-Video Playlist for Selected Week */}
         <div className="lg:col-span-5 bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-5">
           <div className="flex items-center justify-between border-b border-slate-800 pb-4">
             <h3 className="text-base font-bold text-white flex items-center gap-2">
               <Play className="w-4 h-4 text-emerald-400" />
-              <span>Week {selectedWeek} Live Player</span>
+              <span>Week {selectedWeek} Live Player ({weekVideos.length} {weekVideos.length === 1 ? 'Video' : 'Videos'})</span>
               {loadingList && <RefreshCw className="w-3.5 h-3.5 animate-spin text-cyan-400 ml-1" />}
             </h3>
             {selectedVideo && (
               <button
-                onClick={() => handleDeleteChapter(selectedVideo.id)}
-                className="p-1.5 text-slate-500 hover:text-rose-400 transition"
-                title="Delete this chapter"
+                type="button"
+                disabled={deletingVideoId === selectedVideo.id}
+                onClick={() => void handleDeleteChapter(selectedVideo.id)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-bold transition disabled:opacity-50"
+                title="Delete currently active video from PostgreSQL"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{deletingVideoId === selectedVideo.id ? 'Deleting...' : 'Delete Video'}</span>
               </button>
             )}
           </div>
 
           {/* Video Player Display */}
           <div className="aspect-video w-full rounded-2xl bg-black overflow-hidden border border-slate-800 shadow-inner relative flex items-center justify-center">
-            {sourceType === 'youtube' && previewEmbedUrl ? (
+            {previewEmbedUrl ? (
               <iframe
                 src={previewEmbedUrl}
                 title="YouTube Preview"
@@ -1295,16 +1545,18 @@ export default function UnifiedContentStudio({
             ) : selectedVideo?.video_url ? (
               selectedVideo.video_url.includes('youtube.com') || selectedVideo.video_url.includes('youtu.be') ? (
                 <iframe
+                  key={`yt-${selectedVideo.id}`}
                   src={parseYouTubeEmbedUrl(selectedVideo.video_url) || selectedVideo.video_url}
-                  title="Video Player"
+                  title={selectedVideo.title || 'Video Player'}
                   className="w-full h-full border-0"
                   allowFullScreen
                 />
               ) : (
                 <video
-                  src={selectedVideo.video_url}
+                  key={`mp4-${selectedVideo.id}-${selectedVideo.video_url}`}
+                  src={resolveVideoSrc(selectedVideo.video_url)}
                   controls
-                  poster={selectedVideo.thumbnail_url}
+                  poster={selectedVideo.thumbnail_url ? resolveVideoSrc(selectedVideo.thumbnail_url) : undefined}
                   className="w-full h-full object-contain"
                 />
               )
@@ -1313,19 +1565,87 @@ export default function UnifiedContentStudio({
                 <Film className="w-10 h-10 text-slate-600 mx-auto" />
                 <p className="text-xs text-slate-400">No video published yet for Week {selectedWeek}.</p>
                 <p className="text-[11px] text-slate-500">
-                  Upload an MP4 or paste a YouTube URL on the left to deploy.
+                  Upload 1 or more MP4 files or paste YouTube links on the left to deploy.
                 </p>
               </div>
             )}
           </div>
 
-          {/* Chapter Metadata Card */}
+          {/* ── Published Week Video Playlist (Supports 1, 3, 5+ Videos with Trash Delete) ── */}
+          {weekVideos.length > 0 && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  Published Week {selectedWeek} Playlist ({weekVideos.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={handleAddAnotherVideoRow}
+                  className="text-[11px] font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>+ Add Another Video</span>
+                </button>
+              </div>
+
+              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                {weekVideos.map((vid, idx) => {
+                  const isCurrent = selectedVideo?.id === vid.id
+                  const isDeleting = deletingVideoId === vid.id
+                  return (
+                    <div
+                      key={vid.id}
+                      onClick={() => setSelectedVideo(vid)}
+                      className={`flex items-center justify-between gap-2.5 p-3 rounded-2xl border cursor-pointer transition ${
+                        isCurrent
+                          ? 'border-emerald-500/60 bg-emerald-500/10 text-white shadow'
+                          : 'border-slate-800 bg-slate-950/70 text-slate-300 hover:border-slate-700'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`w-7 h-7 rounded-xl flex items-center justify-center text-xs font-extrabold shrink-0 ${
+                            isCurrent
+                              ? 'bg-emerald-500 text-slate-950'
+                              : 'bg-slate-800 text-slate-300'
+                          }`}
+                        >
+                          {idx + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold truncate">{vid.title || `Video Part ${idx + 1}`}</p>
+                          <p className="text-[10px] text-slate-400 truncate">
+                            {vid.video_url?.includes('youtu') ? 'YouTube Stream' : '1080p MP4'} • ID #{vid.id}
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={isDeleting}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          void handleDeleteChapter(vid.id)
+                        }}
+                        title="Delete this video from PostgreSQL"
+                        className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/25 text-rose-400 border border-rose-500/20 transition shrink-0 disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Active Video Metadata Card */}
           {selectedVideo ? (
             <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded">
-                    Week {selectedVideo.week_number} Online
+                    Week {selectedVideo.week_number} Online • Video ID #{selectedVideo.id}
                   </span>
                   <h4 className="text-sm font-bold text-white mt-1">{selectedVideo.title}</h4>
                 </div>

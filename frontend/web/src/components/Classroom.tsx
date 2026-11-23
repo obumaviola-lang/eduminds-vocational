@@ -1088,15 +1088,15 @@ export default function Classroom() {
 
   // ── Sequential Video Parts for Active Week ───────────────────────────────────
   const videoParts: VideoPart[] = useMemo(() => {
-    // 1. Check if multiple chapters exist for this week
-    if (weekChapters.length > 1) {
+    // 1. Check if chapters exist in DB/state for this week (supports 1, 3, 5+ videos)
+    if (weekChapters.length >= 1) {
       return weekChapters.map((ch, idx) => ({
         id: `ch-${ch.id}`,
         partNumber: idx + 1,
-        title: ch.title || `Part ${idx + 1}: Practical Demonstration`,
+        title: ch.title || `Video ${idx + 1}: Practical Demonstration`,
         videoUrl: ch.embed_url || ch.youtube_url || ch.video_url || ch.stream_url || '',
         duration: ch.duration_seconds ? `${Math.round(ch.duration_seconds / 60)} min` : '15 min',
-        description: ch.description || 'Masterclass instructional breakdown',
+        description: ch.description || ch.reading_material || 'Masterclass instructional breakdown',
         checklistItems: ch.checklist_items,
       }))
     }
