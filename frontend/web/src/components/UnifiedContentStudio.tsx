@@ -21,6 +21,8 @@ import {
   FolderPlus,
   CheckSquare,
   HelpCircle,
+  Copy,
+  Check,
 } from 'lucide-react'
 import { BASE_URL, API_ORIGIN } from '../api/config'
 import { getStoredToken } from '../lib/auth'
@@ -29,8 +31,9 @@ import { getWeeklyQuiz, type QuizQuestion } from '../data/quizzes/trackQuizzes'
 import {
   FIREBASE_CONFIG,
   INITIAL_VOCATIONAL_VIDEO_PACKAGES,
-  generateCourseVideoPackageWithGemini,
-  type VideoProductionPackage,
+  generateVocationalProductionPackage,
+  formatLeaddeVoiceoverScript,
+  type VocationalProductionPackage,
 } from '../lib/firebase'
 
 export interface VocationalTrackMeta {
@@ -122,14 +125,36 @@ export default function UnifiedContentStudio({
   const [isCreatingCourse, setIsCreatingCourse] = useState<boolean>(false)
 
   // Firebase / Gemini Vocational Video Production Packages State
-  const [videoPackages, setVideoPackages] = useState<VideoProductionPackage[]>(INITIAL_VOCATIONAL_VIDEO_PACKAGES)
+  const [videoPackages, setVideoPackages] = useState<VocationalProductionPackage[]>(INITIAL_VOCATIONAL_VIDEO_PACKAGES)
   const [activePackageId, setActivePackageId] = useState<string>(INITIAL_VOCATIONAL_VIDEO_PACKAGES[0].packageId)
   const [isGeneratingPackage, setIsGeneratingPackage] = useState<boolean>(false)
+  const [copiedVoiceoverId, setCopiedVoiceoverId] = useState<string | null>(null)
+  const [appliedPackageQuiz, setAppliedPackageQuiz] = useState<QuizQuestion[] | null>(null)
 
   const activePackage =
     videoPackages.find((p) => p.packageId === activePackageId) || videoPackages[0]
 
-  function handleApplyPackageToStudio(pkg: VideoProductionPackage) {
+  function handleCopyLeaddeScript(pkg: VocationalProductionPackage) {
+    const scriptText = formatLeaddeVoiceoverScript(pkg)
+    if (navigator?.clipboard) {
+      void navigator.clipboard.writeText(scriptText)
+    }
+    setCopiedVoiceoverId(pkg.packageId)
+    setStatusMessage(`Copied full English + Nigerian Pidgin Leadde.ai voiceover script for "${pkg.courseTitle}"!`)
+    setShowToast(true)
+    setTimeout(() => setCopiedVoiceoverId(null), 3000)
+  }
+
+  function handleApplyPackageToStudio(pkg: VocationalProductionPackage) {
+    const mappedQuiz: QuizQuestion[] = (pkg.quizQuestions || []).map((q, idx) => ({
+      id: q.id || `pkg-${pkg.trackSlug}-w${pkg.weekNumber}-q${idx + 1}`,
+      question: q.question,
+      options: [...q.options],
+      correctIndex: q.correctIndex,
+      explanation: q.explanation,
+    }))
+
+    setAppliedPackageQuiz(mappedQuiz)
     setSelectedTrackSlug(pkg.trackSlug)
     setSelectedWeek(pkg.weekNumber)
     setTitle(pkg.lessonTitle)
@@ -138,14 +163,19 @@ export default function UnifiedContentStudio({
       `LEARNING OBJECTIVES:\n${pkg.learningObjectives.map((o, i) => `${i + 1}. ${o}`).join('\n')}\n\nTOOLS & MATERIALS:\n${pkg.toolsAndMaterials.map((t) => `• ${t}`).join('\n')}\n\nBAYELSA INDUSTRY INSIGHT:\n${pkg.bayelsaMarketNote}`
     )
     setChecklistItems(pkg.practicalChecklist)
-    setStatusMessage(`Loaded "${pkg.courseTitle}" Video Production Package into Week ${pkg.weekNumber} Studio!`)
+    if (mappedQuiz.length > 0) {
+      setQuizQuestions(mappedQuiz)
+    }
+    setStatusMessage(
+      `Loaded "${pkg.courseTitle}" Video Package + ${mappedQuiz.length} Certification Quiz Questions (Q1–Q${mappedQuiz.length}) into Week ${pkg.weekNumber} Studio!`
+    )
     setShowToast(true)
   }
 
   async function handleGenerateGeminiPackage() {
     setIsGeneratingPackage(true)
     try {
-      const generated = await generateCourseVideoPackageWithGemini({
+      const generated = await generateVocationalProductionPackage({
         trackSlug: selectedTrackSlug,
         courseTitle: activeTrack.title,
         category: activeTrack.category,
@@ -180,6 +210,20 @@ export default function UnifiedContentStudio({
 
   // Populate title when track/week changes
   useEffect(() => {
+    const matchingPkg = videoPackages.find(
+      (p) => p.trackSlug === selectedTrackSlug && p.weekNumber === selectedWeek
+    )
+    const pkgQuiz: QuizQuestion[] | null =
+      matchingPkg && matchingPkg.quizQuestions?.length
+        ? matchingPkg.quizQuestions.map((q, idx) => ({
+            id: q.id || `pkg-${matchingPkg.trackSlug}-w${matchingPkg.weekNumber}-q${idx + 1}`,
+            question: q.question,
+            options: [...q.options],
+            correctIndex: q.correctIndex,
+            explanation: q.explanation,
+          }))
+        : null
+
     const defaultWeeklyQuiz = getWeeklyQuiz(selectedTrackSlug, selectedWeek)
     const existing = videos.find((v) => v.week_number === selectedWeek)
     if (existing) {
@@ -193,27 +237,46 @@ export default function UnifiedContentStudio({
       if (existing.checklist_items && existing.checklist_items.length > 0) {
         setChecklistItems(existing.checklist_items.map((c) => c.text))
       }
-      if (existing.quiz_questions && Array.isArray(existing.quiz_questions) && existing.quiz_questions.length > 0) {
+      if (appliedPackageQuiz && appliedPackageQuiz.length > 0) {
+        setQuizQuestions(appliedPackageQuiz)
+        setAppliedPackageQuiz(null)
+      } else if (existing.quiz_questions && Array.isArray(existing.quiz_questions) && existing.quiz_questions.length > 0) {
         setQuizQuestions(existing.quiz_questions)
       } else if (existing.quiz_json && Array.isArray(existing.quiz_json) && existing.quiz_json.length > 0) {
         setQuizQuestions(existing.quiz_json)
+      } else if (pkgQuiz && pkgQuiz.length > 0) {
+        setQuizQuestions(pkgQuiz)
       } else if (defaultWeeklyQuiz && defaultWeeklyQuiz.questions.length > 0) {
         setQuizQuestions(defaultWeeklyQuiz.questions)
       } else {
         setQuizQuestions([])
       }
     } else {
-      setTitle(`${activeTrack.title} - Week ${selectedWeek} Practical Workshop`)
-      setReadingMaterial('')
-      setSop('')
+      if (matchingPkg) {
+        setTitle(matchingPkg.lessonTitle)
+        setSop(matchingPkg.safetyProtocolSop)
+        setReadingMaterial(
+          `LEARNING OBJECTIVES:\n${matchingPkg.learningObjectives.map((o, i) => `${i + 1}. ${o}`).join('\n')}\n\nTOOLS & MATERIALS:\n${matchingPkg.toolsAndMaterials.map((t) => `• ${t}`).join('\n')}\n\nBAYELSA INDUSTRY INSIGHT:\n${matchingPkg.bayelsaMarketNote}`
+        )
+        setChecklistItems(matchingPkg.practicalChecklist)
+      } else {
+        setTitle(`${activeTrack.title} - Week ${selectedWeek} Practical Workshop`)
+        setReadingMaterial('')
+        setSop('')
+        setChecklistItems([
+          'Verify tool safety and equipment calibration before operation',
+          'Follow Bayelsa State environmental health and safety standards',
+          'Perform quality inspection on finished workpiece/service',
+        ])
+      }
       setYoutubeUrl('')
       setFile(null)
-      setChecklistItems([
-        'Verify tool safety and equipment calibration before operation',
-        'Follow Bayelsa State environmental health and safety standards',
-        'Perform quality inspection on finished workpiece/service',
-      ])
-      if (defaultWeeklyQuiz && defaultWeeklyQuiz.questions.length > 0) {
+      if (appliedPackageQuiz && appliedPackageQuiz.length > 0) {
+        setQuizQuestions(appliedPackageQuiz)
+        setAppliedPackageQuiz(null)
+      } else if (pkgQuiz && pkgQuiz.length > 0) {
+        setQuizQuestions(pkgQuiz)
+      } else if (defaultWeeklyQuiz && defaultWeeklyQuiz.questions.length > 0) {
         setQuizQuestions(defaultWeeklyQuiz.questions)
       } else {
         setQuizQuestions([])
@@ -709,7 +772,9 @@ export default function UnifiedContentStudio({
                 </div>
 
                 <div className="flex items-center justify-between pt-2 border-t border-white/5">
-                  <span className="text-[10px] text-slate-400">{pkg.scenes.length} Timestamped Scenes</span>
+                  <span className="text-[10px] text-slate-400">
+                    {pkg.scenes.length} Scenes • {pkg.quizQuestions?.length || 5} Quiz Qs
+                  </span>
                   <button
                     type="button"
                     onClick={(e) => {
@@ -737,14 +802,33 @@ export default function UnifiedContentStudio({
                 </span>
                 <h4 className="text-base font-bold text-white mt-0.5">{activePackage.lessonTitle}</h4>
               </div>
-              <button
-                type="button"
-                onClick={() => handleApplyPackageToStudio(activePackage)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Apply SOP, Objectives &amp; Checklist to Editor</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleCopyLeaddeScript(activePackage)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-500/40 text-xs font-bold transition"
+                >
+                  {copiedVoiceoverId === activePackage.packageId ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      <span className="text-emerald-300">Copied Leadde.ai Script!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 text-indigo-300" />
+                      <span>Copy Full Leadde.ai / Video Voiceover Script</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleApplyPackageToStudio(activePackage)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Apply SOP, Objectives, Checklist &amp; Quiz (Q1–Q5) to Editor</span>
+                </button>
+              </div>
             </div>
 
             {/* Scene-by-Scene Storyboard & Dual-Language Script */}

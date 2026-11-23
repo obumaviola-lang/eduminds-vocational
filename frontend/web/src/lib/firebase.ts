@@ -3,7 +3,8 @@
  *
  * Firebase Web App ("EduMinds Web" — eduminds-vocational-ai) initialization,
  * Firebase App Check (Fraud Defense / reCAPTCHA Enterprise), and
- * Firebase AI Logic / Gemini 2.5 Flash vocational curriculum & video package generator.
+ * Firebase AI Logic / Gemini 2.5 Flash vocational curriculum, video production package,
+ * and 5-question certification quiz generator.
  */
 
 import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app'
@@ -112,7 +113,15 @@ export interface VideoSceneShot {
   onScreenCallout: string
 }
 
-export interface VideoProductionPackage {
+export interface PackageQuizQuestion {
+  id: string
+  question: string
+  options: [string, string, string, string]
+  correctIndex: 0 | 1 | 2 | 3
+  explanation: string
+}
+
+export interface VocationalProductionPackage {
   packageId: string
   trackSlug: string
   courseTitle: string
@@ -132,10 +141,59 @@ export interface VideoProductionPackage {
   scenes: VideoSceneShot[]
   veoPrompt: string
   practicalChecklist: string[]
+  quizQuestions: PackageQuizQuestion[]
   bayelsaMarketNote: string
 }
 
-export const INITIAL_VOCATIONAL_VIDEO_PACKAGES: VideoProductionPackage[] = [
+export type VideoProductionPackage = VocationalProductionPackage
+
+/**
+ * Format a full Leadde.ai / Video Voiceover Script (English + Nigerian Pidgin + Scene Cues)
+ * for one-click copying and MP4 video generation.
+ */
+export function formatLeaddeVoiceoverScript(pkg: VocationalProductionPackage): string {
+  const lines: string[] = [
+    `====================================================================`,
+    `EDUMINDS VOCATIONAL VIDEO PRODUCTION & VOICEOVER SCRIPT (LEADDE.AI)`,
+    `Course: ${pkg.courseTitle} (${pkg.category}) — Week ${pkg.weekNumber}`,
+    `Lesson: ${pkg.lessonTitle}`,
+    `Format: ${pkg.videoSpecs.resolution} | ${pkg.videoSpecs.codec} | ${pkg.videoSpecs.audio}`,
+    `====================================================================`,
+    ``,
+    `[VEO / AI VIDEO PROMPT]`,
+    pkg.veoPrompt,
+    ``,
+  ]
+
+  for (const scene of pkg.scenes) {
+    lines.push(
+      `--------------------------------------------------------------------`,
+      `SCENE ${scene.sceneNumber} (${scene.timestamp}) — ${scene.shotType}`,
+      `Visual Direction: ${scene.visualDirection}`,
+      `On-Screen Callout: ${scene.onScreenCallout}`,
+      ``,
+      `[Voiceover - English (EN)]:`,
+      `"${scene.narrationScriptEn}"`,
+      ``,
+      `[Voiceover - Nigerian Pidgin (PCM)]:`,
+      `"${scene.narrationScriptPidgin}"`,
+      ``
+    )
+  }
+
+  lines.push(
+    `--------------------------------------------------------------------`,
+    `[SAFETY PROTOCOL SOP]`,
+    pkg.safetyProtocolSop,
+    ``,
+    `[BAYELSA REGIONAL ENTERPRISE & PRICING NOTE]`,
+    pkg.bayelsaMarketNote
+  )
+
+  return lines.join('\n')
+}
+
+export const INITIAL_VOCATIONAL_VIDEO_PACKAGES: VocationalProductionPackage[] = [
   {
     packageId: 'pkg-barbing-w1',
     trackSlug: 'barbing',
@@ -209,8 +267,70 @@ export const INITIAL_VOCATIONAL_VIDEO_PACKAGES: VideoProductionPackage[] = [
       'Calibrate blade gap to 0.2mm clearance and apply 3 drops of clipper oil',
       'Perform forearm bite-test and execute symmetrical C-scoop guideline blend',
     ],
+    quizQuestions: [
+      {
+        id: 'barb-w1-q1',
+        question: 'How long must non-porous barber combs and shears be submerged in hospital-grade Barbicide solution for complete disinfection?',
+        options: [
+          '10 full minutes after brushing away hair debris',
+          '30 seconds of quick dipping',
+          'Only wiped with a dry towel between clients',
+          '2 hours in plain tap water',
+        ],
+        correctIndex: 0,
+        explanation: 'Hospital-grade Barbicide requires a full 10-minute contact immersion time on clean tools to eliminate fungal, bacterial, and viral pathogens.',
+      },
+      {
+        id: 'barb-w1-q2',
+        question: 'When calibrating a clipper blade for a safe surgical zero-gap, what is the required setback clearance between the moving cutting teeth and the stationary guard edge?',
+        options: [
+          '0.2 mm behind the stationary guard blade edge',
+          '1.5 mm protruding past the stationary blade',
+          '3.0 mm gap on the left side only',
+          'Flush and overlapping the stationary guard edge',
+        ],
+        correctIndex: 0,
+        explanation: 'Keeping the moving cutting blade 0.2 mm behind the stationary guard blade prevents skin biting or nicks while delivering a crisp zero-gap cut.',
+      },
+      {
+        id: 'barb-w1-q3',
+        question: 'How many drops of clipper blade oil should be applied across the teeth and heel rails after disinfecting and aligning the blade?',
+        options: [
+          '3 drops across the teeth and 1 drop on each side rail with the motor running',
+          'No oil is needed if 5-in-1 spray was used',
+          'Half a bottle of heavy automotive grease',
+          'Water droplets to cool the metal',
+        ],
+        correctIndex: 0,
+        explanation: 'Applying 3 drops across the blade teeth (plus side rails) reduces friction, lowers blade heat, and prevents premature motor wear.',
+      },
+      {
+        id: 'barb-w1-q4',
+        question: 'Which lever position and wrist technique are used to erase the transition line between a closed-lever bald guideline and an open-lever band?',
+        options: [
+          'Taper lever halfway open using an upward C-scoop flicking wrist motion',
+          'Taper lever fully closed digging straight into the scalp at 90 degrees',
+          'Removing the stationary blade while the clipper is running',
+          'Pressing hard downward against the grain without moving the lever',
+        ],
+        correctIndex: 0,
+        explanation: 'Setting the taper lever halfway open and using a C-scoop flicking motion feathers the hair graduate smoothly without creating a new harsh line.',
+      },
+      {
+        id: 'barb-w1-q5',
+        question: 'In Yenagoa (Tombia Roundabout, Amarata, and Biogbolo), what price range do executive salons displaying visible hospital-grade sanitation command per haircut?',
+        options: [
+          '₦3,500 – ₦7,000 per executive haircut',
+          '₦200 – ₦400 per haircut',
+          '₦50,000 minimum for a basic trim',
+          'Sanitation has no effect on client pricing or retention',
+        ],
+        correctIndex: 0,
+        explanation: 'Visible Barbicide sanitation, zero-gap precision, and soothing aftercare position Yenagoa barbers in the ₦3,500–₦7,000 premium executive tier.',
+      },
+    ],
     bayelsaMarketNote:
-      'In Yenagoa (Tombia Roundabout,Amarata, and Biogbolo), salons displaying visible hospital-grade sanitation command ₦3,500–₦7,000 per executive haircut.',
+      'In Yenagoa (Tombia Roundabout, Amarata, and Biogbolo), salons displaying visible hospital-grade sanitation command ₦3,500–₦7,000 per executive haircut.',
   },
   {
     packageId: 'pkg-solar-w1',
@@ -284,6 +404,68 @@ export const INITIAL_VOCATIONAL_VIDEO_PACKAGES: VideoProductionPackage[] = [
       'Complete daily Watt-Hour (Wh) load audit sheet including 1.25x safety factor',
       'Verify PV string Open-Circuit Voltage (Voc) and polarity using a 1000V DC multimeter',
       'Terminate 35mm² battery cables through a 125A DC MCCB and boot Battery before PV',
+    ],
+    quizQuestions: [
+      {
+        id: 'solar-w1-q1',
+        question: 'When calculating required battery capacity from a client’s 3,200 Wh/day appliance load audit, why do we multiply by a 1.25x buffer factor?',
+        options: [
+          'To account for inverter conversion efficiency, wiring losses, and battery reserve margin',
+          'To reduce the number of solar panels needed on the roof',
+          'Because AC appliances consume zero power at night',
+          'To bypass the MPPT charge controller entirely',
+        ],
+        correctIndex: 0,
+        explanation: 'A 25% (1.25x) system loss buffer compensates for DC-to-AC inverter conversion losses, cable resistance, and battery aging.',
+      },
+      {
+        id: 'solar-w1-q2',
+        question: 'What cable cross-section and protective breaker rating are required between a 48V LiFePO4 battery bank and a 5kVA hybrid inverter?',
+        options: [
+          '35 mm² pure copper DC cable (under 1.5m) protected by a 125A DC MCCB breaker',
+          '1.5 mm² lighting wire with no breaker',
+          'Aluminum coaxial TV cable connected directly to AC mains',
+          '2.5 mm² flexible cord with a 10A AC wall switch',
+        ],
+        correctIndex: 0,
+        explanation: 'A 5kVA 48V inverter draws over 100A DC under full load, requiring 35 mm² pure copper cables and a 125A DC-rated MCCB breaker to prevent overheating and DC arc fires.',
+      },
+      {
+        id: 'solar-w1-q3',
+        question: 'What is the mandatory safe commissioning boot sequence when powering up a hybrid solar inverter system?',
+        options: [
+          '1. Turn ON 48V Battery Breaker first → 2. Verify PV polarity with multimeter → 3. Turn ON PV Solar Breaker',
+          '1. Turn ON PV Solar Breaker first with battery disconnected → 2. Connect bare battery wires live',
+          '1. Turn ON AC output load first → 2. Short-circuit the MPPT terminals',
+          'Connect solar panels directly to the AC distribution board',
+        ],
+        correctIndex: 0,
+        explanation: 'Booting the 48V battery bank first stabilizes the MPPT controller logic and system voltage recognition before high-voltage PV solar power is introduced.',
+      },
+      {
+        id: 'solar-w1-q4',
+        question: 'Why must you never unplug MC4 solar connectors under live load without first opening the PV isolator breaker?',
+        options: [
+          'High-voltage DC current has no zero-crossing point and creates a sustained, non-self-extinguishing plasma arc',
+          'MC4 connectors only carry 1.5V and cannot spark',
+          'Unplugging under load increases solar panel efficiency',
+          'It resets the battery Depth of Discharge to 100%',
+        ],
+        correctIndex: 0,
+        explanation: 'Unlike AC power, high-voltage DC strings do not cross zero volts, meaning unplugging live MC4 connectors draws a dangerous arc that can melt connectors and start a roof fire.',
+      },
+      {
+        id: 'solar-w1-q5',
+        question: 'Using the formula (Total Wh/day × 1.25) ÷ (48V × 0.80 DoD), approximately how many Amp-hours (Ah) at 48V are needed for a 3,200 Wh/day load?',
+        options: [
+          'Approximately 104 Ah (satisfied by a 48V 100Ah–150Ah LiFePO4 battery bank)',
+          '12 Ah at 12V',
+          '1,500 Ah at 240V',
+          '5 Ah motorcycle battery',
+        ],
+        correctIndex: 0,
+        explanation: '3,200 Wh × 1.25 = 4,000 Wh; divided by (48V × 0.80 DoD = 38.4) equals 104.17 Ah at 48V.',
+      },
     ],
     bayelsaMarketNote:
       'In Yenagoa, Ogbia, and Brass, 2.5kVA–5kVA LiFePO4 hybrid installations for pharmacies, cold-rooms, and homes earn technicians ₦85,000–₦250,000 in installation labor per project.',
@@ -361,16 +543,151 @@ export const INITIAL_VOCATIONAL_VIDEO_PACKAGES: VideoProductionPackage[] = [
       'Demonstrate pinch grip + claw grip to cut 200g of uniform 3mm brunoise aromatics',
       'Calculate 100-cover Jollof ingredient weights and execute the 1:1.25 steam-lock method',
     ],
+    quizQuestions: [
+      {
+        id: 'cat-w1-q1',
+        question: 'Under HACCP commercial catering standards, what is the Temperature Danger Zone where bacteria multiply rapidly, and what minimum temperature is required for hot holding?',
+        options: [
+          'Danger Zone: 5°C–60°C | Hot banquet holding: ≥ 63°C (Poultry core ≥ 75°C)',
+          'Danger Zone: -18°C–0°C | Hot holding: 25°C',
+          'Danger Zone: 100°C–150°C | Hot holding: 15°C',
+          'Temperature control is only needed for desserts',
+        ],
+        correctIndex: 0,
+        explanation: 'Pathogens multiply fastest between 5°C and 60°C. Cold storage must be <5°C, hot holding in chafing dishes ≥63°C, and cooked poultry must reach ≥75°C internally.',
+      },
+      {
+        id: 'cat-w1-q2',
+        question: 'Which HACCP color-coded chopping boards must be used for raw fresh fish/seafood versus washed vegetables to prevent cross-contamination?',
+        options: [
+          'Blue board for raw fish/seafood and Green board for washed vegetables/fruits',
+          'Red board for everything in the kitchen',
+          'Yellow board for vegetables and Green board for raw chicken',
+          'Wooden unsealed board for both raw poultry and ready-to-eat salad',
+        ],
+        correctIndex: 0,
+        explanation: 'Standard HACCP color coding assigns Blue to raw fish/seafood, Yellow to raw poultry, Red to raw red meat, and Green to fresh vegetables/fruits.',
+      },
+      {
+        id: 'cat-w1-q3',
+        question: 'How does the protective "claw grip" paired with a blade bolster "pinch grip" improve commercial kitchen prep?',
+        options: [
+          'Fingertips curl inward away from the blade edge while knuckles guide uniform 3mm cuts for even cooking',
+          'Fingers are spread flat in front of the knife edge',
+          'Holding the knife by the tip of the blade',
+          'Chopping with eyes closed at maximum speed',
+        ],
+        correctIndex: 0,
+        explanation: 'Curling the guide-hand fingertips inward into a claw keeps soft tissue behind the knuckle plane while the pinch grip controls blade balance.',
+      },
+      {
+        id: 'cat-w1-q4',
+        question: 'When scaling smoky Nigerian Party Jollof Rice for 100 banquet covers (12.5 kg long-grain parboiled rice), what stock-to-rice ratio and cooking method prevent soggy, mushy rice?',
+        options: [
+          '1 : 1.25 stock-to-rice volume ratio with a tight aluminum foil rim seal so trapped steam cooks the grain',
+          '4 : 1 water-to-rice ratio boiled uncovered on high heat with continuous stirring',
+          'Adding raw un-fried tomato juice directly to dry unwashed rice',
+          'Soaking the cooked rice in cold water before serving',
+        ],
+        correctIndex: 0,
+        explanation: 'Frying the tatashe-tomato base until oil separates and using a 1:1.25 liquid ratio under a foil steam-lock cooks parboiled rice through vapor pressure rather than excess water.',
+      },
+      {
+        id: 'cat-w1-q5',
+        question: 'What chlorine sanitizer concentration is required by SOP-CAT-01 for disinfecting stainless-steel commercial prep tables before service?',
+        options: [
+          '200 ppm food-grade chlorine sanitizer solution',
+          'Undiluted engine degreaser',
+          'Plain warm water without soap or sanitizer',
+          '5,000 ppm industrial bleach poured directly onto food',
+        ],
+        correctIndex: 0,
+        explanation: 'A 200 ppm food-grade chlorine solution effectively sanitizes food-contact surfaces without leaving toxic chemical residue.',
+      },
+    ],
     bayelsaMarketNote:
       'Event caterers in Yenagoa and Otuoke servicing weddings, corporate retreats, and state banquets earn ₦350,000–₦1,200,000 per 100–300 guest event with standardized portion costing.',
   },
 ]
 
+function buildDefaultQuizQuestionsForTrack(
+  trackSlug: string,
+  courseTitle: string,
+  weekNumber: number,
+  presetQuestions: PackageQuizQuestion[]
+): PackageQuizQuestion[] {
+  if (presetQuestions && presetQuestions.length >= 5) {
+    return presetQuestions.slice(0, 5)
+  }
+  return [
+    {
+      id: `${trackSlug}-w${weekNumber}-q1`,
+      question: `What is the primary workshop safety requirement before beginning ${courseTitle} Week ${weekNumber} practical operations?`,
+      options: [
+        'Inspect and sanitize/calibrate all tools, wear required PPE, and verify workspace safety protocols',
+        'Bypass tool inspections to finish the job faster',
+        'Operate uncalibrated equipment without protective gear',
+        'Skip the Standard Operating Procedure checklist',
+      ],
+      correctIndex: 0,
+      explanation: 'Every EduMinds vocational session mandates pre-operation tool calibration, sanitation, and PPE compliance.',
+    },
+    {
+      id: `${trackSlug}-w${weekNumber}-q2`,
+      question: `Why must technicians follow the exact measurement tolerances specified in the Week ${weekNumber} ${courseTitle} SOP?`,
+      options: [
+        'To guarantee client safety, repeatable quality, and equipment longevity',
+        'Measurement tolerances are optional estimates',
+        'To increase material waste during production',
+        'Only apprentices need to measure tolerances',
+      ],
+      correctIndex: 0,
+      explanation: 'Precision tolerances separate certified vocational specialists from unverified informal operators.',
+    },
+    {
+      id: `${trackSlug}-w${weekNumber}-q3`,
+      question: `In Bayelsa State’s humid coastal environment, how should ${courseTitle} tools and equipment be stored after daily workshop use?`,
+      options: [
+        'Cleaned, disinfected or lubricated/insulated, and stored in a dry, moisture-protected case',
+        'Left damp on the workshop floor overnight',
+        'Stored outdoors exposed to rain and humidity',
+        'Packed away without cleaning off debris',
+      ],
+      correctIndex: 0,
+      explanation: 'High Niger Delta humidity accelerates corrosion and contamination unless tools are cleaned, oiled/sanitized, and stored dry.',
+    },
+    {
+      id: `${trackSlug}-w${weekNumber}-q4`,
+      question: `What is the minimum passing score required on this 5-question Week ${weekNumber} certification assessment to unlock your module badge?`,
+      options: [
+        '75% or higher',
+        '20% or higher',
+        '40% or higher',
+        'No passing score is required',
+      ],
+      correctIndex: 0,
+      explanation: 'EduMinds enforces a 75% mastery threshold across all weekly certification quizzes.',
+    },
+    {
+      id: `${trackSlug}-w${weekNumber}-q5`,
+      question: `How does documenting your completed Week ${weekNumber} practical checklist benefit your professional career in Bayelsa and beyond?`,
+      options: [
+        'It builds a verified digital portfolio for employers, clients, and the EduMinds Recruiter Portal',
+        'It has no impact on your certification or portfolio',
+        'It deletes your previous course progress',
+        'It is only visible on offline devices',
+      ],
+      correctIndex: 0,
+      explanation: 'Completed practical checklists and quiz badges feed directly into your verified EduMinds professional portfolio.',
+    },
+  ]
+}
+
 /**
- * Generate a customized Vocational Course & Video Production Package using
- * the Firebase / Gemini API (or backend AI service fallback).
+ * Generate a customized Vocational Course & Video Production Package (including 5 Q1–Q5
+ * certification quiz questions) using the Firebase / Gemini 2.5 Flash API or backend AI service.
  */
-export async function generateCourseVideoPackageWithGemini(params: {
+export async function generateVocationalProductionPackage(params: {
   trackSlug: string
   courseTitle: string
   category: string
@@ -378,16 +695,21 @@ export async function generateCourseVideoPackageWithGemini(params: {
   customTopic?: string
   backendOrigin: string
   authToken?: string | null
-}): Promise<VideoProductionPackage> {
+}): Promise<VocationalProductionPackage> {
   const { trackSlug, courseTitle, category, weekNumber, customTopic, backendOrigin, authToken } = params
 
-  // 1. Check if we can call Gemini directly or through the backend AI tutor endpoint
+  const matchedPreset =
+    INITIAL_VOCATIONAL_VIDEO_PACKAGES.find((p) => p.trackSlug === trackSlug) ||
+    INITIAL_VOCATIONAL_VIDEO_PACKAGES[0]
+
   const appCheckHeaders = await getFirebaseAppCheckHeader()
-  const prompt = `Generate a complete 1080p Vocational Video Production Package for "${courseTitle}" (Week ${weekNumber}${customTopic ? `: ${customTopic}` : ''}) tailored for Bayelsa State, Nigeria. Include:
+  const prompt = `Generate a complete 1080p Vocational Video Production Package in JSON for "${courseTitle}" (Week ${weekNumber}${customTopic ? `: ${customTopic}` : ''}) tailored for Bayelsa State, Nigeria.
+Include:
 1. Lesson title & 3 measurable learning objectives
 2. Required workshop tools & SOP safety rule
 3. 3 timestamped video scenes with camera shot types, visual direction, English narration, and Nigerian Pidgin narration
-4. Veo 1080p video generation prompt & 3 practical checklist items.`
+4. Veo 1080p video generation prompt & 3 practical checklist items
+5. quizQuestions: Exactly 5 certification multiple-choice quiz questions (Q1 to Q5), each with "question" (string), "options" (array of 4 strings A-D), "correctIndex" (0, 1, 2, or 3), and "explanation" (string).`
 
   if (authToken) {
     try {
@@ -409,10 +731,6 @@ export async function generateCourseVideoPackageWithGemini(params: {
 
       if (response.ok) {
         const data = await response.json()
-        const matchedPreset =
-          INITIAL_VOCATIONAL_VIDEO_PACKAGES.find((p) => p.trackSlug === trackSlug) ||
-          INITIAL_VOCATIONAL_VIDEO_PACKAGES[0]
-
         return {
           ...matchedPreset,
           packageId: `pkg-${trackSlug}-w${weekNumber}-${Date.now()}`,
@@ -428,6 +746,12 @@ export async function generateCourseVideoPackageWithGemini(params: {
               ? data.practical_tips.slice(0, 3)
               : matchedPreset.learningObjectives,
           safetyProtocolSop: data.safety_warning || matchedPreset.safetyProtocolSop,
+          quizQuestions: buildDefaultQuizQuestionsForTrack(
+            trackSlug,
+            courseTitle,
+            weekNumber,
+            matchedPreset.quizQuestions
+          ),
         }
       }
     } catch (err) {
@@ -435,17 +759,12 @@ export async function generateCourseVideoPackageWithGemini(params: {
     }
   }
 
-  // Fallback to matching preset or dynamically adapted package
-  const preset =
-    INITIAL_VOCATIONAL_VIDEO_PACKAGES.find((p) => p.trackSlug === trackSlug) ||
-    INITIAL_VOCATIONAL_VIDEO_PACKAGES[0]
-
-  if (preset.trackSlug === trackSlug && preset.weekNumber === weekNumber && !customTopic) {
-    return preset
+  if (matchedPreset.trackSlug === trackSlug && matchedPreset.weekNumber === weekNumber && !customTopic) {
+    return matchedPreset
   }
 
   return {
-    ...preset,
+    ...matchedPreset,
     packageId: `pkg-${trackSlug}-w${weekNumber}`,
     trackSlug,
     courseTitle,
@@ -454,5 +773,13 @@ export async function generateCourseVideoPackageWithGemini(params: {
     lessonTitle: customTopic
       ? `Week ${weekNumber}: ${customTopic}`
       : `Week ${weekNumber}: ${courseTitle} Practical Lab & SOPs`,
+    quizQuestions: buildDefaultQuizQuestionsForTrack(
+      trackSlug,
+      courseTitle,
+      weekNumber,
+      matchedPreset.quizQuestions
+    ),
   }
 }
+
+export const generateCourseVideoPackageWithGemini = generateVocationalProductionPackage

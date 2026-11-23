@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0f172a"/><stop offset="100%" stop-color="#1e293b"/></linearGradient>
+    <linearGradient id="c3" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0b1120"/></linearGradient>
+  </defs>
+  <rect width="800" height="480" rx="16" fill="url(#bg3)" stroke="#334155" stroke-width="1.5"/>
+  <rect x="24" y="20" width="752" height="56" rx="10" fill="#0b1120" stroke="#06d6a0" stroke-width="1"/>
+  <text x="40" y="44" fill="#06d6a0" font-family="system-ui, sans-serif" font-size="12" font-weight="700" letter-spacing="1.5">WEEK 3 CLIPPER MECHANICS &amp; TAPERING</text>
+  <text x="40" y="64" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="16" font-weight="700">Guard Progression, Lever Action &amp; C-Scoop Wrist Motion Dynamics</text>
+
+  <!-- Left: Guard Hierarchy -->
+  <g transform="translate(30, 96)">
+    <rect width="360" height="360" rx="12" fill="url(#c3)" stroke="#334155" stroke-width="1"/>
+    <text x="24" y="32" fill="#38bdf8" font-family="system-ui, sans-serif" font-size="14" font-weight="700">Standard Guard Hierarchy</text>
+    
+    <g transform="translate(20, 50)">
+      <rect width="320" height="40" rx="6" fill="#0f172a" stroke="#22d3ee"/>
+      <text x="15" y="25" fill="#22d3ee" font-family="system-ui, sans-serif" font-size="12" font-weight="800">Guard #0 / Open Lever</text>
+      <text x="220" y="25" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="11">0.5mm – 1.2mm</text>
+    </g>
+    <g transform="translate(20, 100)">
+      <rect width="320" height="40" rx="6" fill="#0f172a" stroke="#06d6a0"/>
+      <text x="15" y="25" fill="#06d6a0" font-family="system-ui, sans-serif" font-size="12" font-weight="800">Guard #1 (1/8")</text>
+      <text x="220" y="25" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="11">3.0mm Length</text>
+    </g>
+    <g transform="translate(20, 150)">
+      <rect width="320" height="40" rx="6" fill="#0f172a" stroke="#f59e0b"/>
+      <text x="15" y="25" fill="#f59e0b" font-family="system-ui, sans-serif" font-size="12" font-weight="800">Guard #2 (1/4")</text>
+      <text x="220" y="25" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="11">6.0mm Length</text>
+    </g>
+    <g transform="translate(20, 200)">
+      <rect width="320" height="40" rx="6" fill="#0f172a" stroke="#ec4899"/>
+      <text x="15" y="25" fill="#ec4899" font-family="system-ui, sans-serif" font-size="12" font-weight="800">Guard #3 (3/8")</text>
+      <text x="220" y="25" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="11">10.0mm Length</text>
+    </g>
+    <g transform="translate(20, 250)">
+      <rect width="320" height="40" rx="6" fill="#0f172a" stroke="#8b5cf6"/>
+      <text x="15" y="25" fill="#8b5cf6" font-family="system-ui, sans-serif" font-size="12" font-weight="800">Guard #4 (1/2")</text>
+      <text x="220" y="25" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="11">13.0mm Length</text>
+    </g>
+    <rect x="20" y="305" width="320" height="35" rx="6" fill="#0284c7" opacity="0.2"/>
+    <text x="180" y="327" fill="#38bdf8" font-family="system-ui, sans-serif" font-size="11" font-weight="700" text-anchor="middle">Lever-Open: Adds 0.5mm • Lever-Closed: Baseline cut</text>
+  </g>
+
+  <!-- Right: C-Stroke Motion -->
+  <g transform="translate(410, 96)">
+    <rect width="360" height="360" rx="12" fill="url(#c3)" stroke="#06d6a0" stroke-width="1.5"/>
+    <text x="24" y="32" fill="#34d399" font-family="system-ui, sans-serif" font-size="14" font-weight="700">The C-Scoop Wrist Motion</text>
+    
+    <!-- C-Stroke Graphic -->
+    <rect x="20" y="55" width="320" height="150" rx="8" fill="#080e1a"/>
+    <!-- Head Curve -->
+    <path d="M 70 180 C 70 120 100 80 140 80" stroke="#64748b" stroke-width="5" fill="none"/>
+    <text x="75" y="195" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="10">Scalp Surface</text>
+    <!-- Motion Vector -->
+    <path d="M 85 170 Q 95 120 190 90" stroke="#06d6a0" stroke-width="4" stroke-dasharray="6,4" fill="none"/>
+    <polygon points="195,88 183,83 186,95" fill="#06d6a0"/>
+    <text x="205" y="93" fill="#34d399" font-family="system-ui, sans-serif" font-size="11" font-weight="800">C-Scoop Release</text>
+    <circle cx="85" cy="170" r="5" fill="#38bdf8"/>
+    <text x="100" y="172" fill="#38bdf8" font-family="system-ui, sans-serif" font-size="10">1. Contact Point</text>
+    <circle cx="120" cy="130" r="5" fill="#fbbf24"/>
+    <text x="135" y="132" fill="#fbbf24" font-family="system-ui, sans-serif" font-size="10">2. Upward Stroke</text>
+
+    <!-- SOP Box -->
+    <rect x="20" y="220" width="320" height="120" rx="8" fill="#0b1120" stroke="#f59e0b"/>
+    <text x="35" y="242" fill="#fbbf24" font-family="system-ui, sans-serif" font-size="11" font-weight="800">CRITICAL SOP RULE</text>
+    <text x="35" y="262" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">Always scoop out away from the head surface when approaching transition lines. Pushing straight in creates severe weight lines that require difficult debulking.</text>
+    <text x="35" y="315" fill="#34d399" font-family="system-ui, sans-serif" font-size="10" font-weight="700">Maintain a consistent 45° angle between blade bed and scalp.</text>
+  </g>
+</svg>
