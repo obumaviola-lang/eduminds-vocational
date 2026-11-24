@@ -18,7 +18,7 @@ router = APIRouter(prefix="/api/v1/chapters", tags=["chapters"])
 
 
 def _sanitize_reading_material(raw: Optional[str]) -> Optional[str]:
-    """Remove legacy Naira pricing sentences (e.g. ₦3,500–₦7,000) from stored reading material."""
+    """Remove legacy Naira pricing sentences (e.g. ₦3,500–₦7,000), pricing headings, and raw Markdown symbols from stored reading material."""
     if not raw:
         return raw
     cleaned = re.sub(
@@ -28,11 +28,40 @@ def _sanitize_reading_material(raw: Optional[str]) -> Optional[str]:
         flags=re.IGNORECASE,
     )
     cleaned = re.sub(
+        r"BAYELSA\s+REGIONAL\s+ENTERPRISE\s*&\s*PRICING\s+NOTE\s*:",
+        "TECHNICAL CRAFTSMANSHIP & HYGIENE NOTE:",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(
+        r"\[Bayelsa\s+Market\s*&\s*Pricing\s+Note\]",
+        "[Technical Craftsmanship & Hygiene Note]",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    # Remove any sentence or line containing a Naira figure (₦...)
+    cleaned = re.sub(
         r"[^.!?\n]*₦\s*[\d,]+(?:\s*[–-]\s*₦?\s*[\d,]+)?[^.!?\n]*[.!?]?",
         "",
         cleaned,
     )
-    return cleaned.strip()
+    cleaned = re.sub(r"₦\s*[\d,]+(?:\s*[–-]\s*₦?\s*[\d,]+)?", "", cleaned)
+    # Strip raw Markdown tokens (##, ###, >, **) while preserving clean line breaks and bullet structure
+    out_lines = []
+    for line in cleaned.splitlines():
+        s = line.strip()
+        if not s:
+            out_lines.append("")
+            continue
+        s = re.sub(r"^#{1,6}\s*", "", s)
+        s = re.sub(r"^>\s*", "", s)
+        s = re.sub(r"^\s*[-*]\s+\*\*([^*]+)\*\*", r"• \1", s)
+        s = re.sub(r"\*\*([^*]+)\*\*", r"\1", s)
+        s = re.sub(r"`([^`]+)`", r"\1", s)
+        out_lines.append(s)
+    result = "\n".join(out_lines)
+    result = re.sub(r"\n{3,}", "\n\n", result).strip()
+    return result
 
 
 def _strip_markdown_for_transcript(raw: str) -> str:
@@ -40,13 +69,11 @@ def _strip_markdown_for_transcript(raw: str) -> str:
     if not raw:
         return ""
     text = _sanitize_reading_material(raw) or ""
-    # Remove heading lines that simply repeat the week title
     lines = []
     for line in text.splitlines():
         s = line.strip()
         if not s:
             continue
-        # Remove leading markdown symbols
         s = re.sub(r"^#{1,6}\s*", "", s)
         s = re.sub(r"^>\s*", "", s)
         s = re.sub(r"^[-*•]\s+", "", s)
@@ -65,13 +92,118 @@ def _strip_markdown_for_transcript(raw: str) -> str:
     return combined
 
 
-def _clean_chapter_base_title(title: Optional[str]) -> str:
-    """Collapse repeated '— Video 2 — Video 2' suffixes on chapter titles."""
-    if not title:
-        return "Vocational Practical Training"
-    # If there are multiple '— Video N' suffixes, keep only the last one or strip for base topic
-    cleaned = re.sub(r"(\s*[—–-]\s*(?:Video|Part)\s*\d+)+$", "", title.strip(), flags=re.IGNORECASE)
-    return cleaned.strip() or title.strip()
+def _clean_chapter_base_title(title: Optional[str], week_number: Optional[int] = None, skill_title: Optional[str] = None) -> str:
+    """Strip repeated 'Week N: Week N:' prefixes and trailing '— Video 2 — Video 2' suffixes on chapter titles."""
+    raw = (title or "").strip()
+    cleaned = re.sub(r"^(?:Week\s+\d+\s*[:\-–—•]\s*)+", "", raw, flags=re.IGNORECASE)
+    cleaned = re.sub(r"(\s*[—–-]\s*(?:Video|Part)\s*\d+)+$", "", cleaned, flags=re.IGNORECASE).strip()
+
+    is_barbing = bool(skill_title and ("barb" in skill_title.lower() or "groom" in skill_title.lower()))
+    if (is_barbing or "barbicide" in cleaned.lower() or "clipper sanitation" in cleaned.lower()) and (week_number == 1 or week_number is None):
+        if not cleaned or "barbicide" in cleaned.lower() or "clipper sanitation" in cleaned.lower() or "sanitation, sterilization" in cleaned.lower():
+            cleaned = "Hospital-Grade Clipper Sanitation, Zero-Gap Calibration & Bald Fade Foundations"
+    elif is_barbing and week_number == 2:
+        if not cleaned or "scalp anatomy" in cleaned.lower() or "cranial landmarks" in cleaned.lower():
+            cleaned = "Scalp Anatomy, Hair Follicle Dynamics & 4C Texture Analysis"
+
+    if not cleaned:
+        cleaned = f"Week {week_number} Practical Training" if week_number else "Vocational Practical Training"
+
+    if week_number:
+        return f"Week {week_number}: {cleaned}"
+    return cleaned
+
+
+def sanitize_stored_database_chapters(session: Optional[Session] = None) -> Dict[str, Any]:
+    """
+    Sanitize and migrate all stored VideoChapter and ChecklistItem rows in the database:
+    1. Strip all Naira (₦...) price ranges, BAYELSA REGIONAL ENTERPRISE & PRICING NOTE headings,
+       and raw Markdown symbols (##, ###, **, >) from reading_material, sop, and transcript_json.
+    2. Deduplicate stacked '— Video 2 — Video 2' / '— Video 3' suffixes and 'Week N: Week N:' prefixes
+       on stored chapter titles so Week 1 cleanly reads
+       'Week 1: Hospital-Grade Clipper Sanitation, Zero-Gap Calibration & Bald Fade Foundations'
+       and Week 2 cleanly reads
+       'Week 2: Scalp Anatomy, Hair Follicle Dynamics & 4C Texture Analysis'.
+    """
+    close_session = False
+    if session is None:
+        session = database.get_session()
+        close_session = True
+
+    updated_count = 0
+    updated_ids: List[int] = []
+    try:
+        chapters = session.query(models.VideoChapter).order_by(models.VideoChapter.id.asc()).all()
+        for ch in chapters:
+            changed = False
+            skill_title = ch.skill.title if ch.skill else ""
+            wk = ch.week_number or 1
+
+            clean_title = _clean_chapter_base_title(ch.title, wk, skill_title)
+            if ch.title != clean_title:
+                ch.title = clean_title
+                changed = True
+
+            if ch.reading_material:
+                clean_rm = _sanitize_reading_material(ch.reading_material)
+                if clean_rm != ch.reading_material:
+                    ch.reading_material = clean_rm
+                    changed = True
+
+            if ch.sop:
+                clean_sop = _sanitize_reading_material(ch.sop)
+                if clean_sop != ch.sop:
+                    ch.sop = clean_sop
+                    changed = True
+
+            if ch.transcript_json:
+                raw_t = ch.transcript_json
+                if isinstance(raw_t, str):
+                    try:
+                        raw_t = json.loads(raw_t)
+                    except Exception:
+                        raw_t = None
+                if isinstance(raw_t, list):
+                    new_t = []
+                    t_changed = False
+                    for seg in raw_t:
+                        if isinstance(seg, dict):
+                            old_txt = str(seg.get("text") or "")
+                            new_txt = _strip_markdown_for_transcript(old_txt)
+                            if new_txt != old_txt:
+                                seg = {**seg, "text": new_txt}
+                                t_changed = True
+                        new_t.append(seg)
+                    if t_changed:
+                        ch.transcript_json = new_t
+                        changed = True
+
+            for item in ch.checklist_items or []:
+                if item.text:
+                    clean_chk = _sanitize_reading_material(item.text) or item.text
+                    if clean_chk != item.text:
+                        item.text = clean_chk
+                        changed = True
+
+            if changed:
+                updated_count += 1
+                updated_ids.append(ch.id)
+
+        if updated_count > 0:
+            session.commit()
+            logger.info(
+                "[DB-CLEANUP] Sanitized %d VideoChapter rows (IDs: %s)",
+                updated_count,
+                updated_ids,
+            )
+        return {"updated_count": updated_count, "updated_ids": updated_ids}
+    except Exception as exc:
+        session.rollback()
+        logger.warning("[DB-CLEANUP] Failed to sanitize chapters: %s", exc)
+        return {"updated_count": 0, "updated_ids": [], "error": str(exc)}
+    finally:
+        if close_session:
+            session.close()
 
 
 def _resolve_chapter_transcript(ch: models.VideoChapter) -> List[schemas.TranscriptSegmentOut]:
@@ -114,7 +246,8 @@ def _resolve_chapter_transcript(ch: models.VideoChapter) -> List[schemas.Transcr
 
     # Default contextual interactive transcript segments based on clean chapter title and markdown-stripped reading material
     base_time = float(ch.start_time or 0.0)
-    topic = _clean_chapter_base_title(ch.title)
+    skill_title = ch.skill.title if ch.skill else ""
+    topic = _clean_chapter_base_title(ch.title, ch.week_number or 1, skill_title)
     clean_reading = _strip_markdown_for_transcript(ch.reading_material or "")
     sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", clean_reading) if len(s.strip()) > 15]
     first_sentence = sentences[0].rstrip(".") if sentences else f"Welcome to {topic} workshop session"
@@ -227,14 +360,8 @@ def _build_chapter_out(
     effective_video = "" if is_placeholder else (ch.video_url or ch_embed or ch_youtube or "")
     effective_stream = "" if is_placeholder else (ch.stream_url or effective_video)
 
-    # Collapse any duplicate '— Video 2 — Video 2' suffix to a single suffix
-    raw_title = (ch.title or f"Chapter {ch.id}").strip()
-    deduped_title = re.sub(
-        r"(\s*[—–-]\s*(?:Video|Part)\s*(\d+))(?:\s*[—–-]\s*(?:Video|Part)\s*\d+)+$",
-        r" — Video \2",
-        raw_title,
-        flags=re.IGNORECASE,
-    )
+    # Normalize chapter title so no duplicate 'Week N: Week N:' or '— Video 2 — Video 2' artifacts remain
+    deduped_title = _clean_chapter_base_title(ch.title, ch.week_number or 1, ch.skill.title if ch.skill else "")
 
     return schemas.VideoChapterOut(
         id=ch.id,
@@ -248,7 +375,7 @@ def _build_chapter_out(
         thumbnail_url=ch.thumbnail_url or f"/static/thumbnails/ch_{ch.id}.jpg",
         duration_seconds=ch.duration_seconds or 180.0,
         reading_material=_sanitize_reading_material(ch.reading_material),
-        sop=ch.sop,
+        sop=_sanitize_reading_material(ch.sop),
         diagram_url=ch.diagram_url,
         quiz_json=ch.quiz_json,
         quiz_questions=ch.quiz_json,

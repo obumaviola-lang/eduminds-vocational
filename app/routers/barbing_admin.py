@@ -289,6 +289,7 @@ def list_barbing_week1_videos(
     Guarantees returning the unlisted YouTube video URL https://youtu.be/Cn0gMCt5814 (embed: https://www.youtube.com/embed/Cn0gMCt5814).
     """
     from app.services.video_transcoder import normalize_youtube_embed_url
+    from app.routers.chapters import _clean_chapter_base_title, _sanitize_reading_material
 
     barbing_skill = _resolve_barbing_skill(db)
 
@@ -339,7 +340,7 @@ def list_barbing_week1_videos(
             "id": ch.id,
             "vocational_skill_id": ch.vocational_skill_id,
             "week_number": ch.week_number or 1,
-            "title": ch.title,
+            "title": _clean_chapter_base_title(ch.title, ch.week_number or 1, barbing_skill.title),
             "video_url": ch.video_url,
             "stream_url": ch.stream_url or ch.video_url,
             "youtube_url": ch_youtube,
@@ -347,8 +348,8 @@ def list_barbing_week1_videos(
             "thumbnail_url": ch.thumbnail_url,
             "duration_seconds": ch.duration_seconds or 180.0,
             "order_index": ch.order_index,
-            "sop": ch.sop,
-            "reading_material": ch.reading_material,
+            "sop": _sanitize_reading_material(ch.sop),
+            "reading_material": _sanitize_reading_material(ch.reading_material),
             "checklist_items": [
                 {"id": it.id, "text": it.text, "order_index": it.order_index}
                 for it in (ch.checklist_items or [])

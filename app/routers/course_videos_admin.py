@@ -443,6 +443,7 @@ def list_course_week_videos(
 ):
     """Retrieve all video chapters for a given course and curriculum week."""
     from app.services.video_transcoder import normalize_youtube_embed_url
+    from app.routers.chapters import _clean_chapter_base_title, _sanitize_reading_material
 
     skill = resolve_course_skill(course_slug, db)
     clean_slug = re.sub(r"[^a-z0-9]+", "-", skill.title.lower()).strip("-")
@@ -462,7 +463,7 @@ def list_course_week_videos(
         chapter = models.VideoChapter(
             vocational_skill_id=skill.id,
             week_number=1,
-            title="Sanitation, Sterilization, and Tool Safety",
+            title="Week 1: Hospital-Grade Clipper Sanitation, Zero-Gap Calibration & Bald Fade Foundations",
             video_url="https://youtu.be/Cn0gMCt5814",
             stream_url="https://youtu.be/Cn0gMCt5814",
             youtube_url="https://youtu.be/Cn0gMCt5814",
@@ -494,7 +495,7 @@ def list_course_week_videos(
             "id": ch.id,
             "vocational_skill_id": ch.vocational_skill_id,
             "week_number": ch.week_number or week_number,
-            "title": ch.title,
+            "title": _clean_chapter_base_title(ch.title, ch.week_number or week_number, skill.title),
             "video_url": ch.video_url,
             "stream_url": ch.stream_url or ch.video_url,
             "youtube_url": ch_youtube,
@@ -502,8 +503,8 @@ def list_course_week_videos(
             "thumbnail_url": ch.thumbnail_url,
             "duration_seconds": ch.duration_seconds or 180.0,
             "order_index": ch.order_index,
-            "sop": ch.sop,
-            "reading_material": ch.reading_material,
+            "sop": _sanitize_reading_material(ch.sop),
+            "reading_material": _sanitize_reading_material(ch.reading_material),
             "quiz_questions": ch.quiz_json,
             "quiz_json": ch.quiz_json,
             "checklist_items": [
@@ -535,6 +536,7 @@ def list_all_course_videos(
 ):
     """Retrieve all video chapters across all weeks for a given course."""
     from app.services.video_transcoder import normalize_youtube_embed_url
+    from app.routers.chapters import _clean_chapter_base_title, _sanitize_reading_material
 
     skill = resolve_course_skill(course_slug, db)
     clean_slug = re.sub(r"[^a-z0-9]+", "-", skill.title.lower()).strip("-")
@@ -543,7 +545,7 @@ def list_all_course_videos(
     chapters = (
         db.query(models.VideoChapter)
         .filter(models.VideoChapter.vocational_skill_id == skill.id)
-        .order_by(models.VideoChapter.week_number.asc(), models.VideoChapter.order_index.asc())
+        .order_by(models.VideoChapter.week_number.asc(), models.VideoChapter.order_index.asc(), models.VideoChapter.id.asc())
         .all()
     )
 
@@ -557,7 +559,7 @@ def list_all_course_videos(
             "id": ch.id,
             "vocational_skill_id": ch.vocational_skill_id,
             "week_number": ch.week_number or 1,
-            "title": ch.title,
+            "title": _clean_chapter_base_title(ch.title, ch.week_number or 1, skill.title),
             "video_url": "" if is_placeholder else ch.video_url,
             "stream_url": "" if is_placeholder else (ch.stream_url or ch.video_url),
             "youtube_url": ch_youtube,
@@ -565,8 +567,8 @@ def list_all_course_videos(
             "thumbnail_url": ch.thumbnail_url,
             "duration_seconds": ch.duration_seconds or 180.0,
             "order_index": ch.order_index,
-            "sop": ch.sop,
-            "reading_material": ch.reading_material,
+            "sop": _sanitize_reading_material(ch.sop),
+            "reading_material": _sanitize_reading_material(ch.reading_material),
             "quiz_questions": ch.quiz_json,
             "quiz_json": ch.quiz_json,
             "checklist_items": [

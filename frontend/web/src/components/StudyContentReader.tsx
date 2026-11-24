@@ -57,16 +57,34 @@ interface StudyContentReaderProps {
 
 /**
  * Sanitizes markdown and text blocks to remove any legacy Naira pricing sentences
- * (e.g. ₦3,500–₦7,000) and duplicate Week N: prefixes.
+ * (e.g. ₦3,500–₦7,000), pricing headings, and raw Markdown tokens (##, ###, **, >).
  */
 function sanitizeStudyText(raw?: string | null): string {
   if (!raw) return ''
-  return raw
+  const cleaned = raw
     .replace(
       /In Yenagoa\s*\([^)]*\),?\s*salons displaying visible hospital-grade sanitation command\s*₦[\d,]+(?:\s*[–-]\s*₦?[\d,]+)?\s*per executive haircut\.?/gi,
       'Consistent 10-minute Barbicide immersion, 0.2mm blade clearance calibration, and dry corrosion-free tool storage protect client scalp health and preserve clipper motor longevity in humid coastal workshops.'
     )
+    .replace(/BAYELSA\s+REGIONAL\s+ENTERPRISE\s*&\s*PRICING\s+NOTE\s*:/gi, 'TECHNICAL CRAFTSMANSHIP & HYGIENE NOTE:')
+    .replace(/\[Bayelsa\s+Market\s*&\s*Pricing\s+Note\]/gi, '[Technical Craftsmanship & Hygiene Note]')
     .replace(/[^.!?\n]*₦\s*[\d,]+(?:\s*[–-]\s*₦?\s*[\d,]+)?[^.!?\n]*[.!?]?/gi, '')
+    .replace(/₦\s*[\d,]+(?:\s*[–-]\s*₦?\s*[\d,]+)?/g, '')
+
+  return cleaned
+    .split('\n')
+    .map((line) => {
+      const s = line.trim()
+      if (!s) return ''
+      return s
+        .replace(/^#{1,6}\s*/, '')
+        .replace(/^>\s*/, '')
+        .replace(/^\s*[-*]\s+\*\*([^*]+)\*\*/, '• $1')
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/`([^`]+)`/g, '$1')
+    })
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
     .trim()
 }
 

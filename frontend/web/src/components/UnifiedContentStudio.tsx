@@ -100,6 +100,74 @@ function createEmptyVideoRow(index: number, defaultTitle = ''): VideoQueueEntry 
   }
 }
 
+/**
+ * Strips any legacy Naira pricing figures (₦...), pricing headers, and raw Markdown
+ * symbols (##, ###, **, >) so Studio notes, form fields, and preview cards render
+ * clean, readable technical text.
+ */
+function sanitizeStudioText(raw?: string | null): string {
+  if (!raw) return ''
+  const cleaned = raw
+    .replace(
+      /In Yenagoa\s*\([^)]*\),?\s*salons displaying visible hospital-grade sanitation command\s*₦[\d,]+(?:\s*[–-]\s*₦?[\d,]+)?\s*per executive haircut\.?/gi,
+      'Consistent 10-minute Barbicide immersion, 0.2mm blade clearance calibration, and dry corrosion-free tool storage protect client scalp health and preserve clipper motor longevity in humid coastal workshops.'
+    )
+    .replace(/BAYELSA\s+REGIONAL\s+ENTERPRISE\s*&\s*PRICING\s+NOTE\s*:/gi, 'TECHNICAL CRAFTSMANSHIP & HYGIENE NOTE:')
+    .replace(/\[Bayelsa\s+Market\s*&\s*Pricing\s+Note\]/gi, '[Technical Craftsmanship & Hygiene Note]')
+    .replace(/[^.!?\n]*₦\s*[\d,]+(?:\s*[–-]\s*₦?\s*[\d,]+)?[^.!?\n]*[.!?]?/gi, '')
+    .replace(/₦\s*[\d,]+(?:\s*[–-]\s*₦?\s*[\d,]+)?/g, '')
+
+  const lines = cleaned.split('\n').map((line) => {
+    const s = line.trim()
+    if (!s) return ''
+    return s
+      .replace(/^#{1,6}\s*/, '')
+      .replace(/^>\s*/, '')
+      .replace(/^\s*[-*]\s+\*\*([^*]+)\*\*/, '• $1')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/`([^`]+)`/g, '$1')
+  })
+
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim()
+}
+
+/**
+ * Deduplicates stacked "— Video 2 — Video 2" / "— Video 3" suffixes and repeated
+ * "Week N: Week N:" prefixes on module and preview card titles.
+ */
+function sanitizeStudioLessonTitle(
+  rawTitle?: string | null,
+  weekNum = 1,
+  trackSlug = 'barbing'
+): string {
+  let cleaned = (rawTitle || '')
+    .replace(/^(?:Week\s+\d+\s*[:\-–—•]\s*)+/i, '')
+    .replace(/(\s*[—–-]\s*(?:Video|Part)\s*\d+)+$/i, '')
+    .trim()
+
+  const isBarbing = trackSlug.toLowerCase().includes('barb') || trackSlug.toLowerCase().includes('groom')
+  if (isBarbing && Number(weekNum) === 1) {
+    if (
+      !cleaned ||
+      cleaned.toLowerCase().includes('barbicide') ||
+      cleaned.toLowerCase().includes('clipper sanitation') ||
+      cleaned.toLowerCase().includes('sanitation, sterilization')
+    ) {
+      cleaned = 'Hospital-Grade Clipper Sanitation, Zero-Gap Calibration & Bald Fade Foundations'
+    }
+  } else if (isBarbing && Number(weekNum) === 2) {
+    if (
+      !cleaned ||
+      cleaned.toLowerCase().includes('scalp anatomy') ||
+      cleaned.toLowerCase().includes('cranial landmarks')
+    ) {
+      cleaned = 'Scalp Anatomy, Hair Follicle Dynamics & 4C Texture Analysis'
+    }
+  }
+
+  return `Week ${weekNum}: ${cleaned || `Practical Workshop Module`}`
+}
+
 export default function UnifiedContentStudio({
   onContentChanged,
 }: {
@@ -294,10 +362,10 @@ export default function UnifiedContentStudio({
     setAppliedPackageQuiz(mappedQuiz)
     setSelectedTrackSlug(pkg.trackSlug)
     setSelectedWeek(pkg.weekNumber)
-    setTitle(pkg.lessonTitle)
-    setSop(pkg.safetyProtocolSop)
-    setReadingMaterial(fullStudyGuideNotes)
-    setChecklistItems(threeChecklistTasks)
+    setTitle(sanitizeStudioLessonTitle(pkg.lessonTitle, pkg.weekNumber, pkg.trackSlug))
+    setSop(sanitizeStudioText(pkg.safetyProtocolSop))
+    setReadingMaterial(sanitizeStudioText(fullStudyGuideNotes))
+    setChecklistItems(threeChecklistTasks.map((t) => sanitizeStudioText(t)))
     setQuizQuestions(mappedQuiz)
     setStatusMessage(
       `Loaded "${pkg.lessonTitle}" (Week ${pkg.weekNumber}) SOP, Study Notes, 3-Step Checklist, Leadde.ai Script & 5 Quiz Questions (Q1–Q5) into Studio!`
@@ -507,22 +575,32 @@ export default function UnifiedContentStudio({
     const primaryExisting = existingForWeek[0]
 
     if (primaryExisting) {
-      const existingTitle = (primaryExisting.title || '')
-        .replace(/(\s*[—–-]\s*(?:Video|Part)\s*\d+)+$/i, '')
-        .trim()
+      const rawExistingTitle = (primaryExisting.title || '').trim()
       const isLeakedWeek1Title =
         selectedWeek > 1 &&
-        (existingTitle.toLowerCase().includes('week 1') ||
-          existingTitle.toLowerCase().includes('barbicide'))
+        (rawExistingTitle.toLowerCase().includes('week 1') ||
+          rawExistingTitle.toLowerCase().includes('barbicide'))
 
-      setTitle(!existingTitle || isLeakedWeek1Title ? matchingPkg.lessonTitle : existingTitle)
-      setReadingMaterial((primaryExisting.reading_material || '').trim() || structuredReading)
-      setSop((primaryExisting.sop || '').trim() || matchingPkg.safetyProtocolSop)
+      const cleanedTitle = sanitizeStudioLessonTitle(
+        !rawExistingTitle || isLeakedWeek1Title ? matchingPkg.lessonTitle : rawExistingTitle,
+        selectedWeek,
+        selectedTrackSlug
+      )
+
+      setTitle(cleanedTitle)
+      setReadingMaterial(
+        sanitizeStudioText((primaryExisting.reading_material || '').trim() || structuredReading)
+      )
+      setSop(
+        sanitizeStudioText((primaryExisting.sop || '').trim() || matchingPkg.safetyProtocolSop)
+      )
 
       if (primaryExisting.checklist_items && primaryExisting.checklist_items.length >= 3) {
-        setChecklistItems(primaryExisting.checklist_items.map((c) => c.text).slice(0, 3))
+        setChecklistItems(
+          primaryExisting.checklist_items.map((c) => sanitizeStudioText(c.text)).slice(0, 3)
+        )
       } else {
-        setChecklistItems(matchingPkg.practicalChecklist.slice(0, 3))
+        setChecklistItems(matchingPkg.practicalChecklist.slice(0, 3).map((t) => sanitizeStudioText(t)))
       }
 
       if (appliedPackageQuiz && appliedPackageQuiz.length >= 5) {
@@ -546,10 +624,10 @@ export default function UnifiedContentStudio({
         )
       }
     } else {
-      setTitle(matchingPkg.lessonTitle)
-      setSop(matchingPkg.safetyProtocolSop)
-      setReadingMaterial(structuredReading)
-      setChecklistItems(matchingPkg.practicalChecklist.slice(0, 3))
+      setTitle(sanitizeStudioLessonTitle(matchingPkg.lessonTitle, selectedWeek, selectedTrackSlug))
+      setSop(sanitizeStudioText(matchingPkg.safetyProtocolSop))
+      setReadingMaterial(sanitizeStudioText(structuredReading))
+      setChecklistItems(matchingPkg.practicalChecklist.slice(0, 3).map((t) => sanitizeStudioText(t)))
 
       if (appliedPackageQuiz && appliedPackageQuiz.length >= 5) {
         setQuizQuestions(appliedPackageQuiz)
@@ -597,7 +675,13 @@ export default function UnifiedContentStudio({
         { headers: token ? { Authorization: `Bearer ${token}` } : {} }
       )
       if (res.data && Array.isArray(res.data.videos)) {
-        const sortedAll = [...res.data.videos].sort(
+        const sanitizedVideos: ChapterVideoItem[] = res.data.videos.map((v: ChapterVideoItem) => ({
+          ...v,
+          title: sanitizeStudioLessonTitle(v.title, Number(v.week_number) || 1, selectedTrackSlug),
+          reading_material: sanitizeStudioText(v.reading_material),
+          sop: sanitizeStudioText(v.sop),
+        }))
+        const sortedAll = [...sanitizedVideos].sort(
           (a: ChapterVideoItem, b: ChapterVideoItem) =>
             (a.order_index || 0) - (b.order_index || 0) || a.id - b.id
         )
@@ -606,11 +690,10 @@ export default function UnifiedContentStudio({
           (v: ChapterVideoItem) => Number(v.week_number) === Number(selectedWeek)
         )
         if (currentWeekVids.length > 0) {
-          setSelectedVideo((prev) =>
-            prev && currentWeekVids.some((v: ChapterVideoItem) => v.id === prev.id)
-              ? prev
-              : currentWeekVids[0]
-          )
+          setSelectedVideo((prev) => {
+            const matched = prev ? currentWeekVids.find((v: ChapterVideoItem) => v.id === prev.id) : null
+            return matched || currentWeekVids[0]
+          })
         } else {
           setSelectedVideo(null)
         }
@@ -813,16 +896,16 @@ export default function UnifiedContentStudio({
         const partNumber = startingOrder + idx + 1
         const totalParts = entriesToUpload.length
 
-        const baseCleanTitle = title
-          .trim()
-          .replace(/(\s*[—–-]\s*(?:Video|Part)\s*\d+)+$/i, '')
-          .trim()
+        const baseCleanTitle = sanitizeStudioLessonTitle(
+          title.trim(),
+          selectedWeek,
+          selectedTrackSlug
+        )
 
         const resolvedPartTitle =
-          entry?.partTitle?.trim() ||
-          (totalParts > 1 || (appendMode && weekVideos.length > 0 && entry !== null)
-            ? `${baseCleanTitle} — Video ${partNumber}`
-            : baseCleanTitle)
+          entry?.partTitle?.trim()
+            ? sanitizeStudioLessonTitle(entry.partTitle.trim(), selectedWeek, selectedTrackSlug)
+            : baseCleanTitle
 
         setStatusMessage(
           entry
@@ -1915,7 +1998,9 @@ export default function UnifiedContentStudio({
                           </span>
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <p className="text-xs font-bold truncate">{vid.title || `Video Part ${idx + 1}`}</p>
+                              <p className="text-xs font-bold truncate">
+                                {sanitizeStudioLessonTitle(vid.title, Number(vid.week_number) || selectedWeek, selectedTrackSlug)}
+                              </p>
                               {isCurrent && (
                                 <span className="px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 text-[9px] font-black uppercase tracking-wider shrink-0">
                                   ▶ Now Playing
@@ -1961,7 +2046,13 @@ export default function UnifiedContentStudio({
                   <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded">
                     Week {selectedVideo.week_number} Online • Video ID #{selectedVideo.id}
                   </span>
-                  <h4 className="text-sm font-bold text-white mt-1">{selectedVideo.title}</h4>
+                  <h4 className="text-sm font-bold text-white mt-1">
+                    {sanitizeStudioLessonTitle(
+                      selectedVideo.title,
+                      Number(selectedVideo.week_number) || selectedWeek,
+                      selectedTrackSlug
+                    )}
+                  </h4>
                 </div>
                 <span className="text-xs text-slate-400 flex items-center gap-1">
                   <Clock className="w-3.5 h-3.5 text-slate-500" />
@@ -1972,12 +2063,14 @@ export default function UnifiedContentStudio({
               {selectedVideo.sop && (
                 <div className="text-xs text-slate-300 bg-slate-900 p-2.5 rounded-xl border border-slate-800">
                   <strong className="text-slate-400 block text-[10px] uppercase">SOP Protocol:</strong>
-                  {selectedVideo.sop}
+                  {sanitizeStudioText(selectedVideo.sop)}
                 </div>
               )}
 
               {selectedVideo.reading_material && (
-                <p className="text-xs text-slate-400 line-clamp-3">{selectedVideo.reading_material}</p>
+                <p className="text-xs text-slate-400 line-clamp-3">
+                  {sanitizeStudioText(selectedVideo.reading_material)}
+                </p>
               )}
 
               {selectedVideo.checklist_items && selectedVideo.checklist_items.length > 0 && (

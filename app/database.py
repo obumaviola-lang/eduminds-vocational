@@ -250,6 +250,13 @@ def upgrade_database_schema(engine_instance=None) -> None:
                         conn.rollback()
                         logger.warning("[SCHEMA-AUTO-MIGRATE] Could not add column '%s.%s': %s", table_name, col_name, col_add_exc)
 
+        # Automatically sanitize any legacy stored VideoChapter titles, Naira pricing sentences, and raw Markdown tokens
+        try:
+            from app.routers.chapters import sanitize_stored_database_chapters
+            sanitize_stored_database_chapters()
+        except Exception as clean_exc:
+            logger.debug("[SCHEMA-AUTO-MIGRATE] Chapter text cleanup skipped: %s", clean_exc)
+
     except Exception as exc:
         logger.warning("[SCHEMA-AUTO-MIGRATE] Schema auto-upgrade encountered a non-fatal error: %s", exc)
 

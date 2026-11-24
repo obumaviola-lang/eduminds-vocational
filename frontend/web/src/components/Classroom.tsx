@@ -130,8 +130,8 @@ export interface VideoPart {
 // ── Markdown Parser ───────────────────────────────────────────────────────────
 
 /**
- * Strips any legacy Naira pricing figures (e.g. ₦3,500–₦7,000) from database-cached
- * reading material or notes before rendering in the Classroom reader.
+ * Strips any legacy Naira pricing figures (e.g. ₦3,500–₦7,000) and pricing headings
+ * from database-cached reading material or notes before rendering in the Classroom reader.
  */
 function sanitizeLessonMarkdown(raw?: string | null): string {
   if (!raw) return ''
@@ -140,7 +140,33 @@ function sanitizeLessonMarkdown(raw?: string | null): string {
       /In Yenagoa\s*\([^)]*\),?\s*salons displaying visible hospital-grade sanitation command\s*₦[\d,]+(?:\s*[–-]\s*₦?[\d,]+)?\s*per executive haircut\.?/gi,
       'Consistent 10-minute Barbicide immersion, 0.2mm blade clearance calibration, and dry corrosion-free tool storage protect client scalp health and preserve clipper motor longevity in humid coastal workshops.'
     )
+    .replace(/BAYELSA\s+REGIONAL\s+ENTERPRISE\s*&\s*PRICING\s+NOTE\s*:/gi, 'TECHNICAL CRAFTSMANSHIP & HYGIENE NOTE:')
+    .replace(/\[Bayelsa\s+Market\s*&\s*Pricing\s+Note\]/gi, '[Technical Craftsmanship & Hygiene Note]')
     .replace(/[^.!?\n]*₦\s*[\d,]+(?:\s*[–-]\s*₦?\s*[\d,]+)?[^.!?\n]*[.!?]?/gi, '')
+    .replace(/₦\s*[\d,]+(?:\s*[–-]\s*₦?\s*[\d,]+)?/g, '')
+    .trim()
+}
+
+/**
+ * Strips raw Markdown tokens (##, ###, - **, **, >) for plain-text previews and descriptions.
+ */
+function sanitizePlainPreviewText(raw?: string | null): string {
+  const cleaned = sanitizeLessonMarkdown(raw)
+  if (!cleaned) return ''
+  return cleaned
+    .split('\n')
+    .map((line) =>
+      line
+        .trim()
+        .replace(/^#{1,6}\s*/, '')
+        .replace(/^>\s*/, '')
+        .replace(/^\s*[-*]\s+\*\*([^*]+)\*\*/, '• $1')
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/`([^`]+)`/g, '$1')
+    )
+    .filter(Boolean)
+    .join(' ')
+    .replace(/\s+/g, ' ')
     .trim()
 }
 
@@ -170,14 +196,11 @@ function cleanBaseModuleTitle(rawTitle: string, wk?: number, isBarbingTrack?: bo
 
 /**
  * Collapses repeated "— Video 2 — Video 2" suffixes on an individual video part title
- * and ensures leading "Week N: Week N:" is deduplicated.
+ * and ensures leading "Week N: Week N:" is deduplicated so Week 1 cleanly reads
+ * "Week 1: Hospital-Grade Clipper Sanitation, Zero-Gap Calibration & Bald Fade Foundations".
  */
-function cleanVideoPartDisplayTitle(rawTitle: string, wk: number, partNum: number, totalParts: number, isBarbingTrack?: boolean): string {
-  const suffixMatch = rawTitle.match(/[—–-]\s*(?:Video|Part)\s*(\d+)\s*$/i)
+function cleanVideoPartDisplayTitle(rawTitle: string, wk: number, _partNum: number, _totalParts: number, isBarbingTrack?: boolean): string {
   const baseTopic = cleanBaseModuleTitle(rawTitle, wk, isBarbingTrack)
-  if (totalParts > 1 || suffixMatch) {
-    return `Week ${wk}: ${baseTopic} — Video ${partNum}`
-  }
   return `Week ${wk}: ${baseTopic}`
 }
 
@@ -1226,7 +1249,7 @@ export default function Classroom() {
         ),
         videoUrl: (ch.embed_url || ch.youtube_url || ch.video_url || ch.stream_url || '').trim(),
         duration: ch.duration_seconds ? `${Math.round(ch.duration_seconds / 60)} min` : '15 min',
-        description: sanitizeLessonMarkdown(ch.description || ch.reading_material || `Week ${selectedWeek} practical demonstration`),
+        description: sanitizePlainPreviewText(ch.description || ch.reading_material || `Week ${selectedWeek} practical demonstration`),
         checklistItems: ch.checklist_items,
       }))
     }

@@ -584,15 +584,17 @@ async def unified_content_upload(
     """
     from app.routers.course_videos_admin import resolve_course_skill
     from app.services.video_transcoder import transcode_to_web_mp4
+    from app.routers.chapters import _clean_chapter_base_title, _sanitize_reading_material
 
     week_number = max(1, min(int(week_number or 1), 52))
     effective_identifier = course_id or course_slug or course_name or "barbing"
     skill = resolve_course_skill(str(effective_identifier), db)
     clean_slug = re.sub(r"[^a-z0-9]+", "-", skill.title.lower()).strip("-")
 
-    effective_title = (title or f"{skill.title} - Week {week_number} Practical Lab").strip()
-    effective_reading = (reading_material or description or "").strip() or None
-    effective_sop = (sop or "").strip() or None
+    raw_submitted_title = (title or f"{skill.title} - Week {week_number} Practical Lab").strip()
+    effective_title = _clean_chapter_base_title(raw_submitted_title, week_number, skill.title)
+    effective_reading = _sanitize_reading_material((reading_material or description or "").strip() or None)
+    effective_sop = _sanitize_reading_material((sop or "").strip() or None)
 
     public_video_url = None
     public_stream_url = None
