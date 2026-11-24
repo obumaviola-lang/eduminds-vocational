@@ -27,11 +27,13 @@ import {
 import { BASE_URL, API_ORIGIN } from '../api/config'
 import { getStoredToken } from '../lib/auth'
 import { parseYouTubeEmbedUrl } from './AdminVideoUploader'
-import { getWeeklyQuiz, type QuizQuestion } from '../data/quizzes/trackQuizzes'
+import type { QuizQuestion } from '../data/quizzes/trackQuizzes'
 import {
   FIREBASE_CONFIG,
   INITIAL_VOCATIONAL_VIDEO_PACKAGES,
   generateVocationalProductionPackage,
+  buildCuratedWeekProductionPackage,
+  buildWeekQuizQuestions,
   formatLeaddeVoiceoverScript,
   resolveCurriculumWeekSpec,
   type VocationalProductionPackage,
@@ -155,10 +157,43 @@ export default function UnifiedContentStudio({
   const [copiedVoiceoverId, setCopiedVoiceoverId] = useState<string | null>(null)
   const [appliedPackageQuiz, setAppliedPackageQuiz] = useState<QuizQuestion[] | null>(null)
 
-  const activePackage =
-    videoPackages.find((p) => p.packageId === activePackageId) || videoPackages[0]
-
   const activeTrack = tracks.find((t) => t.slug === selectedTrackSlug) || tracks[0]
+
+  // Ensure the active production package card always reflects the selected track & week (Week 1–8)
+  const activePackage =
+    videoPackages.find(
+      (p) =>
+        p.packageId === activePackageId &&
+        p.trackSlug === selectedTrackSlug &&
+        Number(p.weekNumber) === Number(selectedWeek)
+    ) ||
+    videoPackages.find(
+      (p) => p.trackSlug === selectedTrackSlug && Number(p.weekNumber) === Number(selectedWeek)
+    ) ||
+    buildCuratedWeekProductionPackage({
+      trackSlug: selectedTrackSlug,
+      courseTitle: activeTrack.title,
+      category: activeTrack.category,
+      weekNumber: selectedWeek,
+    })
+
+  // Synchronize videoPackages list & activePackageId whenever track or week changes so the top cards & storyboard always show the selected week's authentic scenes
+  useEffect(() => {
+    const curatedForWeek = buildCuratedWeekProductionPackage({
+      trackSlug: selectedTrackSlug,
+      courseTitle: activeTrack.title,
+      category: activeTrack.category,
+      weekNumber: selectedWeek,
+    })
+    setVideoPackages((prev) => {
+      const exists = prev.some(
+        (p) => p.trackSlug === selectedTrackSlug && Number(p.weekNumber) === Number(selectedWeek)
+      )
+      if (exists) return prev
+      return [curatedForWeek, ...prev]
+    })
+    setActivePackageId(curatedForWeek.packageId)
+  }, [selectedTrackSlug, selectedWeek, activeTrack.title, activeTrack.category])
 
   // Videos published specifically for the currently selected week
   const weekVideos = videos
@@ -191,25 +226,70 @@ export default function UnifiedContentStudio({
     setTimeout(() => setCopiedVoiceoverId(null), 3000)
   }
 
+  function normalizeFiveQuizQuestions(
+    rawList: Array<Partial<QuizQuestion>> | undefined | null,
+    trackSlug: string,
+    courseTitle: string,
+    weekNum: number,
+    lessonTitle?: string
+  ): QuizQuestion[] {
+    const fallbackFive = buildWeekQuizQuestions(trackSlug, courseTitle, weekNum, lessonTitle)
+    const source = Array.isArray(rawList) && rawList.length > 0 ? rawList : fallbackFive
+    const result: QuizQuestion[] = []
+
+    for (let i = 0; i < 5; i++) {
+      const candidate = source[i]
+      const fb = fallbackFive[i] || fallbackFive[0]
+      const qText = (candidate?.question || '').trim() || fb.question
+      const rawOpts = Array.isArray(candidate?.options) ? candidate!.options : []
+      const cleanOpts: string[] = [0, 1, 2, 3].map((optIdx) => {
+        const val = (rawOpts[optIdx] || '').trim()
+        return val || fb.options[optIdx] || `Option ${String.fromCharCode(65 + optIdx)}`
+      })
+      const cIdx =
+        typeof candidate?.correctIndex === 'number' &&
+        candidate.correctIndex >= 0 &&
+        candidate.correctIndex <= 3
+          ? candidate.correctIndex
+          : fb.correctIndex
+      const expl = (candidate?.explanation || '').trim() || fb.explanation
+
+      result.push({
+        id: candidate?.id || `${trackSlug}-w${weekNum}-q${i + 1}`,
+        question: qText,
+        options: cleanOpts,
+        correctIndex: cIdx,
+        explanation: expl,
+      })
+    }
+
+    return result
+  }
+
   function handleApplyPackageToStudio(pkg: VocationalProductionPackage) {
-    const mappedQuiz: QuizQuestion[] = (pkg.quizQuestions || []).map((q, idx) => ({
-      id: q.id || `pkg-${pkg.trackSlug}-w${pkg.weekNumber}-q${idx + 1}`,
-      question: q.question,
-      options: [...q.options],
-      correctIndex: q.correctIndex,
-      explanation: q.explanation,
-    }))
+    const mappedQuiz = normalizeFiveQuizQuestions(
+      pkg.quizQuestions,
+      pkg.trackSlug,
+      pkg.courseTitle,
+      pkg.weekNumber,
+      pkg.lessonTitle
+    )
 
     const weekSpec = resolveCurriculumWeekSpec(pkg.trackSlug, pkg.courseTitle, pkg.weekNumber)
     const fullStudyGuideNotes = [
-      weekSpec.readingMaterial ? `${weekSpec.readingMaterial}\n` : '',
       `LEARNING OBJECTIVES (WEEK ${pkg.weekNumber}):\n${pkg.learningObjectives.map((o, i) => `${i + 1}. ${o}`).join('\n')}`,
       `\nTOOLS & MATERIALS:\n${pkg.toolsAndMaterials.map((t) => `• ${t}`).join('\n')}`,
+      weekSpec.readingMaterial ? `\nTECHNICAL STUDY GUIDE:\n${weekSpec.readingMaterial}` : '',
       `\nBAYELSA INDUSTRY INSIGHT:\n${pkg.bayelsaMarketNote}`,
       `\nLEADDE.AI VIDEO VOICEOVER SCRIPT:\n${formatLeaddeVoiceoverScript(pkg)}`,
     ]
       .filter(Boolean)
       .join('\n')
+
+    const threeChecklistTasks =
+      pkg.practicalChecklist && pkg.practicalChecklist.length >= 3
+        ? pkg.practicalChecklist.slice(0, 3)
+        : weekSpec.practicalChecklist.slice(0, 3)
 
     setAppliedPackageQuiz(mappedQuiz)
     setSelectedTrackSlug(pkg.trackSlug)
@@ -217,12 +297,10 @@ export default function UnifiedContentStudio({
     setTitle(pkg.lessonTitle)
     setSop(pkg.safetyProtocolSop)
     setReadingMaterial(fullStudyGuideNotes)
-    setChecklistItems(pkg.practicalChecklist.slice(0, 3))
-    if (mappedQuiz.length > 0) {
-      setQuizQuestions(mappedQuiz)
-    }
+    setChecklistItems(threeChecklistTasks)
+    setQuizQuestions(mappedQuiz)
     setStatusMessage(
-      `Loaded "${pkg.lessonTitle}" (Week ${pkg.weekNumber}) SOP, Study Notes, 3-Step Checklist, Leadde.ai Script & ${mappedQuiz.length} Quiz Questions into Studio!`
+      `Loaded "${pkg.lessonTitle}" (Week ${pkg.weekNumber}) SOP, Study Notes, 3-Step Checklist, Leadde.ai Script & 5 Quiz Questions (Q1–Q5) into Studio!`
     )
     setShowToast(true)
   }
@@ -400,78 +478,93 @@ export default function UnifiedContentStudio({
     }
   }
 
-  // Populate title & metadata when track/week changes (Strictly isolated per week 1..8)
+  // Populate title & metadata when track/week changes (Strictly isolated per week 1..8, always populating 3 checklist tasks & 5 full Q1-Q5 quiz questions)
   useEffect(() => {
+    const curatedPkg = buildCuratedWeekProductionPackage({
+      trackSlug: selectedTrackSlug,
+      courseTitle: activeTrack.title,
+      category: activeTrack.category,
+      weekNumber: selectedWeek,
+    })
     const weekSpec = resolveCurriculumWeekSpec(selectedTrackSlug, activeTrack.title, selectedWeek)
-    const matchingPkg = videoPackages.find(
-      (p) => p.trackSlug === selectedTrackSlug && Number(p.weekNumber) === Number(selectedWeek)
-    )
-    const pkgQuiz: QuizQuestion[] | null =
-      matchingPkg && matchingPkg.quizQuestions?.length
-        ? matchingPkg.quizQuestions.map((q, idx) => ({
-            id: q.id || `pkg-${matchingPkg.trackSlug}-w${matchingPkg.weekNumber}-q${idx + 1}`,
-            question: q.question,
-            options: [...q.options],
-            correctIndex: q.correctIndex,
-            explanation: q.explanation,
-          }))
-        : null
+    const matchingPkg =
+      videoPackages.find(
+        (p) => p.trackSlug === selectedTrackSlug && Number(p.weekNumber) === Number(selectedWeek)
+      ) || curatedPkg
 
-    const defaultWeeklyQuiz = getWeeklyQuiz(selectedTrackSlug, selectedWeek)
+    const structuredReading = [
+      `LEARNING OBJECTIVES (WEEK ${selectedWeek}):\n${matchingPkg.learningObjectives.map((o, i) => `${i + 1}. ${o}`).join('\n')}`,
+      `\nTOOLS & MATERIALS:\n${matchingPkg.toolsAndMaterials.map((t) => `• ${t}`).join('\n')}`,
+      weekSpec.readingMaterial ? `\nTECHNICAL STUDY GUIDE:\n${weekSpec.readingMaterial}` : '',
+      `\nBAYELSA INDUSTRY INSIGHT:\n${matchingPkg.bayelsaMarketNote}`,
+    ]
+      .filter(Boolean)
+      .join('\n')
+
     const existingForWeek = videos
       .filter((v) => Number(v.week_number) === Number(selectedWeek))
       .sort((a, b) => (a.order_index || 0) - (b.order_index || 0) || a.id - b.id)
     const primaryExisting = existingForWeek[0]
 
     if (primaryExisting) {
-      setTitle(primaryExisting.title || weekSpec.lessonTitle)
-      setReadingMaterial(primaryExisting.reading_material || weekSpec.readingMaterial)
-      setSop(primaryExisting.sop || weekSpec.sop)
-      if (primaryExisting.checklist_items && primaryExisting.checklist_items.length > 0) {
-        setChecklistItems(primaryExisting.checklist_items.map((c) => c.text))
+      const existingTitle = (primaryExisting.title || '').trim()
+      const isLeakedWeek1Title =
+        selectedWeek > 1 &&
+        (existingTitle.toLowerCase().includes('week 1') ||
+          existingTitle.toLowerCase().includes('barbicide'))
+
+      setTitle(!existingTitle || isLeakedWeek1Title ? matchingPkg.lessonTitle : existingTitle)
+      setReadingMaterial((primaryExisting.reading_material || '').trim() || structuredReading)
+      setSop((primaryExisting.sop || '').trim() || matchingPkg.safetyProtocolSop)
+
+      if (primaryExisting.checklist_items && primaryExisting.checklist_items.length >= 3) {
+        setChecklistItems(primaryExisting.checklist_items.map((c) => c.text).slice(0, 3))
       } else {
-        setChecklistItems(weekSpec.practicalChecklist.slice(0, 3))
+        setChecklistItems(matchingPkg.practicalChecklist.slice(0, 3))
       }
-      if (appliedPackageQuiz && appliedPackageQuiz.length > 0) {
+
+      if (appliedPackageQuiz && appliedPackageQuiz.length >= 5) {
         setQuizQuestions(appliedPackageQuiz)
         setAppliedPackageQuiz(null)
-      } else if (primaryExisting.quiz_questions && Array.isArray(primaryExisting.quiz_questions) && primaryExisting.quiz_questions.length > 0) {
-        setQuizQuestions(primaryExisting.quiz_questions)
-      } else if (primaryExisting.quiz_json && Array.isArray(primaryExisting.quiz_json) && primaryExisting.quiz_json.length > 0) {
-        setQuizQuestions(primaryExisting.quiz_json)
-      } else if (pkgQuiz && pkgQuiz.length > 0) {
-        setQuizQuestions(pkgQuiz)
-      } else if (defaultWeeklyQuiz && defaultWeeklyQuiz.questions.length > 0) {
-        setQuizQuestions(defaultWeeklyQuiz.questions)
       } else {
-        setQuizQuestions([])
+        const dbQuiz =
+          Array.isArray(primaryExisting.quiz_questions) && primaryExisting.quiz_questions.length > 0
+            ? primaryExisting.quiz_questions
+            : Array.isArray(primaryExisting.quiz_json) && primaryExisting.quiz_json.length > 0
+            ? primaryExisting.quiz_json
+            : matchingPkg.quizQuestions
+        setQuizQuestions(
+          normalizeFiveQuizQuestions(
+            dbQuiz,
+            selectedTrackSlug,
+            activeTrack.title,
+            selectedWeek,
+            matchingPkg.lessonTitle
+          )
+        )
       }
     } else {
-      if (matchingPkg) {
-        setTitle(matchingPkg.lessonTitle)
-        setSop(matchingPkg.safetyProtocolSop)
-        setReadingMaterial(
-          `${weekSpec.readingMaterial ? `${weekSpec.readingMaterial}\n\n` : ''}LEARNING OBJECTIVES (WEEK ${selectedWeek}):\n${matchingPkg.learningObjectives.map((o, i) => `${i + 1}. ${o}`).join('\n')}\n\nTOOLS & MATERIALS:\n${matchingPkg.toolsAndMaterials.map((t) => `• ${t}`).join('\n')}\n\nBAYELSA INDUSTRY INSIGHT:\n${matchingPkg.bayelsaMarketNote}`
-        )
-        setChecklistItems(matchingPkg.practicalChecklist.slice(0, 3))
-      } else {
-        setTitle(weekSpec.lessonTitle)
-        setReadingMaterial(weekSpec.readingMaterial)
-        setSop(weekSpec.sop)
-        setChecklistItems(weekSpec.practicalChecklist.slice(0, 3))
-      }
-      if (appliedPackageQuiz && appliedPackageQuiz.length > 0) {
+      setTitle(matchingPkg.lessonTitle)
+      setSop(matchingPkg.safetyProtocolSop)
+      setReadingMaterial(structuredReading)
+      setChecklistItems(matchingPkg.practicalChecklist.slice(0, 3))
+
+      if (appliedPackageQuiz && appliedPackageQuiz.length >= 5) {
         setQuizQuestions(appliedPackageQuiz)
         setAppliedPackageQuiz(null)
-      } else if (pkgQuiz && pkgQuiz.length > 0) {
-        setQuizQuestions(pkgQuiz)
-      } else if (defaultWeeklyQuiz && defaultWeeklyQuiz.questions.length > 0) {
-        setQuizQuestions(defaultWeeklyQuiz.questions)
       } else {
-        setQuizQuestions([])
+        setQuizQuestions(
+          normalizeFiveQuizQuestions(
+            matchingPkg.quizQuestions,
+            selectedTrackSlug,
+            activeTrack.title,
+            selectedWeek,
+            matchingPkg.lessonTitle
+          )
+        )
       }
     }
-  }, [selectedTrackSlug, selectedWeek, activeTrack.title, videos])
+  }, [selectedTrackSlug, selectedWeek, activeTrack.title, activeTrack.category, videos])
 
   // Auto-hide toast
   useEffect(() => {
@@ -1066,50 +1159,60 @@ export default function UnifiedContentStudio({
           </div>
         </div>
 
-        {/* Package Selector Tabs (First 3 Vocational Courses) */}
+        {/* Package Selector Tabs (Active Week Package + Flagship Courses) */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {videoPackages.map((pkg, idx) => {
-            const isSelected = pkg.packageId === activePackage.packageId
-            return (
-              <div
-                key={pkg.packageId}
-                onClick={() => setActivePackageId(pkg.packageId)}
-                className={`cursor-pointer rounded-2xl border p-4 transition flex flex-col justify-between gap-3 ${
-                  isSelected
-                    ? 'border-amber-400/70 bg-amber-500/10 shadow-lg shadow-amber-500/10'
-                    : 'border-slate-800 bg-slate-950/60 hover:border-slate-700'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300">
-                      Course #{idx + 1} • {pkg.category}
-                    </span>
-                    <span className="text-[10px] font-semibold text-emerald-400">{pkg.targetDuration}</span>
-                  </div>
-                  <h4 className="text-sm font-bold text-white">{pkg.courseTitle}</h4>
-                  <p className="text-xs text-slate-300 mt-1 line-clamp-2">{pkg.lessonTitle}</p>
-                </div>
+          {(() => {
+            const displayedPackages: VocationalProductionPackage[] = [
+              activePackage,
+              ...videoPackages.filter((p) => p.packageId !== activePackage.packageId),
+            ].slice(0, 3)
 
-                <div className="flex items-center justify-between pt-2 border-t border-white/5">
-                  <span className="text-[10px] text-slate-400">
-                    {pkg.scenes.length} Scenes • {pkg.quizQuestions?.length || 5} Quiz Qs
-                  </span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setActivePackageId(pkg.packageId)
-                      handleApplyPackageToStudio(pkg)
-                    }}
-                    className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/30 text-[11px] font-bold transition"
-                  >
-                    Load into Studio →
-                  </button>
+            return displayedPackages.map((pkg, idx) => {
+              const isSelected = pkg.packageId === activePackage.packageId
+              return (
+                <div
+                  key={pkg.packageId}
+                  onClick={() => {
+                    setActivePackageId(pkg.packageId)
+                    handleApplyPackageToStudio(pkg)
+                  }}
+                  className={`cursor-pointer rounded-2xl border p-4 transition flex flex-col justify-between gap-3 ${
+                    isSelected
+                      ? 'border-amber-400/70 bg-amber-500/10 shadow-lg shadow-amber-500/10'
+                      : 'border-slate-800 bg-slate-950/60 hover:border-slate-700'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300">
+                        Week {pkg.weekNumber} • {pkg.category}
+                      </span>
+                      <span className="text-[10px] font-semibold text-emerald-400">{pkg.targetDuration}</span>
+                    </div>
+                    <h4 className="text-sm font-bold text-white">{pkg.courseTitle}</h4>
+                    <p className="text-xs text-slate-300 mt-1 line-clamp-2">{pkg.lessonTitle}</p>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-2 border-t border-white/5">
+                    <span className="text-[10px] text-slate-400">
+                      {pkg.scenes.length} Scenes • {pkg.quizQuestions?.length || 5} Quiz Qs (Idx #{idx + 1})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setActivePackageId(pkg.packageId)
+                        handleApplyPackageToStudio(pkg)
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/30 text-[11px] font-bold transition"
+                    >
+                      Load into Studio →
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )
-          })}
+              )
+            })
+          })()}
         </div>
 
         {/* Active Production Package Breakdown */}

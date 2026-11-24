@@ -617,8 +617,556 @@ export const INITIAL_VOCATIONAL_VIDEO_PACKAGES: VocationalProductionPackage[] = 
 ]
 
 /**
- * Resolve the exact curriculum week title, SOP, reading material, objectives, and checklist
- * for any track and week number (Week 1 through Week 8).
+ * Bespoke, authentic technical Week 2–8 blueprints for Barbing & Modern Grooming
+ * (Cranium topography & 4C shrinkage, Electromagnetic/Rotary 0.5mm blade tuning,
+ * Low/Mid/High Fade guard progression, Scissor-over-comb 45° shear mechanics,
+ * 30° Straight Razor & Three-Point Skin Stretch, Airbrush/Keratin fibers & Curl Sponging,
+ * and 2.5kVA Solar Barbershop ROI & 3-tier Yenagoa VIP pricing).
+ */
+const BARBING_WEEKS_2_TO_8_BLUEPRINTS: Record<
+  number,
+  {
+    weekTitle: string
+    sop: string
+    learningObjectives: string[]
+    toolsAndMaterials: string[]
+    practicalChecklist: string[]
+    scenes: VideoSceneShot[]
+    veoPrompt: string
+    bayelsaInsight: string
+    extraQuizQuestion: PackageQuizQuestion
+  }
+> = {
+  2: {
+    weekTitle: 'Scalp Anatomy, Hair Follicle Dynamics & 4C Texture Analysis',
+    sop: 'SOP-BARB-02: Perform a 60-second visual and tactile cranial audit under direct LED lighting to map the Occipital Bone, Parietal Ridge, and Crown Vortex before touching clippers to the scalp. Never shave against the grain on the lower neckline of clients prone to Pseudofolliculitis Barbae.',
+    learningObjectives: [
+      'Locate and palpate the Occipital Bone, Parietal Ridge, Apex, and Temple Peaks to anchor symmetrical fade guidelines.',
+      'Analyze coiled 4C hair follicle growth angles and account for 40%–70% curl shrinkage through dry Afro-pick stretching before cutting.',
+      'Map the spiral Crown Vortex (cowlick) and prevent Pseudofolliculitis Barbae (razor bumps) using directional grain cutting.',
+    ],
+    toolsAndMaterials: [
+      'High-CRI LED overhead inspection lamp & magnifying scalp mirror',
+      'Carbon-fiber Afro lifting pick & wide-tooth detangling comb',
+      'Warm damp microfiber towel & alcohol-free scalp conditioning sheen',
+      'Anatomical cranial landmark mannequin head (Occipital & Parietal markers)',
+      'Disposable gloves for preliminary scalp health & folliculitis screening',
+    ],
+    practicalChecklist: [
+      'Palpate the Occipital Bone and Parietal Ridge to map the client cranial transition zones',
+      'Comb and stretch dry 4C coils with an Afro pick to measure 40%–70% shrinkage and crown vortex direction',
+      'Screen the nape and jawline for keloids or Pseudofolliculitis Barbae before selecting cutting grain direction',
+    ],
+    scenes: [
+      {
+        sceneNumber: 1,
+        timestamp: '00:00 - 03:45',
+        shotType: 'Macro 3D Cranial Landmark Palpation Shot',
+        visualDirection:
+          'Instructor places thumb on the protruding Occipital Bone at the base of the skull and traces the Parietal Ridge horizontally toward the temples on a live model in the Yenagoa studio.',
+        narrationScriptEn:
+          'Welcome to Week 2: Scalp Anatomy and 4C Texture Analysis. Every great haircut is built on bone structure. Locate the occipital bone at the back of the skull and trace the parietal ridge along the side—this ridge is where your fade wall transitions into the crown bulk.',
+        narrationScriptPidgin:
+          'Welcome to Week 2: Head Anatomy and 4C Hair Work. Correct haircut dey follow head bone. Touch that bone wey comot for back head wey dem dey call Occipital Bone, come trace the Parietal Ridge for corner—na there your fade go join the top hair.',
+        onScreenCallout: 'CRANIAL MAP: Occipital Bone Anchor + Parietal Ridge Weight Line',
+      },
+      {
+        sceneNumber: 2,
+        timestamp: '03:45 - 08:15',
+        shotType: 'Extreme Close-Up 4C Coil Shrinkage & Crown Vortex Shot',
+        visualDirection:
+          'Split-screen macro lens showing tight 4C zig-zag coils lifted with a carbon Afro pick, illustrating 40% to 70% curl shrinkage and radial combing around the spiral crown cowlick.',
+        narrationScriptEn:
+          'Nigerian 4C hair experiences 40 to 70 percent shrinkage when dry. Always lift and stretch the coils with an Afro pick before setting your guard length, and comb strictly in the clockwise or counter-clockwise direction of the crown vortex so you never gouge a bald patch.',
+        narrationScriptPidgin:
+          'Our 4C coiled hair dey shrink 40 to 70 percent when e dry. Make sure say you use Afro comb pick am stretch am well before you cut, and follow how the center crown swirl dey turn so clipper no go chop hole for middle head.',
+        onScreenCallout: '4C DYNAMICS: 40%–70% Coil Shrinkage + Radial Crown Vortex Combing',
+      },
+      {
+        sceneNumber: 3,
+        timestamp: '08:15 - 12:30',
+        shotType: 'Nape Follicle Angle & Anti-Bump Consultation Shot',
+        visualDirection:
+          'Instructor inspects the lower nape and beard line under LED light, demonstrating with-the-grain (WTG) bulk reduction to prevent curved 4C tips from re-entering the epidermis.',
+        narrationScriptEn:
+          'Elliptical 4C follicles grow at sharp angles to the skin. When cutting sensitive necklines, cut with the grain rather than digging against the grain—this prevents sharp curved hair tips from curling back into the skin and causing shaving bumps.',
+        narrationScriptPidgin:
+          '4C hair root dey bend near skin. For person wey dey quick get bump for back neck, follow the way the hair take lie down cut am—no scrape am against the grain make the sharp hair tip no curve enter skin cause bump.',
+        onScreenCallout: 'SOP-BARB-02: Prevent Pseudofolliculitis Barbae (Cut With-The-Grain on Sensitive Napes)',
+      },
+    ],
+    veoPrompt:
+      'Cinematic 1080p barbershop instructional video in Yenagoa, Nigeria. Macro shot of a master barber palpating the occipital bone and parietal ridge on a client with dense 4C coiled hair, stretching the crown vortex with a carbon Afro pick under studio LED lighting.',
+    bayelsaInsight:
+      'In Yenagoa and across the Niger Delta, Pseudofolliculitis Barbae (razor bumps) is the #1 client complaint. Barbers who master 4C grain mapping and bump-free nape consultations build loyal VIP clients paying ₦4,000–₦8,000 per session.',
+    extraQuizQuestion: {
+      id: 'barb-w2-q5',
+      question: 'According to SOP-BARB-02, why must a barber palpate the Occipital Bone and inspect the scalp under direct LED lighting before starting a cut?',
+      options: [
+        'To map cranial drop/flat spots, identify moles or keloids, and anchor fade guidelines to the client’s bone geometry',
+        'To heat up the client’s scalp before applying bleach',
+        'Because clippers only work under LED lighting',
+        'To shave the crown completely bald on every client',
+      ],
+      correctIndex: 0,
+      explanation: 'A 60-second cranial and scalp audit identifies occipital protrusions, parietal ridges, cowlick swirls, and sensitive skin bumps before any blade touches the head.',
+    },
+  },
+  3: {
+    weekTitle: 'Clipper Anatomy, Electromagnetic Motors & Guard Calibration',
+    sop: 'SOP-BARB-03: Disconnect power before loosening blade housing screws. Align moving cutting teeth 0.3mm–0.5mm behind the stationary guard blade edge with strictly parallel tines, and perform an inner-wrist glide test before client contact.',
+    learningObjectives: [
+      'Differentiate Electromagnetic (7,200 SPM high-speed dry tapering), Rotary (constant high-torque wet/coarse bulk), and Pivot motor clippers.',
+      'Execute surgical 0.3mm–0.5mm zero-gap blade alignment ensuring zero moving-blade overhang and parallel tooth geometry.',
+      'Master the taper lever micro-graduation range (0.5mm closed #000 to 2.4mm open #1/2) and magnetic guard numbering intervals.',
+    ],
+    toolsAndMaterials: [
+      'Electromagnetic taper clipper (7,200 SPM) & Cordless Rotary fade clipper',
+      'Precision #2 Phillips alignment screwdriver & blade alignment magnifier',
+      'Full magnetic guard system (#0.5 / 1.5mm, #1 / 3mm, #1.5 / 4.5mm, #2 / 6mm, #3 / 10mm, #4 / 13mm)',
+      ' Brass tooth-cleaning brush, 5-in-1 coolant spray, and synthetic clipper blade oil',
+      '240V AC voltage stabilizer for tuning electromagnetic power screws',
+    ],
+    practicalChecklist: [
+      'Disassemble stationary and moving blades, clean hair carbon buildup, and inspect tines for chips',
+      'Calibrate moving blade to a 0.3mm–0.5mm parallel setback behind the stationary guard and torque screws evenly',
+      'Tune electromagnetic power screw for stable 240V operation and pass the inner-forearm zero-bite skin test',
+    ],
+    scenes: [
+      {
+        sceneNumber: 1,
+        timestamp: '00:00 - 04:00',
+        shotType: 'Macro Side-by-Side Motor Teardown & Comparison Shot',
+        visualDirection:
+          'Open-chassis comparison of an Electromagnetic vibrating armature clipper beside a high-torque Cordless Rotary motor clipper on a technician mat.',
+        narrationScriptEn:
+          'Welcome to Week 3: Clipper Anatomy and Guard Calibration. Electromagnetic motors run at 7,200 strokes per minute for crisp dry tapering, while rotary motors deliver high torque that powers through thick 4C bulk without bogging down.',
+        narrationScriptPidgin:
+          'Welcome to Week 3: Clipper Engine and Blade Setting. Electromagnetic clipper dey vibrates fast-fast at 7,200 strokes per minute for clean dry shading, while rotary motor get heavy power wey dey clear thick 4C hair without slowing down.',
+        onScreenCallout: 'MOTOR PHYSICS: Electromagnetic (7,200 SPM Speed) vs. Rotary (High-Torque Bulk)',
+      },
+      {
+        sceneNumber: 2,
+        timestamp: '04:00 - 08:45',
+        shotType: 'Extreme Macro Blade Setback & Parallel Screw Torque Shot',
+        visualDirection:
+          'Macro lens showing the two rear housing screws loosened 1.5 turns, moving teeth set 0.3mm–0.5mm behind the static blade edge, and alternate screw tightening.',
+        narrationScriptEn:
+          'Loosen both blade screws 1.5 turns. Position the moving teeth 0.3 to 0.5 millimeters behind the stationary blade—never let the moving teeth overhang. Hold the blade flat, tighten the left and right screws alternately so the gap stays parallel, and test on your inner wrist.',
+        narrationScriptPidgin:
+          'Loose the two back screw small. Set the teeth wey dey move make e stay 0.3 to 0.5 millimeter behind the flat blade—make e never pass the flat blade front! Tighten the two screw small-small turn-by-turn make one side no bend, come test am for your wrist skin.',
+        onScreenCallout: 'SAFETY TOLERANCE: 0.3mm–0.5mm Parallel Setback + Inner-Wrist Glide Test',
+      },
+      {
+        sceneNumber: 3,
+        timestamp: '08:45 - 12:45',
+        shotType: 'Taper Lever Travel & Power Screw Voltage Tuning Shot',
+        visualDirection:
+          'Instructor cycles the thumb taper lever from 0.5mm closed to 2.4mm open and adjusts the side power screw 1/4 turn counter-clockwise after chatter threshold.',
+        narrationScriptEn:
+          'Your thumb taper lever shifts the cutting length from 0.5 millimeters closed to 2.4 millimeters open without any guard. When local power fluctuates, turn the side power screw clockwise until it chatters, then back it off a quarter turn for quiet maximum torque.',
+        narrationScriptPidgin:
+          'That taper lever for side dey change blade cut from 0.5mm when e close reach 2.4mm when e open without comb guard. If light current change, turn the power screw until e make loud noise, come turn am back quarter-turn make e sound smooth with full power.',
+        onScreenCallout: 'LEVER RANGE: 0.5mm (#000 Closed) → 2.4mm (#1/2 Open) + Power Screw Tuning',
+      },
+    ],
+    veoPrompt:
+      'High-definition 1080p technical barbing workshop video. Extreme macro shot of a master technician calibrating a gold zero-gap clipper blade to 0.4mm setback with a precision screwdriver, oiling the running teeth, and organizing numbered magnetic guards.',
+    bayelsaInsight:
+      'Power voltage swings between public mains and small generators in Yenagoa can make electromagnetic clippers chatter loudly. Barbers who know how to tune the power screw and maintain cordless rotary clippers save over ₦120,000 yearly in replacement parts.',
+    extraQuizQuestion: {
+      id: 'barb-w3-q5',
+      question: 'When voltage fluctuations cause an electromagnetic corded clipper to chatter loudly in a Bayelsa salon, how do you calibrate the side power tuning screw?',
+      options: [
+        'Turn clockwise until it chatters, then turn counter-clockwise 1/4 turn until it runs smoothly with full torque',
+        'Remove the power screw completely and throw it away',
+        'Pour water into the motor housing to cool the coil',
+        'Overtighten the blade screws until the motor stops moving',
+      ],
+      correctIndex: 0,
+      explanation: 'Backing the power screw off 1/4 turn from the magnetic chatter threshold balances armature stroke width against the local AC voltage supply.',
+    },
+  },
+  4: {
+    weekTitle: 'Tapering Mechanics, Low/Mid/High Fades & Guideline Blending',
+    sop: 'SOP-BARB-04: Establish symmetrical baseline guidelines on both sides before blending. Use the C-scoop outward wrist flick and corner-blade detailing (outer 3–4 teeth) to erase weight lines, verifying gradient symmetry in the station mirror.',
+    learningObjectives: [
+      'Place accurate baseline anchors for Low Fades (1–2cm above ear, dipping below occipital), Mid Fades (temple peak), and High Fades (parietal crest).',
+      'Execute the 4-Step Fade Formula: Bald Baseline → #1 Guard Open 1-inch band → Half-lever no-guard C-scoop → #0.5 Guard closed-to-open transition.',
+      'Apply corner-blade detailing (outer 3–4 teeth) and 2-meter mirror reflection checks to eliminate dark shadow spots without gouging.',
+    ],
+    toolsAndMaterials: [
+      'Cordless adjustable fade clipper with click-lever detents',
+      'Half-guards (#0.5 / 1.5mm and #1.5 / 4.5mm) & standard #1 (3mm) and #2 (6mm) guards',
+      'Boar-bristle fade brush for continuous follicle clearing between passes',
+      'Detail trimmer for bottom bald zone clearing',
+      'Dual-angle barbershop station wall mirror & hand check mirror',
+    ],
+    practicalChecklist: [
+      'Set a symmetrical closed-lever bald baseline tailored to Low, Mid, or High fade placement',
+      'Create a 1-inch open-lever guideline band and blend the transition using half-lever C-scoop flicks',
+      'Bridge the #0.5 to #1.5 guard zones using corner-blade detailing and verify 2D gradient balance in the mirror',
+    ],
+    scenes: [
+      {
+        sceneNumber: 1,
+        timestamp: '00:00 - 04:00',
+        shotType: 'Profile Head Geometry Shot (Low vs. Mid vs. High Fade Placement)',
+        visualDirection:
+          'Animated laser guidelines overlay the model’s side profile showing Low Fade curving around the ear arch, Mid Fade at the temple peak, and High Fade near the parietal ridge.',
+        narrationScriptEn:
+          'Welcome to Week 4: The Flawless Fade and Taper Blueprint. Fade height changes the entire silhouette. A Low Fade hugs the ear arch and dips below the occipital bone, a Mid Fade starts at the temple peak, and a High Fade anchors near the upper parietal ridge.',
+        narrationScriptPidgin:
+          'Welcome to Week 4: How to Burst Clean Fade and Taper. Where you start your line na im dey show whether na Low, Mid, or High Fade. Low Fade dey curve near ear go under back bone, Mid Fade dey start for temple corner, and High Fade dey climb near top ridge.',
+        onScreenCallout: 'FADE ARCHITECTURE: Low (Ear Arch) | Mid (Temple Peak) | High (Parietal Crest)',
+      },
+      {
+        sceneNumber: 2,
+        timestamp: '04:00 - 09:00',
+        shotType: '45-Degree Close-Up Guard Stepping & C-Scoop Wrist Motion',
+        visualDirection:
+          'Instructor clears a 1-inch band with the #1 guard open, switches to the #0.5 guard halfway, and uses a rhythmic C-scoop wrist flick while brushing away cut hair with a boar fade brush.',
+        narrationScriptEn:
+          'Set your bald line with the lever closed, then open the lever to create your first half-inch band. Attach the #1 guard open for a one-inch band above it, then drop to the #0.5 guard and use an outward C-scoop wrist motion to erase the line seamlessly.',
+        narrationScriptPidgin:
+          'Use closed lever draw your clean bottom line, come open the lever climb half-inch. Put number 1 guard open take climb one inch, come use your half-guard (#0.5) with C-scoop hand flick wipe that middle line comot sotey e blend like smoke.',
+        onScreenCallout: '4-STEP FORMULA: Closed Bald → Open Lever → #1 Open → #0.5 C-Scoop Blend',
+      },
+      {
+        sceneNumber: 3,
+        timestamp: '09:00 - 13:00',
+        shotType: 'Over-the-Shoulder Mirror Reflection & Corner-Blade Detailing Shot',
+        visualDirection:
+          'Barber views the fade in the station wall mirror from 2 meters back, tilts the clipper to use only the outer 3 teeth on a dark spot, and feathers it out.',
+        narrationScriptEn:
+          'Never trust direct eye view alone—check your fade in the mirror reflection to spot 2D contrast shadows. Tilt your clipper and use only the outer 3 to 4 corner teeth to tap away dark spots without digging a hole into your gradient.',
+        narrationScriptPidgin:
+          'No just look the head direct—use your big wall mirror check the fade because mirror dey show any dark shadow quick-quick. Bend your clipper corner use only the last three teeth pick any dark spot comot gently.',
+        onScreenCallout: 'DETAILING SOP: Outer 3–4 Teeth Corner Work + 2-Meter Mirror Reflection Audit',
+      },
+    ],
+    veoPrompt:
+      'Cinematic 1080p barbershop masterclass video in Yenagoa. Close-up of a master barber executing a blurry mid drop-fade on 4C hair using a gold cordless clipper, boar-bristle fade brush, and corner-blade detailing in front of a lit station mirror.',
+    bayelsaInsight:
+      'Blurry drop fades and burst tapers are the signature look for young professionals, students, and executives across Yenagoa and Otuoke—commanding ₦4,000–₦6,500 per cut with high weekly repeat bookings.',
+    extraQuizQuestion: {
+      id: 'barb-w4-q5',
+      question: 'In the Universal 4-Step Fade Formula, which guard bridges and erases the demarcation line between an open-lever no-guard band (2.4mm) and a #1 open guard band (4.5mm)?',
+      options: [
+        'The #0.5 half-guard (1.5mm) adjusted from closed to halfway open with C-scoop strokes',
+        'A #4 bulk guard (13mm) pushed downward',
+        'A straight razor held at 90 degrees',
+        'Unplugged clippers with no blade attached',
+      ],
+      correctIndex: 0,
+      explanation: 'The #0.5 guard (1.5mm base + lever range) sits directly between the open no-guard blade and the #1 guard, seamlessly bridging the mid-tone transition.',
+    },
+  },
+  5: {
+    weekTitle: 'Scissor-Over-Comb, Texturizing & Sectioning Geometry',
+    sop: 'SOP-BARB-05: Anchor the stationary shear blade with the ring finger and move ONLY the thumb blade. Angle the barber comb at 45° off the parietal ridge in continuous upward motion; if shears are dropped, step back and let them fall—never attempt to catch falling shears.',
+    learningObjectives: [
+      'Master the ergonomic Japanese shear grip: ring finger in finger hole, pinky on tang, index/middle stabilizing the spine, and isolated thumb lever action.',
+      'Section the upper crown into 4 clean quadrants using duckbill clips and execute 45° scissor-over-comb parietal ridge blending.',
+      'Use 28–32 tooth texturizing (thinning) shears mid-shaft to remove 20%–30% of crown bulk without leaving visible step marks.',
+    ],
+    toolsAndMaterials: [
+      '6.5-inch Japanese 440C/VG10 convex-edge barber shears',
+      '28–32 tooth V-groove texturizing / thinning shears',
+      'Flat-top Carbon Scissor-Over-Comb barber comb & tapered detail comb',
+      '4 sectioned duckbill hair clips & fine-mist water spray bottle',
+      'Chamois shear wiping cloth & tension adjustment key',
+    ],
+    practicalChecklist: [
+      'Verify shear pivot screw tension (45° drop test) and demonstrate isolated thumb-only blade actuation',
+      'Section the crown into 4 quadrants and blend the parietal ridge transition using 45° continuous scissor-over-comb',
+      'Debulk dense top transitions mid-shaft using 28–32 tooth texturizing shears without cutting near the root',
+    ],
+    scenes: [
+      {
+        sceneNumber: 1,
+        timestamp: '00:00 - 03:45',
+        shotType: 'Macro Hand Ergonomics & Isolated Thumb-Pivot Drill',
+        visualDirection:
+          'Close-up of barber hand holding 6.5-inch convex shears: ring finger in upper ring, pinky on tang, still blade motionless while the thumb opens and closes the moving blade.',
+        narrationScriptEn:
+          'Welcome to Week 5: Scissor-Over-Comb and Shear Mechanics. Place your ring finger in the top ring and rest your pinky on the tang. Only your thumb moves—keeping the top blade completely still prevents carpal tunnel fatigue and guarantees laser-level cuts.',
+        narrationScriptPidgin:
+          'Welcome to Week 5: Scissors-Over-Comb and Crown Shaping. Put your ring finger inside the hole and rest your small finger for the hook. Na only your thumb finger must move—keep the top blade steady so your hand no go shake chop hair bend-bend.',
+        onScreenCallout: 'SHEAR ERGONOMICS: Stationary Ring Finger + Isolated Thumb Fulcrum',
+      },
+      {
+        sceneNumber: 2,
+        timestamp: '03:45 - 08:30',
+        shotType: '45-Degree Parietal Ridge Scissor-Over-Comb Motion Shot',
+        visualDirection:
+          'Instructor lifts hair at the parietal ridge with a flat-top carbon comb angled 45 degrees outward, gliding the comb smoothly upward while snipping rapidly across the comb spine.',
+        narrationScriptEn:
+          'Angle your cutting comb 45 degrees outward at the parietal ridge to connect the side fade into the crown. Keep the comb moving continuously upward while opening and closing the shears in rapid rhythm—never stop the comb mid-cut or you will leave a step.',
+        narrationScriptPidgin:
+          'Slant your comb 45 degrees for that parietal ridge corner where fade join top hair. Move the comb dey go up steady as your scissors dey cut fast-fast on top the comb back—no stop the comb for one place make staircase mark no show.',
+        onScreenCallout: 'TECHNIQUE: 45° Outward Comb Pitch + Continuous Upward Glide',
+      },
+      {
+        sceneNumber: 3,
+        timestamp: '08:30 - 12:30',
+        shotType: 'Crown Quadrant Sectioning & 30-Tooth Texturizing Shear Shot',
+        visualDirection:
+          'Top-down shot of 4 duckbill-clipped crown quadrants; instructor uses 30-tooth thinning shears midway up the hair shaft to soften a heavy weight line.',
+        narrationScriptEn:
+          'To soften heavy bulk without shortening the style, use 30-tooth texturizing shears midway up the hair shaft—never cut at the root. And remember our mandatory safety rule: if shears ever slip, step back and let them hit the floor rather than catching razor steel.',
+        narrationScriptPidgin:
+          'When top hair thick pass corner, use 30-teeth thinning scissors cut am for middle of the hair—no cut am near root. And remember our number one safety rule: if sharp scissors fall from your hand, shift leg comot make e land for ground, never try catch am!',
+        onScreenCallout: 'BULK CONTROL: Mid-Shaft Texturizing (20%–30% Removal) + Drop-Shear Safety Rule',
+      },
+    ],
+    veoPrompt:
+      'Cinematic 1080p vocational barbering video. Close-up of a master barber executing precision 45-degree scissor-over-comb blending with Japanese stainless shears and a carbon comb along a client parietal ridge under dramatic rim lighting.',
+    bayelsaInsight:
+      'Corporate executives, civil servants, and traditional leaders in Yenagoa frequently request executive scissor-tapered crowns that look natural and distinguished—earning barbers ₦5,000–₦8,500 per appointment.',
+    extraQuizQuestion: {
+      id: 'barb-w5-q5',
+      question: 'Why must 28–32 tooth texturizing (thinning) shears only be closed midway up the hair shaft rather than directly against the scalp root?',
+      options: [
+        'Cutting at the root creates short, spiky bristles that push longer hair up and cause visible holes in the crown',
+        'Texturizing shears cannot cut hair near the middle of the shaft',
+        'Cutting at the root makes the hair grow 10 inches overnight',
+        'Thinning shears are only used for cutting paper neck strips',
+      ],
+      correctIndex: 0,
+      explanation: 'Texturizing mid-shaft removes 20%–30% of internal bulk softly, whereas cutting at the root leaves stiff short stubs that poke through the silhouette.',
+    },
+  },
+  6: {
+    weekTitle: 'Precision Line-Ups, Temple Edges & Straight Razor Shaving',
+    sop: 'SOP-BARB-06: Always snap a brand-new single-use half-blade into the straight razor holder in full view of the client. Apply the Three-Point Skin Stretch, hold the razor at a strict 30° angle to the epidermis, and eject used blades directly into a biohazard sharps container.',
+    learningObjectives: [
+      'Carve a mirror-symmetrical forehead line-up starting from the center anchor outward without pushing back the natural hairline.',
+      'Align crisp 90° vertical temple bars with the outer eyebrow arch and sculpt balanced C-cup contours.',
+      'Execute 30° straight razor finishing using hot-towel lather prep, Three-Point Skin Stretching, and biohazard sharps disposal.',
+    ],
+    toolsAndMaterials: [
+      'Zero-gapped T-blade detail trimmer & stainless cut-throat shavette razor holder',
+      'Individually wrapped single-use platinum double-edge razor blades',
+      'Hot towel steamer cabinet, clear Peppermint/Aloe shaving gel & alum block',
+      'Certified yellow puncture-proof biohazard sharps disposal container',
+      'White barber symmetry mapping pencil & alcohol-free soothing aftershave balm',
+    ],
+    practicalChecklist: [
+      'Tap the center forehead baseline anchor and work center-to-left and center-to-right without pushing the hairline back',
+      'Load a fresh single-use blade in view of the client, apply clear shave gel, and stretch the skin using Three-Point tension',
+      'Glide the straight razor at a 30° pitch along the perimeter and eject the used blade into the biohazard sharps box',
+    ],
+    scenes: [
+      {
+        sceneNumber: 1,
+        timestamp: '00:00 - 04:00',
+        shotType: 'Front-Facing Symmetry Grid & Center-Anchor Line-Up Shot',
+        visualDirection:
+          'Instructor taps the exact center of the forehead with a T-blade trimmer, works outward to the left temple, then matches the right temple and 90-degree vertical bars.',
+        narrationScriptEn:
+          'Welcome to Week 6: Precision Line-Ups and Straight Razor Safety. Never start a hairline from the far corner. Tap your anchor point dead center on the forehead, connect center-to-left, match center-to-right on the natural edge, and drop your vertical bars at 90 degrees.',
+        narrationScriptPidgin:
+          'Welcome to Week 6: Sharp Carving and Razor Work. No ever start carving from one corner! Touch the middle of the forehead first, carve go left, come carve go right make the two side equal without pushing customer front hair go back.',
+        onScreenCallout: 'GEOMETRY RULE: Center Forehead Anchor → Left/Right Balance → 90° Vertical Bars',
+      },
+      {
+        sceneNumber: 2,
+        timestamp: '04:00 - 08:30',
+        shotType: 'Extreme Macro 30-Degree Straight Razor & Three-Point Skin Stretch',
+        visualDirection:
+          'Barber snaps a fresh platinum half-blade into the shavette in front of the client, stretches the temple skin taut with thumb and index finger, and glides the razor at a 30-degree angle.',
+        narrationScriptEn:
+          'Snap a fresh single-use blade into your holder while the client is watching. Apply clear shaving gel so you see the line, pull the skin taut behind the stroke using a three-point stretch, and glide the razor at a strict 30-degree angle.',
+        narrationScriptPidgin:
+          'Break new razor blade put inside holder make customer see am with im eye. Rub clear shaving gel, use your second hand stretch the skin tight well-well, come lie the razor for 30-degree angle glide am softly.',
+        onScreenCallout: 'RAZOR SOP: 30° Blade Pitch + Three-Point Skin Stretch + Fresh Single-Use Blade',
+      },
+      {
+        sceneNumber: 3,
+        timestamp: '08:30 - 12:15',
+        shotType: 'Biohazard Sharps Ejection & Alum/Aftershave Finish Shot',
+        visualDirection:
+          'Instructor ejects the used blade directly into a yellow biohazard sharps box without touching the edge, applies an alum block and soothing aftershave balm.',
+        narrationScriptEn:
+          'Immediately after the final stroke, eject the used blade directly into your puncture-proof biohazard sharps container—never reuse a blade or toss it in open trash. Finish with a cool towel, antiseptic alum block, and alcohol-free aftershave balm.',
+        narrationScriptPidgin:
+          'As you finish carving, comot the used blade throway straight inside yellow sharps container—never use one blade for two people! Wipe the face with cool towel, rub alum block and soothing aftershave balm make bump no commot.',
+        onScreenCallout: 'BIOHAZARD COMPLIANCE: Immediate Sharps Box Disposal + Antiseptic Aftercare',
+      },
+    ],
+    veoPrompt:
+      'Cinematic 1080p macro barbershop instructional video. A master Nigerian barber in black nitrile gloves stretches a client temple skin taut and glides a gleaming stainless straight razor at a 30-degree angle along a laser-sharp C-cup hairline.',
+    bayelsaInsight:
+      'In Yenagoa, breaking a brand-new razor blade in front of the client and disposing of it in a certified sharps container is the single strongest trust signal that justifies premium ₦4,000–₦7,000 executive grooming rates.',
+    extraQuizQuestion: {
+      id: 'barb-w6-q5',
+      question: 'Why do professional barbers use transparent (clear) shaving gel rather than thick white foam when razor-edging a hairline and beard contour?',
+      options: [
+        'Clear gel lubricates the epidermis while keeping the underlying T-trimmer guideline 100% visible for surgical accuracy',
+        'White foam permanently dyes the skin white',
+        'Clear gel dulls the razor blade so it cannot cut hair',
+        'Clear gel eliminates the need to stretch the skin',
+      ],
+      correctIndex: 0,
+      explanation: 'Transparent gel reduces blade drag and softens hair follicles while allowing the barber to see the exact millimeter boundary of the hairline beneath the blade.',
+    },
+  },
+  7: {
+    weekTitle: 'Advanced Styling, Hair Enhancements & Chemical Relaxer Care',
+    sop: 'SOP-BARB-07: Enhancements must accentuate—never mask—a precision cut. Hold the airbrush nozzle 2–3 inches from the enhancement shield card in light bursts. For chemical texturizers/relaxers, apply a petroleum barrier base around the hairline/ears and neutralize until indicator lather turns pure white.',
+    learningObjectives: [
+      'Apply natural-looking airbrush dye and electro-static keratin hair fibers using a stencil card at a 2–3 inch atomization distance.',
+      'Sculpt defined 4C coil twists using unidirectional circular curl-sponge friction with shea/curl pudding.',
+      'Execute safe chemical texturizer/relaxer protocols: scalp barrier basing, 12-minute max timing, and colour-indicating pH neutralization.',
+    ],
+    toolsAndMaterials: [
+      'Cordless barber airbrush compressor gun & semi-permanent vegetable dye',
+      'Electro-static keratin hair building fibers, applicator pump & bevel stencil card',
+      'Dual-sided 4C twist curl sponge, curl defining pudding & wave compression brush',
+      'Petroleum protective base cream, mild botanical texturizer & pH color-indicator neutralizing shampoo',
+      'Ionic hair dryer with cool-shot diffuser nozzle & alcohol-free holding spray',
+    ],
+    practicalChecklist: [
+      'Shield the forehead with a bevel card and mist airbrush/keratin enhancement from 2–3 inches away, locking with cool air',
+      'Apply curl balm and rotate the twist sponge in a strict single clockwise direction for 2 minutes to form defined 4C coils',
+      'Demonstrate protective hairline basing and pH neutralizing shampoo verification (pink-to-white lather test)',
+    ],
+    scenes: [
+      {
+        sceneNumber: 1,
+        timestamp: '00:00 - 04:15',
+        shotType: 'Macro Airbrush Atomization & Stencil Card Edge Shot',
+        visualDirection:
+          'Barber holds a bevel enhancement card flush with the razor line-up and mists semi-permanent pigment from 2.5 inches away in short feathering bursts.',
+        narrationScriptEn:
+          'Welcome to Week 7: Advanced Styling, Enhancements, and Chemical Care. Enhancements are the icing on the cake—never a cover-up for a poor cut. Hold your airbrush nozzle 2 to 3 inches from the stencil card and mist in light bursts so the hairline looks natural, never painted on.',
+        narrationScriptPidgin:
+          'Welcome to Week 7: Styling, Spray Enhancement, and Chemical Care. Enhancement na to make sharp cut fine pass before, no be to hide bad fade. Hold your airbrush gun 2 to 3 inches from the card, spray am light-light make e look natural.',
+        onScreenCallout: 'AIRBRUSH RULE: 2–3 Inch Nozzle Distance + Short Feathering Bursts + Cool-Shot Lock',
+      },
+      {
+        sceneNumber: 2,
+        timestamp: '04:15 - 08:15',
+        shotType: 'Overhead Unidirectional 4C Curl Sponge Texturizing Shot',
+        visualDirection:
+          'Instructor works shea curl pudding into the crown and rotates a perforated curl sponge in steady clockwise circles without pressing down or reversing direction.',
+        narrationScriptEn:
+          'When sponge-twisting 4C hair, apply curl pudding evenly and rotate the sponge in one direction only—clockwise—with light hover pressure. Never reverse direction midway or you will unravel the coil clusters you just formed.',
+        narrationScriptPidgin:
+          'When you wan use sponge twist 4C hair, rub curl cream first, come turn the sponge round-round follow only one hand direction. No turn am go front come turn am go back, otherwise the twist wey don form go scatter.',
+        onScreenCallout: '4C SPONGE SOP: Unidirectional Circular Rotation (Never Reverse Direction)',
+      },
+      {
+        sceneNumber: 3,
+        timestamp: '08:15 - 12:30',
+        shotType: 'Shampoo Bowl pH Indicator Neutralization Demonstration Shot',
+        visualDirection:
+          'Instructor applies petroleum barrier cream along a model’s ears and hairline, then washes at the basin showing pink lather turning pure white with neutralizing shampoo.',
+        narrationScriptEn:
+          'For chemical texturizers or S-curl wave services, coat the hairline and ears with petroleum barrier base first and never exceed 12 minutes processing. Rinse thoroughly and shampoo with a color-indicator neutralizer until the lather turns from pink to pure snow white.',
+        narrationScriptPidgin:
+          'Anytime you dey apply relaxer or texturizer, rub vaseline base round the ear and hairline first make chemical no burn skin. When you wash am, use neutralizing shampoo wash am sotey the foam change from pink color turn pure white.',
+        onScreenCallout: 'CHEMICAL SAFETY: Petroleum Base Barrier + Color-Indicator Neutralizer (Pink → White)',
+      },
+    ],
+    veoPrompt:
+      'Cinematic 1080p Nigerian grooming studio video. A master barber uses a cordless precision airbrush and bevel stencil card to mist a subtle natural enhancement along a sharp beard and temple line-up, followed by clockwise 4C curl sponging.',
+    bayelsaInsight:
+      'During Yenagoa wedding, graduation, and festival weekends, bundling airbrush enhancements, beard sculpting, and curl sponge styling upgrades a standard ₦3,500 cut into a ₦7,500–₦12,000 VIP Groom package.',
+    extraQuizQuestion: {
+      id: 'barb-w7-q5',
+      question: 'When neutralizing a chemical hair relaxer or texturizer at the wash basin, how do you verify that all alkaline chemical residue has been safely removed?',
+      options: [
+        'Use a color-indicating pH neutralizing shampoo until the lather turns from pink completely to pure white',
+        'Stop rinsing after 5 seconds of plain cold water',
+        'Dry the chemical into the hair with a hot blowdryer',
+        'Apply clipper oil over the unwashed relaxer cream',
+      ],
+      correctIndex: 0,
+      explanation: 'Color-indicator neutralizing shampoos contain phenolphthalein or pH dyes that foam pink in alkaline residue and turn pure white only when the hair returns to its safe acidic pH (4.5–5.5).',
+    },
+  },
+  8: {
+    weekTitle: 'Shop Management, Bayelsa Pricing Strategy & Client Retention',
+    sop: 'SOP-BARB-08: Maintain operational overhead (rent, power, consumables) below 30% of gross daily seat revenue. Record every transaction in the daily cashflow ledger, transition from petrol generators to a 2.5kVA solar inverter system, and trigger 14-day WhatsApp CRM rebooking messages.',
+    learningObjectives: [
+      'Replace noisy petrol generators (~₦90,000/month fuel) with a 2.5kVA LiFePO4 solar inverter system for silent, zero-downtime barbershop operation.',
+      'Structure a 3-Tier Service Menu (Express Cut ₦2,500, Signature Fade ₦4,500, Royal VIP Deluxe ₦8,500–₦15,000) keeping overhead ≤30% of revenue.',
+      'Build a 65%+ repeat client retention engine using a 14-day WhatsApp CRM reminder workflow and weekly tool preventive maintenance logs.',
+    ],
+    toolsAndMaterials: [
+      '2.5kVA Pure Sine Wave Hybrid Solar Inverter & 2.4kWh LiFePO4 battery backup',
+      'Framed 3-Tier Illuminated Barbershop Service Menu & POS/Transfer ledger',
+      'Digital Daily Cashflow & Expense Spreadsheet (70% Profit / ≤30% Overhead rule)',
+      'WhatsApp Business CRM automated 14-day client reminder catalog',
+      'Weekly Clipper Armature & Blade Deep-Clean Maintenance Logbook',
+    ],
+    practicalChecklist: [
+      'Audit monthly salon power costs and size a 2.5kVA solar inverter backup to eliminate ~₦90,000/month petrol generator expense',
+      'Publish a 3-Tier Yenagoa VIP Service Menu (Express, Signature Fade, Royal Deluxe) with overhead capped below 30%',
+      'Configure a 14-day WhatsApp Business client rebooking ledger targeting ≥65% repeat retention',
+    ],
+    scenes: [
+      {
+        sceneNumber: 1,
+        timestamp: '00:00 - 04:15',
+        shotType: 'Wide Modern Yenagoa Salon Floor & 2.5kVA Solar Inverter Wall Shot',
+        visualDirection:
+          'Camera pans across a bright, silent, solar-powered 4-chair executive barbershop in Yenagoa with a wall-mounted 2.5kVA hybrid inverter powering clippers, UV sterilizers, and LED mirrors.',
+        narrationScriptEn:
+          'Welcome to Week 8: Barbershop Enterprise and Bayelsa Pricing Strategy. Petrol generators burn over 90,000 Naira a month in fuel and drive VIP clients away with noise. Switching to a 2.5kVA solar inverter gives you silent, uninterrupted power and pays for itself inside 10 months.',
+        narrationScriptPidgin:
+          'Welcome to Week 8: How to Run Profitable Barbershop Business for Bayelsa. Small generator dey chop pass 90,000 Naira fuel every month with plenty noise. When you install 2.5kVA solar inverter, your shop go quiet, light go steady 24/7, and your gain go double.',
+        onScreenCallout: 'POWER ROI: 2.5kVA Solar Inverter Saves ~₦90,000/Month Fuel & Eliminates Downtime',
+      },
+      {
+        sceneNumber: 2,
+        timestamp: '04:15 - 08:30',
+        shotType: '3-Tier VIP Menu Board & 30% Overhead Ledger Breakdown Shot',
+        visualDirection:
+          'Close-up of an illuminated 3-tier menu board (Express ₦2,500 | Signature Fade ₦4,500 | Royal VIP Deluxe ₦8,500) alongside a daily ledger showing ≤30% overhead and ≥70% net margin.',
+        narrationScriptEn:
+          'Structure a 3-tier menu: Express Cut at 2,500 Naira, Signature Fade at 4,500, and Royal VIP Deluxe with hot towel and facial scrub at 8,500. Keep your daily shop overhead—rent, power, and blades—under 30 percent of gross seat revenue.',
+        narrationScriptPidgin:
+          'Arrange your price menu into three level: Express Cut 2,500, Signature Fade 4,500, and Royal VIP with hot towel and facial for 8,500. Make sure say your shop expense no pass 30 percent of the money wey enter every day.',
+        onScreenCallout: 'FINANCIAL RULE: 3-Tier VIP Menu + Daily Overhead ≤ 30% of Gross Seat Revenue',
+      },
+      {
+        sceneNumber: 3,
+        timestamp: '08:30 - 12:30',
+        shotType: 'WhatsApp Business CRM Rebooking & Weekly Maintenance Audit Shot',
+        visualDirection:
+          'Barber logs a completed client cut on a smartphone WhatsApp Business CRM tag ("14-Day Fade Due") and completes the weekly clipper blade deep-cleaning checklist.',
+        narrationScriptEn:
+          'Top-earning barbers don’t wait for walk-ins. Log every client in WhatsApp Business and send a personal 14-day reminder before their hairline overgrows—maintaining a 65 percent or higher repeat retention rate for year-round financial freedom.',
+        narrationScriptPidgin:
+          'Correct master barber no dey fold hand wait for random road customer. Save every customer number for WhatsApp Business, send dem friendly message after 14 days say their chair don ready—na so you go hold 65 percent steady regular customers.',
+        onScreenCallout: 'CRM RETENTION: 14-Day WhatsApp Rebooking Cycle → ≥65% Repeat Clientele',
+      },
+    ],
+    veoPrompt:
+      'Cinematic 1080p commercial video of a thriving modern solar-powered executive barbershop in Yenagoa, Bayelsa State. The founder reviews a 3-tier VIP service menu and digital tablet cashflow ledger while barbers serve clients under bright LED mirrors.',
+    bayelsaInsight:
+      'A 3-chair solar-powered executive barbershop in Yenagoa (Tombia/Onopa axis) averaging 15 clients per chair daily across a ₦3,500–₦8,500 tiered menu generates ₦1.3M–₦2.2M monthly gross revenue with <25% operating overhead.',
+    extraQuizQuestion: {
+      id: 'barb-w8-q5',
+      question: 'After how many days should an automated or personal WhatsApp CRM rebooking message be sent to a fade client to maintain a 65%+ repeat retention rate?',
+      options: [
+        'Every 10 to 14 days, right as the skin fade and razor line-up begin to grow out',
+        'Once every 5 years',
+        'Never contact clients or save their booking preferences',
+        'Every 2 hours while they are sleeping',
+      ],
+      correctIndex: 0,
+      explanation: 'A precision fade and line-up shows visible regrowth at 10–14 days; messaging clients on day 12–14 locks in recurring bi-weekly appointments.',
+    },
+  },
+}
+
+/**
+ * Resolve the exact curriculum week title, SOP, reading material, objectives, tools, scenes,
+ * and checklist for any track and week number (Week 1 through Week 8).
  */
 export function resolveCurriculumWeekSpec(
   trackSlug: string,
@@ -630,101 +1178,190 @@ export function resolveCurriculumWeekSpec(
   sop: string
   readingMaterial: string
   learningObjectives: string[]
+  toolsAndMaterials: string[]
   practicalChecklist: string[]
+  scenes: VideoSceneShot[]
+  veoPrompt: string
   bayelsaInsight: string
 } {
+  const wk = Math.max(1, Math.min(Number(weekNumber) || 1, 12))
   const canonicalSlug = resolveCanonicalTrackSlug(courseTitle || trackSlug)
   const isBarbing = canonicalSlug === 'modern-grooming' || trackSlug.toLowerCase().includes('barb')
 
   if (isBarbing) {
+    if (wk === 1) {
+      const w1 = INITIAL_VOCATIONAL_VIDEO_PACKAGES[0]
+      const barbCh1 = BARBING_FULL_CHAPTERS[0]
+      const cleanW1Title = barbCh1.title.replace(/^Week\s+\d+\s*:\s*/i, '').trim()
+      return {
+        weekTitle: cleanW1Title,
+        lessonTitle: `Week 1: ${cleanW1Title}`,
+        sop: w1.safetyProtocolSop,
+        readingMaterial: barbCh1.reading_material || '',
+        learningObjectives: w1.learningObjectives,
+        toolsAndMaterials: w1.toolsAndMaterials,
+        practicalChecklist: w1.practicalChecklist.slice(0, 3),
+        scenes: w1.scenes,
+        veoPrompt: w1.veoPrompt,
+        bayelsaInsight: w1.bayelsaMarketNote,
+      }
+    }
+
+    const blueprint = BARBING_WEEKS_2_TO_8_BLUEPRINTS[wk] || BARBING_WEEKS_2_TO_8_BLUEPRINTS[2]
     const barbCh =
-      BARBING_FULL_CHAPTERS.find((c) => Number(c.week_number) === Number(weekNumber)) ||
-      BARBING_FULL_CHAPTERS[0]
-    const cleanTitle = barbCh.title.replace(/^Week\s+\d+\s*:\s*/i, '').trim()
-    const checklist = (barbCh.checklist_items || []).map((c) => c.text).slice(0, 3)
+      BARBING_FULL_CHAPTERS.find((c) => Number(c.week_number) === wk) ||
+      BARBING_FULL_CHAPTERS[wk - 1] ||
+      BARBING_FULL_CHAPTERS[1]
+
     return {
-      weekTitle: cleanTitle,
-      lessonTitle: `Week ${weekNumber}: ${cleanTitle}`,
-      sop:
-        barbCh.sop ||
-        `SOP-BARB-W${weekNumber}: Follow strict clinical sanitation, tool calibration, and symmetrical execution for ${cleanTitle}.`,
-      readingMaterial: barbCh.reading_material || barbCh.description || '',
-      learningObjectives: [
-        `Master ${cleanTitle} principles and standard operating procedures`,
-        `Execute precision hands-on workshop calibration and technique drills for Week ${weekNumber}`,
-        `Apply Bayelsa salon quality standards and safety compliance checks`,
-      ],
-      practicalChecklist:
-        checklist.length >= 3
-          ? checklist
-          : [
-              `Prepare and sanitize workstation tools for ${cleanTitle}`,
-              `Execute Week ${weekNumber} practical technique drill to tolerance specifications`,
-              `Perform final quality and symmetry inspection with client mirror check`,
-            ],
-      bayelsaInsight:
-        'In Yenagoa (Tombia Roundabout, Amarata, and Biogbolo), barbers who combine hospital-grade hygiene with precision Week ' +
-        weekNumber +
-        ' mastery command ₦3,500–₦10,000 per VIP client session.',
+      weekTitle: blueprint.weekTitle,
+      lessonTitle: `Week ${wk}: ${blueprint.weekTitle}`,
+      sop: blueprint.sop,
+      readingMaterial: barbCh?.reading_material || barbCh?.description || '',
+      learningObjectives: blueprint.learningObjectives,
+      toolsAndMaterials: blueprint.toolsAndMaterials,
+      practicalChecklist: blueprint.practicalChecklist.slice(0, 3),
+      scenes: blueprint.scenes,
+      veoPrompt: blueprint.veoPrompt,
+      bayelsaInsight: blueprint.bayelsaInsight,
     }
   }
 
+  // Non-barbing tracks: check if Week 1 matches Solar or Catering flagship preset
+  const exactW1Preset =
+    wk === 1
+      ? INITIAL_VOCATIONAL_VIDEO_PACKAGES.find(
+          (p) => p.trackSlug === trackSlug || p.trackSlug === canonicalSlug
+        )
+      : undefined
+
   const structured = getStructuredTrackSyllabus(canonicalSlug, 1, courseTitle)
   const ch =
-    structured.chapters.find((c) => Number(c.week_number) === Number(weekNumber)) ||
+    structured.chapters.find((c) => Number(c.week_number) === wk) ||
+    structured.chapters[wk - 1] ||
     structured.chapters[0]
   const rw =
-    structured.roadmap.weeks.find((w) => Number(w.week) === Number(weekNumber)) ||
+    structured.roadmap.weeks.find((w) => Number(w.week) === wk) ||
+    structured.roadmap.weeks[wk - 1] ||
     structured.roadmap.weeks[0]
+
+  if (exactW1Preset && wk === 1) {
+    const cleanW1 = (ch?.title || exactW1Preset.lessonTitle).replace(/^Week\s+\d+\s*:\s*/i, '').trim()
+    return {
+      weekTitle: cleanW1,
+      lessonTitle: exactW1Preset.lessonTitle,
+      sop: exactW1Preset.safetyProtocolSop,
+      readingMaterial: ch?.reading_material || '',
+      learningObjectives: exactW1Preset.learningObjectives,
+      toolsAndMaterials: exactW1Preset.toolsAndMaterials,
+      practicalChecklist: exactW1Preset.practicalChecklist.slice(0, 3),
+      scenes: exactW1Preset.scenes,
+      veoPrompt: exactW1Preset.veoPrompt,
+      bayelsaInsight: exactW1Preset.bayelsaMarketNote,
+    }
+  }
 
   const cleanTitle = (ch?.title || rw?.title || `${courseTitle} Practical Module`)
     .replace(/^Week\s+\d+\s*:\s*/i, '')
     .trim()
-  const checklist = (ch?.checklist_items || []).map((c) => c.text).slice(0, 3)
+  const sopCode = `SOP-${(trackSlug || canonicalSlug).slice(0, 4).toUpperCase()}-0${wk}`
+  const rawSop = ch?.sop || `Verify PPE, calibrate tools, and follow step-by-step safety procedures for ${cleanTitle}.`
+  const formattedSop = rawSop.startsWith('SOP-') ? rawSop : `${sopCode}: ${rawSop}`
+
+  const objectives =
+    rw?.objectives && rw.objectives.length >= 3
+      ? rw.objectives.slice(0, 3)
+      : [
+          `Master ${cleanTitle} technical workflow and safety tolerances`,
+          `Execute calibrated hands-on practical exercises for Week ${wk}`,
+          `Verify finished output against Bayelsa industry standards`,
+        ]
+
+  const activities = rw?.activities && rw.activities.length >= 3 ? rw.activities.slice(0, 3) : objectives
+  const checklist =
+    ch?.checklist_items && ch.checklist_items.length >= 3
+      ? ch.checklist_items.map((c) => c.text).slice(0, 3)
+      : [
+          `Inspect and calibrate tools and PPE for ${cleanTitle}`,
+          `Execute Week ${wk} hands-on practical procedure: ${activities[0]}`,
+          `Perform final quality verification and log measurements for ${cleanTitle}`,
+        ]
+
+  const tools = [
+    `Calibrated primary instruments & gauges for ${cleanTitle}`,
+    `Week ${wk} workshop consumables & reference schematic (${courseTitle})`,
+    `Certified personal protective equipment (PPE) & digital inspection log`,
+    `Bayelsa field service toolkit for ${cleanTitle}`,
+  ]
+
+  const bayelsaInsight =
+    rw?.bayelsa_insight ||
+    structured.roadmap.bayelsa_insights[wk % structured.roadmap.bayelsa_insights.length] ||
+    `In Yenagoa and across Bayelsa State, certified mastery of Week ${wk} (${cleanTitle}) commands premium project and service rates.`
+
+  const scenes: VideoSceneShot[] = [
+    {
+      sceneNumber: 1,
+      timestamp: '00:00 - 03:45',
+      shotType: 'Macro Workbench & Safety Calibration Shot',
+      visualDirection: `In the Yenagoa workshop, instructor lays out the specialized tools for Week ${wk} (${cleanTitle}) and demonstrates pre-check task: "${checklist[0]}".`,
+      narrationScriptEn: `Welcome to Week ${wk} of ${courseTitle}: ${cleanTitle}. Before we begin our practical operation, we enforce ${formattedSop} Start by completing your first checkpoint: ${checklist[0]}.`,
+      narrationScriptPidgin: `Welcome to Week ${wk} for ${courseTitle}: ${cleanTitle}. Before we touch work today, make we follow our safety rule: ${formattedSop} First thing, make sure say you do: ${checklist[0]}.`,
+      onScreenCallout: `WEEK ${wk} SETUP (${sopCode}): ${checklist[0]}`,
+    },
+    {
+      sceneNumber: 2,
+      timestamp: '03:45 - 08:45',
+      shotType: '45-Degree Close-Up Practical Execution Shot',
+      visualDirection: `Camera zooms in on the instructor performing "${activities[0]}" and "${activities[1] || checklist[1]}" with real-time measurement callouts.`,
+      narrationScriptEn: `In Scene 2, we execute the core technical procedure for ${cleanTitle}: ${objectives[0]}. Watch the alignment and tolerances closely as we perform ${activities[0]} and verify ${checklist[1]}.`,
+      narrationScriptPidgin: `For this second part, make we do the main practical work for ${cleanTitle}: ${objectives[0]}. Watch the gauge and hand positioning well as we dey do ${activities[0]} and confirm ${checklist[1]}.`,
+      onScreenCallout: `CORE TECHNIQUE (WEEK ${wk}): ${checklist[1]}`,
+    },
+    {
+      sceneNumber: 3,
+      timestamp: '08:45 - 13:00',
+      shotType: 'Quality Assurance & Bayelsa Enterprise Delivery Shot',
+      visualDirection: `Instructor performs final diagnostic check ("${checklist[2]}") on the completed Week ${wk} assembly and highlights regional pricing in Bayelsa State.`,
+      narrationScriptEn: `Finally, complete our third quality checkpoint: ${checklist[2]}. ${bayelsaInsight}`,
+      narrationScriptPidgin: `To wrap up Week ${wk} practical, cross-check our number three step: ${checklist[2]}. ${bayelsaInsight}`,
+      onScreenCallout: `FINAL QA & BAYELSA ENTERPRISE STANDARD: ${checklist[2]}`,
+    },
+  ]
+
+  const veoPrompt = `Cinematic 1080p vocational training video in a modern Nigerian technical workshop in Yenagoa, Bayelsa State. Master instructor demonstrating ${courseTitle} — Week ${wk}: ${cleanTitle}, performing "${activities[0]}" and "${checklist[1]}" with calibrated tools.`
 
   return {
     weekTitle: cleanTitle,
-    lessonTitle: `Week ${weekNumber}: ${cleanTitle}`,
-    sop:
-      ch?.sop ||
-      `SOP-${trackSlug.toUpperCase()}-W${weekNumber}: Verify PPE, calibrate tools, and follow step-by-step safety procedures for ${cleanTitle}.`,
+    lessonTitle: `Week ${wk}: ${cleanTitle}`,
+    sop: formattedSop,
     readingMaterial: ch?.reading_material || ch?.description || '',
-    learningObjectives:
-      rw?.objectives && rw.objectives.length >= 3
-        ? rw.objectives.slice(0, 3)
-        : [
-            `Master ${cleanTitle} technical workflow and safety standards`,
-            `Execute calibrated hands-on practical exercises for Week ${weekNumber}`,
-            `Verify finished output against Bayelsa industry tolerances`,
-          ],
-    practicalChecklist:
-      checklist.length >= 3
-        ? checklist
-        : [
-            `Inspect and calibrate tools and PPE for ${cleanTitle}`,
-            `Execute Week ${weekNumber} hands-on practical procedure according to SOP`,
-            `Perform final quality verification and log measurements`,
-          ],
-    bayelsaInsight:
-      rw?.bayelsa_insight ||
-      structured.roadmap.bayelsa_insights[0] ||
-      `Certified Week ${weekNumber} ${courseTitle} specialists are in high demand across Yenagoa and Niger Delta enterprises.`,
+    learningObjectives: objectives,
+    toolsAndMaterials: tools,
+    practicalChecklist: checklist,
+    scenes,
+    veoPrompt,
+    bayelsaInsight,
   }
 }
 
-function buildDefaultQuizQuestionsForTrack(
+export function buildWeekQuizQuestions(
   trackSlug: string,
   courseTitle: string,
   weekNumber: number,
-  weekTopicTitle: string,
+  weekTopicTitle?: string,
   presetQuestions?: PackageQuizQuestion[]
 ): PackageQuizQuestion[] {
-  if (weekNumber === 1 && presetQuestions && presetQuestions.length >= 5) {
+  const wk = Math.max(1, Math.min(Number(weekNumber) || 1, 12))
+  if (wk === 1 && presetQuestions && presetQuestions.length >= 5) {
     return presetQuestions.slice(0, 5)
   }
 
+  const canonicalSlug = resolveCanonicalTrackSlug(courseTitle || trackSlug)
+  const isBarbing = canonicalSlug === 'modern-grooming' || trackSlug.toLowerCase().includes('barb')
+
   // Check if trackQuizzes has week-specific questions (e.g., Barbing Weeks 1-8)
-  const weeklyQuiz = getWeeklyQuiz(trackSlug, weekNumber)
+  const weeklyQuiz = getWeeklyQuiz(isBarbing ? 'barbing' : trackSlug, wk)
   const mappedFromWeekly: PackageQuizQuestion[] = (weeklyQuiz?.questions || [])
     .filter((q) => !q.id.startsWith('gen-'))
     .map((q, idx) => {
@@ -733,7 +1370,7 @@ function buildDefaultQuizQuestionsForTrack(
         opts.push(`Unverified procedure option ${opts.length + 1}`)
       }
       return {
-        id: `${trackSlug}-w${weekNumber}-q${idx + 1}`,
+        id: `${trackSlug}-w${wk}-q${idx + 1}`,
         question: q.question,
         options: [opts[0], opts[1], opts[2], opts[3]],
         correctIndex: (q.correctIndex >= 0 && q.correctIndex <= 3 ? q.correctIndex : 0) as 0 | 1 | 2 | 3,
@@ -741,77 +1378,151 @@ function buildDefaultQuizQuestionsForTrack(
       }
     })
 
-  const spec = resolveCurriculumWeekSpec(trackSlug, courseTitle, weekNumber)
+  // For Barbing Weeks 2-8, append our bespoke 5th technical question so all 5 questions (Q1-Q5) are 100% authentic and trade-specific
+  if (isBarbing && wk >= 2 && BARBING_WEEKS_2_TO_8_BLUEPRINTS[wk]) {
+    const combined = [...mappedFromWeekly, BARBING_WEEKS_2_TO_8_BLUEPRINTS[wk].extraQuizQuestion]
+    if (combined.length >= 5) {
+      return combined.slice(0, 5).map((q, i) => ({
+        ...q,
+        id: `barb-w${wk}-q${i + 1}`,
+      }))
+    }
+  }
+
+  const spec = resolveCurriculumWeekSpec(trackSlug, courseTitle, wk)
   const topicLabel = weekTopicTitle || spec.weekTitle
 
   const weekSpecificPool: PackageQuizQuestion[] = [
     ...mappedFromWeekly,
     {
-      id: `${trackSlug}-w${weekNumber}-q-sop`,
-      question: `According to the Week ${weekNumber} SOP for "${topicLabel}", what mandatory action must be completed before active execution?`,
+      id: `${trackSlug}-w${wk}-q-sop`,
+      question: `In Week ${wk} (${topicLabel}), what mandatory safety and calibration rule is enforced by ${spec.sop.split(':')[0] || 'the module SOP'}?`,
       options: [
         spec.sop,
-        'Skip pre-operation inspections and work without calibrated tools',
-        'Bypass protective barriers to finish in half the time',
-        'Use unsterilized or uncalibrated equipment directly on the client/workpiece',
+        'Bypass tool calibration and operate without protective barriers',
+        'Skip pre-operation inspection to double workshop speed',
+        'Use uncalibrated equipment outside rated tolerances',
       ],
       correctIndex: 0,
-      explanation: `Week ${weekNumber} SOP strictly mandates: ${spec.sop}`,
+      explanation: `Week ${wk} strictly enforces: ${spec.sop}`,
     },
     {
-      id: `${trackSlug}-w${weekNumber}-q-obj`,
-      question: `Which of the following is a core technical objective of Week ${weekNumber} (${topicLabel}) in ${courseTitle}?`,
+      id: `${trackSlug}-w${wk}-q-obj1`,
+      question: `Which of the following is the primary technical competency required in Week ${wk}: ${topicLabel}?`,
       options: [
-        spec.learningObjectives[0] || `Master ${topicLabel} execution and safety tolerances`,
-        'Ignore dimensional accuracy and safety checkpoints',
-        'Skip client consultation and technical blueprint verification',
-        'Operate tools outside their rated electrical or mechanical limits',
+        spec.learningObjectives[0] || `Master ${topicLabel} technical execution`,
+        'Skip measurement verification and rely on guesswork',
+        'Disregard manufacturer torque and clearance tolerances',
+        'Omit safety isolation checks before energizing equipment',
       ],
       correctIndex: 0,
-      explanation: `A primary objective of Week ${weekNumber} is: ${spec.learningObjectives[0]}.`,
+      explanation: `Week ${wk} focuses on: ${spec.learningObjectives[0]}.`,
     },
     {
-      id: `${trackSlug}-w${weekNumber}-q-chk`,
-      question: `During the Week ${weekNumber} hands-on practical workshop for "${topicLabel}", which verification step is required on the checklist?`,
+      id: `${trackSlug}-w${wk}-q-chk1`,
+      question: `During the Week ${wk} practical lab for "${topicLabel}", which hands-on task must be verified on the checklist?`,
       options: [
-        spec.practicalChecklist[0] || `Complete pre-operation calibration for ${topicLabel}`,
-        'Store tools damp and uncleaned immediately after use',
-        'Skip final quality inspection before client handover',
-        'Discard safety PPE during high-speed operations',
+        `${spec.practicalChecklist[0]} — followed by: ${spec.practicalChecklist[1]}`,
+        'Leave tools uncleaned and uncalibrated after the session',
+        'Skip the middle calibration step to save materials',
+        'Hand over the project without running a quality test',
       ],
       correctIndex: 0,
-      explanation: `Every student must verify: "${spec.practicalChecklist[0]}" during the Week ${weekNumber} practical lab.`,
+      explanation: `Students must complete both "${spec.practicalChecklist[0]}" and "${spec.practicalChecklist[1]}" during the Week ${wk} workshop.`,
     },
     {
-      id: `${trackSlug}-w${weekNumber}-q-bayelsa`,
-      question: `How does mastering Week ${weekNumber} (${topicLabel}) directly impact professional operations in Yenagoa and Bayelsa State?`,
+      id: `${trackSlug}-w${wk}-q-chk3`,
+      question: `Before signing off on the Week ${wk} (${topicLabel}) practical deliverable, what final quality assurance check is required?`,
+      options: [
+        spec.practicalChecklist[2] || spec.learningObjectives[2] || `Verify final tolerances for ${topicLabel}`,
+        'No final quality inspection is necessary',
+        'Skip testing and pack tools while damp',
+        'Disconnect safety ground or sanitation barriers during operation',
+      ],
+      correctIndex: 0,
+      explanation: `Final Week ${wk} quality sign-off requires: ${spec.practicalChecklist[2] || spec.learningObjectives[2]}.`,
+    },
+    {
+      id: `${trackSlug}-w${wk}-q-bayelsa`,
+      question: `Why is Week ${wk} (${topicLabel}) critical for technicians and entrepreneurs operating in Yenagoa and the Niger Delta?`,
       options: [
         spec.bayelsaInsight,
-        'Regional climate and client standards have zero effect on tool maintenance or pricing',
-        'Clients prefer uncalibrated work with no hygiene or safety protocols',
-        'Preventive maintenance reduces equipment lifespan in tropical humidity',
+        'Local environmental conditions and client expectations have no impact on service quality',
+        'Clients in Bayelsa do not care about safety or durability',
+        'High humidity eliminates the need for preventive tool maintenance',
       ],
       correctIndex: 0,
       explanation: spec.bayelsaInsight,
-    },
-    {
-      id: `${trackSlug}-w${weekNumber}-q-pass`,
-      question: `What minimum assessment score is required on the Week ${weekNumber} (${topicLabel}) technical quiz to earn your Week ${weekNumber} specialist badge?`,
-      options: [
-        '75% or higher on the Week ' + weekNumber + ' technical assessment',
-        '25% or higher',
-        '40% or higher',
-        'No assessment is required to earn the badge',
-      ],
-      correctIndex: 0,
-      explanation: `EduMinds requires a 75% minimum pass mark on Week ${weekNumber} to verify technical competency and unlock the module badge.`,
     },
   ]
 
   return weekSpecificPool.slice(0, 5).map((q, i) => ({
     ...q,
-    id: `${trackSlug}-w${weekNumber}-q${i + 1}`,
+    id: `${trackSlug}-w${wk}-q${i + 1}`,
   }))
+}
+
+/**
+ * Synchronously build a complete, authentic week-specific VocationalProductionPackage
+ * for any trackSlug and weekNumber (Week 1 through Week 8). Never falls back to Week 1
+ * Barbicide scenes when weekNumber > 1.
+ */
+export function buildCuratedWeekProductionPackage(params: {
+  trackSlug: string
+  courseTitle: string
+  category: string
+  weekNumber: number
+  customTopic?: string
+}): VocationalProductionPackage {
+  const { trackSlug, courseTitle, category, weekNumber, customTopic } = params
+  const wk = Math.max(1, Math.min(Number(weekNumber) || 1, 12))
+  const canonicalSlug = resolveCanonicalTrackSlug(courseTitle || trackSlug)
+
+  const exactW1Preset =
+    wk === 1
+      ? INITIAL_VOCATIONAL_VIDEO_PACKAGES.find(
+          (p) => p.trackSlug === trackSlug || p.trackSlug === canonicalSlug
+        )
+      : undefined
+
+  if (exactW1Preset && wk === 1) {
+    return exactW1Preset
+  }
+
+  const weekSpec = resolveCurriculumWeekSpec(trackSlug, courseTitle, wk)
+  const cleanCustom = (customTopic || '').replace(/^Week\s+\d+\s*:\s*/i, '').trim()
+  const isGenericOrWeek1Leak =
+    !cleanCustom ||
+    cleanCustom.toLowerCase().includes('week 1') ||
+    cleanCustom.toLowerCase().includes('practical workshop') ||
+    (wk > 1 && cleanCustom.toLowerCase().includes('barbicide'))
+
+  const effectiveWeekTopic = isGenericOrWeek1Leak ? weekSpec.weekTitle : cleanCustom
+  const effectiveLessonTitle = `Week ${wk}: ${effectiveWeekTopic}`
+
+  return {
+    packageId: `pkg-${trackSlug}-w${wk}`,
+    trackSlug,
+    courseTitle,
+    category,
+    weekNumber: wk,
+    lessonTitle: effectiveLessonTitle,
+    targetDuration: '12:30 (1080p @ 30fps)',
+    videoSpecs: {
+      resolution: '1920x1080 (1080p @ 30fps)',
+      codec: 'H.264 High Profile 4.1 (+faststart)',
+      audio: 'AAC Stereo 48kHz (-14 LUFS)',
+      container: 'MP4 (HTML5 Progressive / HLS)',
+    },
+    learningObjectives: weekSpec.learningObjectives.slice(0, 3),
+    toolsAndMaterials: weekSpec.toolsAndMaterials,
+    safetyProtocolSop: weekSpec.sop,
+    scenes: weekSpec.scenes,
+    veoPrompt: weekSpec.veoPrompt,
+    practicalChecklist: weekSpec.practicalChecklist.slice(0, 3),
+    quizQuestions: buildWeekQuizQuestions(trackSlug, courseTitle, wk, effectiveWeekTopic),
+    bayelsaMarketNote: weekSpec.bayelsaInsight,
+  }
 }
 
 /**
@@ -829,76 +1540,25 @@ export async function generateVocationalProductionPackage(params: {
   authToken?: string | null
 }): Promise<VocationalProductionPackage> {
   const { trackSlug, courseTitle, category, weekNumber, customTopic, backendOrigin, authToken } = params
+  const wk = Math.max(1, Math.min(Number(weekNumber) || 1, 12))
 
-  // 1. If exact Week 1 flagship preset matches and no custom topic override, check preset
-  const exactWeekPreset = INITIAL_VOCATIONAL_VIDEO_PACKAGES.find(
-    (p) => p.trackSlug === trackSlug && Number(p.weekNumber) === Number(weekNumber)
-  )
-  const baseTemplate =
-    exactWeekPreset ||
-    INITIAL_VOCATIONAL_VIDEO_PACKAGES.find((p) => p.trackSlug === trackSlug) ||
-    INITIAL_VOCATIONAL_VIDEO_PACKAGES[0]
-
-  // 2. Resolve exact curriculum week specification for Week 1..8
-  const weekSpec = resolveCurriculumWeekSpec(trackSlug, courseTitle, weekNumber)
-  const cleanCustomTopic = (customTopic || '')
-    .replace(/^Week\s+\d+\s*:\s*/i, '')
-    .trim()
-  const effectiveWeekTopic =
-    cleanCustomTopic &&
-    !cleanCustomTopic.toLowerCase().includes('week 1') &&
-    !cleanCustomTopic.toLowerCase().includes('practical workshop')
-      ? cleanCustomTopic
-      : weekSpec.weekTitle
-
-  const effectiveLessonTitle = `Week ${weekNumber}: ${effectiveWeekTopic}`
-
-  const weekScenes: VideoSceneShot[] =
-    exactWeekPreset && Number(weekNumber) === 1
-      ? exactWeekPreset.scenes
-      : [
-          {
-            sceneNumber: 1,
-            timestamp: '00:00 - 03:30',
-            shotType: 'Macro Workbench & Safety SOP Setup Shot',
-            visualDirection: `Instructor introduces ${courseTitle} — ${effectiveLessonTitle} in the Yenagoa training studio, demonstrating required PPE and pre-check step: "${weekSpec.practicalChecklist[0]}".`,
-            narrationScriptEn: `Welcome to Week ${weekNumber} of ${courseTitle}: ${effectiveWeekTopic}. Our first priority is strict compliance with our SOP: ${weekSpec.sop}`,
-            narrationScriptPidgin: `Welcome to Week ${weekNumber} for ${courseTitle}: ${effectiveWeekTopic}. First thing wey we must do na follow our safety rule: ${weekSpec.sop}`,
-            onScreenCallout: `WEEK ${weekNumber} SOP: ${weekSpec.practicalChecklist[0]}`,
-          },
-          {
-            sceneNumber: 2,
-            timestamp: '03:30 - 08:30',
-            shotType: '45-Degree Close-Up Technical Execution Shot',
-            visualDirection: `Detailed camera close-up demonstrating core Week ${weekNumber} technique: "${weekSpec.learningObjectives[0]}" and "${weekSpec.practicalChecklist[1]}".`,
-            narrationScriptEn: `Now let us execute our core Week ${weekNumber} technique: ${weekSpec.learningObjectives[0]}. Pay close attention to your calibration tolerances as you perform: ${weekSpec.practicalChecklist[1]}.`,
-            narrationScriptPidgin: `Now make we do the main Week ${weekNumber} practical work: ${weekSpec.learningObjectives[0]}. Watch your hand and gauge well-well as you dey do: ${weekSpec.practicalChecklist[1]}.`,
-            onScreenCallout: `TECHNIQUE DRILL: ${weekSpec.practicalChecklist[1]}`,
-          },
-          {
-            sceneNumber: 3,
-            timestamp: '08:30 - 12:30',
-            shotType: 'Quality Inspection & Bayelsa Enterprise Finish Shot',
-            visualDirection: `Instructor completes final verification ("${weekSpec.practicalChecklist[2] || weekSpec.practicalChecklist[0]}") and reviews Bayelsa market standards.`,
-            narrationScriptEn: `To complete Week ${weekNumber}, verify your work against our final checklist point: ${weekSpec.practicalChecklist[2] || weekSpec.practicalChecklist[0]}. ${weekSpec.bayelsaInsight}`,
-            narrationScriptPidgin: `Before you finish Week ${weekNumber} work, cross-check the last step: ${weekSpec.practicalChecklist[2] || weekSpec.practicalChecklist[0]}. ${weekSpec.bayelsaInsight}`,
-            onScreenCallout: `FINAL QA & BAYELSA MARKET STANDARD — WEEK ${weekNumber}`,
-          },
-        ]
-
-  const weekVeoPrompt =
-    exactWeekPreset && Number(weekNumber) === 1
-      ? exactWeekPreset.veoPrompt
-      : `Cinematic 1080p vocational instructional video in a modern Nigerian workshop in Yenagoa, Bayelsa State. Master instructor demonstrating ${courseTitle} — ${effectiveLessonTitle}, executing "${weekSpec.practicalChecklist[0]}" and "${weekSpec.practicalChecklist[1]}" under crisp studio lighting.`
+  // Build authentic curated week package first (guarantees Week 2-8 never use Week 1 Barbicide scenes)
+  const curatedPkg = buildCuratedWeekProductionPackage({
+    trackSlug,
+    courseTitle,
+    category,
+    weekNumber: wk,
+    customTopic,
+  })
 
   const appCheckHeaders = await getFirebaseAppCheckHeader()
-  const prompt = `Generate a complete 1080p Vocational Video Production Package in JSON for "${courseTitle}" — "${effectiveLessonTitle}" (Week ${weekNumber}) tailored for Bayelsa State, Nigeria.
+  const prompt = `Generate a complete 1080p Vocational Video Production Package in JSON for "${courseTitle}" — "${curatedPkg.lessonTitle}" (Week ${wk}) tailored for Bayelsa State, Nigeria.
 Include:
-1. Lesson title ("${effectiveLessonTitle}") & 3 measurable learning objectives specific to Week ${weekNumber}
-2. Required workshop tools & Week ${weekNumber} SOP safety rule
-3. 3 timestamped video scenes with camera shot types, visual direction, English narration, and Nigerian Pidgin narration for Week ${weekNumber}
-4. Veo 1080p video generation prompt & 3-step hands-on practical checklist for Week ${weekNumber}
-5. quizQuestions: Exactly 5 certification multiple-choice quiz questions (Q1 to Q5) strictly testing Week ${weekNumber} (${effectiveWeekTopic}), each with "question" (string), "options" (array of 4 strings A-D), "correctIndex" (0, 1, 2, or 3), and "explanation" (string).`
+1. Lesson title ("${curatedPkg.lessonTitle}") & 3 measurable learning objectives specific to Week ${wk}
+2. Required workshop tools & Week ${wk} SOP safety rule
+3. 3 timestamped video scenes with camera shot types, visual direction, English narration, and Nigerian Pidgin narration for Week ${wk}
+4. Veo 1080p video generation prompt & 3-step hands-on practical checklist for Week ${wk}
+5. quizQuestions: Exactly 5 certification multiple-choice quiz questions (Q1 to Q5) strictly testing Week ${wk} (${curatedPkg.lessonTitle}), each with "question" (string), "options" (array of 4 strings A-D), "correctIndex" (0, 1, 2, or 3), and "explanation" (string).`
 
   if (authToken) {
     try {
@@ -911,8 +1571,8 @@ Include:
         },
         body: JSON.stringify({
           question: prompt,
-          topic: effectiveLessonTitle,
-          week_number: weekNumber,
+          topic: curatedPkg.lessonTitle,
+          week_number: wk,
           trade_category: category,
           mode: 'general',
         }),
@@ -921,33 +1581,16 @@ Include:
       if (response.ok) {
         const data = await response.json()
         return {
-          ...baseTemplate,
-          packageId: `pkg-${trackSlug}-w${weekNumber}`,
-          trackSlug,
-          courseTitle,
-          category,
-          weekNumber,
-          lessonTitle: effectiveLessonTitle,
+          ...curatedPkg,
           learningObjectives:
             Array.isArray(data.practical_tips) && data.practical_tips.length >= 3
               ? data.practical_tips.slice(0, 3)
-              : weekSpec.learningObjectives,
+              : curatedPkg.learningObjectives,
           toolsAndMaterials:
-            Array.isArray(data.tools_required) && data.tools_required.length >= 2
+            Array.isArray(data.tools_required) && data.tools_required.length >= 3
               ? data.tools_required
-              : baseTemplate.toolsAndMaterials,
-          safetyProtocolSop: data.safety_warning || weekSpec.sop,
-          scenes: weekScenes,
-          veoPrompt: weekVeoPrompt,
-          practicalChecklist: weekSpec.practicalChecklist.slice(0, 3),
-          quizQuestions: buildDefaultQuizQuestionsForTrack(
-            trackSlug,
-            courseTitle,
-            weekNumber,
-            effectiveWeekTopic,
-            exactWeekPreset?.quizQuestions
-          ),
-          bayelsaMarketNote: weekSpec.bayelsaInsight,
+              : curatedPkg.toolsAndMaterials,
+          safetyProtocolSop: data.safety_warning || curatedPkg.safetyProtocolSop,
         }
       }
     } catch (err) {
@@ -955,32 +1598,8 @@ Include:
     }
   }
 
-  if (exactWeekPreset && Number(weekNumber) === 1) {
-    return exactWeekPreset
-  }
-
-  return {
-    ...baseTemplate,
-    packageId: `pkg-${trackSlug}-w${weekNumber}`,
-    trackSlug,
-    courseTitle,
-    category,
-    weekNumber,
-    lessonTitle: effectiveLessonTitle,
-    learningObjectives: weekSpec.learningObjectives,
-    safetyProtocolSop: weekSpec.sop,
-    scenes: weekScenes,
-    veoPrompt: weekVeoPrompt,
-    practicalChecklist: weekSpec.practicalChecklist.slice(0, 3),
-    quizQuestions: buildDefaultQuizQuestionsForTrack(
-      trackSlug,
-      courseTitle,
-      weekNumber,
-      effectiveWeekTopic,
-      exactWeekPreset?.quizQuestions
-    ),
-    bayelsaMarketNote: weekSpec.bayelsaInsight,
-  }
+  return curatedPkg
 }
 
+export const generateCourseProductionPackage = generateVocationalProductionPackage
 export const generateCourseVideoPackageWithGemini = generateVocationalProductionPackage
