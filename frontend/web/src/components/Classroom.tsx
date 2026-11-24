@@ -129,8 +129,61 @@ export interface VideoPart {
 
 // ── Markdown Parser ───────────────────────────────────────────────────────────
 
+/**
+ * Strips any legacy Naira pricing figures (e.g. ₦3,500–₦7,000) from database-cached
+ * reading material or notes before rendering in the Classroom reader.
+ */
+function sanitizeLessonMarkdown(raw?: string | null): string {
+  if (!raw) return ''
+  return raw
+    .replace(
+      /In Yenagoa\s*\([^)]*\),?\s*salons displaying visible hospital-grade sanitation command\s*₦[\d,]+(?:\s*[–-]\s*₦?[\d,]+)?\s*per executive haircut\.?/gi,
+      'Consistent 10-minute Barbicide immersion, 0.2mm blade clearance calibration, and dry corrosion-free tool storage protect client scalp health and preserve clipper motor longevity in humid coastal workshops.'
+    )
+    .replace(/[^.!?\n]*₦\s*[\d,]+(?:\s*[–-]\s*₦?\s*[\d,]+)?[^.!?\n]*[.!?]?/gi, '')
+    .trim()
+}
+
+/**
+ * Strips leading "Week N:" prefixes (including repeated "Week 1: Week 1:") and
+ * trailing "— Video 2 — Video 2" suffixes from a module title so headings can
+ * cleanly render "Week {wk}: {getWeekTitle(wk)}" without duplication.
+ */
+function cleanBaseModuleTitle(rawTitle: string, wk?: number, isBarbingTrack?: boolean): string {
+  let cleaned = (rawTitle || '')
+    .replace(/^(?:Week\s+\d+\s*[:\-–—•]\s*)+/i, '')
+    .replace(/(\s*[—–-]\s*(?:Video|Part)\s*\d+)+$/i, '')
+    .trim()
+
+  if (isBarbingTrack && wk === 1) {
+    if (
+      !cleaned ||
+      cleaned.toLowerCase().includes('barbicide') ||
+      cleaned.toLowerCase().includes('hospital-grade clipper sanitation') ||
+      cleaned.toLowerCase().includes('sanitation, sterilization')
+    ) {
+      return 'Hospital-Grade Clipper Sanitation, Zero-Gap Calibration & Bald Fade Foundations'
+    }
+  }
+  return cleaned || (wk ? `Module ${wk}` : 'Practical Module')
+}
+
+/**
+ * Collapses repeated "— Video 2 — Video 2" suffixes on an individual video part title
+ * and ensures leading "Week N: Week N:" is deduplicated.
+ */
+function cleanVideoPartDisplayTitle(rawTitle: string, wk: number, partNum: number, totalParts: number, isBarbingTrack?: boolean): string {
+  const suffixMatch = rawTitle.match(/[—–-]\s*(?:Video|Part)\s*(\d+)\s*$/i)
+  const baseTopic = cleanBaseModuleTitle(rawTitle, wk, isBarbingTrack)
+  if (totalParts > 1 || suffixMatch) {
+    return `Week ${wk}: ${baseTopic} — Video ${partNum}`
+  }
+  return `Week ${wk}: ${baseTopic}`
+}
+
 function renderMarkdown(md: string): ReactElement[] {
-  const lines = md.split('\n')
+  const sanitized = sanitizeLessonMarkdown(md)
+  const lines = sanitized.split('\n')
   const elements: ReactElement[] = []
   let key = 0
   let i = 0
@@ -923,8 +976,10 @@ export default function Classroom() {
     return [1, 2, 3, 4, 5, 6, 7, 8]
   }, [chapters, roadmap, curriculum])
 
-  const readingMaterial: string | null =
-    (activeChapter as (ChapterData & { reading_material?: string }) | null)?.reading_material ?? null
+  const readingMaterial: string | null = useMemo(() => {
+    const raw = (activeChapter as (ChapterData & { reading_material?: string }) | null)?.reading_material ?? null
+    return raw ? sanitizeLessonMarkdown(raw) : null
+  }, [activeChapter])
 
   const activeStudyModule = useMemo(() => {
     return getStudyModule(trackSlug || selectedSkillId || '', selectedWeek)
@@ -1026,11 +1081,22 @@ export default function Classroom() {
     }
 
     if (parsedCustomQuestions && parsedCustomQuestions.length > 0) {
+      const fallbackQuiz = getWeeklyQuiz(trackSlug, selectedWeek)
+      const normalizedCustom = [...parsedCustomQuestions]
+      if (normalizedCustom.length < 5 && fallbackQuiz?.questions?.length) {
+        for (let i = normalizedCustom.length; i < 5; i++) {
+          const fbQ = fallbackQuiz.questions[i] || fallbackQuiz.questions[0]
+          if (fbQ) normalizedCustom.push(fbQ)
+        }
+      }
+      const cleanQuizBaseTitle = weekChapterWithQuiz?.title
+        ? `Week ${selectedWeek}: ${cleanBaseModuleTitle(weekChapterWithQuiz.title, selectedWeek, trackSlug === 'modern-grooming')}`
+        : `Week ${selectedWeek} Technical Certification Assessment`
       return {
         trackSlug,
         weekNumber: selectedWeek,
         title: weekChapterWithQuiz?.title
-          ? `${weekChapterWithQuiz.title} — Technical Assessment`
+          ? `${cleanQuizBaseTitle} — Technical Assessment`
           : `Week ${selectedWeek} Technical Certification Assessment`,
         subtitle: `Demonstrate mastery of Week ${selectedWeek} standard procedures, safety rules, and techniques.`,
         passPercentage: 75,
@@ -1039,7 +1105,7 @@ export default function Classroom() {
         badgeTitle: `Week ${selectedWeek} Certified Specialist`,
         badgeIcon: '🏅',
         badgeDescription: `Demonstrated technical excellence, tool safety, and procedure compliance for Week ${selectedWeek}.`,
-        questions: parsedCustomQuestions.map((q: any, idx: number) => ({
+        questions: normalizedCustom.slice(0, 5).map((q: any, idx: number) => ({
           id: q.id || `custom-w${selectedWeek}-${idx}`,
           question: q.question || `Question ${idx + 1}`,
           options: Array.isArray(q.options) && q.options.length > 0 ? q.options : ['Standard procedure compliance', 'Unverified shortcut', 'Safety bypass', 'Uncalibrated tool usage'],
@@ -1101,6 +1167,18 @@ export default function Classroom() {
         },
         {
           id: `gen-${selectedWeek}-4`,
+          question: 'Why must all practical checklist verification criteria be completed before signing off a workshop task?',
+          options: [
+            'To confirm calibrated tolerances, safety compliance, and defect-free workmanship',
+            'To skip quality inspection',
+            'Checklists are purely optional',
+            'To avoid cleaning the workstation',
+          ],
+          correctIndex: 0,
+          explanation: 'Completing every checklist item verifies that safety and technical tolerances meet professional trade standards.',
+        },
+        {
+          id: `gen-${selectedWeek}-5`,
           question: 'What is the required pass mark on EduMinds technical certification assessments?',
           options: ['75% or higher', '25%', '50%', '10%'],
           correctIndex: 0,
@@ -1133,21 +1211,29 @@ export default function Classroom() {
       return !isPlaceholderVideoUrl(candidateUrl)
     })
 
+    const isBarbing = trackSlug === 'modern-grooming'
+
     if (validWeekVideoChapters.length >= 1) {
       return validWeekVideoChapters.map((ch, idx) => ({
         id: `ch-${ch.id}`,
         partNumber: idx + 1,
-        title: ch.title || `Week ${selectedWeek} — Video ${idx + 1}`,
+        title: cleanVideoPartDisplayTitle(
+          ch.title || `Week ${selectedWeek} — Video ${idx + 1}`,
+          selectedWeek,
+          idx + 1,
+          validWeekVideoChapters.length,
+          isBarbing
+        ),
         videoUrl: (ch.embed_url || ch.youtube_url || ch.video_url || ch.stream_url || '').trim(),
         duration: ch.duration_seconds ? `${Math.round(ch.duration_seconds / 60)} min` : '15 min',
-        description: ch.description || ch.reading_material || `Week ${selectedWeek} practical demonstration`,
+        description: sanitizeLessonMarkdown(ch.description || ch.reading_material || `Week ${selectedWeek} practical demonstration`),
         checklistItems: ch.checklist_items,
       }))
     }
 
     // Strict Week Isolation: When selectedWeek has 0 uploaded videos, return empty array (NEVER fall back to Week 1)
     return []
-  }, [weekChapters, selectedWeek])
+  }, [weekChapters, selectedWeek, trackSlug])
 
   const activeVideoPart = useMemo(() => {
     return videoParts[activeVideoPartIndex] || videoParts[0] || null
@@ -1535,13 +1621,18 @@ export default function Classroom() {
   }
 
   function getWeekTitle(wk: number): string {
-    const ch = chapters.find((c) => c.week_number === wk)
-    if (ch?.title) return ch.title
+    const isBarbing = trackSlug === 'modern-grooming'
+    const ch = chapters.find((c) => Number(c.week_number) === Number(wk))
+    if (ch?.title) return cleanBaseModuleTitle(ch.title, wk, isBarbing)
     const rw = roadmap?.weeks.find((w) => w.week === wk)
-    if (rw?.title) return rw.title
+    if (rw?.title) return cleanBaseModuleTitle(rw.title, wk, isBarbing)
     const cw = curriculum?.weeks.find((w) => w.week === wk)
-    if (cw?.title) return cw.title
-    return `Week ${wk} Module`
+    if (cw?.title) return cleanBaseModuleTitle(cw.title, wk, isBarbing)
+    if (isBarbing) {
+      const fb = BARBING_FULL_CHAPTERS.find((c) => Number(c.week_number) === Number(wk))
+      if (fb?.title) return cleanBaseModuleTitle(fb.title, wk, true)
+    }
+    return `Module ${wk}`
   }
 
   // ── Render ───────────────────────────────────────────────────────────────────
@@ -3105,7 +3196,7 @@ export default function Classroom() {
                         {isStep2Complete ? `Week ${selectedWeek} Video Requirements Completed!` : 'Next Step: Summary Knowledge Check'}
                       </h4>
                       <p style={{ margin: '2px 0 0', fontSize: '0.84rem', color: 'rgba(244,239,228,0.75)' }}>
-                        Take the 4-question technical assessment in Step 3 below. Score 75% or higher to earn your Module Badge.
+                        Take the {currentWeeklyQuiz.questions.length}-question technical assessment in Step 3 below. Score 75% or higher to earn your Module Badge.
                       </p>
                     </div>
                   </div>

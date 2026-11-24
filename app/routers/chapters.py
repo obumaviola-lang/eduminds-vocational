@@ -4,6 +4,7 @@ Admins manage chapters; students read them.
 """
 import json
 import logging
+import re
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
@@ -14,6 +15,63 @@ from app.services.video_transcoder import normalize_youtube_embed_url
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/chapters", tags=["chapters"])
+
+
+def _sanitize_reading_material(raw: Optional[str]) -> Optional[str]:
+    """Remove legacy Naira pricing sentences (e.g. ₦3,500–₦7,000) from stored reading material."""
+    if not raw:
+        return raw
+    cleaned = re.sub(
+        r"In Yenagoa\s*\([^)]*\),?\s*salons displaying visible hospital-grade sanitation command\s*₦[\d,]+(?:\s*[–-]\s*₦?[\d,]+)?\s*per executive haircut\.?",
+        "Consistent 10-minute Barbicide immersion, 0.2mm blade clearance calibration, and dry corrosion-free tool storage protect client scalp health and preserve clipper motor longevity in humid coastal workshops.",
+        raw,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(
+        r"[^.!?\n]*₦\s*[\d,]+(?:\s*[–-]\s*₦?\s*[\d,]+)?[^.!?\n]*[.!?]?",
+        "",
+        cleaned,
+    )
+    return cleaned.strip()
+
+
+def _strip_markdown_for_transcript(raw: str) -> str:
+    """Strip raw Markdown tokens (##, ###, - **, **, >) and collapse whitespace for clean transcript cues."""
+    if not raw:
+        return ""
+    text = _sanitize_reading_material(raw) or ""
+    # Remove heading lines that simply repeat the week title
+    lines = []
+    for line in text.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        # Remove leading markdown symbols
+        s = re.sub(r"^#{1,6}\s*", "", s)
+        s = re.sub(r"^>\s*", "", s)
+        s = re.sub(r"^[-*•]\s+", "", s)
+        s = re.sub(r"^\d+\.\s+", "", s)
+        s = re.sub(r"\*\*([^*]+)\*\*", r"\1", s)
+        s = re.sub(r"\*([^*]+)\*", r"\1", s)
+        s = re.sub(r"`([^`]+)`", r"\1", s)
+        s = s.strip()
+        if s and not re.match(r"^week\s+\d+\s*:", s, flags=re.IGNORECASE):
+            lines.append(s)
+    combined = " ".join(lines)
+    combined = re.sub(r"#{2,6}\s*", "", combined)
+    combined = re.sub(r"\s+-\s+\*\*", " ", combined)
+    combined = re.sub(r"\*\*([^*]+)\*\*", r"\1", combined)
+    combined = re.sub(r"\s+", " ", combined).strip()
+    return combined
+
+
+def _clean_chapter_base_title(title: Optional[str]) -> str:
+    """Collapse repeated '— Video 2 — Video 2' suffixes on chapter titles."""
+    if not title:
+        return "Vocational Practical Training"
+    # If there are multiple '— Video N' suffixes, keep only the last one or strip for base topic
+    cleaned = re.sub(r"(\s*[—–-]\s*(?:Video|Part)\s*\d+)+$", "", title.strip(), flags=re.IGNORECASE)
+    return cleaned.strip() or title.strip()
 
 
 def _resolve_chapter_transcript(ch: models.VideoChapter) -> List[schemas.TranscriptSegmentOut]:
@@ -38,7 +96,9 @@ def _resolve_chapter_transcript(ch: models.VideoChapter) -> List[schemas.Transcr
                         e_sec = float(seg.get("endSec") or seg.get("end") or seg.get("end_time") or seg.get("endTime") or (s_sec + 45.0))
                     except (ValueError, TypeError):
                         e_sec = s_sec + 45.0
-                    text_val = str(seg.get("text") or seg.get("cue") or seg.get("content") or seg.get("label") or "")
+                    text_val = _strip_markdown_for_transcript(
+                        str(seg.get("text") or seg.get("cue") or seg.get("content") or seg.get("label") or "")
+                    )
                     parsed.append(schemas.TranscriptSegmentOut(id=seg_id, startSec=s_sec, endSec=e_sec, text=text_val))
                 elif isinstance(seg, str) and seg.strip():
                     parsed.append(
@@ -46,17 +106,18 @@ def _resolve_chapter_transcript(ch: models.VideoChapter) -> List[schemas.Transcr
                             id=f"seg-{ch.id}-{idx}",
                             startSec=float((idx - 1) * 30),
                             endSec=float(idx * 30),
-                            text=seg.strip(),
+                            text=_strip_markdown_for_transcript(seg.strip()),
                         )
                     )
             if parsed:
                 return parsed
 
-    # Default contextual interactive transcript segments based on chapter title and reading material
+    # Default contextual interactive transcript segments based on clean chapter title and markdown-stripped reading material
     base_time = float(ch.start_time or 0.0)
-    topic = ch.title or "Vocational Practical Training"
-    reading = ch.reading_material or ""
-    first_sentence = reading.split(".")[0].strip() if reading else f"Welcome to {topic} workshop session"
+    topic = _clean_chapter_base_title(ch.title)
+    clean_reading = _strip_markdown_for_transcript(ch.reading_material or "")
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", clean_reading) if len(s.strip()) > 15]
+    first_sentence = sentences[0].rstrip(".") if sentences else f"Welcome to {topic} workshop session"
 
     return [
         schemas.TranscriptSegmentOut(
@@ -166,10 +227,19 @@ def _build_chapter_out(
     effective_video = "" if is_placeholder else (ch.video_url or ch_embed or ch_youtube or "")
     effective_stream = "" if is_placeholder else (ch.stream_url or effective_video)
 
+    # Collapse any duplicate '— Video 2 — Video 2' suffix to a single suffix
+    raw_title = (ch.title or f"Chapter {ch.id}").strip()
+    deduped_title = re.sub(
+        r"(\s*[—–-]\s*(?:Video|Part)\s*(\d+))(?:\s*[—–-]\s*(?:Video|Part)\s*\d+)+$",
+        r" — Video \2",
+        raw_title,
+        flags=re.IGNORECASE,
+    )
+
     return schemas.VideoChapterOut(
         id=ch.id,
         vocational_skill_id=ch.vocational_skill_id,
-        title=ch.title or f"Chapter {ch.id}",
+        title=deduped_title,
         week_number=ch.week_number or 1,
         video_url=effective_video,
         stream_url=effective_stream,
@@ -177,7 +247,7 @@ def _build_chapter_out(
         embed_url=ch_embed,
         thumbnail_url=ch.thumbnail_url or f"/static/thumbnails/ch_{ch.id}.jpg",
         duration_seconds=ch.duration_seconds or 180.0,
-        reading_material=ch.reading_material,
+        reading_material=_sanitize_reading_material(ch.reading_material),
         sop=ch.sop,
         diagram_url=ch.diagram_url,
         quiz_json=ch.quiz_json,

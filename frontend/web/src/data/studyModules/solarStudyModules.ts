@@ -1,4 +1,4 @@
-﻿import type { StudyModuleData } from './types'
+import type { StudyModuleData } from './types'
 
 export const SOLAR_STUDY_MODULES: StudyModuleData[] = [
   {

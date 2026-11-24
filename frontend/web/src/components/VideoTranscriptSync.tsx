@@ -9,6 +9,33 @@ export interface TranscriptSegment {
   text: string;
 }
 
+/**
+ * Strips raw Markdown tokens (##, ###, - **, **, >) and removes any legacy
+ * Naira pricing references (e.g. ₦3,500–₦7,000) so the Interactive Lesson
+ * Transcript renders clean, readable technical sentences.
+ */
+export function sanitizeTranscriptText(raw: string): string {
+  if (!raw) return '';
+  return raw
+    .replace(
+      /In Yenagoa\s*\([^)]*\),?\s*salons displaying visible hospital-grade sanitation command\s*₦[\d,]+(?:\s*[–-]\s*₦?[\d,]+)?\s*per executive haircut\.?/gi,
+      'Consistent 10-minute Barbicide immersion, 0.2mm blade clearance calibration, and dry corrosion-free tool storage protect client scalp health and preserve clipper motor longevity in humid coastal workshops.'
+    )
+    .replace(/[^.!?\n]*₦\s*[\d,]+(?:\s*[–-]\s*₦?\s*[\d,]+)?[^.!?\n]*[.!?]?/gi, '')
+    .replace(/(?:^|\n)\s*#{1,6}\s*/g, ' ')
+    .replace(/#{2,6}\s*/g, '')
+    .replace(/(?:^|\n)\s*>\s*/g, ' ')
+    .replace(/(?:^|\n)\s*[-*•]\s+/g, ' ')
+    .replace(/\s+-\s+\*\*/g, ' ')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/(\s*[—–-]\s*(?:Video|Part)\s*\d+)+/gi, '')
+    .replace(/\s+/g, ' ')
+    .replace(/\.\s*\./g, '.')
+    .trim();
+}
+
 interface VideoTranscriptSyncProps {
   segments: TranscriptSegment[];
   currentTime: number;
@@ -33,8 +60,9 @@ export const VideoTranscriptSync: React.FC<VideoTranscriptSyncProps> = ({ segmen
       try {
         const translations: Record<string, string> = {};
         for (const seg of segments) {
-          const res = await translateText(seg.text, targetLang, 'video chapter transcript, vocational workshop');
-          translations[seg.id] = res.translated;
+          const cleanSegText = sanitizeTranscriptText(seg.text);
+          const res = await translateText(cleanSegText, targetLang, 'video chapter transcript, vocational workshop');
+          translations[seg.id] = sanitizeTranscriptText(res.translated);
         }
         setTranslatedSegments(translations);
         setCurrentTranslatedLang(targetLang);
@@ -50,8 +78,8 @@ export const VideoTranscriptSync: React.FC<VideoTranscriptSyncProps> = ({ segmen
 
   const filteredSegments = segments.filter(seg => {
     const textToMatch = isVernacular && translatedSegments[seg.id]
-      ? translatedSegments[seg.id]
-      : seg.text;
+      ? sanitizeTranscriptText(translatedSegments[seg.id])
+      : sanitizeTranscriptText(seg.text);
     return textToMatch.toLowerCase().includes(searchTerm.toLowerCase());
   });
 
@@ -79,7 +107,10 @@ export const VideoTranscriptSync: React.FC<VideoTranscriptSyncProps> = ({ segmen
       <div className="flex-1 overflow-y-auto space-y-1.5 pr-1 custom-scrollbar">
         {filteredSegments.map(seg => {
           const isActive = currentTime >= seg.startSec && currentTime < seg.endSec;
-          const localizedText = translatedSegments[seg.id];
+          const cleanEnglishText = sanitizeTranscriptText(seg.text);
+          const localizedText = translatedSegments[seg.id]
+            ? sanitizeTranscriptText(translatedSegments[seg.id])
+            : '';
 
           return (
             <button
@@ -96,10 +127,10 @@ export const VideoTranscriptSync: React.FC<VideoTranscriptSyncProps> = ({ segmen
               </span>
               <div className="flex-1 leading-relaxed space-y-0.5">
                 {isVernacular ? (
-                  <span className="text-emerald-300">{localizedText || seg.text}</span>
+                  <span className="text-emerald-300">{localizedText || cleanEnglishText}</span>
                 ) : languageMode === 'dual' ? (
                   <>
-                    <div>{seg.text}</div>
+                    <div>{cleanEnglishText}</div>
                     {localizedText && (
                       <div className="text-[11px] text-emerald-400 font-medium">
                         🇳🇬 {localizedText}
@@ -107,7 +138,7 @@ export const VideoTranscriptSync: React.FC<VideoTranscriptSyncProps> = ({ segmen
                     )}
                   </>
                 ) : (
-                  <span>{seg.text}</span>
+                  <span>{cleanEnglishText}</span>
                 )}
               </div>
             </button>

@@ -507,7 +507,9 @@ export default function UnifiedContentStudio({
     const primaryExisting = existingForWeek[0]
 
     if (primaryExisting) {
-      const existingTitle = (primaryExisting.title || '').trim()
+      const existingTitle = (primaryExisting.title || '')
+        .replace(/(\s*[—–-]\s*(?:Video|Part)\s*\d+)+$/i, '')
+        .trim()
       const isLeakedWeek1Title =
         selectedWeek > 1 &&
         (existingTitle.toLowerCase().includes('week 1') ||
@@ -811,11 +813,16 @@ export default function UnifiedContentStudio({
         const partNumber = startingOrder + idx + 1
         const totalParts = entriesToUpload.length
 
+        const baseCleanTitle = title
+          .trim()
+          .replace(/(\s*[—–-]\s*(?:Video|Part)\s*\d+)+$/i, '')
+          .trim()
+
         const resolvedPartTitle =
           entry?.partTitle?.trim() ||
           (totalParts > 1 || (appendMode && weekVideos.length > 0 && entry !== null)
-            ? `${title.trim()} — Video ${partNumber}`
-            : title.trim())
+            ? `${baseCleanTitle} — Video ${partNumber}`
+            : baseCleanTitle)
 
         setStatusMessage(
           entry

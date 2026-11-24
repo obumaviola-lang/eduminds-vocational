@@ -160,49 +160,46 @@ function formatModuleHtml(m: StudyModuleData, isFullBundle = false): string {
         </ul>
       </div>
 
-      ${
-        m.readings && m.readings.length > 0
-          ? `
+      ${m.readings && m.readings.length > 0
+      ? `
       <div class="avoid-break">
         <div class="section-title">Comprehensive Modular Readings & Theory</div>
         ${m.readings
-          .map(
-            (r) => `
+        .map(
+          (r) => `
           <div class="card avoid-break" style="margin-bottom: 16px;">
             <div style="font-weight: 800; font-size: 14px; color: #0f766e; margin-bottom: 6px;">
               Reading ${r.readingNumber}: ${r.title} (${r.estimatedTimeMinutes} min)
             </div>
-            ${
-              r.imageCaption
-                ? `<div style="font-size: 11px; background: #f0fdfa; border-left: 3px solid #0d9488; padding: 6px 10px; margin-bottom: 8px; color: #115e59;"><strong>Blueprint Reference:</strong> ${r.imageCaption}</div>`
-                : ''
+            ${r.imageCaption
+              ? `<div style="font-size: 11px; background: #f0fdfa; border-left: 3px solid #0d9488; padding: 6px 10px; margin-bottom: 8px; color: #115e59;"><strong>Blueprint Reference:</strong> ${r.imageCaption}</div>`
+              : ''
             }
             <div style="font-size: 13px; color: #334155; line-height: 1.6;">
               ${r.paragraphs
-                .map((p) => {
-                  if (p.startsWith('### ')) {
-                    return `<h4 style="margin: 10px 0 4px 0; color: #0f766e; font-size: 13px;">${p.replace('### ', '')}</h4>`
-                  }
-                  if (p.startsWith('• ') || p.startsWith('- ')) {
-                    return `<div style="margin: 3px 0 3px 12px;">• ${p.substring(2)}</div>`
-                  }
-                  return `<p style="margin: 4px 0;">${p}</p>`
-                })
-                .join('')}
+              .map((p) => {
+                if (p.startsWith('### ')) {
+                  return `<h4 style="margin: 10px 0 4px 0; color: #0f766e; font-size: 13px;">${p.replace('### ', '')}</h4>`
+                }
+                if (p.startsWith('• ') || p.startsWith('- ')) {
+                  return `<div style="margin: 3px 0 3px 12px;">• ${p.substring(2)}</div>`
+                }
+                return `<p style="margin: 4px 0;">${p}</p>`
+              })
+              .join('')}
             </div>
-            ${
-              r.keyTakeaway
-                ? `<div style="margin-top: 8px; padding: 8px 12px; background: #ecfdf5; border: 1px solid #6ee7b7; border-radius: 6px; font-size: 12px; color: #065f46;"><strong>Key Takeaway:</strong> ${r.keyTakeaway}</div>`
-                : ''
+            ${r.keyTakeaway
+              ? `<div style="margin-top: 8px; padding: 8px 12px; background: #ecfdf5; border: 1px solid #6ee7b7; border-radius: 6px; font-size: 12px; color: #065f46;"><strong>Key Takeaway:</strong> ${r.keyTakeaway}</div>`
+              : ''
             }
           </div>
         `
-          )
-          .join('')}
+        )
+        .join('')}
       </div>
       `
-          : m.markdownBody
-          ? `
+      : m.markdownBody
+        ? `
       <div class="avoid-break">
         <div class="section-title">Technical Theory & Lesson Instructions</div>
         <div class="card" style="font-size: 13px; color: #334155; line-height: 1.6; white-space: pre-line;">
@@ -210,55 +207,53 @@ function formatModuleHtml(m: StudyModuleData, isFullBundle = false): string {
         </div>
       </div>
       `
-          : ''
-      }
+        : ''
+    }
 
-      ${
-        m.equipmentDiagrams && m.equipmentDiagrams.length > 0
-          ? `
+      ${m.equipmentDiagrams && m.equipmentDiagrams.length > 0
+      ? `
       <div class="avoid-break">
         <div class="section-title">Technical Equipment Schematics & Blueprints</div>
         ${m.equipmentDiagrams
-          .map(
-            (d) => `
+        .map(
+          (d) => `
           <div class="card avoid-break" style="margin-bottom: 12px;">
             <div style="font-weight: 800; font-size: 14px; color: #0f766e;">
               ${d.title} ${d.category ? `<span style="font-size: 11px; background: #e0f2fe; color: #0369a1; padding: 2px 6px; border-radius: 4px; margin-left: 8px;">${d.category}</span>` : ''}
             </div>
             <p style="font-size: 12px; color: #475569; margin: 4px 0 8px 0;">${d.description}</p>
-            ${
-              d.annotations && d.annotations.length > 0
-                ? `
+            ${d.annotations && d.annotations.length > 0
+              ? `
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px;">
                 ${d.annotations
-                  .map(
-                    (ann) => `
+                .map(
+                  (ann) => `
                   <div style="border: 1px solid #e2e8f0; border-radius: 4px; padding: 6px; background: #f8fafc; font-size: 11px;">
                     <strong style="color: #0369a1;">${ann.label}</strong>
                     ${ann.badge ? `<span style="color: #0d9488; font-weight: bold;"> [${ann.badge}]</span>` : ''}
                     <div style="color: #475569; margin-top: 2px;">${ann.description}</div>
                   </div>
                 `
-                  )
-                  .join('')}
+                )
+                .join('')}
               </div>
             `
-                : ''
+              : ''
             }
           </div>
         `
-          )
-          .join('')}
+        )
+        .join('')}
       </div>
       `
-          : ''
-      }
+      : ''
+    }
 
       <div class="avoid-break">
         <div class="section-title">Standard Operating Procedures (SOP Checklist)</div>
         ${m.technicalSops
-          .map(
-            (sop) => `
+      .map(
+        (sop) => `
           <div class="sop-step avoid-break">
             <div style="font-weight: 800; color: #0f172a; font-size: 14px;">
               Step ${sop.stepNumber}: ${sop.title}
@@ -268,13 +263,12 @@ function formatModuleHtml(m: StudyModuleData, isFullBundle = false): string {
             ${sop.caution ? `<div class="caution-box"><strong>Caution:</strong> ${sop.caution}</div>` : ''}
           </div>
         `
-          )
-          .join('')}
+      )
+      .join('')}
       </div>
 
-      ${
-        m.videoTimestamps && m.videoTimestamps.length > 0
-          ? `
+      ${m.videoTimestamps && m.videoTimestamps.length > 0
+      ? `
       <div class="avoid-break">
         <div class="section-title">Synchronized Video Demonstration Chapters</div>
         <table class="table-custom">
@@ -287,22 +281,22 @@ function formatModuleHtml(m: StudyModuleData, isFullBundle = false): string {
           </thead>
           <tbody>
             ${m.videoTimestamps
-              .map(
-                (v) => `
+        .map(
+          (v) => `
               <tr>
                 <td style="font-family: monospace; font-weight: bold; color: #0d9488;">${v.timestamp}</td>
                 <td><strong>${v.title}</strong></td>
                 <td style="color: #475569;">${v.description || 'Step-by-step practical masterclass demonstration.'}</td>
               </tr>
             `
-              )
-              .join('')}
+        )
+        .join('')}
           </tbody>
         </table>
       </div>
       `
-          : ''
-      }
+      : ''
+    }
 
       <div class="avoid-break">
         <div class="section-title">Technical Craftsmanship &amp; Hygiene Spotlight</div>
@@ -328,8 +322,8 @@ function formatModuleHtml(m: StudyModuleData, isFullBundle = false): string {
         <div class="section-title">Vocational Glossary & Workshop Terminology</div>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
           ${m.vocabulary
-            .map(
-              (v) => `
+      .map(
+        (v) => `
             <div style="border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px; background: #ffffff; font-size: 12px;">
               <strong style="color: #4338ca;">${v.term}</strong>
               ${v.phonetic ? `<span style="color: #64748b; font-style: italic;"> /${v.phonetic}/</span>` : ''}
@@ -337,8 +331,8 @@ function formatModuleHtml(m: StudyModuleData, isFullBundle = false): string {
               ${v.localContext ? `<p style="margin: 2px 0 0 0; color: #6366f1; font-size: 11px;"><em>Local: ${v.localContext}</em></p>` : ''}
             </div>
           `
-            )
-            .join('')}
+      )
+      .join('')}
         </div>
       </div>
 

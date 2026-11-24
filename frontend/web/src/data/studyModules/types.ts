@@ -1,4 +1,4 @@
-﻿export interface VocabularyTerm {
+export interface VocabularyTerm {
   term: string
   phonetic?: string
   definition: string

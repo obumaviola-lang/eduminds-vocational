@@ -55,6 +55,30 @@ interface StudyContentReaderProps {
   renderMarkdownCustom?: (markdown: string) => React.ReactNode
 }
 
+/**
+ * Sanitizes markdown and text blocks to remove any legacy Naira pricing sentences
+ * (e.g. ₦3,500–₦7,000) and duplicate Week N: prefixes.
+ */
+function sanitizeStudyText(raw?: string | null): string {
+  if (!raw) return ''
+  return raw
+    .replace(
+      /In Yenagoa\s*\([^)]*\),?\s*salons displaying visible hospital-grade sanitation command\s*₦[\d,]+(?:\s*[–-]\s*₦?[\d,]+)?\s*per executive haircut\.?/gi,
+      'Consistent 10-minute Barbicide immersion, 0.2mm blade clearance calibration, and dry corrosion-free tool storage protect client scalp health and preserve clipper motor longevity in humid coastal workshops.'
+    )
+    .replace(/[^.!?\n]*₦\s*[\d,]+(?:\s*[–-]\s*₦?\s*[\d,]+)?[^.!?\n]*[.!?]?/gi, '')
+    .trim()
+}
+
+function cleanStudyModuleHeading(rawTitle: string, weekNumber: number): string {
+  if (!rawTitle) return `Week ${weekNumber} Study Module`
+  const cleaned = rawTitle
+    .replace(/^(?:Week\s+\d+\s*[:\-–—•]\s*)+/i, '')
+    .replace(/(\s*[—–-]\s*(?:Video|Part)\s*\d+)+$/i, '')
+    .trim()
+  return `Week ${weekNumber}: ${cleaned || rawTitle.trim()}`
+}
+
 export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
   studyModule,
   onOpenPractical,
@@ -633,13 +657,16 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
                 letterSpacing: '-0.01em',
               }}
             >
-              {isVernacular && activeLocalized?.title
-                ? activeLocalized.title
-                : studyModule.title}
+              {cleanStudyModuleHeading(
+                isVernacular && activeLocalized?.title
+                  ? activeLocalized.title
+                  : studyModule.title,
+                studyModule.weekNumber
+              )}
             </h2>
             {languageMode === 'dual' && activeLocalized?.title && (
               <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: '#34d399', fontWeight: 600 }}>
-                {dialectInfo.prefix}: {activeLocalized.title}
+                {dialectInfo.prefix}: {cleanStudyModuleHeading(activeLocalized.title, studyModule.weekNumber)}
               </p>
             )}
             <p
@@ -1034,7 +1061,7 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
             }}
           >
             {studyModule.markdownBody && renderMarkdownCustom ? (
-              <div>{renderMarkdownCustom(studyModule.markdownBody)}</div>
+              <div>{renderMarkdownCustom(sanitizeStudyText(studyModule.markdownBody))}</div>
             ) : (
               <div>
                 <h3 style={{ margin: '0 0 12px', fontSize: '1.2rem', fontWeight: 800, color: '#ffffff' }}>
@@ -1045,9 +1072,11 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
                     : 'Module Overview & Learning Concepts'}
                 </h3>
                 <p style={{ margin: '0 0 16px', color: '#cbd5e1' }}>
-                  {isVernacular && activeLocalized?.overview
-                    ? activeLocalized.overview
-                    : studyModule.overview}
+                  {sanitizeStudyText(
+                    isVernacular && activeLocalized?.overview
+                      ? activeLocalized.overview
+                      : studyModule.overview
+                  )}
                 </p>
 
                 {/* Dual View Localized Overview Box */}
@@ -1068,12 +1097,12 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
                       <Sparkles size={12} />
                       <span>NKENNEAi {dialectInfo.name} Translation</span>
                     </div>
-                    <p style={{ margin: 0 }}>{activeLocalized.overview}</p>
+                    <p style={{ margin: 0 }}>{sanitizeStudyText(activeLocalized.overview)}</p>
                   </div>
                 )}
                 {studyModule.markdownBody && (
                   <div style={{ whiteSpace: 'pre-line', marginTop: '12px' }}>
-                    {studyModule.markdownBody}
+                    {sanitizeStudyText(studyModule.markdownBody)}
                   </div>
                 )}
               </div>
