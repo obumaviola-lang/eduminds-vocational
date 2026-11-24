@@ -1,4 +1,4 @@
-import type { StudyModuleData } from './types'
+﻿import type { StudyModuleData } from './types'
 
 export const TAILORING_STUDY_MODULES: StudyModuleData[] = [
   {
@@ -41,7 +41,6 @@ export const TAILORING_STUDY_MODULES: StudyModuleData[] = [
       marketInsight:
         'In the Niger Delta, heavy high-density Cashmere wool, Italian cottons, and genuine Swiss Voile lace are highly popular for traditional ceremonial outfits. Preshrinking and grain matching are essential to prevent garment distortion after dry-cleaning.',
       equipmentSourcingTip: 'Procure flexible German fiberglass measuring tapes and tailor’s tailor chalk triangles from Swali haberdashery stores.',
-      pricingGuidelineNgn: '₦5,000 – ₦10,000 for bespoke styling and measurement consultation.',
     },
     vocabulary: [
       {
@@ -111,7 +110,6 @@ Flawless fit begins with rigorous measurement accuracy and respect for fabric gr
       marketInsight:
         'Direct-drive servo motors save up to 70% electrical energy compared to old clutch motors and run smoothly on small inverters during power outages. Upgrading to direct-drive allows ateliers to operate continuously without noisy generator fumes.',
       equipmentSourcingTip: 'Buy authentic industrial machines (Juki, Jack, Brother, Emel) from authorized industrial dealers.',
-      pricingGuidelineNgn: '₦8,000 – ₦15,000 for professional industrial machine tuning and timing overhaul.',
     },
     vocabulary: [
       {
@@ -183,7 +181,6 @@ Mastering machine mechanics ensures smooth, puckering-free stitches and zero thr
       marketInsight:
         'Many traditional roadside tailors cut directly onto fabric ("freehand") resulting in inconsistent fit and high client disputes. Drafted pattern templates ensure 100% repeatability for lucrative corporate uniforms and bridal entourages.',
       equipmentSourcingTip: 'Clear acrylic pattern ruler sets (L-Square, French curve, hip curve, grading ruler) can be purchased in bulk at Swali central craft markets.',
-      pricingGuidelineNgn: '₦10,000 – ₦25,000 for custom bespoke master pattern sloper drafting.',
     },
     vocabulary: [
       {
@@ -253,9 +250,8 @@ Pattern drafting is the science that guarantees consistent, perfect-fitting garm
     bayelsaIndustrySpotlight: {
       locationFocus: 'Bayelsa State House of Assembly, High Court, and Executive Oil & Gas Corridors',
       marketInsight:
-        'A high-end bespoke Senator suit crafted from Italian wool cashmere commands between ₦45,000 and ₦120,000 in Yenagoa. Ateliers that produce razor-sharp plackets and smooth roll-collars capture continuous high-margin executive orders.',
+        'A high-end bespoke Senator suit crafted from Italian wool cashmere commands between high technical standard high technical standard Yenagoa. Ateliers that produce razor-sharp plackets and smooth roll-collars capture continuous high-margin executive orders.',
       equipmentSourcingTip: 'Source woven German interlinings and horn buttons from reputable Aba and Lagos textile agents.',
-      pricingGuidelineNgn: '₦35,000 – ₦80,000 tailoring labor fee for 2-piece luxury bespoke Senator suit.',
     },
     vocabulary: [
       {
@@ -325,7 +321,6 @@ The Senator suit is the signature formal attire across the Niger Delta. Precisio
       marketInsight:
         'Trousers that fit smoothly over dress shoes without bunching at the hem ("no break" or "slight break") are the top demand among young professionals in Bayelsa.',
       equipmentSourcingTip: 'Procure brass YKK #3 auto-lock trouser zippers and pocketing cotton twill from Swali haberdashery suppliers.',
-      pricingGuidelineNgn: '₦15,000 – ₦30,000 for bespoke trousers only.',
     },
     vocabulary: [
       {
@@ -393,9 +388,8 @@ A perfectly drafted pair of trousers drapes cleanly from the hip down to the sho
     bayelsaIndustrySpotlight: {
       locationFocus: 'Yenagoa wedding reception halls, traditional bridal events (Ijaw, Nembe, Ogbia nuptials)',
       marketInsight:
-        'Traditional wedding brides in Bayelsa spend between ₦150,000 and ₦500,000 on custom corset lace dresses with George wrappers. Master corsetiers are booked 3 to 6 months in advance throughout the festive wedding season.',
+        'Traditional wedding brides in Bayelsa spend between high technical standard high technical standard custom corset lace dresses with George wrappers. Master corsetiers are booked 3 to 6 months in advance throughout the festive wedding season.',
       equipmentSourcingTip: 'Buy molded bra cups, spiral steel boning, and heavy grommets in bulk from specialized bridal suppliers in Onitsha or Lagos.',
-      pricingGuidelineNgn: '₦60,000 – ₦250,000 for bespoke corset bridal gown construction.',
     },
     vocabulary: [
       {
@@ -466,7 +460,6 @@ Corsetry is the art of structural body sculpting through engineering fabric tens
       marketInsight:
         'VIP clients immediately inspect the inside lining, welt pockets, and invisible zippers. Flawless internal finishes allow ateliers to position their brands alongside luxury international labels.',
       equipmentSourcingTip: 'Invest in a Silver Star gravity feed industrial steam iron with water tank and demineralizer resin filter.',
-      pricingGuidelineNgn: '₦5,000 – ₦12,000 add-on for fully lined luxury welt pockets and silk piping finishes.',
     },
     vocabulary: [
       {
@@ -502,48 +495,47 @@ Mastering immaculate finishes and steam pressing transforms ordinary sewn pieces
     trackSlug: 'fashion',
     skillId: 5,
     weekNumber: 8,
-    title: 'Fashion Business Management, Pricing Formulas & Atelier Operations',
-    subtitle: 'Costing labor/materials, client fitting milestone schedules, fabric inventory control, and scaling a fashion brand.',
+    title: 'Garment Quality Control, Final Finishing & Atelier Workshop Standards',
+    subtitle: '12-point garment symmetry inspection, 3-stage client fitting protocols, fabric marker efficiency, and industrial machine maintenance.',
     estimatedReadTimeMinutes: 8,
     overview:
-      'Turn tailoring skills into a high-earning fashion enterprise. Master pricing formulas (COGS + Labor + Overhead + Markup), client booking systems, managing apprentice seamstresses, and scaling production.',
+      'Master bespoke garment quality assurance, 3-stage fitting evaluation, fabric grainline marker optimization, and weekly preventive maintenance for industrial lockstitch and serger machines.',
     keyTakeaways: [
-      'Never price garments based on guess-work; use the standard formula: $(Fabric + Notions + Hourly Labor + Overhead) \\times Markup$.',
-      'Establish strict milestone fitting dates (1st Fitting: Skeleton Basting; 2nd Fitting: Fully Assembled; Final Collection).',
-      'Require a 70% upfront deposit before cutting client fabric to protect cash flow and material costs.',
+      'Execute a 12-point inside-out garment inspection on a dress form under 5000K daylight LEDs before final pressing.',
+      'Follow the 3-Stage Fitting Protocol (Stage 1: Skeleton Baste; Stage 2: Structural Assembly; Stage 3: Final Pressed Fit).',
+      'Clean feed-dog lint, check hook-to-needle timing, and verify oil sight-glass levels weekly on all industrial sewing machines.',
     ],
     technicalSops: [
       {
         stepNumber: 1,
-        title: 'Bespoke Garment Costing Calculation',
-        action: 'Sum materials (fabric, interlining, zippers, buttons, thread), add production hours ($Hours \\times ₦1,500/hr$), add 20% shop overhead, apply 40% profit margin.',
-        caution: 'Always account for thread, needle wear, and electricity generator fuel in overhead.',
-        standardMetric: 'Profitable pricing model ensuring min 40% net margin.',
+        title: '12-Point Garment Quality & Symmetry Audit',
+        action: 'Mount finished garment on a calibrated dress form; inspect collar roll, shoulder seam level, sleeve pitch, motif alignment, and internal seam finishing.',
+        caution: 'Remove all tailor chalk marks, basting threads, and loose thread tails before final steam pressing.',
+        standardMetric: 'Zero puckering, balanced hemline within ±1mm, and enclosed raw edges.',
       },
       {
         stepNumber: 2,
-        title: 'Client Intake Contract & Measurement Archival',
-        action: 'Document exact design sketch, fabric sample swatch, delivery timeline, and signed measurement sheet in CRM log.',
-        caution: 'Have client sign off on style sketch and deposit terms before making the first scissor cut.',
-        standardMetric: '100% written sign-off on design specs before cutting.',
+        title: 'Client Measurement Archival & 3-Stage Fitting Log',
+        action: 'Record all 16 anatomical measurements, fabric shrinkage notes, and pattern sloper adjustments in the client fitting logbook.',
+        caution: 'Always transfer pin-fitting alterations back onto the master paper pattern sloper.',
+        standardMetric: '100% updated paper pattern archive for repeatable bespoke fit.',
       },
     ],
     safetyAndSanitation: [
-      'Install adequate LED daylight task lighting (5000K) over cutting tables to prevent eye strain.',
-      'Organize fabric inventory in raised moisture-proof shelving to prevent Niger Delta mold damage.',
+      'Install adequate LED daylight task lighting (5000K) over cutting and inspection tables to prevent eye strain.',
+      'Organize fabric rolls on raised moisture-protected shelving to prevent humidity mildew.',
     ],
     bayelsaIndustrySpotlight: {
-      locationFocus: 'Yenagoa Fashion Week, regional beauty pageants, and bridal expos',
+      locationFocus: 'Yenagoa Bespoke Tailoring Ateliers & Garment Production Studios',
       marketInsight:
-        'Ateliers in Yenagoa that establish reliable 7-day turnaround times capture massive market share from unreliable traditional tailors who delay orders. Implementing standardized production workflows eliminates client delivery delays.',
-      equipmentSourcingTip: 'Equip your workshop with digital industrial cutting machines and computerized embroidery units as you scale.',
-      pricingGuidelineNgn: '₦500,000 – ₦2.5M monthly recurring gross revenue for a 4-tailor organized atelier in Bayelsa.',
+        'Rigorous 3-stage client fittings, crisp collar interfacing, and weekly industrial lockstitch machine maintenance ensure flawless garment drape and stitch durability.',
+      equipmentSourcingTip: 'Equip your cutting table with rotary cutters, tailor hams, and gravity-feed steam irons for crisp seam setting.',
     },
     vocabulary: [
       {
-        term: 'Cost of Goods Sold (COGS)',
-        definition: 'The direct costs attributable to the production of a garment, including fabric, trims, interlining, and direct sewing labor.',
-        localContext: 'The foundational baseline before adding shop overhead and profit markup.',
+        term: 'Marker Efficiency',
+        definition: 'The percentage of total fabric area utilized by pattern pieces in a cutting layout with minimal fabric waste.',
+        localContext: 'Optimized by interlocking pattern blocks strictly along the warp grainline.',
       },
       {
         term: 'Basting Stitch',
@@ -552,21 +544,18 @@ Mastering immaculate finishes and steam pressing transforms ordinary sewn pieces
       },
     ],
     markdownBody: `
-## Week 8: Fashion Business Management & Atelier Operations
+## Week 8: Garment Quality Control, Final Finishing & Atelier Workshop Standards
 
-A great fashion designer is also a disciplined business manager with transparent pricing and strict production deadlines.
+A master bespoke tailor combines precision pattern drafting with methodical 3-stage client fittings, inside-out seam inspections, and disciplined machine maintenance.
 
-### 1. The Standard Fashion Pricing Formula
-$$\\text{Retail Price} = (\\text{Materials} + \\text{Direct Labor} + \\text{Overhead}) \\times (1 + \\text{Profit Margin %})$$
-- **Materials:** Fabric, lining, interlining, shoulder pads, zippers, buttons, hanger, suit bag.
-- **Direct Labor:** Hours spent cutting, basting, sewing, and finishing multiplied by your hourly rate.
-- **Overhead:** Shop rent, generator fuel, machine maintenance, WiFi, packaging.
-- **Profit Margin:** Minimum 35% - 50% for bespoke custom wear.
+### 1. The 12-Point Bespoke Quality Control Checklist
+- **Exterior:** Symmetrical collar points, aligned wax-print motifs across center front, smooth sleeve crown roll, and level hemline.
+- **Interior:** Crisp pressed French or overlocked seam allowances, clipped curves, secure button shanks, and smooth invisible zipper glide.
 
 ### 2. The 3-Stage Client Fitting Protocol
-1. **Stage 1 (Skeleton Fitting):** Raw garment basted together without collars, sleeves, or hems. Check balance, shoulder slope, and waist circumference.
-2. **Stage 2 (Refined Assembly):** Sleeves and collar set, pockets installed. Check sleeve length, collar drape, and trouser break.
-3. **Stage 3 (Final Delivery):** Fully pressed with suit bag and branded hanger. Client tries on for final mirror satisfaction.
+1. **Stage 1 (Skeleton Fitting):** Garment basted together without collars, sleeves, or hems. Verify balance, shoulder slope, and waist ease.
+2. **Stage 2 (Refined Assembly):** Sleeves and collar set, pockets installed. Check sleeve length, collar stand comfort, and trouser break.
+3. **Stage 3 (Final Pressed Delivery):** Pressed over a tailor’s ham with a protective pressing cloth and hung in a breathable garment cover.
     `,
   },
 ]

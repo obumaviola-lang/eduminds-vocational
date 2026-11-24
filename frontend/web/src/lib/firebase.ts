@@ -192,7 +192,7 @@ export function formatLeaddeVoiceoverScript(pkg: VocationalProductionPackage): s
     `[SAFETY PROTOCOL SOP]`,
     pkg.safetyProtocolSop,
     ``,
-    `[BAYELSA REGIONAL ENTERPRISE & PRICING NOTE]`,
+    `[TECHNICAL CRAFTSMANSHIP & HYGIENE STANDARD]`,
     pkg.bayelsaMarketNote
   )
 
@@ -324,19 +324,19 @@ export const INITIAL_VOCATIONAL_VIDEO_PACKAGES: VocationalProductionPackage[] = 
       },
       {
         id: 'barb-w1-q5',
-        question: 'In Yenagoa (Tombia Roundabout, Amarata, and Biogbolo), what price range do executive salons displaying visible hospital-grade sanitation command per haircut?',
+        question: 'Why must a professional barber perform an inner-forearm bite-test and keep disinfected tools in a closed UV or covered clean-zone tray in humid climates?',
         options: [
-          '₦3,500 – ₦7,000 per executive haircut',
-          '₦200 – ₦400 per haircut',
-          '₦50,000 minimum for a basic trim',
-          'Sanitation has no effect on client pricing or retention',
+          'To confirm zero skin-scratching before client contact and prevent tropical humidity corrosion or airborne re-contamination',
+          'To warm up the clipper motor before submerging it in tap water',
+          'Because blade alignment and clean storage have no effect on client scalp safety',
+          'To dull the cutting teeth before fading',
         ],
         correctIndex: 0,
-        explanation: 'Visible Barbicide sanitation, zero-gap precision, and soothing aftercare position Yenagoa barbers in the ₦3,500–₦7,000 premium executive tier.',
+        explanation: 'Testing zero-gapped blades on the inner forearm verifies epidermal safety, while dry covered storage prevents moisture oxidation and microbial re-contamination.',
       },
     ],
     bayelsaMarketNote:
-      'In Yenagoa (Tombia Roundabout, Amarata, and Biogbolo), salons displaying visible hospital-grade sanitation command ₦3,500–₦7,000 per executive haircut.',
+      'Consistent 10-minute Barbicide immersion, 0.2mm blade clearance calibration, and dry corrosion-free tool storage protect client scalp health and preserve clipper motor longevity in humid coastal workshops.',
   },
   {
     packageId: 'pkg-solar-w1',
@@ -474,7 +474,7 @@ export const INITIAL_VOCATIONAL_VIDEO_PACKAGES: VocationalProductionPackage[] = 
       },
     ],
     bayelsaMarketNote:
-      'In Yenagoa, Ogbia, and Brass, 2.5kVA–5kVA LiFePO4 hybrid installations for pharmacies, cold-rooms, and homes earn technicians ₦85,000–₦250,000 in installation labor per project.',
+      'Properly torqued 35mm² pure copper battery lugs, 125A DC MCCB overcurrent protection, and moisture-sealed combiner boxes prevent high-resistance heating and ensure reliable 24/7 clean power.',
   },
   {
     packageId: 'pkg-catering-w1',
@@ -612,7 +612,7 @@ export const INITIAL_VOCATIONAL_VIDEO_PACKAGES: VocationalProductionPackage[] = 
       },
     ],
     bayelsaMarketNote:
-      'Event caterers in Yenagoa and Otuoke servicing weddings, corporate retreats, and state banquets earn ₦350,000–₦1,200,000 per 100–300 guest event with standardized portion costing.',
+      'Strict HACCP temperature monitoring (cold <5°C, hot holding ≥63°C), dedicated color-coded prep boards, and foil steam-lock moisture control ensure consistent food safety and uniform grain texture.',
   },
 ]
 
@@ -621,7 +621,7 @@ export const INITIAL_VOCATIONAL_VIDEO_PACKAGES: VocationalProductionPackage[] = 
  * (Cranium topography & 4C shrinkage, Electromagnetic/Rotary 0.5mm blade tuning,
  * Low/Mid/High Fade guard progression, Scissor-over-comb 45° shear mechanics,
  * 30° Straight Razor & Three-Point Skin Stretch, Airbrush/Keratin fibers & Curl Sponging,
- * and 2.5kVA Solar Barbershop ROI & 3-tier Yenagoa VIP pricing).
+ * and Barbershop Hygiene Operations, Client Consultation & Workshop Standards).
  */
 const BARBING_WEEKS_2_TO_8_BLUEPRINTS: Record<
   number,
@@ -698,7 +698,7 @@ const BARBING_WEEKS_2_TO_8_BLUEPRINTS: Record<
     veoPrompt:
       'Cinematic 1080p barbershop instructional video in Yenagoa, Nigeria. Macro shot of a master barber palpating the occipital bone and parietal ridge on a client with dense 4C coiled hair, stretching the crown vortex with a carbon Afro pick under studio LED lighting.',
     bayelsaInsight:
-      'In Yenagoa and across the Niger Delta, Pseudofolliculitis Barbae (razor bumps) is the #1 client complaint. Barbers who master 4C grain mapping and bump-free nape consultations build loyal VIP clients paying ₦4,000–₦8,000 per session.',
+      'Pseudofolliculitis Barbae (razor bumps) is prevented by mapping 4C follicle exit angles under direct LED illumination, stretching dry coils gently with a carbon pick, and cutting with the grain on sensitive nape zones.',
     extraQuizQuestion: {
       id: 'barb-w2-q5',
       question: 'According to SOP-BARB-02, why must a barber palpate the Occipital Bone and inspect the scalp under direct LED lighting before starting a cut?',
@@ -773,7 +773,7 @@ const BARBING_WEEKS_2_TO_8_BLUEPRINTS: Record<
     veoPrompt:
       'High-definition 1080p technical barbing workshop video. Extreme macro shot of a master technician calibrating a gold zero-gap clipper blade to 0.4mm setback with a precision screwdriver, oiling the running teeth, and organizing numbered magnetic guards.',
     bayelsaInsight:
-      'Power voltage swings between public mains and small generators in Yenagoa can make electromagnetic clippers chatter loudly. Barbers who know how to tune the power screw and maintain cordless rotary clippers save over ₦120,000 yearly in replacement parts.',
+      'Voltage swings can cause electromagnetic clipper armatures to chatter; backing the side power screw off 1/4 turn from the chatter threshold and maintaining a 0.3mm–0.5mm parallel blade setback ensures cool, quiet, bite-free operation.',
     extraQuizQuestion: {
       id: 'barb-w3-q5',
       question: 'When voltage fluctuations cause an electromagnetic corded clipper to chatter loudly in a Bayelsa salon, how do you calibrate the side power tuning screw?',
@@ -848,7 +848,7 @@ const BARBING_WEEKS_2_TO_8_BLUEPRINTS: Record<
     veoPrompt:
       'Cinematic 1080p barbershop masterclass video in Yenagoa. Close-up of a master barber executing a blurry mid drop-fade on 4C hair using a gold cordless clipper, boar-bristle fade brush, and corner-blade detailing in front of a lit station mirror.',
     bayelsaInsight:
-      'Blurry drop fades and burst tapers are the signature look for young professionals, students, and executives across Yenagoa and Otuoke—commanding ₦4,000–₦6,500 per cut with high weekly repeat bookings.',
+      'Continuous brushing with a boar-bristle fade brush after every two passes clears trapped 4C clippings from the scalp, allowing accurate corner-blade detailing and seamless 2-meter mirror gradient checks.',
     extraQuizQuestion: {
       id: 'barb-w4-q5',
       question: 'In the Universal 4-Step Fade Formula, which guard bridges and erases the demarcation line between an open-lever no-guard band (2.4mm) and a #1 open guard band (4.5mm)?',
@@ -923,7 +923,7 @@ const BARBING_WEEKS_2_TO_8_BLUEPRINTS: Record<
     veoPrompt:
       'Cinematic 1080p vocational barbering video. Close-up of a master barber executing precision 45-degree scissor-over-comb blending with Japanese stainless shears and a carbon comb along a client parietal ridge under dramatic rim lighting.',
     bayelsaInsight:
-      'Corporate executives, civil servants, and traditional leaders in Yenagoa frequently request executive scissor-tapered crowns that look natural and distinguished—earning barbers ₦5,000–₦8,500 per appointment.',
+      'Keeping the ring-finger blade stationary while pivoting only the thumb at a 45° outward comb angle prevents step marks along the parietal ridge and produces a smooth, natural crown silhouette.',
     extraQuizQuestion: {
       id: 'barb-w5-q5',
       question: 'Why must 28–32 tooth texturizing (thinning) shears only be closed midway up the hair shaft rather than directly against the scalp root?',
@@ -998,7 +998,7 @@ const BARBING_WEEKS_2_TO_8_BLUEPRINTS: Record<
     veoPrompt:
       'Cinematic 1080p macro barbershop instructional video. A master Nigerian barber in black nitrile gloves stretches a client temple skin taut and glides a gleaming stainless straight razor at a 30-degree angle along a laser-sharp C-cup hairline.',
     bayelsaInsight:
-      'In Yenagoa, breaking a brand-new razor blade in front of the client and disposing of it in a certified sharps container is the single strongest trust signal that justifies premium ₦4,000–₦7,000 executive grooming rates.',
+      'Snapping a fresh single-use blade in full view of the client, maintaining a 30° blade angle with Three-Point Skin Stretch, and ejecting used blades immediately into a biohazard sharps container guarantees surgical hygiene and zero razor burn.',
     extraQuizQuestion: {
       id: 'barb-w6-q5',
       question: 'Why do professional barbers use transparent (clear) shaving gel rather than thick white foam when razor-edging a hairline and beard contour?',
@@ -1073,7 +1073,7 @@ const BARBING_WEEKS_2_TO_8_BLUEPRINTS: Record<
     veoPrompt:
       'Cinematic 1080p Nigerian grooming studio video. A master barber uses a cordless precision airbrush and bevel stencil card to mist a subtle natural enhancement along a sharp beard and temple line-up, followed by clockwise 4C curl sponging.',
     bayelsaInsight:
-      'During Yenagoa wedding, graduation, and festival weekends, bundling airbrush enhancements, beard sculpting, and curl sponge styling upgrades a standard ₦3,500 cut into a ₦7,500–₦12,000 VIP Groom package.',
+      'Feathering semi-permanent pigment from 2–3 inches behind a bevel stencil card, rotating the curl sponge in a single clockwise direction, and neutralizing chemical services until indicator lather turns pure white protects both hairline definition and scalp pH.',
     extraQuizQuestion: {
       id: 'barb-w7-q5',
       question: 'When neutralizing a chemical hair relaxer or texturizer at the wash basin, how do you verify that all alkaline chemical residue has been safely removed?',
@@ -1088,78 +1088,78 @@ const BARBING_WEEKS_2_TO_8_BLUEPRINTS: Record<
     },
   },
   8: {
-    weekTitle: 'Shop Management, Bayelsa Pricing Strategy & Client Retention',
-    sop: 'SOP-BARB-08: Maintain operational overhead (rent, power, consumables) below 30% of gross daily seat revenue. Record every transaction in the daily cashflow ledger, transition from petrol generators to a 2.5kVA solar inverter system, and trigger 14-day WhatsApp CRM rebooking messages.',
+    weekTitle: 'Barbershop Hygiene Operations, Client Consultation & Workshop Standards',
+    sop: 'SOP-BARB-08: Segregate every workstation into Clean Storage, Active Service, and Decontamination zones. Conduct a 4-point pre-service scalp and style consultation, log client guard and skin-sensitivity notes, and perform weekly clipper blade teardown and deep ultrasonic/solvent cleaning.',
     learningObjectives: [
-      'Replace noisy petrol generators (~₦90,000/month fuel) with a 2.5kVA LiFePO4 solar inverter system for silent, zero-downtime barbershop operation.',
-      'Structure a 3-Tier Service Menu (Express Cut ₦2,500, Signature Fade ₦4,500, Royal VIP Deluxe ₦8,500–₦15,000) keeping overhead ≤30% of revenue.',
-      'Build a 65%+ repeat client retention engine using a 14-day WhatsApp CRM reminder workflow and weekly tool preventive maintenance logs.',
+      'Organize a 4-zone hygienic barbershop layout (Used Tool Tray, Washing/Cleaning Sink, Barbicide/UV Disinfection Island, and Enclosed Clean Storage) with clean 2.5kVA solar inverter backup power.',
+      'Execute a structured 4-point client intake consultation covering cranial shape, scalp sensitivity, follicle grain direction, and guard preferences.',
+      'Perform weekly preventive equipment teardown: removing blade brackets, clearing internal hair felt, checking cord/battery contacts, and logging sterilization cycles.',
     ],
     toolsAndMaterials: [
-      '2.5kVA Pure Sine Wave Hybrid Solar Inverter & 2.4kWh LiFePO4 battery backup',
-      'Framed 3-Tier Illuminated Barbershop Service Menu & POS/Transfer ledger',
-      'Digital Daily Cashflow & Expense Spreadsheet (70% Profit / ≤30% Overhead rule)',
-      'WhatsApp Business CRM automated 14-day client reminder catalog',
-      'Weekly Clipper Armature & Blade Deep-Clean Maintenance Logbook',
+      '4-Zone Color-Coded Workstation Trays, UV-C Sterilizer Cabinet & fresh Barbicide immersion jars',
+      '2.5kVA Pure Sine Wave Hybrid Solar Inverter & LiFePO4 battery bank for fume-free, quiet workshop power',
+      'Client Scalp & Style Consultation Record Cards (guard sizes, cowlick map, skin sensitivity notes)',
+      'Precision screwdriver, brass blade brush, blade wash solvent & ultrasonic cleaning tray',
+      'First-aid blood-spill biohazard kit, dry-chemical fire extinguisher & freshly laundered microfiber capes',
     ],
     practicalChecklist: [
-      'Audit monthly salon power costs and size a 2.5kVA solar inverter backup to eliminate ~₦90,000/month petrol generator expense',
-      'Publish a 3-Tier Yenagoa VIP Service Menu (Express, Signature Fade, Royal Deluxe) with overhead capped below 30%',
-      'Configure a 14-day WhatsApp Business client rebooking ledger targeting ≥65% repeat retention',
+      'Audit the 4-zone sanitation workflow, verify fresh 1:16 Barbicide dilution, and check UV-C cabinet and solar inverter battery status',
+      'Complete a structured 4-point client consultation card documenting cranial landmarks, scalp health, and exact guard numbers',
+      'Execute a complete weekly clipper blade teardown, solvent wash, tension spring inspection, and 0.3mm–0.5mm re-calibration',
     ],
     scenes: [
       {
         sceneNumber: 1,
         timestamp: '00:00 - 04:15',
-        shotType: 'Wide Modern Yenagoa Salon Floor & 2.5kVA Solar Inverter Wall Shot',
+        shotType: 'Wide Ergonomic Barbershop Floor & 4-Zone Sterilization Island Shot',
         visualDirection:
-          'Camera pans across a bright, silent, solar-powered 4-chair executive barbershop in Yenagoa with a wall-mounted 2.5kVA hybrid inverter powering clippers, UV sterilizers, and LED mirrors.',
+          'Camera pans across a clean, quiet, solar-powered 4-chair barbershop studio in Yenagoa showing hydraulic chairs spaced 1.5m apart, a central Barbicide and UV-C sterilization island, and an organized clean-tool drawer.',
         narrationScriptEn:
-          'Welcome to Week 8: Barbershop Enterprise and Bayelsa Pricing Strategy. Petrol generators burn over 90,000 Naira a month in fuel and drive VIP clients away with noise. Switching to a 2.5kVA solar inverter gives you silent, uninterrupted power and pays for itself inside 10 months.',
+          'Welcome to Week 8: Barbershop Hygiene Operations, Client Consultation, and Workshop Standards. A master workshop separates used tools from disinfected tools across four clear zones and uses clean solar inverter backup so the studio stays quiet, well-lit, and fume-free.',
         narrationScriptPidgin:
-          'Welcome to Week 8: How to Run Profitable Barbershop Business for Bayelsa. Small generator dey chop pass 90,000 Naira fuel every month with plenty noise. When you install 2.5kVA solar inverter, your shop go quiet, light go steady 24/7, and your gain go double.',
-        onScreenCallout: 'POWER ROI: 2.5kVA Solar Inverter Saves ~₦90,000/Month Fuel & Eliminates Downtime',
+          'Welcome to Week 8: Barbershop Clean Operations, Customer Consultation, and Workshop Standards. Correct barbershop dey divide table into four clean zones so dirty tool and clean tool no go jam, and solar inverter dey keep the shop quiet and bright without smoke.',
+        onScreenCallout: 'WORKSHOP ARCHITECTURE: 4-Zone Sterilization Island + Quiet Fume-Free Solar Power',
       },
       {
         sceneNumber: 2,
         timestamp: '04:15 - 08:30',
-        shotType: '3-Tier VIP Menu Board & 30% Overhead Ledger Breakdown Shot',
+        shotType: 'Eye-Level Mirror Consultation & Scalp Assessment Card Shot',
         visualDirection:
-          'Close-up of an illuminated 3-tier menu board (Express ₦2,500 | Signature Fade ₦4,500 | Royal VIP Deluxe ₦8,500) alongside a daily ledger showing ≤30% overhead and ≥70% net margin.',
+          'Barber stands behind the seated client, makes eye contact in the station mirror, palpates the occipital bone, inspects the nape skin, and logs the client’s preferred guard sizes and scalp notes.',
         narrationScriptEn:
-          'Structure a 3-tier menu: Express Cut at 2,500 Naira, Signature Fade at 4,500, and Royal VIP Deluxe with hot towel and facial scrub at 8,500. Keep your daily shop overhead—rent, power, and blades—under 30 percent of gross seat revenue.',
+          'Before switching on a clipper, conduct a 4-point consultation through the front mirror. Confirm the desired fade height, check the scalp and nape for razor-bump sensitivity, note cowlick direction, and record the exact guard numbers on the client care card.',
         narrationScriptPidgin:
-          'Arrange your price menu into three level: Express Cut 2,500, Signature Fade 4,500, and Royal VIP with hot towel and facial for 8,500. Make sure say your shop expense no pass 30 percent of the money wey enter every day.',
-        onScreenCallout: 'FINANCIAL RULE: 3-Tier VIP Menu + Daily Overhead ≤ 30% of Gross Seat Revenue',
+          'Before you on clipper at all, look the customer inside front mirror do proper consultation. Confirm the fade style wey im want, check im back neck whether im skin dey quick get bump, come write im exact comb guard size inside im record card.',
+        onScreenCallout: '4-POINT CONSULTATION: Style Goal → Cranial Shape → Scalp Sensitivity → Guard Record',
       },
       {
         sceneNumber: 3,
         timestamp: '08:30 - 12:30',
-        shotType: 'WhatsApp Business CRM Rebooking & Weekly Maintenance Audit Shot',
+        shotType: 'Macro Weekly Clipper Teardown & Preventive Maintenance Audit Shot',
         visualDirection:
-          'Barber logs a completed client cut on a smartphone WhatsApp Business CRM tag ("14-Day Fade Due") and completes the weekly clipper blade deep-cleaning checklist.',
+          'Instructor unscrews the stationary and moving blades, removes compacted hair felt from the cam follower cavity, soaks the detached metal blades in blade-wash solvent, dries, re-aligns to 0.4mm, and oils.',
         narrationScriptEn:
-          'Top-earning barbers don’t wait for walk-ins. Log every client in WhatsApp Business and send a personal 14-day reminder before their hairline overgrows—maintaining a 65 percent or higher repeat retention rate for year-round financial freedom.',
+          'At the end of the week, perform a full preventive teardown. Remove both blades, clear trapped hair felt from the cam follower, degrease the metal blades in blade wash, dry thoroughly, re-align to a 0.4-millimeter setback, and log your station hygiene audit.',
         narrationScriptPidgin:
-          'Correct master barber no dey fold hand wait for random road customer. Save every customer number for WhatsApp Business, send dem friendly message after 14 days say their chair don ready—na so you go hold 65 percent steady regular customers.',
-        onScreenCallout: 'CRM RETENTION: 14-Day WhatsApp Rebooking Cycle → ≥65% Repeat Clientele',
+          'Every week end, loose your clipper blade comot do full service. Brush comot the hair wey pack inside the engine mouth, wash the iron blade inside blade-wash liquid, dry am well, set the 0.4mm gap back, come oil am make e run like brand new.',
+        onScreenCallout: 'WEEKLY TEARDOWN SOP: Cam Cavity Clean + Blade Wash + 0.4mm Re-Alignment',
       },
     ],
     veoPrompt:
-      'Cinematic 1080p commercial video of a thriving modern solar-powered executive barbershop in Yenagoa, Bayelsa State. The founder reviews a 3-tier VIP service menu and digital tablet cashflow ledger while barbers serve clients under bright LED mirrors.',
+      'Cinematic 1080p instructional video of a modern, spotless barbershop workshop in Yenagoa, Bayelsa State. A master barber conducts a mirror consultation with a client, inspects the sterilization island with blue Barbicide jars and UV cabinet, and performs a macro weekly clipper blade teardown.',
     bayelsaInsight:
-      'A 3-chair solar-powered executive barbershop in Yenagoa (Tombia/Onopa axis) averaging 15 clients per chair daily across a ₦3,500–₦8,500 tiered menu generates ₦1.3M–₦2.2M monthly gross revenue with <25% operating overhead.',
+      'Strict 4-zone workstation hygiene, thorough pre-cut scalp consultations, and weekly clipper blade teardowns prevent cross-contamination and keep equipment running cool and reliable year-round in humid tropical conditions.',
     extraQuizQuestion: {
       id: 'barb-w8-q5',
-      question: 'After how many days should an automated or personal WhatsApp CRM rebooking message be sent to a fade client to maintain a 65%+ repeat retention rate?',
+      question: 'During the weekly preventive clipper teardown (SOP-BARB-08), what must be cleared from the internal cam-follower cavity after removing the stationary and moving blades?',
       options: [
-        'Every 10 to 14 days, right as the skin fade and razor line-up begin to grow out',
-        'Once every 5 years',
-        'Never contact clients or save their booking preferences',
-        'Every 2 hours while they are sleeping',
+        'Compacted hair felt and grease buildup that restrict blade stroke oscillation and overheat the motor',
+        'The copper motor windings and battery cells',
+        'The side taper lever thumb bracket',
+        'Nothing—blades should never be unscrewed for cleaning',
       ],
       correctIndex: 0,
-      explanation: 'A precision fade and line-up shows visible regrowth at 10–14 days; messaging clients on day 12–14 locks in recurring bi-weekly appointments.',
+      explanation: 'Compacted hair felt inside the cam-follower cavity creates drag, reduces blade speed (SPM), and causes the clipper head to overheat if not cleared during weekly teardowns.',
     },
   },
 }
@@ -1297,7 +1297,7 @@ export function resolveCurriculumWeekSpec(
   const bayelsaInsight =
     rw?.bayelsa_insight ||
     structured.roadmap.bayelsa_insights[wk % structured.roadmap.bayelsa_insights.length] ||
-    `In Yenagoa and across Bayelsa State, certified mastery of Week ${wk} (${cleanTitle}) commands premium project and service rates.`
+    `Consistent adherence to Week ${wk} (${cleanTitle}) calibration tolerances, hygiene protocols, and preventive tool maintenance ensures durable, high-precision craftsmanship.`
 
   const scenes: VideoSceneShot[] = [
     {
@@ -1321,11 +1321,11 @@ export function resolveCurriculumWeekSpec(
     {
       sceneNumber: 3,
       timestamp: '08:45 - 13:00',
-      shotType: 'Quality Assurance & Bayelsa Enterprise Delivery Shot',
-      visualDirection: `Instructor performs final diagnostic check ("${checklist[2]}") on the completed Week ${wk} assembly and highlights regional pricing in Bayelsa State.`,
+      shotType: 'Quality Assurance & Craftsmanship Verification Shot',
+      visualDirection: `Instructor performs final diagnostic check ("${checklist[2]}") on the completed Week ${wk} assembly and verifies technical tolerances and tool care standards.`,
       narrationScriptEn: `Finally, complete our third quality checkpoint: ${checklist[2]}. ${bayelsaInsight}`,
       narrationScriptPidgin: `To wrap up Week ${wk} practical, cross-check our number three step: ${checklist[2]}. ${bayelsaInsight}`,
-      onScreenCallout: `FINAL QA & BAYELSA ENTERPRISE STANDARD: ${checklist[2]}`,
+      onScreenCallout: `FINAL QA & CRAFTSMANSHIP STANDARD: ${checklist[2]}`,
     },
   ]
 

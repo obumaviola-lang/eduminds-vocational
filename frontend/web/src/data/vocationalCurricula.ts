@@ -130,7 +130,7 @@ export function getTrackDirectoryMeta(title: string): TrackMeta {
           'Head Anatomy & 4C Texture',
           'Low, Mid & High Fades',
           'Straight Razor Safety',
-          'Bayelsa ₦ Pricing & Ethics',
+          'Workshop Hygiene & Client Care',
         ],
         accentColor: '#06d6a0',
         gradient: 'linear-gradient(145deg, rgba(6,214,160,0.16) 0%, rgba(15,23,42,0.92) 100%)',
@@ -285,7 +285,7 @@ export function getTrackDirectoryMeta(title: string): TrackMeta {
         weeksCount: 8,
         badge: 'Beauty & Personal Care • Bayelsa Focus',
         description:
-          'Professional hair consultation, trichology & scalp therapy, chemical relaxer & keratin smoothing safety, African bridal styling & weaving, custom wig ventilation, and salon enterprise pricing.',
+          'Professional hair consultation, trichology & scalp therapy, chemical relaxer & keratin smoothing safety, African bridal styling & weaving, custom wig ventilation, and salon hygiene operations.',
         highlights: [
           'Trichology & Scalp Therapy',
           'Bridal Weaving & Cornrows',
@@ -581,7 +581,7 @@ Advanced finishing techniques elevate a standard cut into a premium VIP experien
 - Apply relaxer crème swiftly avoiding the scalp; process max 12–15 minutes.
 - Wash with neutralizing shampoo (color-indicator) until lather turns from pink to pure white.
 
-> **Bayelsa Pro Tip:** In Yenagoa wedding and event seasons, offering enhancements + beard sculpting bundles increases daily shop takings by 60%+.`,
+> **Technical Craftsmanship Note:** In humid tropical workshops, proper skin barrier preparation and cool-shot fiber sealing preserve hairline definition and protect scalp health.`,
     sop: 'Use enhancement shield card to keep hairline natural and sharp. Always apply protective base cream prior to chemical relaxers and neutralize until lather indicates white.',
     checklist_items: [
       { id: 7071, order_index: 1, text: 'Apply holding spray foundation along hairline boundary', is_checked: false },
@@ -595,38 +595,39 @@ Advanced finishing techniques elevate a standard cut into a premium VIP experien
     skill_id: 7,
     week_number: 8,
     start_time: 420,
-    title: 'Shop Management, Bayelsa Pricing Strategy & Client Retention',
+    title: 'Barbershop Hygiene Operations, Client Consultation & Workshop Standards',
     description:
-      'Build a thriving barbershop enterprise: daily cashflow ledger accounting, equipment maintenance logs, Yenagoa VIP pricing menus, and client appointment systems.',
+      'Master 4-zone barbershop sanitation workflow, structured 4-point client scalp & style consultations, weekly clipper blade teardown maintenance, and quiet solar-backed workshop operations.',
     stream_url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
     video_url: 'https://www.youtube.com/watch?v=TFOutBiXvFI',
     is_completed: false,
     diagram_url: '/diagrams/barbing/week_8_shop_management.svg',
-    reading_material: `## Week 8: Shop Operations, Pricing Menus & Enterprise Scaling
+    reading_material: `## Week 8: Barbershop Hygiene Operations, Client Consultation & Workshop Standards
 
-Technical excellence paired with disciplined business management creates lifelong financial independence.
+Technical excellence paired with disciplined workstation hygiene, preventive tool maintenance, and structured client consultations defines a master barber.
 
-### 1. Service Menu & Tiered Pricing Architecture
-- **Standard Fade & Edge:** ₦2,500 – ₦3,500
-- **VIP Deluxe (Fade + Beard Sculpt + Hot Towel + Enhancement):** ₦6,000 – ₦10,000
-- **Home Service / Private Booking:** ₦15,000 – ₦25,000
+### 1. The 4-Zone Sanitation & Workstation Workflow
+- **Zone 1 (Used Implements Tray):** Dedicated tray for tools immediately after client service before debris removal.
+- **Zone 2 (Pre-Cleaning Sink & Brush Area):** Nylon and brass brush station for removing all visible hair, oil, and skin debris.
+- **Zone 3 (Chemical & UV-C Disinfection Island):** 1:16 Barbicide immersion jars (10-minute contact time) and 254 nm UV-C cabinet.
+- **Zone 4 (Enclosed Clean Storage):** Covered, dry drawers protecting sanitized clippers, guards, and shears from humidity and dust.
 
-### 2. Daily Shop Hygiene & Maintenance Checklist
-- Disassemble clipper blades weekly; scrub with brass brush and kerosene.
-- Wash barber capes daily in disinfectant detergent.
-- Maintain a daily digital ledger: Track gross income, electricity/generator fuel costs, and supply overheads.
+### 2. Weekly Clipper Teardown & Preventive Maintenance Checklist
+- Unscrew stationary and moving blades weekly; clear compacted hair felt from the cam-follower cavity.
+- Degrease metal blades in blade-wash solvent, dry thoroughly, re-align to a **0.3mm–0.5mm parallel setback**, and lubricate with 3 drops of clipper oil.
+- Launder microfiber barber capes daily in disinfectant detergent and always use a fresh disposable neck strip for every client.
 
-### 3. Client Retention & WhatsApp Booking Flow
-- Save every client contact: "Name - Preferred Cut - Birthday".
-- Send a personalized reminder every 10–14 days: *"Hey Chief, your fresh fade is due this Friday at 3 PM. Shall I reserve your chair?"*
+### 3. Structured 4-Point Client Intake Consultation
+- **Cranial & Follicle Assessment:** Palpate the occipital bone and parietal ridge; inspect the nape for razor-bump sensitivity.
+- **Technical Style Record:** Log the client's preferred guard numbers, fade height, and hairline geometry on their consultation card.
 
-> **Bayelsa Pro Tip:** Reliability is everything. Having an inverter power backup or quiet generator during public power outages makes your shop the bustling oasis on the street.`,
-    sop: 'Maintain daily shop ledger recording revenue, generator fuel expense, and sanitized cape rotation. Follow up with clients every 14 days via WhatsApp.',
+> **Technical Craftsmanship Note:** Operating your workstation with a clean 2.5kVA solar inverter backup keeps task lighting bright and clippers running smoothly in a quiet, fume-free environment.`,
+    sop: 'Segregate workstation into 4 distinct sanitation zones, complete a 4-point pre-service scalp consultation card, and perform weekly clipper blade teardown and 0.4mm re-calibration.',
     checklist_items: [
-      { id: 7081, order_index: 1, text: 'Establish clear tiered pricing menu for salon services and VIP packages', is_checked: false },
-      { id: 7082, order_index: 2, text: 'Set up daily revenue and operational expense ledger sheet', is_checked: false },
-      { id: 7083, order_index: 3, text: 'Implement weekly clipper motor teardown and deep-cleaning schedule', is_checked: false },
-      { id: 7084, order_index: 4, text: 'Create automated 14-day WhatsApp client rebooking workflow', is_checked: false },
+      { id: 7081, order_index: 1, text: 'Audit 4-zone workstation sanitation separation and fresh 1:16 Barbicide immersion jars', is_checked: false },
+      { id: 7082, order_index: 2, text: 'Complete 4-point client consultation card logging cranial shape, scalp health, and guard sizes', is_checked: false },
+      { id: 7083, order_index: 3, text: 'Execute weekly clipper blade teardown, cam-cavity cleaning, and 0.4mm parallel re-alignment', is_checked: false },
+      { id: 7084, order_index: 4, text: 'Verify laundered cape rotation, disposable neck-strip stock, and biohazard sharps container', is_checked: false },
     ],
   },
 ]
@@ -733,18 +734,18 @@ function generateHairdressingData(skillId: number, title: string): StructuredTra
     },
     {
       week: 8,
-      title: 'Salon Enterprise, VIP Bridal Packages, Pricing & Bayelsa Client Retention',
-      desc: 'Setting up a professional beauty salon: equipment amortization, Yenagoa VIP bridal packages, daily revenue bookkeeping, and client retention.',
-      sop: 'Maintain daily inventory logs for chemical stock and provide written bridal contracts with 50% booking deposit.',
-      objectives: ['Design tiered salon pricing and VIP bridal service packages', 'Manage daily salon financial cashflow', 'Implement WhatsApp client rebooking schedules'],
-      activities: ['Draft full salon service menu with Yenagoa competitive rates', 'Create bridal party styling contract template', 'Set up automated client birthday and maintenance reminder flow'],
-      checklist: ['Publish tiered salon service pricing menu', 'Draft bridal contract and deposit terms', 'Implement daily sanitation and inventory ledger', 'Set up 3-week automated client rebooking system'],
+      title: 'Salon Hygiene Operations, Tool Sterilization & Client Care Standards',
+      desc: 'Managing a hygienic beauty salon: 4-zone tool sterilization, chemical stock safety logs, thorough scalp consultations, and aftercare guidance.',
+      sop: 'Maintain daily sterilization logs for all chemical and thermal tools and conduct pre-service scalp and strand sensitivity assessments.',
+      objectives: ['Organize 4-zone salon sanitation and tool sterilization stations', 'Conduct structured client scalp and hair porosity consultations', 'Execute weekly thermal tool and shear preventive maintenance'],
+      activities: ['Set up a 4-zone salon decontamination and clean-storage station', 'Complete client trichology and styling consultation cards', 'Perform weekly shear tension tuning and thermal iron plate cleaning'],
+      checklist: ['Verify 4-zone salon sanitation layout', 'Complete client scalp & strand consultation record', 'Implement daily tool disinfection and chemical safety log', 'Inspect and clean thermal styling instruments'],
     },
   ]
 
   return buildStructuredPackage('hairdressing', skillId, title, 'Personal Services', weeksData, [
-    'Premium bridal styling and custom lace wig services command the highest revenue margins in Bayelsa salons.',
-    'Flawless hygiene and scalp care build client trust and long-term brand loyalty.',
+    'Thorough strand porosity testing and tension-free braiding techniques protect client hair health and prevent traction damage.',
+    'Flawless hygiene and scalp care build lasting client confidence and technical excellence.',
   ])
 }
 
@@ -815,12 +816,12 @@ function generateMarineEngineData(skillId: number, title: string): StructuredTra
     },
     {
       week: 8,
-      title: 'Riverine Transport Operations, Spares Inventory & Marine Enterprise',
-      desc: 'Managing a marine repair workshop in Niger Delta waterways: spare parts sourcing, emergency tow recovery, customer boat maintenance plans.',
+      title: 'Riverine Preventive Maintenance, Spares Inventory & Emergency Diagnostics',
+      desc: 'Managing a marine repair workshop in Niger Delta waterways: spare parts organization, emergency on-water diagnostics, and preventive engine maintenance schedules.',
       sop: 'Maintain a mobile river emergency toolkit with spare impeller, fuel filters, spark plugs, prop shear pins, and waterproof multimeter.',
-      objectives: ['Establish spare parts supply pipeline in Bayelsa', 'Price overhaul services and preventive contracts', 'Manage waterway safety and rescue protocols'],
-      activities: ['Assemble riverine marine emergency diagnostic kit', 'Draft client maintenance service agreement', 'Calculate workshop labor rates and parts markup margins'],
-      checklist: ['Audit workshop mobile breakdown kit', 'Create customer boat engine service logbook', 'Set standardized service labor price list', 'Review environmental fuel waste disposal protocols'],
+      objectives: ['Organize critical marine spare parts and diagnostic tools', 'Execute 100-hour preventive maintenance overhaul schedules', 'Manage waterway safety and emergency recovery protocols'],
+      activities: ['Assemble riverine marine emergency diagnostic kit', 'Complete 100-hour outboard preventive service logbook', 'Verify environmental fuel and gear-oil waste containment'],
+      checklist: ['Audit workshop mobile breakdown kit', 'Create boat engine 100-hour preventive service logbook', 'Verify torque and corrosion protection on all critical fasteners', 'Review environmental fuel waste disposal protocols'],
     },
   ]
 
@@ -897,18 +898,18 @@ function generateAquacultureData(skillId: number, title: string): StructuredTrac
     },
     {
       week: 8,
-      title: 'Bayelsa Fish Aggregation, Cold-Chain Transport & Farm Business',
-      desc: 'Direct farm-gate wholesale, cold-chain live haulage, supply contracts with Yenagoa hotels/restaurants, and fish farm financial ledger.',
-      sop: 'Keep live transport tanks aerated with 12V DC battery air stones; fast fish for 24 hours prior to live transit to prevent water fouling.',
-      objectives: ['Establish direct sales contracts with hospitality vendors', 'Fast and pack live fish for transport without mortality', 'Maintain complete production cost ledger'],
-      activities: ['Fast harvest batch for 24 hours', 'Pack live catfish into oxygenated transport containers', 'Draft comprehensive fish crop profit/loss ledger'],
-      checklist: ['Confirm 24-hour pre-harvest fasting', 'Test live transport aerator battery', 'Weigh final harvest crop batch', 'Update farm revenue and expense ledger'],
+      title: 'Harvest Grading, Oxygenated Live-Haulage & Pond Biosecurity Standards',
+      desc: 'Hygienic harvest grading, cold-chain and aerated live-fish transport, dissolved oxygen stabilization during transit, and between-cycle pond disinfection.',
+      sop: 'Keep live transport tanks aerated with 12V DC battery air stones; fast fish for 24 hours prior to live transit to prevent ammonia water fouling.',
+      objectives: ['Execute low-stress fish harvest and size grading', 'Fast and pack live fish for oxygenated transport without mortality', 'Sanitize and sun-dry drained ponds between production cycles'],
+      activities: ['Fast harvest batch for 24 hours', 'Pack live catfish into oxygenated transport containers', 'Complete pond bottom liming and biosecurity disinfection log'],
+      checklist: ['Confirm 24-hour pre-harvest fasting', 'Test live transport aerator battery and dissolved oxygen', 'Weigh and grade final harvest batch by size class', 'Complete post-harvest pond disinfection checklist'],
     },
   ]
 
   return buildStructuredPackage('aquaculture', skillId, title, 'Agriculture', weeksData, [
-    'Catfish grow 25% faster in Bayelsa’s warm tropical ambient waters when morning dissolved oxygen is kept above 5 mg/L.',
-    'Smoking fish using local mangrove hardwood or coconut husks gives Yenagoa buyers the distinct aromatic flavor they pay top naira for.',
+    'Catfish grow 25% faster in warm tropical ambient waters when morning dissolved oxygen is kept above 5 mg/L.',
+    'Smoking fish using dry hardwood in temperature-controlled kilns (<12% moisture) ensures long shelf life and hygienic preservation.',
   ])
 }
 
@@ -979,12 +980,12 @@ function generateWeldingData(skillId: number, title: string): StructuredTrackDat
     },
     {
       week: 8,
-      title: 'Non-Destructive Testing (NDT), Visual Defect Logs & Job Sizing',
-      desc: 'Visual inspection standards (AWS D1.1), liquid dye penetrant testing (PT), identifying porosity/undercut, and steel fabrication estimating.',
-      sop: 'Apply dye penetrant cleaner, penetrant spray (10 min dwell), remove excess, and apply white developer to expose cracks.',
-      objectives: ['Inspect welds to AWS visual acceptance criteria', 'Perform 3-step dye penetrant test for surface flaws', 'Calculate steel tonnage, electrode weight, and job pricing'],
-      activities: ['Conduct visual inspection log of test weldments', 'Perform dye penetrant examination on pipe weld seam', 'Calculate bill of quantities (BOQ) for commercial steel gate fabrication'],
-      checklist: ['Apply dye penetrant cleaner and wipe dry', 'Spray red dye penetrant with 10 min dwell time', 'Apply white developer spray and inspect for red bleed indications', 'Draft fabrication project quote'],
+      title: 'Non-Destructive Testing (NDT), Visual Defect Logs & Structural Quality Control',
+      desc: 'Visual inspection standards (AWS D1.1), liquid dye penetrant testing (PT), identifying porosity/undercut, and structural weld quality documentation.',
+      sop: 'Apply dye penetrant cleaner, penetrant spray (10 min dwell), remove excess, and apply white developer to expose surface micro-cracks.',
+      objectives: ['Inspect welds to AWS D1.1 visual acceptance criteria', 'Perform 3-step dye penetrant test for surface flaws', 'Compile structural material cut-lists and weld inspection certificates'],
+      activities: ['Conduct visual inspection log of test weldments', 'Perform dye penetrant examination on pipe weld seam', 'Prepare structural steel cut-list and dimensional tolerance report'],
+      checklist: ['Apply dye penetrant cleaner and wipe dry', 'Spray red dye penetrant with 10 min dwell time', 'Apply white developer spray and inspect for red bleed indications', 'Complete AWS D1.1 weld quality inspection report'],
     },
   ]
 
@@ -1143,17 +1144,17 @@ function generateFashionData(skillId: number, title: string): StructuredTrackDat
     },
     {
       week: 8,
-      title: 'Fashion Collection Production, Costing & Client Delivery',
-      desc: 'Small-batch apparel production workflow, fabric yield calculation, overhead cost formula, garment packaging, and boutique branding.',
-      sop: 'Calculate selling price: (Materials + Labor + Overhead) × Markup Factor (1.4–1.8). Never guess production prices.',
-      objectives: ['Calculate fabric yields and cut layout consumption', 'Price bespoke garments using professional costing formulas', 'Package and present finished garments with brand labels and care tags'],
-      activities: ['Draft bill of materials (fabric, lining, zipper, buttons, thread, interfacing)', 'Calculate accurate pricing sheet for bespoke Nigerian traditional attire (Agbada/Senator suit/Iro & Buba)', 'Attach branded woven labels and press garment into garment carrier bag'],
-      checklist: ['Audit completed garment for loose thread tails and chalk marks', 'Verify functional buttonholes and zipper smooth operation', 'Calculate final production cost and client invoice', 'Package garment in breathable branded dust cover bag'],
+      title: 'Garment Quality Control, Final Finishing & Atelier Workshop Standards',
+      desc: 'Small-batch apparel quality inspection, fabric yield layout optimization, seam tension verification, garment pressing, and protective packaging.',
+      sop: 'Inspect every finished garment inside-out on a dress form under 5000K daylight LEDs to verify seam symmetry, secure closures, and zero loose threads.',
+      objectives: ['Calculate fabric yields and optimize marker cut-layout efficiency', 'Perform 12-point garment quality assurance and symmetry inspections', 'Finish and package bespoke garments with care labels and dust covers'],
+      activities: ['Prepare full bill of materials (fabric, lining, zipper, buttons, thread, interfacing)', 'Conduct 12-point quality control audit on completed traditional attire (Agbada/Senator suit/Iro & Buba)', 'Attach woven care labels and steam-press garment into breathable dust cover'],
+      checklist: ['Audit completed garment for loose thread tails and chalk marks', 'Verify functional buttonholes and zipper smooth operation', 'Confirm hem level and seam press symmetry on dress form', 'Package garment in breathable protective dust cover bag'],
     },
   ]
 
   return buildStructuredPackage('fashion', skillId, title, 'Creative', weeksData, [
-    'Traditional Niger Delta ceremonial attires (e.g. George fabrics and Senator suits) command premium pricing in Yenagoa when finished with invisible seams.',
+    'Traditional Niger Delta ceremonial attires (such as George fabrics and Senator suits) achieve superior drape and longevity when finished with enclosed French or flat-felled seams.',
     'Always fuse interfacing with high heat and steady pressure — humidity will cause bubbles on collars if poorly fused.',
   ])
 }
@@ -1307,18 +1308,18 @@ function generateCateringData(skillId: number, title: string): StructuredTrackDa
     },
     {
       week: 8,
-      title: 'Food Costing, Vendor Procurement & Catering Enterprise',
-      desc: 'Recipe costing sheets, Yield Percentage (Edible Portion vs As-Purchased), wholesale ingredient procurement in local markets, and catering business contracts.',
-      sop: 'Calculate Food Cost Percentage: Target 28%–32% of menu price to guarantee healthy catering profit margins.',
-      objectives: ['Calculate ingredient yield percentage and waste factor', 'Create automated Excel/Digital costing sheets for custom catering menus', 'Draft comprehensive catering client contract with deposit milestones'],
-      activities: ['Conduct market price survey for bulk food staples in Yenagoa Swali Market', 'Build recipe cost sheet for a 100-guest wedding banquet menu', 'Draft formal catering quotation and service contract with 70% deposit terms'],
-      checklist: ['Calculate recipe portion costs down to spice level', 'Apply 30% food cost multiplier to determine selling price', 'Include staff labor, transportation, and equipment rental line items', 'Draft client contract with cancellation and payment milestone terms'],
+      title: 'Kitchen Hygiene Audits, Portion Standardization & Cold-Chain Storage',
+      desc: 'Standardized recipe portioning sheets, Yield Percentage (Edible Portion vs As-Purchased), FIFO cold-storage rotation, and post-service kitchen deep-sanitation.',
+      sop: 'Enforce First-In, First-Out (FIFO) date-labeled cold storage below 4°C and sanitize all prep stations with 200 ppm food-grade chlorine after every service.',
+      objectives: ['Calculate ingredient yield percentage (Edible Portion vs. As-Purchased weight)', 'Standardize portion weights using digital kitchen scales for consistent nutrition and plating', 'Execute full commercial kitchen deep-sanitation and cold-chain temperature logging'],
+      activities: ['Measure raw-to-cooked yield ratios for meats, fish, and grains using digital scales', 'Standardize 100-guest banquet portion weights and food allergen labels', 'Perform end-of-week deep degreasing and 200 ppm chlorine sanitization of all prep surfaces'],
+      checklist: ['Verify Edible Portion (EP) vs. As-Purchased (AP) yield weights on digital scale', 'Label all cold-storage containers with preparation dates for FIFO rotation', 'Confirm refrigerator (<4°C) and freezer (<-18°C) temperature logs', 'Complete 200 ppm chlorine surface sanitization and utensil sterilization'],
     },
   ]
 
   return buildStructuredPackage('catering', skillId, title, 'Hospitality', weeksData, [
-    'Fresh river fish and periwinkles sourced directly from Yenagoa waterside markets give local soups the distinct taste clients expect.',
-    'Party Jollof rice prepared with foil-steaming techniques commands premium catering rates for Niger Delta weddings and corporate summits.',
+    'Fresh river fish and periwinkles sourced from local waterside markets require immediate ice-slurry chilling (<4°C) to preserve texture and food safety.',
+    'Party Jollof rice prepared with tight foil steam-locking achieves uniform grain gelatinization without excess liquid.',
   ])
 }
 
@@ -1372,35 +1373,35 @@ function generateGeneralData(skillId: number, title: string): StructuredTrackDat
     {
       week: 6,
       title: 'Local Supply Chain, Parts Sourcing & Inventory Control',
-      desc: 'Managing spare parts inventory, evaluating vendor quality, procurement logistics in Bayelsa State, and avoiding counterfeit components.',
-      sop: 'Verify authenticity stamps and test replacement parts before installing on client equipment.',
-      objectives: ['Establish reliable spare parts supplier relationships', 'Implement inventory minimum-stock thresholds', 'Detect counterfeit parts and sub-standard materials'],
-      activities: ['Conduct local supplier audit', 'Create minimum-maximum inventory ledger', 'Inspect and test incoming parts stock'],
-      checklist: ['Verify manufacturer authenticity marks', 'Check inventory reorder points', 'Store parts in climate-controlled shelving', 'Record supplier warranty terms'],
+      desc: 'Managing spare parts inventory, evaluating component quality, moisture-protected storage in humid climates, and avoiding counterfeit parts.',
+      sop: 'Verify authenticity stamps and test replacement parts before installing on equipment.',
+      objectives: ['Organize technical spare parts storage', 'Implement inventory minimum-stock thresholds', 'Detect counterfeit parts and sub-standard materials'],
+      activities: ['Conduct technical component quality audit', 'Create organized parts storage ledger', 'Inspect and test incoming parts stock'],
+      checklist: ['Verify manufacturer authenticity marks', 'Check inventory reorder points', 'Store parts in climate-controlled shelving', 'Record component technical specifications'],
     },
     {
       week: 7,
-      title: 'Customer Service, Communication & Jobsite Ethics',
-      desc: 'Professional communication, client consultation, explaining technical diagnostics clearly, pricing transparency, and building trust.',
-      sop: 'Provide clients with itemized written estimates and obtain signed approvals before beginning non-routine work.',
-      objectives: ['Communicate technical issues clearly to non-technical clients', 'Handle customer inquiries with transparency', 'Maintain workplace professionalism and ethics'],
-      activities: ['Roleplay client intake and consultation', 'Draft transparent job estimate with parts and labor breakdown', 'Practice customer objection and dispute resolution'],
-      checklist: ['Deliver clear initial consultation', 'Provide written itemized estimate', 'Obtain signed customer work order', 'Follow up after service delivery'],
+      title: 'Client Consultation, Technical Documentation & Jobsite Ethics',
+      desc: 'Professional communication, client consultation, explaining technical diagnostics clearly, safety documentation, and workshop ethics.',
+      sop: 'Document pre-service technical inspections and obtain client sign-off on scope of work before beginning non-routine procedures.',
+      objectives: ['Communicate technical diagnostics clearly to clients', 'Document thorough pre-work inspection checklists', 'Maintain workplace professionalism and safety ethics'],
+      activities: ['Conduct structured client intake and diagnostic consultation', 'Complete technical scope-of-work and safety checklist', 'Practice post-service care and maintenance briefing'],
+      checklist: ['Deliver clear initial technical consultation', 'Complete written diagnostic inspection sheet', 'Confirm client understanding of care instructions', 'Log completed service in workshop register'],
     },
     {
       week: 8,
-      title: 'Enterprise Management, Pricing Strategy & Scaling',
-      desc: 'Starting and running a vocational business: daily cash accounting, tax compliance, marketing strategies, and scaling with apprentices.',
-      sop: 'Maintain daily income and expense ledgers and set aside 15% of net profit for equipment maintenance and business reinvestment.',
-      objectives: ['Calculate profitable service pricing menus', 'Manage daily business cashflow ledgers', 'Structure apprentice training workflows'],
-      activities: ['Build comprehensive business financial model', 'Create marketing campaign on social platforms and WhatsApp', 'Draft apprentice onboarding safety syllabus'],
-      checklist: ['Establish tiered service pricing menu', 'Maintain daily cashbook ledger', 'Review business emergency savings reserve', 'Implement client follow-up system'],
+      title: 'Workshop Hygiene Operations, Quality Assurance & Master Standards',
+      desc: 'Organizing a high-standard technical workshop: 4-zone sanitation, preventive tool calibration logs, apprentice safety supervision, and final quality audits.',
+      sop: 'Enforce daily workstation sanitation, weekly precision tool re-calibration, and multi-point final quality verification on every completed job.',
+      objectives: ['Organize a clean, hazard-free 4-zone workshop layout', 'Maintain weekly precision tool calibration logs', 'Supervise apprentice safety and quality assurance standards'],
+      activities: ['Conduct full workshop hygiene and electrical safety audit', 'Perform weekly teardown, cleaning, and calibration of primary tools', 'Guide apprentices through a standardized quality control checklist'],
+      checklist: ['Verify 4-zone workshop cleanliness and tool storage', 'Complete weekly tool teardown and calibration log', 'Inspect fire extinguisher, first-aid kit, and PPE stations', 'Sign off on final multi-point craftsmanship quality audit'],
     },
   ]
 
   return buildStructuredPackage('general', skillId, title, 'General', weeksData, [
-    'Strong work ethic and transparent pricing build long-term repeat business across Bayelsa communities.',
-    'Regular maintenance and quality tools prevent costly jobsite downtime.',
+    'Rigorous adherence to hygiene protocols and precision tool calibration builds lasting craftsmanship excellence.',
+    'Regular preventive maintenance and dry storage prevent equipment downtime in humid tropical environments.',
   ])
 }
 

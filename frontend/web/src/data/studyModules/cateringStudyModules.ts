@@ -1,4 +1,4 @@
-import type { StudyModuleData } from './types'
+﻿import type { StudyModuleData } from './types'
 
 export const CATERING_STUDY_MODULES: StudyModuleData[] = [
   {
@@ -41,7 +41,6 @@ export const CATERING_STUDY_MODULES: StudyModuleData[] = [
       marketInsight:
         'High ambient humidity and tropical heat in the Niger Delta dramatically accelerate bacterial spoilage of fresh seafood and poultry. Caterers who use calibrated digital probe thermometers and insulated cooler boxes maintain 100% food safety during outdoor event catering.',
       equipmentSourcingTip: 'Buy NSF-certified stainless steel digital probe thermometers and commercial food-grade Cambro containers in Port Harcourt or Yenagoa restaurant supply hubs.',
-      pricingGuidelineNgn: '₦10,000 – ₦25,000 commercial kitchen food safety audit and staff training certification.',
     },
     vocabulary: [
       {
@@ -115,7 +114,6 @@ Food safety is the sacred trust between the culinary artist and the dining guest
       marketInsight:
         'Uniformly diced vegetables and rich bone stocks separate luxury hotel banquet food from ordinary canteen cooking. Oil and gas offshore catering contractors require certified culinary knife proficiencies for executive mess staff.',
       equipmentSourcingTip: 'Invest in 8-inch high-carbon German or Japanese stainless steel chef knives (Victorinox, Wüsthof, Mercer).',
-      pricingGuidelineNgn: '₦8,000 – ₦18,000 per plate for executive 4-course dining featuring classical stock sauces.',
     },
     vocabulary: [
       {
@@ -189,7 +187,6 @@ Precision cutting and deep, slow-simmered stocks provide the visual elegance and
       marketInsight:
         'Authentic, high-end Niger Delta Native Soup banquets (Fisherman soup, Banga & Native Starch) are the highest margin catering menu items for gubernatorial banquets, traditional weddings, and oil executive galas in Yenagoa.',
       equipmentSourcingTip: 'Source live mangrove crabs, fresh giant tiger prawns, and yellow Cameroon peppers directly from coastal fishermen at Swali jetty.',
-      pricingGuidelineNgn: '₦12,000 – ₦25,000 per portion for luxury Niger Delta Fisherman Soup with king prawns and crab.',
     },
     vocabulary: [
       {
@@ -260,7 +257,6 @@ Mastering regional heritage dishes with modern fine-dining plating elevates loca
       marketInsight:
         'Caterers who can flawlessly execute 1,000-guest Party Jollof rice with consistent smoky flavor and zero mushy grains dominate Bayelsa political rally and wedding catering contracts.',
       equipmentSourcingTip: 'Invest in heavy cast-aluminum Nigerian cauldrons (Pot Size 20, 25, 30) and high-output industrial gas burners.',
-      pricingGuidelineNgn: '₦3,500 – ₦7,500 per guest banquet package including proteins, salads, and drinks.',
     },
     vocabulary: [
       {
@@ -327,7 +323,6 @@ Executing hundreds of portions of perfectly seasoned, non-soggy Nigerian Party J
       marketInsight:
         'Small chops packs (Puff puff, samosa, spring roll, mosa, peppered gizzard) have the highest profit margin (up to 65%) in the catering industry. Operating an online small chops delivery kitchen requires minimal startup capital.',
       equipmentSourcingTip: 'Buy countertop double-tank commercial electric fryers with thermostat temperature control.',
-      pricingGuidelineNgn: '₦1,500 – ₦3,500 per VIP small chops cocktail box.',
     },
     vocabulary: [
       {
@@ -396,7 +391,6 @@ Mastering pastry textures and small chops presentation delivers consistent high-
       marketInsight:
         'Expats, multinational oil executives, and corporate clients in Bayelsa demand diverse menus combining Continental steak/pasta dishes with upscale grilled seafood platters. Chefs with Continental mastery command top salaries.',
       equipmentSourcingTip: 'Procure cast-iron grill pans and heavy-duty stainless steel outdoor charcoal barbecue smokers.',
-      pricingGuidelineNgn: '₦15,000 – ₦35,000 for Continental ribeye steak or jumbo grilled seafood platter.',
     },
     vocabulary: [
       {
@@ -469,7 +463,6 @@ Versatility across classical European sauces and bold African charcoal grills es
       marketInsight:
         'In Bayelsa’s tropical climate, outdoor event ice melts twice as fast. Caterers who invest in heavy-duty commercial rotomolded coolers (like Coleman or Yeti) and clean bag-ice suppliers provide cold drinks that leave a lasting positive impression.',
       equipmentSourcingTip: 'Rent or purchase heavy-gauge 9-liter rectangular roll-top stainless steel chafing dishes in bulk.',
-      pricingGuidelineNgn: '₦200,000 – ₦650,000 banquet equipment rental and logistics management fee.',
     },
     vocabulary: [
       {
@@ -508,70 +501,67 @@ Flawless logistics ensure that food prepared in the kitchen arrives piping hot a
     trackSlug: 'catering',
     skillId: 8,
     weekNumber: 8,
-    title: 'Catering Business Economics, Menu Engineering, Pricing Formulas & Event Contracts',
-    subtitle: 'Costing recipes (Food Cost % targets), negotiating client contracts, managing kitchen labor, and scaling an event brand.',
+    title: 'Kitchen Hygiene Audits, Portion Standardization & Cold-Chain Storage',
+    subtitle: 'Standardizing recipe portion yields (EP vs. AP), FIFO cold-storage temperature control, and post-service commercial kitchen deep-sanitation.',
     estimatedReadTimeMinutes: 8,
     overview:
-      'Transform culinary passion into a profitable catering enterprise. Learn recipe costing sheets, food cost percentage targets (28%-32%), event contracts, liability clauses, and building a high-margin brand.',
+      'Master commercial kitchen hygiene operations, Edible Portion (EP) vs. As-Purchased (AP) yield testing, digital portion scale standardization, and FIFO cold-chain management.',
     keyTakeaways: [
-      'Target a Food Cost Percentage between 28% and 32% of the selling price for sustainable profitability.',
-      'Never cater an event without a signed catering agreement and a minimum 70% non-refundable deposit.',
-      'Menu Engineering categorizes dishes into Stars (High Profit, High Popularity), Plowhorses, Puzzles, and Dogs.',
+      'Measure Edible Portion (EP) versus As-Purchased (AP) weight on digital scales to guarantee uniform banquet portioning.',
+      'Enforce First-In, First-Out (FIFO) date-labeled cold storage below 4°C for chilled goods and below -18°C for frozen proteins.',
+      'Sanitize all stainless-steel prep tables, cutting boards, and utensils with 200 ppm food-grade chlorine solution after every shift.',
     ],
     technicalSops: [
       {
         stepNumber: 1,
-        title: 'Itemized Recipe Costing Sheet Calculation',
-        action: 'List every ingredient down to grams/spices; calculate cost per portion ($Total Ingredient Cost \\div Yield$); divide by target food cost percentage ($0.30$) to determine menu selling price.',
-        caution: 'Always account for gas fuel, cleaning chemicals, and delivery transport in operating overhead.',
-        standardMetric: 'Maximum 30% food cost ratio.',
+        title: 'Edible Portion (EP) Yield & Portion Scale Verification',
+        action: 'Weigh raw ingredients before and after trimming/peeling to record true Edible Portion yield; portion cooked proteins and starches using a tared digital gram scale.',
+        caution: 'Always calibrate digital scales to 0g before portioning banquet pans.',
+        standardMetric: '100% uniform gram weight across all plated portions.',
       },
       {
         stepNumber: 2,
-        title: 'Catering Service Agreement & Milestone Sign-Off',
-        action: 'Issue formal legal contract detailing guest headcount, menu selection, service hours, overtime hourly fee, cancellation policy, and payment milestones (70% on booking, 30% 72 hours before event).',
-        caution: 'Never allow clients to pay final balance on the wedding day after food is served.',
-        standardMetric: '100% full payment cleared 72 hours prior to kitchen prep.',
+        title: 'FIFO Cold-Chain & 200 ppm Chlorine Deep-Sanitation Audit',
+        action: 'Label all prepped containers with preparation date and time, verify refrigerator (<4°C) and freezer (<-18°C) thermometers, and sanitize prep surfaces with 200 ppm chlorine.',
+        caution: 'Never store raw meats or fish above ready-to-eat foods inside walk-in coolers.',
+        standardMetric: 'Zero cross-contamination and 100% temperature log compliance.',
       },
     ],
     safetyAndSanitation: [
-      'Maintain comprehensive commercial liability insurance for large corporate events.',
-      'Keep backup emergency generator and water filtration tanks for central prep kitchen.',
+      'Maintain daily refrigerator and freezer temperature logs signed at opening and closing.',
+      'Keep backup potable water filtration tanks and clean handwashing stations stocked with antibacterial soap.',
     ],
     bayelsaIndustrySpotlight: {
-      locationFocus: 'Yenagoa wedding industry, corporate government tenders, annual festival galas',
+      locationFocus: 'Commercial Kitchens, Hospitality Training Labs & Banquet Prep Centers',
       marketInsight:
-        'A reputable catering brand handling 4 wedding banquets per month in Bayelsa can generate between ₦4M and ₦12M in gross revenue. Standardizing recipe yield sheets prevents the common kitchen shrinkage and theft that bankrupts amateur caterers.',
-      equipmentSourcingTip: 'Use digital catering software and spreadsheet templates on laptops to calculate instant guest quotations.',
-      pricingGuidelineNgn: '₦1.5M – ₦6.5M total contract value for 300 to 800 guest wedding banquets.',
+        'Standardizing recipe yield sheets and enforcing strict FIFO cold-chain storage below 4°C prevents spoilage and ensures every guest receives identical culinary quality.',
+      equipmentSourcingTip: 'Use stainless-steel digital portion scales and waterproof probe thermometers for accurate kitchen yield and temperature verification.',
     },
     vocabulary: [
       {
-        term: 'Food Cost Percentage',
-        definition: 'The ratio of raw food ingredient costs to the revenue generated by selling those food items.',
-        localContext: '$$\\text{Food Cost \\%} = \\frac{\\text{Raw Food Cost}}{\\text{Selling Price}} \\times 100$$. Should be 28%–32%.',
+        term: 'Yield Percentage (EP / AP)',
+        definition: 'The ratio of usable Edible Portion (EP) weight after trimming and cooking compared to the raw As-Purchased (AP) weight.',
+        localContext: 'Essential metric for calculating exact raw ingredient weights needed for 100-guest banquets.',
       },
       {
-        term: 'Menu Engineering',
-        definition: 'The interdisciplinary study of menu design, profitability, and customer psychology to maximize restaurant revenue.',
-        localContext: 'Highlighting high-margin native seafood specialties on wedding menus.',
+        term: 'FIFO (First-In, First-Out)',
+        definition: 'A food safety inventory rotation system ensuring older stock is used before newer deliveries.',
+        localContext: 'Prevents ingredient spoilage in high-humidity tropical kitchens.',
       },
     ],
     markdownBody: `
-## Week 8: Catering Business Economics & Menu Engineering
+## Week 8: Kitchen Hygiene Audits, Portion Standardization & Cold-Chain Storage
 
-A chef who understands numbers, food costing, and contracts builds a multi-million Naira culinary enterprise.
+A master culinary specialist combines flavor craftsmanship with disciplined yield measurement, portion consistency, and hospital-grade kitchen sanitation.
 
-### 1. The Professional Catering Pricing Formula
-$$\\text{Selling Price per Plate} = \\frac{\\text{Raw Ingredient Cost per Plate}}{\\text{Target Food Cost \\% (e.g. 0.30)}}$$
-- If raw ingredients for a 3-course plate cost **₦1,500**, then:
-  $$\\text{Selling Price} = \\frac{1500}{0.30} = ₦5,000$$
-- This leaves **₦3,500 (70%)** to cover kitchen labor (20%), operating overhead/fuel (15%), and net company profit (35%).
+### 1. Edible Portion (EP) vs. As-Purchased (AP) Yield Formula
+$$\\text{Yield \\%} = \\frac{\\text{Edible Portion Weight (EP)}}{\\text{As-Purchased Weight (AP)}} \\times 100$$
+- Trimming bones, skin, and shells reduces raw weight; measuring true EP yield ensures accurate batch scaling for 50 to 200 guests.
 
-### 2. Mandatory Contract Clauses for Event Caterers
-- **Guaranteed Headcount Clause:** Final guest count locked 7 days prior. Client pays for full guaranteed count even if fewer guests attend.
-- **Overtime Service Fee:** ₦20,000 per hour for service exceeding contracted schedule.
-- **Force Majeure & Weather Clause:** Client provides covered waterproof tents for buffet line in outdoor rain events.
+### 2. Commercial Kitchen Deep-Sanitation Checklist
+- **Cold-Chain Storage:** Refrigerators below 4°C, freezers below -18°C, with raw proteins on the bottom shelf.
+- **Surface Disinfection:** Degrease with hot detergent water, rinse, and sanitize with **200 ppm food-grade chlorine** for 60 seconds air-dry contact time.
+- **Allergen & Date Labeling:** Mark every storage Gastronorm pan with item name, prep date, and allergen icons.
     `,
   },
 ]

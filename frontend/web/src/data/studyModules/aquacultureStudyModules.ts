@@ -1,4 +1,4 @@
-import type { StudyModuleData } from './types'
+﻿import type { StudyModuleData } from './types'
 
 export const AQUACULTURE_STUDY_MODULES: StudyModuleData[] = [
   {
@@ -50,7 +50,6 @@ export const AQUACULTURE_STUDY_MODULES: StudyModuleData[] = [
       locationFocus: 'Otuoke, Sagbama & Yenagoa Agricultural Belts',
       marketInsight: 'High freshwater availability along delta tributaries creates strong profit margins for commercial catfish and tilapia farms supplying port cities.',
       equipmentSourcingTip: 'Procure digital multi-parameter water testing pens (pH, TDS, EC, Temp) for rapid daily pond monitoring.',
-      pricingGuidelineNgn: 'Earthen pond site survey & excavation supervision: ₦50,000 - ₦100,000 per 1000m² unit.',
     },
     vocabulary: [
       { term: 'Dissolved Oxygen (DO)', definition: 'The concentration of free, non-compound oxygen molecules in water available for aquatic respiration (measured in mg/L or PPM).' },
@@ -91,9 +90,8 @@ Proper pond construction and water chemistry form the biological foundation of s
     safetyAndSanitation: ['Use sterile single-use disposable syringes and 21-gauge needles for every injection.'],
     bayelsaIndustrySpotlight: {
       locationFocus: 'Yenagoa Hatchery Hubs & Polaku',
-      marketInsight: 'Fingerling supply is the most lucrative segment of aquaculture; high-fertility hatcheries command ₦25 - ₦35 per fingerling.',
+      marketInsight: 'Fingerling supply is the most lucrative segment of aquaculture; high-fertility hatcheries command high technical standardhigh technical standard fingerling.',
       equipmentSourcingTip: 'Store Ovaprim hormone vials in refrigerated coolers at 4°C - 8°C.',
-      pricingGuidelineNgn: 'Broodstock conditioning & spawning service: ₦30,000 - ₦60,000 per batch.',
     },
     vocabulary: [{ term: 'Hypophysation', definition: 'The technique of injecting fish with gonadotropin hormones (or pituitary extract) to induce artificial ovulation.' }],
     markdownBody: `## Broodstock Selection & Induced Spawning
@@ -126,7 +124,6 @@ Mastering artificial propagation guarantees predictable, disease-free seed stock
       locationFocus: 'Amassoma & Southern Ijaw Fish Farming Cooperatives',
       marketInsight: 'High fingerling survival rates (>80%) separate professional commercial hatcheries from unprofitable backyard setups.',
       equipmentSourcingTip: 'Use stainless steel or smooth plastic mesh for grading baskets to prevent scale abrasions.',
-      pricingGuidelineNgn: '50,000 fingerlings batch nursery cycle management: ₦80,000 - ₦150,000.',
     },
     vocabulary: [{ term: 'Kakaban', definition: 'Submerged mesh or coconut fiber substrate used to catch and hold sticky fertilized fish eggs during incubation.' }],
     markdownBody: `## Hatchery Nursing & Cannibalism Prevention
@@ -159,7 +156,6 @@ Optimal incubation and early nutrition protocols to maximize fry survival into r
       locationFocus: 'Yenagoa Feed Milling Hub',
       marketInsight: 'On-farm feed extrusion and milling reduces feed cost by up to 35% compared to imported floating feeds.',
       equipmentSourcingTip: 'Invest in single-screw floating feed extruders capable of producing 2mm, 4mm, and 6mm floating pellets.',
-      pricingGuidelineNgn: 'Feed formulation consulting & quality testing: ₦25,000 - ₦45,000.',
     },
     vocabulary: [{ term: 'FCR (Feed Conversion Ratio)', definition: 'The measure of an animal\'s efficiency in converting feed mass into body weight gain.' }],
     markdownBody: `## Feed Formulation & Cost Optimization
@@ -192,7 +188,6 @@ Maximizing growth rates while minimizing feed costs through Pearson square balan
       locationFocus: 'Yenagoa Urban RAS Installations',
       marketInsight: 'Urban space constraints make high-density Recirculating Aquaculture Systems (RAS) popular for high-output year-round production.',
       equipmentSourcingTip: 'Pair solar inverter systems with DC aerators for uninterrupted night oxygenation.',
-      pricingGuidelineNgn: 'Commercial RAS system design & commissioning: ₦150,000 - ₦350,000.',
     },
     vocabulary: [{ term: 'Biofilter', definition: 'A filtration bed containing beneficial nitrifying bacteria that convert toxic ammonia into harmless nitrate.' }],
     markdownBody: `## Aeration Dynamics & RAS Engineering
@@ -225,7 +220,6 @@ High-density stocking strategies utilizing advanced aeration and closed-loop fil
       locationFocus: 'Nembe, Brass & Ogbia Coastal Farms',
       marketInsight: 'High rainfall and humidity can trigger sudden parasite blooms; preventive salinity buffering saves thousands of stock.',
       equipmentSourcingTip: 'Keep stock of pure coarse sea salt, methylene blue, and oxytetracycline in locked veterinary cabinets.',
-      pricingGuidelineNgn: 'Farm biosecurity audit & treatment regimen: ₦20,000 - ₦40,000.',
     },
     vocabulary: [{ term: 'Biosecurity', definition: 'Procedures and policies designed to prevent the introduction and spread of harmful biological pathogens on a farm.' }],
     markdownBody: `## Biosecurity & Aquatic Pathology
@@ -258,7 +252,6 @@ Recognizing early symptom indicators of infection and implementing non-antibioti
       locationFocus: 'Swali Market & Port Harcourt Interstate Route',
       marketInsight: 'Live table-size catfish (1kg - 1.5kg) command 20-30% price premium over dead iced fish in Niger Delta urban markets.',
       equipmentSourcingTip: 'Construct custom 1000L IBC tank mobile transport units with 12V aerator pumps.',
-      pricingGuidelineNgn: 'Harvest crew supervision & transport logistics: ₦30,000 - ₦60,000 per ton.',
     },
     vocabulary: [{ term: 'Seine Net', definition: 'A large vertical fishing net hanging in the water with floats along the top edge and weights along the bottom edge.' }],
     markdownBody: `## Harvest Engineering & Live Fish Transport
@@ -289,9 +282,8 @@ Optimizing harvest efficiency and eliminating post-harvest mortality during live
     safetyAndSanitation: ['Operate smoking kilns in well-ventilated sheds away from combustible timber buildings.'],
     bayelsaIndustrySpotlight: {
       locationFocus: 'Yenagoa Agro-Processing Centers',
-      marketInsight: 'Smoked catfish packaged in branded vacuum pouches commands ₦6,000 - ₦8,500 per kg in Lagos and international diaspora markets.',
+      marketInsight: 'Smoked catfish packaged in branded vacuum pouches commands high technical standardhigh technical standard kg in Lagos and international diaspora markets.',
       equipmentSourcingTip: 'Adopt fuel-efficient charcoal-sawdust combination smoking kilns to minimize deforestation and fuel cost.',
-      pricingGuidelineNgn: 'Complete kiln installation & value-addition startup setup: ₦120,000 - ₦250,000.',
     },
     vocabulary: [{ term: 'Brining', definition: 'Treating fish with a salt water solution to enhance flavor, inhibit bacteria, and firm flesh texture before smoking.' }],
     markdownBody: `## Post-Harvest Value Addition & Commercial Agribusiness

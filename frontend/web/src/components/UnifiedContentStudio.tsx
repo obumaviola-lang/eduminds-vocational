@@ -280,7 +280,7 @@ export default function UnifiedContentStudio({
       `LEARNING OBJECTIVES (WEEK ${pkg.weekNumber}):\n${pkg.learningObjectives.map((o, i) => `${i + 1}. ${o}`).join('\n')}`,
       `\nTOOLS & MATERIALS:\n${pkg.toolsAndMaterials.map((t) => `• ${t}`).join('\n')}`,
       weekSpec.readingMaterial ? `\nTECHNICAL STUDY GUIDE:\n${weekSpec.readingMaterial}` : '',
-      `\nBAYELSA INDUSTRY INSIGHT:\n${pkg.bayelsaMarketNote}`,
+      `\nTECHNICAL CRAFTSMANSHIP & HYGIENE NOTE:\n${pkg.bayelsaMarketNote}`,
       `\nLEADDE.AI VIDEO VOICEOVER SCRIPT:\n${formatLeaddeVoiceoverScript(pkg)}`,
     ]
       .filter(Boolean)
@@ -319,7 +319,7 @@ export default function UnifiedContentStudio({
       weekSpec.readingMaterial ? `${weekSpec.readingMaterial}\n` : '',
       `LEARNING OBJECTIVES (WEEK ${pkg.weekNumber}):\n${pkg.learningObjectives.map((o, i) => `${i + 1}. ${o}`).join('\n')}`,
       `\nTOOLS & MATERIALS:\n${pkg.toolsAndMaterials.map((t) => `• ${t}`).join('\n')}`,
-      `\nBAYELSA INDUSTRY INSIGHT:\n${pkg.bayelsaMarketNote}`,
+      `\nTECHNICAL CRAFTSMANSHIP & HYGIENE NOTE:\n${pkg.bayelsaMarketNote}`,
       `\nLEADDE.AI VIDEO VOICEOVER SCRIPT:\n${formatLeaddeVoiceoverScript(pkg)}`,
     ]
       .filter(Boolean)
@@ -496,7 +496,7 @@ export default function UnifiedContentStudio({
       `LEARNING OBJECTIVES (WEEK ${selectedWeek}):\n${matchingPkg.learningObjectives.map((o, i) => `${i + 1}. ${o}`).join('\n')}`,
       `\nTOOLS & MATERIALS:\n${matchingPkg.toolsAndMaterials.map((t) => `• ${t}`).join('\n')}`,
       weekSpec.readingMaterial ? `\nTECHNICAL STUDY GUIDE:\n${weekSpec.readingMaterial}` : '',
-      `\nBAYELSA INDUSTRY INSIGHT:\n${matchingPkg.bayelsaMarketNote}`,
+      `\nTECHNICAL CRAFTSMANSHIP & HYGIENE NOTE:\n${matchingPkg.bayelsaMarketNote}`,
     ]
       .filter(Boolean)
       .join('\n')
@@ -1287,7 +1287,7 @@ export default function UnifiedContentStudio({
               ))}
             </div>
 
-            {/* Veo / AI Video Prompt & Bayelsa Market Note */}
+            {/* Veo / AI Video Prompt & Technical Craftsmanship Note */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1 text-xs">
               <div className="p-3 rounded-xl bg-slate-900/70 border border-slate-800">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-purple-300 block mb-1">
@@ -1297,7 +1297,7 @@ export default function UnifiedContentStudio({
               </div>
               <div className="p-3 rounded-xl bg-slate-900/70 border border-slate-800">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300 block mb-1">
-                  Bayelsa Regional Enterprise &amp; Pricing Note
+                  Technical Craftsmanship &amp; Hygiene Standard
                 </span>
                 <p className="text-slate-300 text-[11px] leading-relaxed">{activePackage.bayelsaMarketNote}</p>
               </div>

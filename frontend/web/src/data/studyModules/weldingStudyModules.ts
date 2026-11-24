@@ -1,4 +1,4 @@
-import type { StudyModuleData } from './types'
+﻿import type { StudyModuleData } from './types'
 
 export const WELDING_STUDY_MODULES: StudyModuleData[] = [
   {
@@ -50,7 +50,6 @@ export const WELDING_STUDY_MODULES: StudyModuleData[] = [
       locationFocus: 'Swali Industrial Cluster & Gbarantoru Gas Plant Corridor',
       marketInsight: 'High demand for certified structural welders for river barge fabrication, oilfield pipeline skids, and architectural steel canopies.',
       equipmentSourcingTip: 'Invest in portable IGBT digital inverter welding machines (200A-250A) with wide voltage tolerance (160V-260V) for generator compatibility.',
-      pricingGuidelineNgn: 'Structural steel fabrication & mobile welding day rate: ₦25,000 - ₦45,000 per welder.',
     },
     vocabulary: [
       { term: 'SMAW', definition: 'Shielded Metal Arc Welding (Stick Welding), using a flux-coated consumable electrode.' },
@@ -93,7 +92,6 @@ Welding requires precise control of high-temperature electrical arcs and molten 
       locationFocus: 'Yenagoa Steel Warehouse & Fabrication Yards',
       marketInsight: 'Commercial storage tanks, steel warehouse trusses, and boat ramp trailers require ASME Section IX compliant 1G/2G weld procedures.',
       equipmentSourcingTip: 'Use angle grinders with flap discs (40-60 grit) for clean bevel feathering.',
-      pricingGuidelineNgn: 'Structural beam joint fit-up & welding: ₦18,000 - ₦35,000 per joint.',
     },
     vocabulary: [{ term: 'Root Gap', definition: 'The space left between the edges of two pieces of metal at the root of the joint before welding.' }],
     markdownBody: `## Joint Design & 1G/2G Multipass Welding
@@ -126,7 +124,6 @@ Ensuring full penetration and slag-free interpass integrity on structural steel 
       locationFocus: 'Brass Island Shipyard & Marine Jetty',
       marketInsight: 'Hull plate vertical seams on steel tugboats and barges require certified 3G/4G vertical-up welding proficiency.',
       equipmentSourcingTip: 'Procure heated portable rod quivers to keep low-hydrogen E7018 electrodes dry on humid jobsites.',
-      pricingGuidelineNgn: 'Certified 3G/4G positional welding contract rate: ₦35,000 - ₦70,000 per day.',
     },
     vocabulary: [{ term: 'Under-cut', definition: 'A groove melted into the base metal adjacent to the weld toe and left unfilled by weld metal.' }],
     markdownBody: `## Vertical-Up (3G) & Overhead (4G) Mastery
@@ -159,7 +156,6 @@ Controlling gravity forces and puddle surface tension across out-of-position wel
       locationFocus: 'Yenagoa Industrial Bodywork & Tanker Workshops',
       marketInsight: 'MIG welding provides 3x faster deposit rates than stick welding, making it the choice for mass production of gates, railings, and tankers.',
       equipmentSourcingTip: 'Select multi-process 3-in-1 (MIG/TIG/Stick) machines for maximum workshop versatility.',
-      pricingGuidelineNgn: 'High-speed MIG production fabrication: ₦30,000 - ₦55,000 daily rate.',
     },
     vocabulary: [{ term: 'GMAW / MIG', definition: 'Gas Metal Arc Welding, an automated wire-fed arc welding process utilizing an external shielding gas.' }],
     markdownBody: `## Semi-Automatic GMAW (MIG) Production Welding
@@ -192,7 +188,6 @@ High-efficiency, continuous wire-fed welding techniques for light and medium str
       locationFocus: 'Agbura & Yenagoa Process Piping Hubs',
       marketInsight: 'High-purity stainless steel food processing and oilfield instrumentation piping requires certified GTAW precision root welders.',
       equipmentSourcingTip: 'Always use gas lens collet bodies for laminar gas flow and oxidation-free stainless weld coloring.',
-      pricingGuidelineNgn: 'Precision TIG pipe welding: ₦50,000 - ₦100,000 per weld joint/day.',
     },
     vocabulary: [{ term: 'GTAW / TIG', definition: 'Gas Tungsten Arc Welding, a non-consumable tungsten electrode process delivering unmatched weld cleanliness and precision.' }],
     markdownBody: `## Precision GTAW (TIG) Welding & Exotic Alloys
@@ -225,7 +220,6 @@ Mastering the torch and filler rod coordination for high-spec stainless steel, a
       locationFocus: 'Gbarantoru, Etelebou & Coastal Oilfield Flowstations',
       marketInsight: 'Third-party NDT certified weld inspectors command high consulting retainers for pipeline integrity audits in the Niger Delta.',
       equipmentSourcingTip: 'Keep certified SKC/SKD dye penetrant test kits and fillet weld profile gauges in inspection bags.',
-      pricingGuidelineNgn: 'Weld NDT certification & joint inspection: ₦40,000 - ₦80,000 per inspection batch.',
     },
     vocabulary: [{ term: 'Dye Penetrant Testing (PT)', definition: 'A non-destructive test method using capillary action of a low-viscosity liquid dye to detect surface discontinuities.' }],
     markdownBody: `## Non-Destructive Testing (NDT) & Quality Assurance
@@ -258,7 +252,6 @@ Detecting internal and surface discontinuities to guarantee catastrophic failure
       locationFocus: 'Yenagoa River Nun Boat Building Yard',
       marketInsight: 'Building steel cargo barges and passenger watercraft requires master fabrication crews skilled in oxy-fuel cutting and structural welding.',
       equipmentSourcingTip: 'Install flashback arrestors on both torch end and regulator end of all oxy-fuel hoses.',
-      pricingGuidelineNgn: 'Barge hull plating & structural frame contract: ₦250,000 - ₦600,000 per section.',
     },
     vocabulary: [{ term: 'Back-Step Welding', definition: 'A technique where short weld beads are deposited in the direction opposite to the general progression of the weld to counter distortion.' }],
     markdownBody: `## Marine Structural Fabrication & Thermal Distortion Control
@@ -291,7 +284,6 @@ Building robust, seaworthy vessels through precision layout, flame cutting, and 
       locationFocus: 'Yenagoa Industrial Estate & Trans-Amadi Hubs',
       marketInsight: '6G certified pipeline welders command highest daily consulting rates in the Nigerian industrial and oil/gas sectors.',
       equipmentSourcingTip: 'Invest in high-frequency diesel generator welder trailers for remote field contracts.',
-      pricingGuidelineNgn: '6G pipe welding specialist day rate: ₦50,000 - ₦120,000.',
     },
     vocabulary: [{ term: '6G Position', definition: 'A pipe welding test position where the pipe is fixed at a 45-degree inclination without rotating during welding.' }],
     markdownBody: `## 6G Pipe Welding Mastery & Industrial Enterprise Launch

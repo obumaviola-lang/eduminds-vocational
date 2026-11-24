@@ -332,7 +332,7 @@ export const TRACK_VIDEO_REGISTRY: Record<string, Record<number, { title: string
     5: { title: 'Scissor-Over-Comb & Top Texturizing', url: 'https://www.youtube.com/watch?v=3JZ_D3ELwOQ' },
     6: { title: 'Line-Ups, Edging & Razor Shaving', url: 'https://www.youtube.com/watch?v=kJQP7kiw5Fk' },
     7: { title: 'Advanced Styling, Textures & Finishing', url: 'https://www.youtube.com/watch?v=fJ9rUzIMcZQ' },
-    8: { title: 'Shop Management, Hygiene Compliance & Ethics', url: 'https://www.youtube.com/watch?v=L_LUpnjgPso' },
+    8: { title: 'Barbershop Hygiene Operations, Client Consultation & Workshop Standards', url: 'https://www.youtube.com/watch?v=L_LUpnjgPso' },
   },
   'modern-grooming': {
     1: { title: 'Sanitation, Sterilization & Tool Safety', url: 'https://youtu.be/Cn0gMCt5814' },
@@ -342,7 +342,7 @@ export const TRACK_VIDEO_REGISTRY: Record<string, Record<number, { title: string
     5: { title: 'Scissor-Over-Comb & Top Texturizing', url: 'https://www.youtube.com/watch?v=3JZ_D3ELwOQ' },
     6: { title: 'Line-Ups, Edging & Razor Shaving', url: 'https://www.youtube.com/watch?v=kJQP7kiw5Fk' },
     7: { title: 'Advanced Styling, Textures & Finishing', url: 'https://www.youtube.com/watch?v=fJ9rUzIMcZQ' },
-    8: { title: 'Shop Management, Hygiene Compliance & Ethics', url: 'https://www.youtube.com/watch?v=L_LUpnjgPso' },
+    8: { title: 'Barbershop Hygiene Operations, Client Consultation & Workshop Standards', url: 'https://www.youtube.com/watch?v=L_LUpnjgPso' },
   },
   'tailoring': {
     1: { title: 'Sewing Machine Anatomy & Stitch Mechanics', url: 'https://www.youtube.com/watch?v=1La4QzGeaaQ' },
@@ -422,7 +422,7 @@ export const TRACK_VIDEO_REGISTRY: Record<string, Record<number, { title: string
     5: { title: 'Wig Ventilation, Lace Customization & Bleaching', url: 'https://www.youtube.com/watch?v=3JZ_D3ELwOQ' },
     6: { title: 'Sew-In Weaves & Closure Installation', url: 'https://www.youtube.com/watch?v=kJQP7kiw5Fk' },
     7: { title: 'Chemical Texture Services: Relaxers & Texturizers', url: 'https://www.youtube.com/watch?v=fJ9rUzIMcZQ' },
-    8: { title: 'Salon Management, Client Retention & Pricing', url: 'https://www.youtube.com/watch?v=L_LUpnjgPso' },
+    8: { title: 'Salon Hygiene Operations, Tool Sterilization & Client Care', url: 'https://www.youtube.com/watch?v=L_LUpnjgPso' },
   },
 }
 
@@ -703,13 +703,13 @@ export default function Classroom() {
               objectives: [
                 'Master clinical tool sterilization and infection prevention protocols',
                 'Calibrate zero-gap blades and execute symmetrical guideline fades',
-                'Master 30° straight razor safety edging and Bayelsa enterprise pricing',
+                'Master 30° straight razor safety edging and 4-zone workshop hygiene standards',
               ],
               activities: ch.checklist_items?.map((c: ChecklistItemData) => c.text) || [],
               resource: `Week ${ch.week_number} Masterclass Handbook`,
-              bayelsa_insight: 'Signature fades and crisp line-ups command premium service rates in Yenagoa salons.',
+              bayelsa_insight: 'Consistent 10-minute Barbicide disinfection, precision fade blending, and clean razor hygiene ensure safe, world-class grooming craftsmanship.',
             })),
-            bayelsa_insights: ['Signature fades and crisp line-ups command premium service rates in Yenagoa salons.'],
+            bayelsa_insights: ['Consistent 10-minute Barbicide disinfection, precision fade blending, and clean razor hygiene ensure safe, world-class grooming craftsmanship.'],
           },
           curriculum: {
             skill_id: selectedSkillId,
@@ -723,7 +723,7 @@ export default function Classroom() {
               objectives: [
                 'Master clinical tool sterilization and infection prevention protocols',
                 'Calibrate zero-gap blades and execute symmetrical guideline fades',
-                'Master 30° straight razor safety edging and Bayelsa enterprise pricing',
+                'Master 30° straight razor safety edging and 4-zone workshop hygiene standards',
               ],
               activities: ch.checklist_items?.map((c: ChecklistItemData) => c.text) || [],
               resource: `Week ${ch.week_number} Masterclass Handbook`,

@@ -1,4 +1,4 @@
-import type { StudyModuleData } from './types'
+﻿import type { StudyModuleData } from './types'
 
 export const HAIRDRESSING_STUDY_MODULES: StudyModuleData[] = [
   {
@@ -41,7 +41,6 @@ export const HAIRDRESSING_STUDY_MODULES: StudyModuleData[] = [
       marketInsight:
         'Clients in the Niger Delta face constant humidity and hard water buildup from borehole supplies that leaves mineral deposits on 4C hair. Salons offering chelating hard-water detox treatments command premium loyalty.',
       equipmentSourcingTip: 'Procure salon-grade ozone standing hood steamers and ionic blowdryers with diffuser attachments from Swali cosmetic wholesalers.',
-      pricingGuidelineNgn: '₦4,000 – ₦10,000 for specialized trichology scalp detox and deep steam conditioning.',
     },
     vocabulary: [
       {
@@ -113,7 +112,6 @@ Understanding hair at a microscopic and chemical level separates elite hair styl
       marketInsight:
         'Knotless braids (French curl braids, Bohemian goddess braids) are in constant high demand among students and young professionals year-round. Braiders who braid with zero scalp pain and clean parts book 3-4 clients daily.',
       equipmentSourcingTip: 'Buy pre-stretched hypoallergenic synthetic braiding hair (X-Pression, Darling, Lush) in multi-packs at wholesale rates in Swali.',
-      pricingGuidelineNgn: '₦8,000 – ₦25,000 labor fee depending on braid length and size (Smedium/Jumbo).',
     },
     vocabulary: [
       {
@@ -183,7 +181,6 @@ Mastering knotless braiding technique delivers high-speed, painless, and stunnin
       marketInsight:
         'Stitch braid ponytails and Fulani tribal braids with cowrie shells and wooden beads are top-selling styles for cultural ceremonies and photo shoots in Yenagoa.',
       equipmentSourcingTip: 'Buy authentic wooden beads, metallic cuffs, and cowrie shells in bulk from local craft stalls.',
-      pricingGuidelineNgn: '₦6,000 – ₦18,000 for intricate 8-12 stitch cornrow designs.',
     },
     vocabulary: [
       {
@@ -250,9 +247,8 @@ Stitch braiding combines ancient African cornrow heritage with high-definition m
     bayelsaIndustrySpotlight: {
       locationFocus: 'Corporate executive women, bank managers, and wedding guests in Yenagoa',
       marketInsight:
-        'Clients invest heavily in Raw Virgin Human Hair bundles (₦80,000 – ₦300,000 per bundle). Stylists who know how to install tracks without cutting wefts (fold-over method) protect the client’s hair investment and build long-term high-net-worth relationships.',
+        'Clients invest heavily in Raw Virgin Human Hair bundles (high technical standardhigh technical standard bundle). Stylists who know how to install tracks without cutting wefts (fold-over method) protect the client’s hair investment and build long-term high-net-worth relationships.',
       equipmentSourcingTip: 'Buy 100% bonded nylon weaving thread and high-stretch breathable dome nets.',
-      pricingGuidelineNgn: '₦10,000 – ₦25,000 for full sew-in weave installation and styling.',
     },
     vocabulary: [
       {
@@ -327,9 +323,8 @@ A flat, secure cornrow foundation is the secret behind natural-looking, comforta
     bayelsaIndustrySpotlight: {
       locationFocus: 'Bridal salons, luxury photoshoots, celebrity styling in Yenagoa and Port Harcourt',
       marketInsight:
-        'Lace frontal customization and wig installations are among the highest-paid services in modern cosmetology. Brides in Bayelsa pay up to ₦50,000 for frontal customization and styling alone on wedding days.',
+        'Lace frontal customization and wig installations are among the highest-paid services in modern cosmetology. Brides in Bayelsa pay up to high technical standard frontal customization and styling alone on wedding days.',
       equipmentSourcingTip: 'Procure genuine Ultra-Thin HD Swiss Lace frontals and Ghost Bond / Bold Hold adhesives from certified distributors.',
-      pricingGuidelineNgn: '₦15,000 – ₦35,000 for lace frontal bleaching, plucking, and installation.',
     },
     vocabulary: [
       {
@@ -409,7 +404,6 @@ Lace customization is where chemistry, art, and surgical precision meet to creat
       marketInsight:
         'Many clients have experienced hair breakage from salon chemical overlap. Stylists who specialize in healthy relaxer retouches, protein reconstruction treatments, and scalp health retain long-term loyal clients.',
       equipmentSourcingTip: 'Stock professional sodium hydroxide (Lye) and guanidine carbonate (No-Lye) relaxer kits from reputable brands (Mizani, ORS, Dark & Lovely Professional).',
-      pricingGuidelineNgn: '₦6,000 – ₦15,000 for professional relaxer retouch with protein reconstruction treatment.',
     },
     vocabulary: [
       {
@@ -478,7 +472,6 @@ Chemical processing requires strict discipline in timing, scalp protection, and 
       marketInsight:
         'Loc care is a high-retention monthly subscription business. A dedicated loctician with 50 regular clients booking monthly retwists earns consistent, predictable cash flow without high chemical inventory costs.',
       equipmentSourcingTip: 'Source natural organic aloe vera gels, pure rose water, and stainless steel interlocking needles.',
-      pricingGuidelineNgn: '₦15,000 – ₦35,000 for starter locs; ₦5,000 – ₦12,000 for monthly wash, retwist, and styling.',
     },
     vocabulary: [
       {
@@ -514,68 +507,68 @@ Loc care is an art form of patience, organic hair health, and structural locking
     trackSlug: 'hairdressing',
     skillId: 7,
     weekNumber: 8,
-    title: 'Salon Operations, Bridal Booking Packages & Beauty Business Economics',
-    subtitle: 'Structuring bridal contracts, salon station rental vs. commission models, inventory management, and digital portfolio branding.',
+    title: 'Salon Hygiene Operations, Tool Sterilization & Client Care Standards',
+    subtitle: 'Organizing 4-zone salon decontamination stations, structured bridal & trichology consultations, and weekly thermal tool maintenance.',
     estimatedReadTimeMinutes: 8,
     overview:
-      'Transform cosmetology artistry into a lucrative salon business. Master bridal contract negotiations, booking deposits, retail product upselling, managing salon assistants, and running digital marketing campaigns.',
+      'Master professional beauty salon hygiene operations, 4-zone tool disinfection, pre-service scalp and strand porosity consultations, and preventive care for thermal and cutting equipment.',
     keyTakeaways: [
-      'Bridal hair styling packages (Bride + Bridesmaids + Touch-Up kit) command the highest margins in the beauty sector.',
-      'Require a 50% non-refundable retainer fee upon booking to secure wedding calendar dates.',
-      'Upselling retail maintenance products (satin bonnets, hair oils, edge controls) adds 25% extra net profit to salon stations.',
+      'Conduct a preliminary strand elasticity test and scalp screening before any chemical, thermal, or bridal styling service.',
+      'Segregate salon stations into 4 clean zones: Used Trays, Pre-Cleaning Wash, Barbicide/UV-C Disinfection, and Covered Storage.',
+      'Clean ceramic flat-iron plates and oil shear pivot screws weekly to prevent heat damage and split ends.',
     ],
     technicalSops: [
       {
         stepNumber: 1,
-        title: 'Bridal Trial & Contract Milestone Sign-Off',
-        action: 'Conduct hairstyle trial run 3 weeks before wedding; photograph from 4 angles; document hair piece placement, timing schedule, and signed bridal agreement.',
-        caution: 'Never book a wedding day service without a completed hair trial and signed contract.',
-        standardMetric: '100% signed contract with 50% retainer deposit cleared.',
+        title: 'Bridal & Trichology Pre-Service Consultation',
+        action: 'Inspect scalp health, perform a wet-strand stretch test for elasticity/porosity, and document styling tension limits on the client consultation card.',
+        caution: 'Never apply high heat or tight braiding tension on compromised or chemically over-processed hair.',
+        standardMetric: '100% documented scalp and strand assessment before service.',
       },
       {
         stepNumber: 2,
-        title: 'Salon Daily Cashflow & Product Inventory Audit',
-        action: 'Log all services rendered, cash/POS transfers, stylist commissions (50/50 or 60/40), and consumable product deductions at end of day.',
-        caution: 'Failing to track hair extension inventory leads to unaccounted losses.',
-        standardMetric: 'Daily balanced ledger matching physical cash, POS receipts, and bank credits.',
+        title: '4-Zone Salon Sterilization & Thermal Tool Audit',
+        action: 'Submerge combs and clips in 1:16 Barbicide for 10 minutes, wipe ceramic iron plates with isopropyl alcohol when cool, and launder microfiber towels at high temperature.',
+        caution: 'Never use dirty combs or product-encrusted flat irons across multiple clients.',
+        standardMetric: 'Full 10-minute Barbicide immersion and spotless thermal plates.',
       },
     ],
     safetyAndSanitation: [
-      'Maintain an updated fire safety extinguisher and emergency first aid kit in salon.',
-      'Keep towels laundered and dried daily in commercial high-temperature dryers.',
+      'Maintain an updated fire safety extinguisher, pH-neutralizing eyewash bottle, and first-aid kit in the salon.',
+      'Keep salon towels laundered and dried daily in high-temperature sanitizing cycles.',
     ],
     bayelsaIndustrySpotlight: {
-      locationFocus: 'Downtown Yenagoa luxury hotels, event centers, VIP beauty parlors',
+      locationFocus: 'Yenagoa Cosmetology Studios & Bridal Styling Workshops',
       marketInsight:
-        'A professional salon operator in Yenagoa managing 4 active styling chairs can generate between ₦800,000 and ₦2.5M gross monthly revenue, especially during the festive holiday and wedding seasons (October to January).',
-      equipmentSourcingTip: 'Partner with international hair bundle importers and cosmetic distributors to secure wholesale retail stock.',
-      pricingGuidelineNgn: '₦50,000 – ₦180,000 for full VIP bridal entourage hair styling packages.',
+        'Consistent 4-zone tool sterilization, gentle hairline tension control, and thorough scalp porosity consultations protect client hair integrity in humid coastal climates.',
+      equipmentSourcingTip: 'Use tourmaline-ceramic thermal irons with digital temperature control and hospital-grade Barbicide immersion jars.',
     },
     vocabulary: [
       {
-        term: 'Non-Refundable Retainer',
-        definition: 'An upfront deposit paid by a client that secures a specific date and time on the stylist’s calendar and is forfeited if the client cancels.',
-        localContext: 'Essential legal protection for high-demand wedding dates.',
+        term: 'Strand Elasticity Test',
+        definition: 'Gently stretching a wet hair strand to evaluate cortex protein strength before chemical or thermal work.',
+        localContext: 'Healthy hair stretches up to 30% of its length and returns without snapping.',
       },
       {
-        term: 'Chair Rental Model',
-        definition: 'A salon business model where independent stylists pay a flat weekly/monthly fee to the salon owner to use a styling station.',
-        localContext: 'Provides guaranteed passive revenue for salon studio owners.',
+        term: '4-Zone Salon Sanitation',
+        definition: 'Physical separation of used tools, pre-wash scrubbing, chemical/UV disinfection, and covered clean storage.',
+        localContext: 'Guarantees hospital-grade hygiene across all salon styling chairs.',
       },
     ],
     markdownBody: `
-## Week 8: Salon Operations, Bridal Packages & Beauty Business
+## Week 8: Salon Hygiene Operations, Tool Sterilization & Client Care Standards
 
-Combining creative technical styling with business discipline builds a sustainable, high-earning beauty empire.
+Combining creative technical styling with disciplined workstation hygiene and thorough hair diagnostics protects client scalp health and ensures lasting craftsmanship.
 
-### 1. High-Margin Bridal Service Package Structure
-- **Package A: The Royal Bride (₦65,000):** Hairstyle trial run, day-of luxury bridal styling, hair accessory placement, veil pinning, complimentary satin sleep bonnet, and 2-hour photo session touch-up.
-- **Package B: The Complete Bridal Party (₦160,000):** Bride + Mother of the Bride + 4 Bridesmaids hairstyles on-site at wedding hotel suite.
+### 1. The 4-Point Trichology & Styling Consultation
+- **Scalp Health Check:** Inspect for dryness, folliculitis, or traction sensitivity along the temples.
+- **Porosity & Elasticity Test:** Test moisture absorption and tensile strength before thermal or chemical work.
+- **Protective Styling Plan:** Select low-tension parting and heat-protectant serums tailored to 4C hair.
 
-### 2. Key Metrics of Salon Profitability
-1. **Average Ticket Value (ATV):** Target ₦12,000+ per client visit by bundling deep conditioning steam treatments or retail products.
-2. **Chair Occupancy Rate:** Aim for 70%+ capacity across active working hours (10am – 7pm).
-3. **Client Retention Rate:** Aim for 60%+ monthly rebooking rate via automated WhatsApp reminders.
+### 2. Weekly Salon Equipment Preventive Maintenance
+1. **Shears:** Clean blades with alcohol, oil the pivot screw, and check tension balance.
+2. **Thermal Irons & Dryers:** Remove product buildup from ceramic plates and vacuum lint from rear dryer air filters.
+3. **Combs, Clips & Brushes:** Remove all trapped hair strands and immerse in fresh 1:16 Barbicide for 10 full minutes.
     `,
   },
 ]

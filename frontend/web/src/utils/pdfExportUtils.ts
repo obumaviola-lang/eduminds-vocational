@@ -305,17 +305,14 @@ function formatModuleHtml(m: StudyModuleData, isFullBundle = false): string {
       }
 
       <div class="avoid-break">
-        <div class="section-title">Regional Bayelsa & Niger Delta Industry Spotlight</div>
+        <div class="section-title">Technical Craftsmanship &amp; Hygiene Spotlight</div>
         <div class="spotlight-box">
           <div style="font-weight: 800; color: #b45309; font-size: 13px; margin-bottom: 4px;">
-            📍 Location Focus: ${m.bayelsaIndustrySpotlight.locationFocus}
+            📍 Workshop Focus: ${m.bayelsaIndustrySpotlight.locationFocus}
           </div>
           <p style="font-size: 13px; color: #78350f; margin: 0 0 6px 0;">${m.bayelsaIndustrySpotlight.marketInsight}</p>
           <div style="font-size: 12px; color: #92400e;">
-            <strong>Sourcing Hubs:</strong> ${m.bayelsaIndustrySpotlight.equipmentSourcingTip}
-          </div>
-          <div style="font-size: 12px; color: #92400e; margin-top: 2px;">
-            <strong>Pricing Guide:</strong> ${m.bayelsaIndustrySpotlight.pricingGuidelineNgn}
+            <strong>Tool Care &amp; Calibration Standard:</strong> ${m.bayelsaIndustrySpotlight.equipmentSourcingTip}
           </div>
         </div>
       </div>

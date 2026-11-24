@@ -1,4 +1,4 @@
-export interface VocabularyTerm {
+﻿export interface VocabularyTerm {
   term: string
   phonetic?: string
   definition: string
@@ -36,7 +36,7 @@ export interface BayelsaIndustrySpotlight {
   locationFocus: string
   marketInsight: string
   equipmentSourcingTip: string
-  pricingGuidelineNgn: string
+  pricingGuidelineNgn?: string
 }
 
 export interface VideoChapterTimestamp {

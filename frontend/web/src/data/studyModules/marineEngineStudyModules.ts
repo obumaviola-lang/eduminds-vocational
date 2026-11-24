@@ -1,4 +1,4 @@
-import type { StudyModuleData } from './types'
+﻿import type { StudyModuleData } from './types'
 
 export const MARINE_ENGINE_STUDY_MODULES: StudyModuleData[] = [
   {
@@ -65,7 +65,6 @@ export const MARINE_ENGINE_STUDY_MODULES: StudyModuleData[] = [
       locationFocus: 'Swali Waterfront & Yenagoa Marine Boat Jetty',
       marketInsight: 'High demand for 40HP - 75HP Yamaha outboard maintenance servicing transport boats traveling along the Nun River and brass coastal routes.',
       equipmentSourcingTip: 'Procure genuine Japanese or OEM equivalent piston rings and head gaskets from Swali Market marine parts distributors to prevent premature ring failure.',
-      pricingGuidelineNgn: 'Complete powerhead decarbonization and gasket overhaul: ₦45,000 - ₦80,000 labor per engine.',
     },
     vocabulary: [
       { term: 'TC-W3', definition: 'Two-Cycle Water-Cooled specification grade oil formulated for outboard engines to prevent scuffing and ring sticking.' },
@@ -130,7 +129,6 @@ Follow strict workshop protocols when disassembling powerheads to maintain facto
       locationFocus: 'Amassoma Waterways & Southern Ijaw Passenger Terminals',
       marketInsight: 'Frequent sand and sediment accumulation in fuel tanks makes carburetor ultrasonic cleaning one of the top requested weekly services.',
       equipmentSourcingTip: 'Acquire ultrasonic cleaning tanks with heated solvent baths for fast commercial throughput.',
-      pricingGuidelineNgn: 'Dual carburetor ultrasonic cleaning and synchronization: ₦25,000 - ₦40,000.',
     },
     vocabulary: [
       { term: 'Float Bowl', definition: 'Chamber holding a constant reservoir of fuel regulated by a buoyant float and needle valve.' },
@@ -172,7 +170,6 @@ Uneven carburetor synchronization causes rough idling, excessive fuel consumptio
       locationFocus: 'Nembe & Brass Waterways',
       marketInsight: 'Saltwater and rainwater ingress in boat bilges requires heavy-duty transparent-bowl water separators for easy visual inspection.',
       equipmentSourcingTip: 'Use stainless steel 316 hose clamps to prevent saltwater corrosion.',
-      pricingGuidelineNgn: 'Fuel system overhaul & filter retrofit: ₦18,000 - ₦30,000.',
     },
     vocabulary: [{ term: 'Primer Bulb', definition: 'Manual rubber suction pump with one-way check valves used to prime the fuel line from tank to engine.' }],
     markdownBody: `## Fuel Delivery & Water Separation
@@ -205,7 +202,6 @@ Marine engines operating in riverine and coastal environments are prone to conde
       locationFocus: 'Oporoma & Southern Ijaw Marine Hubs',
       marketInsight: 'High humidity causes corrosion on ignition wire harness terminals. Dielectric grease application is standard practice.',
       equipmentSourcingTip: 'Carry digital DVA peak voltage adapters for quick on-water emergency diagnostics.',
-      pricingGuidelineNgn: 'Stator / CDI diagnostic and replacement: ₦30,000 - ₦60,000.',
     },
     vocabulary: [{ term: 'CDI Module', definition: 'Capacitor Discharge Ignition box storing electrical energy in a capacitor before releasing it as a high-voltage pulse to the coil.' }],
     markdownBody: `## Marine Ignition Electronics & Timing
@@ -238,7 +234,6 @@ Understand electronic ignition timing advance and diagnostic techniques for zero
       locationFocus: 'Yenagoa Oxbow Lake & River Nun Boatyard',
       marketInsight: 'Sandy riverbeds cause abrasive impeller wear and water pump housing scoring. Fast impeller replacements are crucial during dry season.',
       equipmentSourcingTip: 'Stock full water pump repair kits including stainless wear plate, key, and gaskets.',
-      pricingGuidelineNgn: 'Lower unit reseal and impeller replacement: ₦35,000 - ₦55,000.',
     },
     vocabulary: [{ term: 'Impeller', definition: 'Flexible neoprene vaned rotor inside the water pump that circulates cooling water through the engine.' }],
     markdownBody: `## Lower Unit Gearcase & Cooling Impeller
@@ -271,7 +266,6 @@ Step-by-step rebuild procedures for marine gearcases, propeller shaft seals, and
       locationFocus: 'Akassa & Brass Coastal Estuaries',
       marketInsight: 'High salinity in coastal Bayelsa accelerates galvanic corrosion. Upgrading to high-purity zinc/aluminum alloy anodes prevents expensive bracket pitting.',
       equipmentSourcingTip: 'Install trim tab zinc anodes and transom bracket grounding straps.',
-      pricingGuidelineNgn: 'Complete anode retrofit & linkage servicing: ₦20,000 - ₦35,000.',
     },
     vocabulary: [{ term: 'Sacrificial Anode', definition: 'A piece of electrochemically active metal (zinc/aluminum) attached to an engine to corrode instead of expensive engine components.' }],
     markdownBody: `## Saltwater Corrosion & Mechanical Linkages
@@ -304,7 +298,6 @@ Protecting aluminum engine structures from galvanic electrolysis in brackish and
       locationFocus: 'Kolokuma/Opokuma & Sagbama River Crossings',
       marketInsight: 'Submerged tree branches and sandbanks frequently damage aluminum propeller blades; pitch checking and hub re-pressing is high in demand.',
       equipmentSourcingTip: 'Acquire a hydraulic hub press tool for quick commercial turnarounds.',
-      pricingGuidelineNgn: 'Propeller re-pitching & hub pressing: ₦15,000 - ₦28,000.',
     },
     vocabulary: [{ term: 'Pitch', definition: 'The theoretical forward distance (in inches) a propeller moves through water in one complete 360-degree rotation.' }],
     markdownBody: `## Propeller Hydrodynamics & Hub Diagnostics
@@ -337,7 +330,6 @@ Selecting optimal diameter and pitch for commercial cargo, fishing, and high-spe
       locationFocus: 'Yenagoa Waterfront Workshop District',
       marketInsight: 'Graduates establishing independent marine workshops along transport corridors can generate substantial revenue servicing river fleets.',
       equipmentSourcingTip: 'Provide itemized digital or printed service reports to build institutional trust with fleet operators.',
-      pricingGuidelineNgn: 'Full pre-purchase inspection & sea trial certification: ₦30,000 - ₦50,000.',
     },
     vocabulary: [{ term: 'WOT (Wide Open Throttle)', definition: 'The maximum throttle position where the engine operates at its rated maximum continuous RPM and horsepower.' }],
     markdownBody: `## Sea Trials, Quality Control & Enterprise Workshop Handover

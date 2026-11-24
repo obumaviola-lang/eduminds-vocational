@@ -1,4 +1,4 @@
-import type { StudyModuleData } from './types'
+﻿import type { StudyModuleData } from './types'
 import { BARBING_STUDY_MODULES } from './barbingStudyModules'
 import { SOLAR_STUDY_MODULES } from './solarStudyModules'
 import { TAILORING_STUDY_MODULES } from './tailoringStudyModules'

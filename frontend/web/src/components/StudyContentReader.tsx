@@ -1274,11 +1274,7 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '4px' }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', fontSize: '0.82rem', color: '#fde68a' }}>
                 <span style={{ color: '#f59e0b', marginTop: '2px' }}>●</span>
-                <span><strong>Sourcing:</strong> {studyModule.bayelsaIndustrySpotlight.equipmentSourcingTip}</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', fontSize: '0.82rem', color: '#fde68a' }}>
-                <span style={{ color: '#f59e0b', marginTop: '2px' }}>●</span>
-                <span><strong>Pricing:</strong> {studyModule.bayelsaIndustrySpotlight.pricingGuidelineNgn}</span>
+                <span><strong>Equipment &amp; Care Standard:</strong> {studyModule.bayelsaIndustrySpotlight.equipmentSourcingTip}</span>
               </div>
             </div>
           </div>

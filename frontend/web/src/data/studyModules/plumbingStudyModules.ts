@@ -1,4 +1,4 @@
-import type { StudyModuleData } from './types'
+﻿import type { StudyModuleData } from './types'
 
 export const PLUMBING_STUDY_MODULES: StudyModuleData[] = [
   {
@@ -49,7 +49,6 @@ export const PLUMBING_STUDY_MODULES: StudyModuleData[] = [
       locationFocus: 'Yenagoa Modern Housing Estates & Etegwe Urban Development',
       marketInsight: 'Rapid residential construction in Bayelsa State has created massive demand for qualified plumbers skilled in PPR thermal fusion and pressure booster systems.',
       equipmentSourcingTip: 'Procure German or high-grade Turkish PPR hot-fusion welding kits with Teflon-coated heating sockets (20mm to 63mm).',
-      pricingGuidelineNgn: 'Basic domestic plumbing rough-in layout day rate: ₦20,000 - ₦35,000.',
     },
     vocabulary: [
       { term: 'PPR Pipe', definition: 'Polypropylene Random Copolymer, a heat-fused plastic piping system with exceptional resistance to high temperature and pressure.' },
@@ -91,7 +90,6 @@ Plumbing is essential infrastructure protecting public health and sanitation.
       locationFocus: 'Yenagoa Commercial Hotels & Apartment Complexes',
       marketInsight: 'Hotels and high-end residences require 100% PPR plumbing to eliminate rust and corrosion from acidic delta borehole water.',
       equipmentSourcingTip: 'Check heating die Teflon coating regularly; scratched dies cause melted plastic adhesion and ruined joints.',
-      pricingGuidelineNgn: 'Complete 3-bedroom flat PPR water piping contract: ₦80,000 - ₦150,000 labor.',
     },
     vocabulary: [{ term: 'Thermal Fusion', definition: 'The process of melting the outer wall of a pipe and inner wall of a fitting simultaneously, creating a molecularly homogeneous permanent weld.' }],
     markdownBody: `## PPR Thermo-Fusion & PVC Solvent Joining
@@ -124,7 +122,6 @@ Achieving zero-leak joints through calibrated temperature control and molecular 
       locationFocus: 'Swali, Tombia & Yenagoa Wetland Construction Sites',
       marketInsight: 'High water tables in Bayelsa make correct drainage slope and septic inspection chambers vital to prevent back-siphonage during floods.',
       equipmentSourcingTip: 'Use heavy-duty Schedule 40 drainage fittings and rubber-gasket socket pipes for underground runs.',
-      pricingGuidelineNgn: 'Full house DWV drainage & inspection chamber installation: ₦100,000 - ₦220,000.',
     },
     vocabulary: [{ term: 'P-Trap', definition: 'A curved pipe fitting designed to retain a small quantity of water, creating a liquid seal preventing sewer gas entry into living spaces.' }],
     markdownBody: `## DWV Sanitary Drainage & Venting Systems
@@ -157,7 +154,6 @@ Principles of self-scouring drainage velocity, hydraulic trap seals, and atmosph
       locationFocus: 'Kpansia, Biogbolo & Opolo Residential Districts',
       marketInsight: 'Multi-story residential buildings rely heavily on automated booster pumps to deliver continuous 3-bar shower pressure.',
       equipmentSourcingTip: 'Install electronic dry-run protection controllers to prevent pump burnout when borehole water levels drop.',
-      pricingGuidelineNgn: 'Booster pump & automatic pressure control installation: ₦35,000 - ₦65,000.',
     },
     vocabulary: [{ term: 'Pressure Switch', definition: 'An electro-mechanical sensor that automatically turns a pump on when system pressure drops and turns it off at target pressure.' }],
     markdownBody: `## Automatic Pressure Booster Systems & Level Automation
@@ -190,7 +186,6 @@ Ensuring constant water pressure and automated tank filling in residential and c
       locationFocus: 'Yenagoa Central Water Quality Zone',
       marketInsight: 'Iron and sediment filtration systems are standard requirements for all modern residential builds in Bayelsa State.',
       equipmentSourcingTip: 'Supply automatic multi-port backwash valves for client convenience.',
-      pricingGuidelineNgn: 'Whole-house water filtration installation: ₦45,000 - ₦90,000 labor.',
     },
     vocabulary: [{ term: 'Iron Removal Filter', definition: 'A filtration media tank that oxidizes and filters soluble ferrous iron out of raw borehole water.' }],
     markdownBody: `## Water Treatment Engineering & Iron Filtration
@@ -223,7 +218,6 @@ Transforming raw borehole groundwater into crystal-clear, potable drinking water
       locationFocus: 'Yenagoa Green Energy & Luxury Housing Projects',
       marketInsight: 'Solar water heaters save massive electricity bills for hospitals, hotels, and luxury residences in off-grid or power-constrained regions.',
       equipmentSourcingTip: 'Use stainless steel evacuated tube manifolds for maximum tropical solar efficiency.',
-      pricingGuidelineNgn: 'Solar water heater plumbing & commissioning: ₦50,000 - ₦100,000.',
     },
     vocabulary: [{ term: 'Thermosyphon', definition: 'Natural passive circulation of hot liquid based on thermal density differences without requiring an electric circulating pump.' }],
     markdownBody: `## Solar Thermal Plumbing & High-Temperature Safety
@@ -256,7 +250,6 @@ Harnessing solar thermal energy for continuous, zero-electricity hot water deliv
       locationFocus: 'Sagbama, Otuoke & Kolokuma Commercial Farming Belts',
       marketInsight: 'Drip irrigation for commercial greenhouse tomatoes, peppers, and plantain orchards increases crop yields by 40% while cutting water usage in half.',
       equipmentSourcingTip: 'Supply UV-stabilized virgin HDPE/LDPE piping that withstands high tropical soil heat.',
-      pricingGuidelineNgn: 'Commercial 1-hectare drip irrigation design & installation: ₦150,000 - ₦300,000.',
     },
     vocabulary: [{ term: 'Venturi Injector', definition: 'A tapered constriction fitting that creates a pressure drop (vacuum) to draw liquid fertilizers or chemicals into a pressurized water line.' }],
     markdownBody: `## Precision Drip Irrigation & Agricultural Engineering
@@ -289,7 +282,6 @@ Designing high-efficiency crop irrigation and automated fertigation systems for 
       locationFocus: 'Yenagoa Building Contractors & Consulting Firms',
       marketInsight: 'Plumbing contractors who provide pressure test certificates and as-built drawings command the largest commercial developer contracts in the Niger Delta.',
       equipmentSourcingTip: 'Invest in calibrated hydraulic pressure test pumps and digital pipe locators.',
-      pricingGuidelineNgn: 'Complete project pressure testing certification & handover: ₦30,000 - ₦60,000.',
     },
     vocabulary: [{ term: 'Hydrostatic Test', definition: 'A pressure test using water to check the structural integrity and leak-tightness of a closed piping system.' }],
     markdownBody: `## Hydrostatic Quality Assurance & Commercial Enterprise Launch

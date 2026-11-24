@@ -1,4 +1,4 @@
-import type { StudyModuleData } from './types'
+﻿import type { StudyModuleData } from './types'
 
 export const SOLAR_STUDY_MODULES: StudyModuleData[] = [
   {
@@ -48,7 +48,6 @@ export const SOLAR_STUDY_MODULES: StudyModuleData[] = [
       marketInsight:
         'Frequent rain and cloud cover in Bayelsa mean standard monocrystalline PERC panels perform significantly better in diffuse light than older polycrystalline cells.',
       equipmentSourcingTip: 'Buy Tier-1 monocrystalline panels (Jinko, Longi, Canadian Solar) with anti-PID coatings from certified distributors at Tombia roundabout.',
-      pricingGuidelineNgn: '₦15,000 – ₦25,000 diagnostic audit fee for residential solar setups.',
     },
     vocabulary: [
       {
@@ -118,7 +117,6 @@ Accurate multimeter testing is the starting point of every successful solar inst
       marketInsight:
         'Many cheap counterfeit PWM controllers are sold with "MPPT" labels in local markets. EduMinds trainees learn to weigh units (real MPPTs contain heavy toroidal inductors) and verify high input voltage tolerance.',
       equipmentSourcingTip: 'Look for reputable MPPT brands such as SRNE, Fangpusun, Must, or Victron Energy.',
-      pricingGuidelineNgn: '₦35,000 – ₦120,000 for genuine 40A to 60A MPPT controllers.',
     },
     vocabulary: [
       {
@@ -186,7 +184,6 @@ Choosing the right charge controller prevents system energy bottlenecks and prot
       marketInsight:
         'In riverine communities without grid access, low-maintenance LiFePO4 rack batteries are rapidly replacing heavy Tubular lead-acid banks due to river transport weight savings and 10-year lifespan.',
       equipmentSourcingTip: 'Procure 48V 100Ah/200Ah Lithium wall-mount packs with built-in Smart LCD BMS modules.',
-      pricingGuidelineNgn: '₦45,000 – ₦85,000 installation labor fee for 5kVA/48V battery bank integration.',
     },
     vocabulary: [
       {
@@ -255,7 +252,6 @@ $$\\text{Required Amp-Hours (Ah)} = \\text{Total Energy (Wh)} \\div \\text{Syste
       marketInsight:
         'Frequent brownouts and grid voltage fluctuations in Bayelsa destroy high-frequency transformerless inverters. Heavy-duty copper transformer inverters (e.g. Sukam, Luminous, Felicity, Must) are preferred for durability.',
       equipmentSourcingTip: 'Select hybrid inverters with built-in Wi-Fi / GPRS dongles for remote battery health monitoring from your smartphone.',
-      pricingGuidelineNgn: '₦180,000 – ₦650,000 depending on kVA capacity (1.5kVA to 10kVA).',
     },
     vocabulary: [
       {
@@ -323,7 +319,6 @@ Choosing between low-frequency and high-frequency inverter designs determines sy
       marketInsight:
         'Coastal towns experience high salt fog that corrodes mild steel brackets within 12 months. Installing anodized aluminum mounting structures provides a 25-year structural warranty that wins high-value marine contracts.',
       equipmentSourcingTip: 'Procure stainless-steel MC4 disconnect tools and marine-grade SS304 fasteners from Yenagoa industrial hardware suppliers.',
-      pricingGuidelineNgn: '₦20,000 – ₦45,000 per kilowatt for rooftop mounting labor and roof sealing.',
     },
     vocabulary: [
       {
@@ -393,7 +388,6 @@ Safe and weatherproof rooftop mounting ensures panels survive 25 years of Niger 
       marketInsight:
         'The Niger Delta has one of the highest lightning flash densities in West Africa. Systems installed without dedicated DC SPDs and copper earth pits suffer lightning surge board failure during the rainy season. Including surge protection guarantees zero lightning callbacks.',
       equipmentSourcingTip: 'Buy authentic Suntree, TOMZN, or Schneider DC breakers and SPDs with clear test window indicators.',
-      pricingGuidelineNgn: '₦25,000 – ₦60,000 for full electrical balance of system (combiner box, DC breakers, SPD, and earth pit).',
     },
     vocabulary: [
       {
@@ -460,9 +454,8 @@ A solar power system is only as safe as its electrical distribution and earthing
     bayelsaIndustrySpotlight: {
       locationFocus: 'Telecom base stations (MTN/Airtel/Glo towers) and banks across Bayelsa',
       marketInsight:
-        'Corporate clients and cell tower operators pay premium monthly retainer contracts (₦150,000+/month) for certified solar technicians who provide thermal audit reports and preventative maintenance.',
+        'Corporate clients and cell tower operators pay premium monthly retainer contracts for certified solar technicians who provide thermal audit reports and preventative maintenance.',
       equipmentSourcingTip: 'Handheld smartphone thermal cameras (FLIR One or Seek Thermal) provide instant visual proof of hotspots for client commissioning sign-offs.',
-      pricingGuidelineNgn: '₦30,000 – ₦75,000 for comprehensive commercial solar commissioning audit.',
     },
     vocabulary: [
       {
@@ -499,42 +492,41 @@ Professional commissioning ensures safety, client confidence, and long system se
     trackSlug: 'solar',
     skillId: 6,
     weekNumber: 8,
-    title: 'Energy Auditing, Commercial System Sizing & Solar Entrepreneurship',
-    subtitle: 'Conducting load audits, bill of materials (BOM) cost estimation, solar financing models, and client proposals in Bayelsa.',
+    title: 'System Commissioning, Thermal Hotspot Audits & Preventive Maintenance',
+    subtitle: 'Conducting full-load thermal scans, insulation resistance testing, inverter fault diagnostics, and preventive maintenance schedules.',
     estimatedReadTimeMinutes: 8,
     overview:
-      'Transform technical solar expertise into a thriving engineering business. Master appliance wattage audits, power factor calculations, quotation generation, and project management for residential and commercial clients.',
+      'Master complete solar PV and hybrid inverter commissioning protocols, thermal imaging hotspot detection, earth-loop impedance verification, and preventive maintenance documentation.',
     keyTakeaways: [
-      'Calculate total daily energy consumption in Watt-Hours (Watts × Hours of daily use).',
-      'Account for system inefficiencies (inverter losses, battery round-trip efficiency, dust) using a 1.25 to 1.3 sizing safety factor.',
-      'Present clients with clear ROI comparisons showing fuel savings versus solar installation investment payback in 12-18 months.',
+      'Calculate total daily energy consumption in Watt-Hours (Watts × Hours of daily use) and apply a 1.25–1.30 system safety factor.',
+      'Perform a full-load thermal camera scan on all DC MCCB breakers, busbars, and MC4 terminations before handover.',
+      'Mount a laminated 1-page emergency DC/AC shutdown sequence placard next to the hybrid inverter.',
     ],
     technicalSops: [
       {
         stepNumber: 1,
-        title: 'Appliance Power Audit & Data Logging',
-        action: 'Catalog all client appliances, check nameplate running watts, inductive startup surges, and estimated daily run hours.',
-        caution: 'Differentiate between continuous loads (refrigerators, freezers) and intermittent loads (irons, water pumps).',
+        title: 'Appliance Power Audit & System Sizing Verification',
+        action: 'Catalog all connected appliances, verify nameplate running watts, inductive startup surges, and daily run hours against inverter and battery C-rate limits.',
+        caution: 'Differentiate between continuous loads (refrigerators, freezers) and high-surge inductive loads (pumps, compressors).',
         standardMetric: 'Accurate total daily Watt-Hour sum with power factor correction ($PF = 0.85$).',
       },
       {
         stepNumber: 2,
-        title: 'Professional Bill of Materials (BOM) Proposal',
-        action: 'Generate itemized quotation including panels, inverter, battery bank, mounting rails, DC breakers, cable meters, and labor fee.',
-        caution: 'Never underquote cable lengths; always add 10% contingency for cable routing through conduits.',
-        standardMetric: 'Professional 2-page proposal detailing specifications, warranty terms, and estimated fuel savings.',
+        title: 'Commissioning Thermal Scan & Safety Handover Dossier',
+        action: 'Verify all terminal torques (9–11 Nm), scan combiner boxes and battery busbars under load for thermal hotspots, and issue the system wiring schematic and shutdown guide.',
+        caution: 'Never commission an installation without verifying earth resistance (< 5 Ohms) and DC polarity.',
+        standardMetric: 'Complete technical commissioning report with string Voc/Isc measurements and safety placard.',
       },
     ],
     safetyAndSanitation: [
-      'Provide clients with laminated 1-page emergency shutdown instruction guide mounted next to inverter.',
-      'Schedule 30-day and 90-day post-installation courtesy checkups.',
+      'Provide a laminated 1-page emergency DC/AC shutdown instruction guide mounted next to the inverter.',
+      'Schedule quarterly PV glass cleaning and battery terminal torque inspections.',
     ],
     bayelsaIndustrySpotlight: {
-      locationFocus: 'Yenagoa hospitality sector (Hotels, Hospitals, Filling Stations, Schools)',
+      locationFocus: 'Yenagoa Healthcare Clinics, Cold-Storage Facilities & Residential Microgrids',
       marketInsight:
-        'With rising diesel and petrol prices, Bayelsa businesses spend ₦300,000 to ₦1.5M monthly on generator fuel. A properly sized 10kVA - 20kVA commercial solar setup pays for itself in less than 14 months, providing an easy sales pitch for trained EduMinds solar contractors.',
-      equipmentSourcingTip: 'Form bulk purchasing partnerships with major importers in Port Harcourt and Lagos to receive 15% trade discounts.',
-      pricingGuidelineNgn: '₦150,000 – ₦450,000 contractor project management fee for 5kVA – 15kVA turnkey installations.',
+        'Routine thermal hotspot inspections, IP65 moisture-sealed combiner boxes, and properly torqued 35mm² copper battery lugs ensure uninterrupted clean power in high-humidity coastal environments.',
+      equipmentSourcingTip: 'Use True-RMS 1000V DC clamp multimeters and calibrated VDE insulated torque screwdrivers for every commissioning check.',
     },
     vocabulary: [
       {
@@ -543,15 +535,15 @@ Professional commissioning ensures safety, client confidence, and long system se
         localContext: 'The fundamental building block for sizing solar panels and battery storage.',
       },
       {
-        term: 'Levelized Cost of Electricity (LCOE)',
-        definition: 'The net cost to generate electricity over the lifetime of a solar system compared to generator fuel costs.',
-        localContext: 'Demonstrates to clients that solar is 60% cheaper than petrol generator power over 5 years.',
+        term: 'Commissioning Protocol',
+        definition: 'The formal sequence of electrical safety tests (polarity, Voc, earth resistance, and load test) performed before energizing a solar system.',
+        localContext: 'Protects hybrid inverters and LiFePO4 BMS units from wiring faults.',
       },
     ],
     markdownBody: `
-## Week 8: Energy Auditing, Commercial Sizing & Solar Entrepreneurship
+## Week 8: System Commissioning, Thermal Hotspot Audits & Preventive Maintenance
 
-Combining technical mastery with financial modeling turns you from an installer into an energy solutions enterprise.
+Rigorous electrical commissioning and scheduled preventive maintenance guarantee safe, long-lasting clean energy installations.
 
 ### 1. Step-by-Step System Sizing Equation
 1. **Daily Consumption:**
@@ -561,11 +553,10 @@ Combining technical mastery with financial modeling turns you from an installer 
 3. **Battery Storage Sizing:**
    $$\\text{Battery Ah (at 48V)} = \\frac{\\text{Daily Wh} \\times \\text{Days of Autonomy}}{\\text{System Voltage (48V)} \\times \\text{DoD (0.80 for Lithium)}}$$
 
-### 2. Client Proposal & Warranty Structure
-- **Solar Panels:** 10-year product warranty / 25-year linear power warranty.
-- **Inverter & MPPT:** 2-year manufacturer warranty.
-- **Lithium Battery:** 5-year replacement warranty.
-- **Workmanship & Labor:** 1-year free maintenance guarantee.
+### 2. Mandatory Commissioning & Preventive Maintenance Standards
+- **Pre-Boot Polarity & Voc Check:** Verify all PV strings and battery busbars with a 1000V DC multimeter before closing breakers.
+- **Boot Sequence:** 1. 48V Battery Breaker ON → 2. Verify LCD & BMS communication → 3. PV Array Isolator ON → 4. AC Output Breaker ON.
+- **Quarterly Maintenance:** Clean panel glass at dawn, re-torque battery terminals to 10 Nm, and inspect SPD fault windows.
     `,
   },
 ]

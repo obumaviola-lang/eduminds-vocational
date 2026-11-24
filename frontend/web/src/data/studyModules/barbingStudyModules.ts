@@ -1,4 +1,4 @@
-import type { StudyModuleData } from './types'
+﻿import type { StudyModuleData } from './types'
 
 export const BARBING_STUDY_MODULES: StudyModuleData[] = [
   {
@@ -261,8 +261,7 @@ export const BARBING_STUDY_MODULES: StudyModuleData[] = [
       locationFocus: 'Yenagoa (Swali Market, Mbiama Link Road, Tombia Roundabout)',
       marketInsight:
         'In humid environments like Yenagoa, proper drying, storage and routine equipment maintenance are vital for preventing corrosion and maintaining equipment performance. Avoid leaving damp tools exposed unnecessarily.',
-      equipmentSourcingTip: 'Authentic clipper coolants, blade washes, and glass Barbicide jars are available at professional beauty distributors near Swali Ultra-Modern Market.',
-      pricingGuidelineNgn: '₦2,500 – ₦5,000 for standard VIP cut with sanitised tooling.',
+      equipmentSourcingTip: 'Authentic clipper coolants, blade washes, and glass Barbicide jars keep non-porous implements sanitized and corrosion-free.',
     },
     vocabulary: [
       {
@@ -491,8 +490,7 @@ A clean workstation communicates professionalism before the haircut even begins.
       locationFocus: 'Amarata, Etegwe, and Isaac Boro Expressway salons',
       marketInsight:
         'Clients in the Niger Delta frequently deal with heat and humidity sweat buildup that tightens 4C curls. Mastering dry curl stretching with wide-tooth picks is key to crisp lines.',
-      equipmentSourcingTip: 'Buy carbon-fiber antistatic picks and wooden boar bristle brushes to avoid static frizz during mapping.',
-      pricingGuidelineNgn: '₦500 – ₦1,000 add-on for specialized scalp consultation and therapeutic washing.',
+      equipmentSourcingTip: 'Use carbon-fiber antistatic picks and wooden boar bristle brushes to avoid static frizz during cranial mapping.',
     },
     vocabulary: [
       {
@@ -612,11 +610,10 @@ Understanding head anatomy and curl pattern behavior is what separates amateur t
       'Always use a surge protector to prevent power fluctuation damage in generators.',
     ],
     bayelsaIndustrySpotlight: {
-      locationFocus: 'Swali Market electrical repair alley & Yenagoa tool repair stalls',
+      locationFocus: 'Yenagoa Technical Clipper Calibration & Tool Maintenance Labs',
       marketInsight:
-        'Frequent power surges across the Niger Delta can damage magnetic motor springs. Barbers who can recalibrate their own power screws save ₦15,000 monthly in technician downtime.',
-      equipmentSourcingTip: 'Replacement ceramic blades and gold titanium zero-gap brackets are readily stocked in Swali electronic markets.',
-      pricingGuidelineNgn: '₦1,500 – ₦3,000 for clipper tuning and blade sharpening service.',
+        'Frequent power voltage fluctuations can cause magnetic motor springs to chatter. Barbers who recalibrate their own power screws and maintain 0.3mm–0.5mm blade clearance ensure quiet, reliable cutting performance.',
+      equipmentSourcingTip: 'Ceramic moving blades and titanium zero-gap brackets stay up to 75% cooler during continuous workshop trimming.',
     },
     vocabulary: [
       {
@@ -745,11 +742,10 @@ When zero-gapping a trimmer:
       'Check skin for open abrasions before using foil shavers on bald baselines.',
     ],
     bayelsaIndustrySpotlight: {
-      locationFocus: 'Ekeki Park, Biogbolo, and Otuoke Student Hubs',
+      locationFocus: 'Ekeki Park, Biogbolo, and Otuoke Grooming Studios',
       marketInsight:
-        'In university hubs like Otuoke and Yenagoa city centers, mid-skin tapers with burst drop fades around the ears are the highest demand style among young professionals and students.',
-      equipmentSourcingTip: 'Magnetic double-magnetic guard sets (#0.5 and #1.5) save 10 minutes per fade and can be ordered from verified Port Harcourt / Yenagoa trade reps.',
-      pricingGuidelineNgn: '₦3,000 – ₦6,000 for customized drop fade or burst taper.',
+        'Mid-skin tapers with burst drop fades around the occipital bone require continuous boar-bristle brushing and half-guard (#0.5 and #1.5) C-scoop lever control for a seamless gradient.',
+      equipmentSourcingTip: 'Double-magnet guard sets (#0.5 and #1.5) lock securely onto taper blades without slipping during high-speed C-scoop flicking.',
     },
     vocabulary: [
       {
@@ -867,11 +863,10 @@ A clean fade is an illusion of light and shadow created by millimeter-precise ha
       'Store shears in a padded leather holster, never loose in tool drawers.',
     ],
     bayelsaIndustrySpotlight: {
-      locationFocus: 'Government House Road, VIP lounges in Yenagoa',
+      locationFocus: 'Executive Grooming Studios in Yenagoa',
       marketInsight:
-        'Senior government officials, corporate executives, and expats in Yenagoa frequently request scissor-trimmed classic executive styles rather than high skin fades. Highlighting shear skills commands premium retainer clients.',
-      equipmentSourcingTip: 'Invest in 6.0-inch 440C Japanese cobalt steel shears for durability against humid air corrosion.',
-      pricingGuidelineNgn: '₦5,000 – ₦10,000 for executive haircut and scissor styling.',
+        'Scissor-trimmed classic executive crowns require disciplined 45-degree comb elevation and still-thumb shear control to blend side walls smoothly into the parietal ridge.',
+      equipmentSourcingTip: '6.0-inch 440C Japanese cobalt steel shears provide high edge retention and corrosion resistance in humid air.',
     },
     vocabulary: [
       {
@@ -998,11 +993,10 @@ Shear mechanics elevate a standard clipper operator into a versatile hair archit
       'Always use a fresh styptic powder applicator swab if treating minor nicks.',
     ],
     bayelsaIndustrySpotlight: {
-      locationFocus: 'Kpansia, Tombia Market & Oxbow Lake recreational district',
+      locationFocus: 'Kpansia, Tombia & Oxbow Lake Grooming Workshops',
       marketInsight:
-        'Line-up sharpness is the #1 social media marketing showcase for barbers in Bayelsa. Clients showcase crisp line-up videos on TikTok and WhatsApp status, driving high word-of-mouth client acquisition.',
-      equipmentSourcingTip: 'Buy Derby Extra or Dorco single-edge pre-split razor blades in 100-packs from central Yenagoa cosmetic outlets.',
-      pricingGuidelineNgn: '₦1,500 – ₦2,500 for standalone beard sculpting and razor edge-up.',
+        'Line-up symmetry and razor safety rely on starting at the center forehead anchor, applying clear lubricating shave gel, and maintaining a 30-degree blade angle with Three-Point Skin Stretch.',
+      equipmentSourcingTip: 'Use individually wrapped single-edge pre-split platinum razor blades and dispose of every blade immediately into a biohazard sharps container.',
     },
     vocabulary: [
       {
@@ -1130,11 +1124,10 @@ The line-up is your signature card. Precision symmetry and straight razor confid
       'Ensure client has no known allergies to hair fiber resins before spraying.',
     ],
     bayelsaIndustrySpotlight: {
-      locationFocus: 'Yenagoa wedding halls, event centers, and photoshoot studios',
+      locationFocus: 'Yenagoa Event Styling & Photography Grooming Studios',
       marketInsight:
-        'Grooms, event hosts, and artists in Yenagoa pay up to ₦20,000 for full photo-ready enhancement cuts on weekends. Adding enhancement services triples weekend revenue.',
-      equipmentSourcingTip: 'Rechargeable cordless handheld airbrush guns with 0.3mm nozzles are widely available and eliminate tangled compressor hoses.',
-      pricingGuidelineNgn: '₦3,000 – ₦8,000 add-on fee for color enhancement and curl styling.',
+        'High-definition photo finishes require light airbrush atomization held 2–3 inches behind a bevel stencil card, unidirectional clockwise curl sponging, and pH-balanced chemical neutralization.',
+      equipmentSourcingTip: 'Rechargeable cordless handheld airbrush guns with 0.3mm nozzles provide even pigment atomization and should be flushed with isopropyl alcohol after each session.',
     },
     vocabulary: [
       {
@@ -1178,120 +1171,121 @@ Enhancements provide that HD photo finish that pops on social media and wedding 
     trackSlug: 'barbing',
     skillId: 7,
     weekNumber: 8,
-    title: 'Shop Operations, Pricing Menus & Enterprise Scaling in Niger Delta',
-    subtitle: 'Calculating overhead, solar generator ROI, premium VIP service packages, and client booking systems.',
+    title: 'Barbershop Hygiene Operations, Client Consultation & Workshop Standards',
+    subtitle: 'Mastering 4-zone workstation sanitation, structured 4-point client scalp consultations, weekly clipper teardown maintenance, and clean solar-powered studio operations.',
     estimatedReadTimeMinutes: 8,
     heroImageUrl: '/diagrams/barbing/week_8_shop_management.svg',
-    heroImageCaption: 'Barbershop Floorplan Architecture: VIP styling stations, Barbicide sterilization island, solar inverter power bank, and reception queue.',
+    heroImageCaption: 'Barbershop Workshop Architecture: Ergonomic styling stations, 4-zone Barbicide & UV-C sterilization island, and quiet solar inverter backup.',
     videoDuration: '24:30',
     videoTimestamps: [
-      { timestamp: '00:00', title: 'Barbershop Floorplan Architecture & Station Ergonomics', seconds: 0, description: 'Layout design for 3 hydraulic chairs, sterilization hub, and wash basin.' },
-      { timestamp: '04:30', title: 'Solar Inverter Integration & Fuel Cost Optimization', seconds: 270, description: 'Sizing 2.5kVA inverter and LiFePO4 batteries to eliminate ₦90,000/mo petrol bills.' },
-      { timestamp: '10:15', title: 'Tiered Pricing Strategy & VIP Package Upselling', seconds: 615, description: 'Structuring Standard (₦2.5k), Signature (₦4.5k), and Royal VIP (₦8.5k) service menus.' },
-      { timestamp: '15:40', title: 'WhatsApp CRM Booking & Client Retention Systems', seconds: 940, description: 'Automating appointment notifications and tracking client guard preferences.' },
-      { timestamp: '20:00', title: 'Apprentice Training, Quality Control & Enterprise Scaling', seconds: 1200, description: 'Standardizing service SOPs and expanding from a single shop to multi-chair branches.' },
+      { timestamp: '00:00', title: 'Barbershop Floorplan Architecture & 4-Zone Sanitation Layout', seconds: 0, description: 'Ergonomic layout design for hydraulic chairs, decontamination sink, and UV-C sterilization hub.' },
+      { timestamp: '04:30', title: 'Solar Inverter Integration for Quiet, Fume-Free Workshop Power', seconds: 270, description: 'Operating a 2.5kVA pure sine wave inverter and LiFePO4 battery bank for stable lighting and clipper charging.' },
+      { timestamp: '10:15', title: 'Structured 4-Point Client Scalp & Style Consultation', seconds: 615, description: 'Assessing cranial landmarks, scalp sensitivity, cowlick direction, and guard preferences before cutting.' },
+      { timestamp: '15:40', title: 'Weekly Clipper Blade Teardown & Preventive Maintenance', seconds: 940, description: 'Unscrewing blades, clearing internal cam-cavity hair felt, solvent degreasing, and 0.4mm re-alignment.' },
+      { timestamp: '20:00', title: 'Apprentice Safety Supervision & Multi-Point Quality Control', seconds: 1200, description: 'Enforcing standardized hygiene checklists, sharps disposal audits, and mirror symmetry inspections.' },
     ],
     overview:
-      'Transform technical barber skills into a profitable enterprise. Learn shop layout, inventory tracking, power cost management in Bayelsa, and customer retention systems.',
+      'Combine master barber craftsmanship with disciplined workshop hygiene, structured client consultations, and weekly preventive tool maintenance for safe, reliable operations.',
     keyTakeaways: [
-      'Power independence via Solar/Inverter cuts recurring fuel costs by 70% compared to small petrol generators.',
-      'Create tiered service menus (Standard Cut, Executive Royal Treatment, Bridal Grooming) to raise average ticket size.',
-      'Maintain digital appointment booking via WhatsApp Business to eliminate chaotic waiting queues.',
+      'Segregate every workstation into four strict zones: Used Tool Tray, Pre-Cleaning Brush/Wash Area, Barbicide/UV-C Disinfection Island, and Enclosed Clean Storage.',
+      'Conduct a 4-point pre-service consultation through the station mirror to map cranial landmarks, check scalp health, and record exact guard numbers.',
+      'Perform a full weekly clipper blade teardown to clear compacted hair felt from the cam-follower cavity and re-calibrate the 0.3mm–0.5mm safety setback.',
     ],
     equipmentDiagrams: [
       {
         id: 'barbershop-floorplan-layout',
-        title: '3-Chair Professional Barbershop Floorplan & Power Setup',
-        category: 'Shop Architecture',
-        description: 'Optimized ergonomic shop floor layout featuring dedicated sterilization station, client wash basin, and 2.5kVA solar backup system.',
+        title: '3-Chair Professional Barbershop Floorplan & 4-Zone Sterilization Setup',
+        category: 'Workshop Architecture',
+        description: 'Optimized ergonomic workshop layout featuring dedicated 4-zone sterilization island, client wash basin, and 2.5kVA solar backup system.',
         diagramUrl: '/diagrams/barbing/week_8_shop_management.svg',
-        caption: 'Keeps station workflow clean, quiet, and 100% fume-free.',
+        caption: 'Keeps station workflow hygienic, organized, quiet, and 100% fume-free.',
         annotations: [
-          { label: 'Chair Stations (3x Hydraulic)', description: 'Spaced 1.5m apart with mirrored storage drawers and swivel cord ports.', badge: 'Work Stations' },
-          { label: 'Central Decontamination Hub', description: 'Barbicide jars, UV sterilizer cabinet, and towel warmer.', badge: 'Sanitation Island' },
-          { label: '2.5kVA Solar Inverter Enclosure', description: 'Powers 12V LED task lights, clippers, sound system, and reception fan.', badge: 'Zero Fuel Power' },
+          { label: 'Chair Stations (3x Hydraulic)', description: 'Spaced 1.5m apart with covered clean-storage drawers and high-CRI LED lighting.', badge: 'Work Stations' },
+          { label: 'Central Decontamination Hub', description: '4-zone separation with Barbicide jars, UV-C sterilizer cabinet, and sharps box.', badge: 'Sanitation Island' },
+          { label: '2.5kVA Solar Inverter Enclosure', description: 'Powers 12V LED task lights, clippers, UV-C sterilizer, and ventilation quietly.', badge: 'Clean Power' },
         ],
       },
     ],
     technicalSops: [
       {
         stepNumber: 1,
-        title: 'Daily Cost of Operation (COGS) Audit',
-        action: 'Calculate daily fuel, Barbicide, neck strips, electricity, and shop rent per seat.',
-        caution: 'Failing to track generator fuel burns away profit margins.',
-        standardMetric: 'Daily overhead budget should not exceed 30% of gross daily seat revenue.',
+        title: '4-Zone Workstation Sanitation Audit',
+        action: 'Verify physical separation between Used Tool Trays and Enclosed Clean Storage; mix fresh 1:16 Barbicide solution and inspect the biohazard sharps box.',
+        caution: 'Never place uncleaned tools back onto the clean service mat or inside storage drawers.',
+        standardMetric: '100% tool disinfection compliance before opening the station.',
         imageUrl: '/diagrams/barbing/week_8_shop_management.svg',
-        imageCaption: 'Daily seat overhead allocation ledger.',
-        thumbnailBadge: 'Step 1 • Seat Audit',
+        imageCaption: '4-zone workstation sanitation and Barbicide verification.',
+        thumbnailBadge: 'Step 1 • 4-Zone Audit',
       },
       {
         stepNumber: 2,
-        title: 'Client Intake & Loyalty Profiling',
-        action: 'Log client preferences, scalp sensitivities, preferred guard sizes, and visit frequency in WhatsApp CRM.',
-        caution: 'Always verify appointment reminders 2 hours in advance.',
-        standardMetric: 'Target 65%+ monthly client repeat rate.',
+        title: '4-Point Client Scalp & Style Consultation',
+        action: 'Stand behind the seated client, make eye contact in the mirror, palpate the occipital/parietal bones, inspect nape skin for sensitivity, and log guard preferences.',
+        caution: 'Always identify moles, keloids, or active folliculitis before selecting blade closeness.',
+        standardMetric: 'Complete client care record card before switching on clippers.',
         imageUrl: '/diagrams/barbing/week_8_shop_management.svg',
-        imageCaption: 'WhatsApp CRM profile card logging client guard sizes.',
-        thumbnailBadge: 'Step 2 • Client CRM',
+        imageCaption: 'Client consultation record card logging cranial shape and guard sizes.',
+        thumbnailBadge: 'Step 2 • Consultation',
       },
       {
         stepNumber: 3,
-        title: 'Solar Inverter Daily Battery Balance',
-        action: 'Verify battery state of charge (SoC) above 50% by 5:00 PM; schedule heavy clipper battery charging between 11:00 AM and 2:00 PM.',
-        caution: 'Do not connect high-wattage hair steamers or heaters to low-capacity inverters.',
-        standardMetric: 'Zero generator runtime during daylight solar hours.',
+        title: 'Weekly Clipper Teardown & Solar Power Check',
+        action: 'Unscrew stationary and moving blades, brush compacted hair felt out of the cam-follower cavity, wash blades in solvent, re-align to 0.4mm, oil, and check inverter SoC (>50%).',
+        caution: 'Do not submerge the clipper motor body in solvent; only detach and soak the metal blades.',
+        standardMetric: '0.3mm–0.5mm parallel blade alignment and cool, quiet motor operation.',
         imageUrl: '/diagrams/barbing/week_8_shop_management.svg',
-        imageCaption: 'Solar battery monitor showing healthy charging curve.',
-        thumbnailBadge: 'Step 3 • Solar Monitor',
+        imageCaption: 'Weekly clipper blade teardown and cam-cavity maintenance.',
+        thumbnailBadge: 'Step 3 • Tool Teardown',
       },
     ],
     safetyAndSanitation: [
-      'Maintain an updated first aid kit, dry chemical fire extinguisher, and clear emergency exit path in shop.',
-      'Implement weekly deep-clean schedules for stations, mirrors, sinks, and towel warmers.',
-      'Test smoke detectors and electrical grounding rods every quarter.',
+      'Maintain an updated first-aid blood-spill kit, dry-chemical fire extinguisher, and clear emergency exit path in the workshop.',
+      'Implement weekly deep-clean schedules for hydraulic chairs, mirrors, wash basins, and towel warmers.',
+      'Test smoke detectors, GFCI electrical outlets, and grounding rods quarterly.',
     ],
     bayelsaIndustrySpotlight: {
-      locationFocus: 'Downtown Yenagoa, Akenfa, and Bayelsa State Secretariat corridor',
+      locationFocus: 'Yenagoa Master Grooming Workshops & Training Studios',
       marketInsight:
-        'A 3-chair barbershop running on a 2.5kVA solar inverter system in Yenagoa saves over ₦90,000 monthly on petrol costs while offering continuous air-conditioned comfort that attracts high-paying clientele.',
-      equipmentSourcingTip: 'Partner with local EduMinds solar graduates for customized barbershop inverter installations at discounted apprentice rates.',
-      pricingGuidelineNgn: '₦15,000 – ₦35,000 for complete monthly VIP subscription grooming packages.',
+        'A barbershop running on a clean 2.5kVA solar inverter system with strict 4-zone tool disinfection and weekly clipper teardowns operates with zero generator fumes, stable lighting, and hospital-grade client safety.',
+      equipmentSourcingTip: 'Keep spare blade tension springs, cam followers, and fresh Barbicide concentrate stocked for uninterrupted weekly preventive maintenance.',
     },
     vocabulary: [
       {
-        term: 'Average Ticket Size',
-        definition: 'The average monetary amount spent by each client per visit including services and products.',
-        localContext: 'Increased by upselling beard oils, facial scrubs, and hot towel treatments.',
+        term: '4-Zone Sanitation Workflow',
+        definition: 'Segregating the workstation into Used Tools, Pre-Cleaning Brush/Wash, Chemical/UV Disinfection, and Covered Clean Storage zones.',
+        localContext: 'Eliminates cross-contamination between consecutive client services.',
       },
       {
         term: 'Inverter Duty Cycle',
-        definition: 'The proportion of electrical equipment runtime that can be sustained without overloading battery banks.',
-        localContext: 'Helps barbers balance clipper charging, ring lights, and sterilizer cabinets on solar power.',
+        definition: 'The proportion of electrical equipment runtime that can be sustained cleanly without overloading the battery bank.',
+        localContext: 'Balances clipper charging stations, high-CRI LED task lights, and UV-C sterilizer cabinets on clean solar power.',
       },
       {
-        term: 'Turnover Rate per Chair',
-        definition: 'The average number of clients served per hydraulic chair per 8-hour workday.',
-        localContext: 'Optimized at 8-12 clients daily for premium-quality service.',
+        term: 'Cam Follower Cavity',
+        definition: 'The internal recess under the clipper blade where the motor drive arm oscillates the moving cutting blade laterally.',
+        localContext: 'Must be cleared of compacted hair felt weekly to prevent blade drag and motor overheating.',
       },
     ],
     markdownBody: `
-## Week 8: Shop Operations, Pricing Menus & Enterprise Scaling
+## Week 8: Barbershop Hygiene Operations, Client Consultation & Workshop Standards
 
-A skilled barber with poor business management remains an employee; a skilled barber with financial discipline builds an enduring enterprise.
+A master barber combines precision cutting skill with hospital-grade workstation hygiene, thorough client consultations, and disciplined preventive tool maintenance.
 
-### 1. Tiered Service Menu Strategy
-- **Tier 1: Express Clean Cut (₦2,500)** — Standard clipper cut, neck shave, cooling aftershave mist.
-- **Tier 2: The Signature Fade & Beard (₦4,500)** — Precision fade, straight razor beard sculpt, hot towel press, curl sponge.
-- **Tier 3: Executive Royal VIP (₦8,500)** — Full haircut, beard therapy, clay facial scrub, color enhancement, hair wash, scalp massage.
+### 1. The 4-Zone Workstation Sanitation Architecture
+- **Zone 1: Used Implements Tray** — Immediate holding tray for clippers, combs, and shears right after a service.
+- **Zone 2: Pre-Cleaning Station** — Stiff nylon brush, soap, and running water to remove all visible hair, skin cells, and oil.
+- **Zone 3: Disinfection Island** — Glass Barbicide jar (1:16 dilution, full 10-minute immersion) and 254 nm UV-C cabinet.
+- **Zone 4: Enclosed Clean Storage** — Dry, covered drawer keeping disinfected tools protected from humidity and dust.
 
-### 2. Managing Power Economics in the Niger Delta
-- Transition station lighting to low-draw 12V LED strips.
-- Use cordless clippers charged during solar peak hours (11am - 3pm).
-- Run small sterilizer cabinets and sound systems off a 1.5kVA inverter to keep salon quiet, clean, and fume-free.
+### 2. The 4-Point Client Intake Consultation
+1. **Mirror Eye Contact & Style Goal:** Discuss fade height (Low, Mid, High) and crown length through the front mirror.
+2. **Cranial Bone Palpation:** Feel the occipital bone and parietal ridge to customize the fade transition curve.
+3. **Scalp & Nape Screening:** Inspect for moles, scars, or Pseudofolliculitis Barbae (razor bumps) under direct LED light.
+4. **Technical Guard Record:** Log the exact guard numbers and aftercare products used on the client's care card.
 
-### 3. Hiring & Managing Apprentices
-- Implement standardized SOP checklists for station cleaning and Barbicide mixing.
-- Provide commissions on product sales (beard balms, wave grease, wave caps).
+### 3. Weekly Preventive Clipper Teardown & Clean Power
+- Unscrew both blades weekly, clear compacted hair felt from the cam-follower cavity, wash metal blades in blade-wash solvent, re-align to **0.3mm–0.5mm**, and apply 3 drops of oil.
+- Power station lighting, UV-C sterilizers, and cordless clipper docks via a quiet 2.5kVA pure sine wave solar inverter for a clean, fume-free workshop environment.
     `,
   },
 ]
