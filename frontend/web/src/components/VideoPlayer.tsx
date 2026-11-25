@@ -155,41 +155,22 @@ function overlayStart(overlay: InteractiveOverlay): number {
   return overlay.triggerTimeSec ?? overlay.timestamp ?? 0
 }
 
-/** Resolve the active window [start, end) for an overlay. Point overlays have no end. */
+/** Resolve the active window [start, end) for an overlay. Point overlays default to a 15-second window so they don't persist indefinitely. */
 function overlayWindow(overlay: InteractiveOverlay): { start: number; end: number } {
   const start = overlayStart(overlay)
-  const duration = overlay.durationSec ?? 0
-  const end = duration > 0 ? start + duration : Number.POSITIVE_INFINITY
+  const duration = overlay.durationSec ?? 15
+  const end = duration > 0 ? start + duration : start + 15
   return { start, end }
 }
 
-/** Only quiz overlays should pause playback; field-tips are non-blocking. */
-function isBlockingOverlay(overlay: InteractiveOverlay): boolean {
-  return overlay.type === 'quiz'
+/** Only explicitly provided quiz overlays when blockingQuizOverlays=true should pause playback; default tips/overlays never pause video playback. */
+function isBlockingOverlay(overlay: InteractiveOverlay, allowBlocking = false): boolean {
+  return allowBlocking && overlay.type === 'quiz'
 }
 
-function buildDefaultOverlays(chapters: ChapterData[]): InteractiveOverlay[] {
-  return chapters.slice(0, 12).flatMap((chapter) => {
-    const segment = chapter.technical_segment || chapter.title
-    return [
-      {
-        id: `tip-${chapter.id}`,
-        timestamp: chapter.start_time + 4,
-        type: 'tip',
-        title: `${segment} Tip`,
-        message: `Pause and confirm each pre-check for ${segment.toLowerCase()} before progressing.`,
-      },
-      {
-        id: `quiz-${chapter.id}`,
-        timestamp: chapter.start_time + 10,
-        type: 'quiz',
-        title: `${segment} Quick Quiz`,
-        message: 'Which action should happen first before active repair work?',
-        options: ['Begin dismantling immediately', 'Run a safety and isolation check', 'Skip checklist to save time'],
-        correctOption: 1,
-      },
-    ]
-  })
+function buildDefaultOverlays(_chapters: ChapterData[]): InteractiveOverlay[] {
+  // Never generate synthetic blocking quiz overlays at 10s that auto-pause lesson videos.
+  return []
 }
 
 export default function VideoPlayer({
@@ -221,6 +202,22 @@ export default function VideoPlayer({
   const [duration, setDuration] = useState(0)
   const [activeChapter, setActiveChapter] = useState<ChapterData | null>(null)
   const [videoLoadError, setVideoLoadError] = useState(false)
+  const [playbackDiag, setPlaybackDiag] = useState<{
+    state: 'idle' | 'playing' | 'paused' | 'waiting' | 'stalled' | 'ended' | 'error'
+    reason: string
+    currentTime: number
+    readyState: number
+    networkState?: number
+    isRecovering?: boolean
+  }>({
+    state: 'idle',
+    reason: 'Ready',
+    currentTime: 0,
+    readyState: 0,
+  })
+  const userPausedRef = useRef<boolean>(false)
+  const stallRecoveryTimerRef = useRef<number | null>(null)
+  const lastTimeUpdateSecRef = useRef<number>(0)
 
   // Overlay UX state
   const [dismissedOverlayIds, setDismissedOverlayIds] = useState<Set<string>>(new Set())
@@ -231,16 +228,34 @@ export default function VideoPlayer({
   const [showChapterList, setShowChapterList] = useState(false)
 
   // Support both `videoUrl` (spec) and `src` (legacy) for the source URL.
+  // Never fall back to `activeChapter` when `src` or `videoUrl` is explicitly provided,
+  // preventing `activeChapter` changes during `onTimeUpdate` from altering the stream source!
   const resolvedSrc = (src ?? videoUrl ?? '').trim()
-  const effectiveRawSrc = (videoUrl || src || activeChapter?.stream_url || activeChapter?.video_url || activeChapter?.embed_url || '').trim()
+  const effectiveRawSrc = (
+    videoUrl ||
+    src ||
+    embedUrl ||
+    youtubeUrl ||
+    activeChapter?.stream_url ||
+    activeChapter?.video_url ||
+    activeChapter?.embed_url ||
+    ''
+  ).trim()
   const baseYoutubeEmbedSrc = getYouTubeEmbedUrl(
-    embedUrl || youtubeUrl || activeChapter?.embed_url || activeChapter?.youtube_url || effectiveRawSrc
+    embedUrl || youtubeUrl || videoUrl || src || activeChapter?.embed_url || activeChapter?.youtube_url || effectiveRawSrc
   )
+  // Compute YouTube iframe URL from baseYoutubeEmbedSrc so toggles to `autoPlay` or parent re-renders
+  // never reload a currently playing iframe mid-playback.
+  const initialAutoPlayRef = useRef(autoPlay)
+  useEffect(() => {
+    initialAutoPlayRef.current = autoPlay
+  }, [baseYoutubeEmbedSrc])
+
   const youtubeEmbedSrc = useMemo(() => {
     if (!baseYoutubeEmbedSrc) return null
     const sep = baseYoutubeEmbedSrc.includes('?') ? '&' : '?'
-    return `${baseYoutubeEmbedSrc}${sep}enablejsapi=1&rel=0${autoPlay ? '&autoplay=1' : ''}`
-  }, [baseYoutubeEmbedSrc, autoPlay])
+    return `${baseYoutubeEmbedSrc}${sep}enablejsapi=1&rel=0${initialAutoPlayRef.current ? '&autoplay=1' : ''}`
+  }, [baseYoutubeEmbedSrc])
 
   const hasDirectVideo = !youtubeEmbedSrc && !!resolvedSrc && resolvedSrc.length > 0 && !resolvedSrc.startsWith('blob:null')
   const hasValidVideo = !!youtubeEmbedSrc || hasDirectVideo
@@ -260,10 +275,67 @@ export default function VideoPlayer({
       try {
         const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data
         if (!data) return
-        const isEnded =
-          (data.event === 'onStateChange' && data.info === 0) ||
-          (data.event === 'infoDelivery' && data.info && data.info.playerState === 0)
-        if (isEnded) {
+        const ytState =
+          data.event === 'onStateChange'
+            ? data.info
+            : data.event === 'infoDelivery' && data.info
+            ? data.info.playerState
+            : undefined
+        const ytTime =
+          data.event === 'infoDelivery' && data.info && typeof data.info.currentTime === 'number'
+            ? data.info.currentTime
+            : undefined
+        if (typeof ytTime === 'number') {
+          lastTimeUpdateSecRef.current = ytTime
+        }
+        if (ytState === 1) {
+          setPlaybackDiag((prev) => ({
+            ...prev,
+            state: 'playing',
+            reason: 'YouTube stream playing',
+            currentTime: ytTime ?? prev.currentTime,
+            readyState: 4,
+            isRecovering: false,
+          }))
+        } else if (ytState === 2) {
+          console.info('[VideoPlayer Diagnostics] YouTube event=pause', {
+            currentTime: ytTime ?? lastTimeUpdateSecRef.current,
+            src: youtubeEmbedSrc,
+          })
+          setPlaybackDiag((prev) => ({
+            ...prev,
+            state: 'paused',
+            reason: 'Paused',
+            currentTime: ytTime ?? prev.currentTime,
+            readyState: 4,
+            isRecovering: false,
+          }))
+        } else if (ytState === 3) {
+          console.info('[VideoPlayer Diagnostics] YouTube event=buffering', {
+            currentTime: ytTime ?? lastTimeUpdateSecRef.current,
+            src: youtubeEmbedSrc,
+          })
+          setPlaybackDiag((prev) => ({
+            ...prev,
+            state: 'waiting',
+            reason: 'Buffering YouTube stream…',
+            currentTime: ytTime ?? prev.currentTime,
+            readyState: 2,
+            isRecovering: true,
+          }))
+        } else if (ytState === 0) {
+          console.info('[VideoPlayer Diagnostics] YouTube event=ended', {
+            currentTime: ytTime ?? lastTimeUpdateSecRef.current,
+            src: youtubeEmbedSrc,
+          })
+          setPlaybackDiag((prev) => ({
+            ...prev,
+            state: 'ended',
+            reason: 'Playback completed (ended)',
+            currentTime: ytTime ?? prev.currentTime,
+            readyState: 4,
+            isRecovering: false,
+          }))
           onEndedRef.current?.()
         }
       } catch {
@@ -340,6 +412,10 @@ export default function VideoPlayer({
         cancelAnimationFrame(rafRef.current)
         rafRef.current = null
       }
+      if (stallRecoveryTimerRef.current !== null) {
+        window.clearTimeout(stallRecoveryTimerRef.current)
+        stallRecoveryTimerRef.current = null
+      }
     }
   }, [resolvedSrc, youtubeEmbedSrc, hasDirectVideo])
 
@@ -357,7 +433,7 @@ export default function VideoPlayer({
 
   useEffect(() => {
     if (sortedChapters.length === 0) {
-      setActiveChapter(null)
+      setActiveChapter((prev) => (prev === null ? prev : null))
       return
     }
 
@@ -365,16 +441,33 @@ export default function VideoPlayer({
     for (const chapter of sortedChapters) {
       if (currentTime >= chapter.start_time) active = chapter
     }
-    setActiveChapter(active)
+    // Only update state when active chapter ID actually changes so we don't trigger redundant re-renders
+    setActiveChapter((prev) => (prev?.id === active?.id ? prev : active))
   }, [currentTime, sortedChapters])
 
   function handleTimeUpdate() {
     if (rafRef.current !== null) return
     rafRef.current = requestAnimationFrame(() => {
-      const cur = videoRef.current?.currentTime ?? 0
-      const dur = videoRef.current?.duration ?? 0
-      setCurrentTime(cur)
+      const video = videoRef.current
+      const cur = video?.currentTime ?? 0
+      const dur = video?.duration ?? 0
+      const rs = video?.readyState ?? 0
       rafRef.current = null
+
+      // Throttle state updates to ~0.5s intervals to avoid 60fps parent/transcript re-renders during playback
+      if (Math.abs(cur - lastTimeUpdateSecRef.current) >= 0.5 || cur === 0 || (dur > 0 && cur >= dur - 0.3)) {
+        lastTimeUpdateSecRef.current = cur
+        setCurrentTime(cur)
+        setPlaybackDiag((prev) => ({
+          ...prev,
+          state: video?.paused ? prev.state : 'playing',
+          reason: video?.paused ? prev.reason : 'Streaming smoothly',
+          currentTime: cur,
+          readyState: rs,
+          networkState: video?.networkState,
+          isRecovering: false,
+        }))
+      }
 
       if (dur > 0 && cur / dur >= 0.9 && activeChapter && onProgressMilestone) {
         if (!completedMilestoneIds.current.has(activeChapter.id)) {
@@ -385,7 +478,174 @@ export default function VideoPlayer({
     })
   }
 
+  function handlePlay() {
+    const video = videoRef.current
+    userPausedRef.current = false
+    if (stallRecoveryTimerRef.current !== null) {
+      window.clearTimeout(stallRecoveryTimerRef.current)
+      stallRecoveryTimerRef.current = null
+    }
+    const cur = video?.currentTime ?? 0
+    const rs = video?.readyState ?? 0
+    console.info('[VideoPlayer Diagnostics] event=playing', {
+      currentTime: Number(cur.toFixed(2)),
+      readyState: rs,
+      networkState: video?.networkState,
+      src: resolvedSrc,
+    })
+    setPlaybackDiag({
+      state: 'playing',
+      reason: 'Active playback',
+      currentTime: cur,
+      readyState: rs,
+      networkState: video?.networkState,
+      isRecovering: false,
+    })
+  }
+
+  function handlePause() {
+    const video = videoRef.current
+    if (!video) return
+    const cur = video.currentTime ?? 0
+    const dur = video.duration ?? 0
+    const rs = video.readyState ?? 0
+    // Ignore pause event that fires right at the end of a video right before 'ended'
+    if (video.ended || (dur > 0 && cur >= dur - 0.15)) return
+
+    console.info('[VideoPlayer Diagnostics] event=pause', {
+      currentTime: Number(cur.toFixed(2)),
+      readyState: rs,
+      networkState: video.networkState,
+      src: resolvedSrc,
+    })
+
+    // If readyState < 3 (HAVE_FUTURE_DATA), the browser paused due to buffer underrun rather than user click
+    if (rs < 3 && !document.hidden) {
+      setPlaybackDiag({
+        state: 'waiting',
+        reason: `Buffering stream (readyState=${rs}) at ${formatTime(cur)}…`,
+        currentTime: cur,
+        readyState: rs,
+        networkState: video.networkState,
+        isRecovering: true,
+      })
+      scheduleStallRecovery('buffer-underrun-pause')
+      return
+    }
+
+    userPausedRef.current = true
+    setPlaybackDiag({
+      state: 'paused',
+      reason: `Paused at ${formatTime(cur)}`,
+      currentTime: cur,
+      readyState: rs,
+      networkState: video.networkState,
+      isRecovering: false,
+    })
+  }
+
+  function scheduleStallRecovery(triggerEvent: 'waiting' | 'stalled' | 'buffer-underrun-pause') {
+    if (stallRecoveryTimerRef.current !== null) {
+      window.clearTimeout(stallRecoveryTimerRef.current)
+    }
+    stallRecoveryTimerRef.current = window.setTimeout(() => {
+      const video = videoRef.current
+      if (!video || userPausedRef.current || video.ended) return
+      const cur = video.currentTime ?? 0
+      const rs = video.readyState ?? 0
+      console.warn(`[VideoPlayer Diagnostics] Attempting automatic stall recovery (${triggerEvent})`, {
+        currentTime: Number(cur.toFixed(2)),
+        readyState: rs,
+        networkState: video.networkState,
+        paused: video.paused,
+      })
+      if (hlsRef.current) {
+        try {
+          hlsRef.current.startLoad()
+        } catch {
+          // ignore
+        }
+      }
+      if (video.paused && !userPausedRef.current) {
+        video.play().catch(() => {
+          // If play fails because buffer is still loading, wait for canplay
+          video.addEventListener(
+            'canplay',
+            () => {
+              if (!userPausedRef.current && !video.ended) {
+                video.play().catch(() => undefined)
+              }
+            },
+            { once: true }
+          )
+        })
+      }
+    }, 1200)
+  }
+
+  function handleWaiting() {
+    const video = videoRef.current
+    const cur = video?.currentTime ?? 0
+    const rs = video?.readyState ?? 0
+    console.warn('[VideoPlayer Diagnostics] event=waiting (buffering)', {
+      currentTime: Number(cur.toFixed(2)),
+      readyState: rs,
+      networkState: video?.networkState,
+      src: resolvedSrc,
+    })
+    setPlaybackDiag({
+      state: 'waiting',
+      reason: `Buffering at ${formatTime(cur)} (readyState=${rs}) — auto-resuming…`,
+      currentTime: cur,
+      readyState: rs,
+      networkState: video?.networkState,
+      isRecovering: true,
+    })
+    scheduleStallRecovery('waiting')
+  }
+
+  function handleStalled() {
+    const video = videoRef.current
+    const cur = video?.currentTime ?? 0
+    const rs = video?.readyState ?? 0
+    console.warn('[VideoPlayer Diagnostics] event=stalled (network stall)', {
+      currentTime: Number(cur.toFixed(2)),
+      readyState: rs,
+      networkState: video?.networkState,
+      src: resolvedSrc,
+    })
+    setPlaybackDiag({
+      state: 'stalled',
+      reason: `Stream stalled at ${formatTime(cur)} (readyState=${rs}) — recovering…`,
+      currentTime: cur,
+      readyState: rs,
+      networkState: video?.networkState,
+      isRecovering: true,
+    })
+    scheduleStallRecovery('stalled')
+  }
+
   function handleEnded() {
+    const video = videoRef.current
+    const cur = video?.currentTime ?? 0
+    const rs = video?.readyState ?? 4
+    if (stallRecoveryTimerRef.current !== null) {
+      window.clearTimeout(stallRecoveryTimerRef.current)
+      stallRecoveryTimerRef.current = null
+    }
+    console.info('[VideoPlayer Diagnostics] event=ended', {
+      currentTime: Number(cur.toFixed(2)),
+      readyState: rs,
+      src: resolvedSrc,
+    })
+    setPlaybackDiag({
+      state: 'ended',
+      reason: `Completed at ${formatTime(cur)}`,
+      currentTime: cur,
+      readyState: rs,
+      networkState: video?.networkState,
+      isRecovering: false,
+    })
     if (activeChapter && onProgressMilestone) {
       if (!completedMilestoneIds.current.has(activeChapter.id)) {
         completedMilestoneIds.current.add(activeChapter.id)
@@ -430,7 +690,9 @@ export default function VideoPlayer({
     if (!video) return
 
     const overlay = activeOverlay
-    if (!overlay || !isBlockingOverlay(overlay)) {
+    // Only block if an explicit blocking quiz overlay was supplied via props
+    const shouldBlock = Boolean(overlays && overlays.length > 0 && overlay && isBlockingOverlay(overlay, false))
+    if (!shouldBlock || !overlay) {
       if (pausedForOverlay) {
         if (pendingResumeAt != null) {
           video.currentTime = pendingResumeAt
@@ -447,7 +709,7 @@ export default function VideoPlayer({
       setPendingResumeAt(null)
       video.pause()
     }
-  }, [activeOverlay, pausedForOverlay, pendingResumeAt])
+  }, [activeOverlay, pausedForOverlay, pendingResumeAt, overlays])
 
   function dismissOverlay(overlayId: string) {
     setDismissedOverlayIds((prev) => {
@@ -528,14 +790,70 @@ export default function VideoPlayer({
             autoPlay={autoPlay}
             playsInline
             webkit-playsinline="true"
-            preload="metadata"
+            preload="auto"
             onTimeUpdate={handleTimeUpdate}
             onLoadedMetadata={handleLoadedMetadata}
+            onPlay={handlePlay}
+            onPlaying={handlePlay}
+            onPause={handlePause}
+            onWaiting={handleWaiting}
+            onStalled={handleStalled}
+            onCanPlay={() => {
+              if (playbackDiag.isRecovering && videoRef.current && !userPausedRef.current && !videoRef.current.ended) {
+                videoRef.current.play().catch(() => undefined)
+              }
+            }}
             onEnded={handleEnded}
-            onError={() => setVideoLoadError(true)}
+            onError={() => {
+              const video = videoRef.current
+              console.error('[VideoPlayer Diagnostics] event=error', {
+                currentTime: video?.currentTime ?? 0,
+                readyState: video?.readyState ?? 0,
+                networkState: video?.networkState ?? 0,
+                error: video?.error?.message || video?.error?.code,
+                src: resolvedSrc,
+              })
+              setPlaybackDiag({
+                state: 'error',
+                reason: `Stream error (code ${video?.error?.code ?? 'unknown'})`,
+                currentTime: video?.currentTime ?? 0,
+                readyState: video?.readyState ?? 0,
+                networkState: video?.networkState,
+                isRecovering: false,
+              })
+              setVideoLoadError(true)
+            }}
             className="block h-full w-full bg-black object-contain [transform:translateZ(0)] [will-change:transform]"
             aria-label={title ?? 'Video player'}
           />
+        )}
+
+        {/* Buffering / Stall Recovery & Playback Diagnostics Status Pill */}
+        {hasValidVideo && !videoLoadError && (
+          <div
+            data-testid="video-playback-diagnostics"
+            className="pointer-events-none absolute right-2.5 top-2.5 z-[10] flex items-center gap-2 rounded-lg border border-slate-700/70 bg-slate-950/85 px-2.5 py-1 text-[11px] font-medium text-slate-200 backdrop-blur-md"
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                playbackDiag.state === 'playing'
+                  ? 'bg-emerald-400'
+                  : playbackDiag.state === 'waiting' || playbackDiag.state === 'stalled'
+                  ? 'animate-ping bg-amber-400'
+                  : playbackDiag.state === 'ended'
+                  ? 'bg-cyan-400'
+                  : playbackDiag.state === 'paused'
+                  ? 'bg-slate-400'
+                  : 'bg-slate-500'
+              }`}
+            />
+            <span className="font-mono text-[10px] text-slate-300">
+              {playbackDiag.state.toUpperCase()} • t={formatTime(playbackDiag.currentTime)} • rs={playbackDiag.readyState}
+            </span>
+            {(playbackDiag.state === 'waiting' || playbackDiag.state === 'stalled') && (
+              <span className="text-[10px] font-bold text-amber-300">Auto-Recovering…</span>
+            )}
+          </div>
         )}
 
         {activeOverlay && (

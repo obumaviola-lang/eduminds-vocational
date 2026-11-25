@@ -1304,12 +1304,25 @@ export default function Classroom() {
     return 'marine-engine'
   }
 
-  // Handle milestone / chapter complete
+  // Handle milestone / chapter complete (non-disruptive: never mutates chapters state if already completed)
   async function handleProgressMilestone(chapterId: number, completed: boolean) {
     if (!selectedSkillId) return
 
+    const existingTarget = chapters.find((ch) => ch.id === chapterId)
+    if (existingTarget && Boolean(existingTarget.is_completed) === Boolean(completed)) {
+      return
+    }
+
     setChapters((prev) => {
-      const updated = prev.map((ch) => (ch.id === chapterId ? { ...ch, is_completed: completed } : ch))
+      let didChange = false
+      const updated = prev.map((ch) => {
+        if (ch.id === chapterId && Boolean(ch.is_completed) !== Boolean(completed)) {
+          didChange = true
+          return { ...ch, is_completed: completed }
+        }
+        return ch
+      })
+      if (!didChange) return prev
       void cacheTrackChapters(selectedSkillId, updated)
       return updated
     })
@@ -1397,27 +1410,33 @@ export default function Classroom() {
   }
 
   // Complete a Video Part in Step 2
+  // When autoAdvance === false (manual "Mark Part Completed" button click), only mark the part completed
+  // without switching activeVideoPartIndex or interrupting a currently playing video.
   const handleCompleteVideoPart = (partIndex: number, autoAdvance = false) => {
     const part = videoParts[partIndex]
     if (!part) return
     const key = `${trackSlug}_w${selectedWeek}_p${part.partNumber}`
 
     setCompletedVideoParts((prev) => {
+      if (prev[key]) return prev
       const next = { ...prev, [key]: true }
       localStorage.setItem('eduminds_completed_video_parts', JSON.stringify(next))
       return next
     })
 
-    // If there is a next part, automatically select it and play continuously in upload order
-    if (partIndex + 1 < videoParts.length) {
-      setAutoPlayNextPart(autoAdvance)
-      setActiveVideoPartIndex(partIndex + 1)
-    } else {
-      setAutoPlayNextPart(false)
-      // Mark chapter milestone completed if last part
-      if (activeChapter) {
-        handleProgressMilestone(activeChapter.id, true)
+    if (autoAdvance) {
+      // Triggered by onEnded: advance to the next video in upload order and auto-play it
+      if (partIndex + 1 < videoParts.length) {
+        setAutoPlayNextPart(true)
+        setActiveVideoPartIndex(partIndex + 1)
+      } else {
+        setAutoPlayNextPart(false)
+        if (activeChapter) {
+          void handleProgressMilestone(activeChapter.id, true)
+        }
       }
+    } else if (partIndex + 1 >= videoParts.length && activeChapter) {
+      void handleProgressMilestone(activeChapter.id, true)
     }
   }
 

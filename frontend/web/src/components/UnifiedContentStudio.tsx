@@ -1929,6 +1929,49 @@ export default function UnifiedContentStudio({
                   src={resolveVideoSrc(selectedVideo.video_url)}
                   controls
                   autoPlay={autoPlayLive}
+                  playsInline
+                  preload="auto"
+                  onPlay={() => {
+                    const v = liveVideoRef.current
+                    console.info('[Studio LivePlayer Diagnostics] event=playing', {
+                      currentTime: v?.currentTime ?? 0,
+                      readyState: v?.readyState ?? 0,
+                    })
+                  }}
+                  onPause={() => {
+                    const v = liveVideoRef.current
+                    if (!v || v.ended) return
+                    console.info('[Studio LivePlayer Diagnostics] event=pause', {
+                      currentTime: v.currentTime,
+                      readyState: v.readyState,
+                    })
+                    if (v.readyState < 3 && !document.hidden) {
+                      window.setTimeout(() => {
+                        if (v && v.paused && !v.ended) {
+                          v.play().catch(() => undefined)
+                        }
+                      }, 1000)
+                    }
+                  }}
+                  onWaiting={() => {
+                    const v = liveVideoRef.current
+                    console.warn('[Studio LivePlayer Diagnostics] event=waiting', {
+                      currentTime: v?.currentTime ?? 0,
+                      readyState: v?.readyState ?? 0,
+                    })
+                  }}
+                  onStalled={() => {
+                    const v = liveVideoRef.current
+                    console.warn('[Studio LivePlayer Diagnostics] event=stalled — auto-resuming', {
+                      currentTime: v?.currentTime ?? 0,
+                      readyState: v?.readyState ?? 0,
+                    })
+                    window.setTimeout(() => {
+                      if (v && v.paused && !v.ended) {
+                        v.play().catch(() => undefined)
+                      }
+                    }, 1000)
+                  }}
                   onEnded={handleLiveVideoEnded}
                   poster={selectedVideo.thumbnail_url ? resolveVideoSrc(selectedVideo.thumbnail_url) : undefined}
                   className="w-full h-full object-contain"
