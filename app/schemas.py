@@ -1085,3 +1085,52 @@ class ChapterPreviewTranslationRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
 
+# --- Reusable Multi-Track Practical Assessment Schemas (Week >= 2) ---
+class PracticalTaskConfigOut(BaseModel):
+    course_slug: str
+    course_title: str
+    week_number: int
+    task_title: str
+    task_instructions: str
+    proof_guidance: str
+    is_fallback: bool = False
+
+
+class PracticalSubmissionCreate(BaseModel):
+    course_slug: str = Field(..., min_length=1, max_length=120)
+    week_number: int = Field(..., ge=2)
+    proof_url: str = Field(..., min_length=1)
+    learner_notes: Optional[str] = None
+    task_title: Optional[str] = None
+
+
+class PracticalSubmissionReviewUpdate(BaseModel):
+    status: str = Field(..., description="pending | approved | needs_revision")
+    trainer_feedback: Optional[str] = None
+
+
+class PracticalSubmissionOut(BaseModel):
+    id: int
+    user_id: int
+    learner_id: int
+    learner_username: str
+    learner_email: str
+    course_slug: str
+    course_title: str
+    week_number: int
+    task_title: str
+    task_instructions: str
+    proof_guidance: str
+    proof_url: str
+    learner_notes: Optional[str] = None
+    status: str
+    trainer_feedback: Optional[str] = None
+    reviewed_by_id: Optional[int] = None
+    reviewed_at: Optional[datetime] = None
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+

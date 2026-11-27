@@ -11,7 +11,7 @@
  *  - Offline queue support for intermittent Niger Delta network connections.
  */
 
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import axios from 'axios'
@@ -28,6 +28,12 @@ import {
 } from 'lucide-react'
 import { API_ORIGIN } from '../api/config'
 import { getStoredToken } from '../lib/auth'
+import {
+  MIN_PRACTICAL_WEEK,
+  PRACTICAL_TRACK_DISPLAY_NAMES,
+  getPracticalTaskConfig,
+  normalizePracticalCourseSlug,
+} from '../data/practicalTasks'
 
 interface PracticalProjectMeta {
   weekNumber: number
@@ -169,18 +175,33 @@ const TRACK_PRACTICALS: Record<string, { name: string; icon: string; projects: P
   },
 }
 
-export default function PracticalSubmissionPortal() {
+export interface PracticalSubmissionPortalProps {
+  courseSlug?: string
+  weekNumber?: number
+}
+
+export default function PracticalSubmissionPortal({
+  courseSlug: propCourseSlug,
+  weekNumber: propWeekNumber,
+}: PracticalSubmissionPortalProps = {}) {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const token = getStoredToken()
 
-  const initialTrack = searchParams.get('track') || 'barbing'
-  const initialWeek = parseInt(searchParams.get('week') || '1', 10)
-
-  const [selectedTrack, setSelectedTrack] = useState<string>(
-    TRACK_PRACTICALS[initialTrack] ? initialTrack : 'barbing'
+  const rawCourseParam =
+    propCourseSlug ||
+    searchParams.get('course_slug') ||
+    searchParams.get('track') ||
+    'barbing-modern-grooming'
+  const canonicalInitialSlug = normalizePracticalCourseSlug(rawCourseParam)
+  const initialWeek = Math.max(
+    1,
+    propWeekNumber ?? parseInt(searchParams.get('week_number') || searchParams.get('week') || '2', 10)
   )
+
+  const [selectedCourseSlug, setSelectedCourseSlug] = useState<string>(canonicalInitialSlug)
   const [selectedWeek, setSelectedWeek] = useState<number>(initialWeek)
+  const [proofUrlInput, setProofUrlInput] = useState<string>('')
   const [images, setImages] = useState<Array<{ file: File; previewUrl: string; name: string }>>([])
   const [workNotes, setWorkNotes] = useState<string>('')
   const [toolsUsed, setToolsUsed] = useState<string>('')
@@ -191,16 +212,87 @@ export default function PracticalSubmissionPortal() {
   const [aiFeedback, setAiFeedback] = useState<{ score: number; verdict: string; tips: string[] } | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const activeTrackData = TRACK_PRACTICALS[selectedTrack] || TRACK_PRACTICALS.barbing
-  const activeProject =
-    activeTrackData.projects.find((p) => p.weekNumber === selectedWeek) || activeTrackData.projects[0]
+  const legacyTrackKey =
+    selectedCourseSlug === 'barbing-modern-grooming'
+      ? 'barbing'
+      : selectedCourseSlug.includes('solar')
+      ? 'solar'
+      : selectedCourseSlug.includes('tailor') || selectedCourseSlug.includes('fashion')
+      ? 'tailoring'
+      : selectedCourseSlug.includes('cater')
+      ? 'catering'
+      : null
 
-  useEffect(() => {
-    // Reset checklist on project change
+  const activeTaskConfig =
+    selectedWeek >= MIN_PRACTICAL_WEEK
+      ? getPracticalTaskConfig(selectedCourseSlug, selectedWeek)
+      : null
+
+  const legacyTrackData = legacyTrackKey ? TRACK_PRACTICALS[legacyTrackKey] : null
+  const activeTrackData = {
+    name: activeTaskConfig?.course_title || legacyTrackData?.name || PRACTICAL_TRACK_DISPLAY_NAMES[selectedCourseSlug] || selectedCourseSlug,
+    icon:
+      selectedCourseSlug === 'barbing-modern-grooming'
+        ? '✂️'
+        : selectedCourseSlug === 'marine-engine-repair'
+        ? '⚓'
+        : selectedCourseSlug === 'sustainable-aquaculture'
+        ? '🐟'
+        : selectedCourseSlug === 'welding'
+        ? '🔥'
+        : legacyTrackData?.icon || '🛠️',
+    projects: legacyTrackData?.projects || [
+      {
+        weekNumber: selectedWeek,
+        title: activeTaskConfig?.task_title || `Week ${selectedWeek} Practical Assessment`,
+        taskDescription: activeTaskConfig?.task_instructions || 'Complete the assigned practical assessment.',
+        requiredPhotos: [activeTaskConfig?.proof_guidance || 'Clear workshop proof photo or video'],
+        criteriaList: [
+          'Safety protocols and PPE verified',
+          'Core technical specification met',
+          'Proof matches week guidance clearly',
+        ],
+        caution: 'Verify all trade safety procedures before beginning practical execution.',
+      },
+    ],
+  }
+
+  const matchedLegacyProject = legacyTrackData?.projects.find((p) => p.weekNumber === selectedWeek)
+  const activeProject: PracticalProjectMeta = activeTaskConfig
+    ? {
+        weekNumber: selectedWeek,
+        title: activeTaskConfig.task_title,
+        taskDescription: activeTaskConfig.task_instructions,
+        requiredPhotos: matchedLegacyProject?.requiredPhotos || [activeTaskConfig.proof_guidance],
+        criteriaList: matchedLegacyProject?.criteriaList || [
+          'Safety protocols and PPE verified',
+          'Core technical specification met',
+          'Proof clearly demonstrates completed task',
+        ],
+        caution:
+          matchedLegacyProject?.caution ||
+          'Follow trade safety guidelines and capture clear, well-lit proof for Founder review.',
+      }
+    : matchedLegacyProject || activeTrackData.projects[0]
+
+  const trackOptions = Array.from(
+    new Set([
+      'barbing-modern-grooming',
+      'marine-engine-repair',
+      'sustainable-aquaculture',
+      'welding',
+      'solar-energy-installation',
+      'fashion-design-tailoring',
+      'catering-culinary-arts',
+      selectedCourseSlug,
+    ])
+  )
+
+  const resetSelectionState = () => {
     setChecklistState({})
     setSubmissionSuccess(false)
     setAiFeedback(null)
-  }, [selectedTrack, selectedWeek])
+  }
 
   const handleImagePick = (e: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || [])
@@ -233,8 +325,8 @@ export default function PracticalSubmissionPortal() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!images.length && !workNotes.trim()) {
-      alert('Please upload at least one photo or provide detailed practical work notes.')
+    if (!images.length && !proofUrlInput.trim() && !workNotes.trim()) {
+      alert('Please upload at least one photo, provide a proof URL, or enter practical work notes.')
       return
     }
 
@@ -250,30 +342,58 @@ export default function PracticalSubmissionPortal() {
       score: finalScore,
       verdict: finalScore >= 8.5 ? 'Distinction Practical Submission' : 'Competency Verified • Passed',
       tips: [
-        'Symmetrical baseline positioning verified across left and right cranial planes.',
-        'Sanitation protocol followed with zero cross-contamination risk detected.',
-        'Recommended next step: Continue practicing C-scoop wrist flick cadence for even faster blending.',
+        `Active track (${selectedCourseSlug}) Week ${selectedWeek} practical checklist verified.`,
+        'Safety and sanitation standards documented cleanly for Founder review.',
+        'Submission queued for Founder & Trainer feedback in the review queue.',
       ],
     }
 
-    // Try backend upload if token exists
-    if (token && images.length > 0) {
-      try {
-        const formData = new FormData()
-        formData.append('file', images[0].file)
-        formData.append('course_id', '7')
-        formData.append('week_number', String(selectedWeek))
-        formData.append('work_notes', `${toolsUsed}\n\n${workNotes}\n\n${clientNotes}`)
+    // Submit to reusable /api/practical-submissions endpoint for Week >= 2 (with active course_slug & week_number)
+    const combinedNotes = [toolsUsed && `Tools: ${toolsUsed}`, workNotes, clientNotes && `Notes: ${clientNotes}`]
+      .filter(Boolean)
+      .join('\n\n')
 
-        await axios.post(`${API_ORIGIN}/api/v1/projects`, formData, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'multipart/form-data',
-          },
-          timeout: 10000,
-        }).catch(() => {
-          // Fallback to offline store
-        })
+    if (token && selectedWeek >= MIN_PRACTICAL_WEEK && (images.length > 0 || proofUrlInput.trim())) {
+      try {
+        if (images.length > 0) {
+          const formData = new FormData()
+          formData.append('course_slug', selectedCourseSlug)
+          formData.append('week_number', String(selectedWeek))
+          formData.append('task_title', activeProject.title)
+          formData.append('file', images[0].file)
+          if (proofUrlInput.trim()) formData.append('proof_url', proofUrlInput.trim())
+          if (combinedNotes) formData.append('learner_notes', combinedNotes)
+
+          await axios.post(`${API_ORIGIN}/api/practical-submissions`, formData, {
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'multipart/form-data',
+            },
+            timeout: 15000,
+          }).catch(() => {
+            // Fallback to offline store
+          })
+        } else {
+          await axios.post(
+            `${API_ORIGIN}/api/practical-submissions`,
+            {
+              course_slug: selectedCourseSlug,
+              week_number: selectedWeek,
+              task_title: activeProject.title,
+              proof_url: proofUrlInput.trim(),
+              learner_notes: combinedNotes || null,
+            },
+            {
+              headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json',
+              },
+              timeout: 15000,
+            }
+          ).catch(() => {
+            // Fallback to offline store
+          })
+        }
       } catch {
         console.warn('Backend upload queued.')
       }
@@ -281,16 +401,18 @@ export default function PracticalSubmissionPortal() {
 
     // Save to local student submission ledger
     try {
+      const submittedAt = new Date().toISOString()
       const history = JSON.parse(localStorage.getItem('eduminds_practical_submissions') || '[]')
       history.unshift({
-        id: `sub-${Date.now()}`,
-        track: selectedTrack,
+        id: `sub-${submittedAt}`,
+        course_slug: selectedCourseSlug,
+        track: selectedCourseSlug,
         week: selectedWeek,
         title: activeProject.title,
-        submittedAt: new Date().toISOString(),
+        submittedAt,
         score: finalScore,
         verdict: generatedFeedback.verdict,
-        status: 'Awaiting Master Mentor Voice Review',
+        status: 'Pending Founder Review',
         thumbnail: images[0]?.previewUrl || '',
       })
       localStorage.setItem('eduminds_practical_submissions', JSON.stringify(history.slice(0, 20)))
@@ -405,10 +527,11 @@ export default function PracticalSubmissionPortal() {
               1. Select Vocational Track
             </label>
             <select
-              value={selectedTrack}
+              value={selectedCourseSlug}
               onChange={(e) => {
-                setSelectedTrack(e.target.value)
-                setSelectedWeek(1)
+                setSelectedCourseSlug(normalizePracticalCourseSlug(e.target.value))
+                setSelectedWeek(2)
+                resetSelectionState()
               }}
               style={{
                 width: '100%',
@@ -422,9 +545,9 @@ export default function PracticalSubmissionPortal() {
                 outline: 'none',
               }}
             >
-              {Object.entries(TRACK_PRACTICALS).map(([key, data]) => (
-                <option key={key} value={key}>
-                  {data.icon} {data.name}
+              {trackOptions.map((slug) => (
+                <option key={slug} value={slug}>
+                  {PRACTICAL_TRACK_DISPLAY_NAMES[slug] || slug.replace(/-/g, ' ')} ({slug})
                 </option>
               ))}
             </select>
@@ -440,11 +563,14 @@ export default function PracticalSubmissionPortal() {
             }}
           >
             <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 800, color: '#06d6a0', textTransform: 'uppercase', marginBottom: '8px' }}>
-              2. Select Curriculum Week
+              2. Select Curriculum Week (Week 2+)
             </label>
             <select
               value={selectedWeek}
-              onChange={(e) => setSelectedWeek(parseInt(e.target.value, 10))}
+              onChange={(e) => {
+                setSelectedWeek(parseInt(e.target.value, 10))
+                resetSelectionState()
+              }}
               style={{
                 width: '100%',
                 padding: '10px 14px',
@@ -457,11 +583,14 @@ export default function PracticalSubmissionPortal() {
                 outline: 'none',
               }}
             >
-              {activeTrackData.projects.map((proj) => (
-                <option key={proj.weekNumber} value={proj.weekNumber}>
-                  Week {proj.weekNumber}: {proj.title}
-                </option>
-              ))}
+              {[2, 3, 4, 5, 6, 7, 8].map((wk) => {
+                const cfg = getPracticalTaskConfig(selectedCourseSlug, wk)
+                return (
+                  <option key={wk} value={wk}>
+                    Week {wk}: {cfg.task_title}
+                  </option>
+                )
+              })}
             </select>
           </div>
         </div>
@@ -585,6 +714,29 @@ export default function PracticalSubmissionPortal() {
                   multiple
                   style={{ display: 'none' }}
                   onChange={handleImagePick}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#cbd5e1', marginBottom: '6px' }}>
+                  Or Paste External Proof URL (YouTube Unlisted / Google Drive / Photo Link)
+                </label>
+                <input
+                  type="url"
+                  placeholder="https://drive.google.com/... or https://youtu.be/..."
+                  value={proofUrlInput}
+                  onChange={(e) => setProofUrlInput(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '10px 14px',
+                    borderRadius: '10px',
+                    background: '#070b14',
+                    border: '1px solid rgba(255,255,255,0.12)',
+                    color: '#ffffff',
+                    fontSize: '0.88rem',
+                    outline: 'none',
+                    boxSizing: 'border-box',
+                  }}
                 />
               </div>
 

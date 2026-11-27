@@ -52,6 +52,7 @@ from app.routers import gamification as gamification_router
 from app.routers import barbing_admin as barbing_admin_router
 from app.routers import course_videos_admin as course_videos_admin_router
 from app.routers import translation as translation_router
+from app.routers import practical_submissions as practical_submissions_router
 from app.services.storage_service import LOCAL_UPLOADS_DIR
 from fastapi.staticfiles import StaticFiles
 from app.ai_service import evaluate_submission, generate_skill_roadmap, generate_4week_curriculum, _bayelsa_workshops_for
@@ -417,6 +418,8 @@ app.include_router(gamification_router.router)
 app.include_router(barbing_admin_router.router)
 app.include_router(course_videos_admin_router.router)
 app.include_router(translation_router.router)
+app.include_router(practical_submissions_router.router, prefix="/api/practical-submissions")
+app.include_router(practical_submissions_router.router, prefix="/api/v1/practical-submissions")
 
 
 @app.post("/api/admin/videos/upload", tags=["Admin & Owner Control Panel"], status_code=201)

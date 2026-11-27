@@ -8,6 +8,7 @@ import {
   BookOpen,
   CheckCircle2,
   ChevronRight,
+  ClipboardCheck,
   Clock,
   Crown,
   Eye,
@@ -36,7 +37,7 @@ import {
   Users,
   Video,
 } from 'lucide-react'
-import { BASE_URL } from '../api/config'
+import { API_ORIGIN, BASE_URL } from '../api/config'
 
 import {
   decodeRoleFromToken,
@@ -51,10 +52,11 @@ import BarbingWeek1VideoManager from './BarbingWeek1VideoManager'
 import UnifiedCourseVideoStudio from './UnifiedCourseVideoStudio'
 import AdminVideoUploader from './AdminVideoUploader'
 import AdminContentManager from './AdminContentManager'
+import FounderPracticalReviewQueue from './FounderPracticalReviewQueue'
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-type ActiveTab = 'overview' | 'learners' | 'content_studio' | 'cms' | 'curriculum' | 'video_uploader' | 'video_studio' | 'barbing_studio' | 'team' | 'users'
+type ActiveTab = 'overview' | 'learners' | 'practical_reviews' | 'content_studio' | 'cms' | 'curriculum' | 'video_uploader' | 'video_studio' | 'barbing_studio' | 'team' | 'users'
 
 type AnalyticsOverview = {
   total_students: number
@@ -189,6 +191,7 @@ export default function AdminDashboard() {
   const [equityData, setEquityData] = useState<EquityDistribution | null>(null)
   const [usersList, setUsersList] = useState<AdminUser[]>([])
   const [selectedSkillId, setSelectedSkillId] = useState<number>(1)
+  const [pendingPracticalsCount, setPendingPracticalsCount] = useState<number>(0)
 
   // Chapter editor state
   const [editingChapterId, setEditingChapterId] = useState<number | null>(null)
@@ -279,6 +282,20 @@ export default function AdminDashboard() {
         setUsersList(usersRes.data)
       } catch (e) {
         console.warn('Admin users error:', e)
+      }
+
+      // 5. Fetch Practical Review Queue count
+      try {
+        const queueRes = await axios.get<Array<{ status: string }>>(
+          `${API_ORIGIN}/api/practical-submissions/review-queue`,
+          { headers }
+        )
+        const pending = (Array.isArray(queueRes.data) ? queueRes.data : []).filter(
+          (item) => item.status === 'pending'
+        ).length
+        setPendingPracticalsCount(pending)
+      } catch (e) {
+        console.warn('Practical review queue count error:', e)
       }
     } catch (err) {
       console.error('Failed to load admin dashboard data', err)
@@ -699,6 +716,23 @@ export default function AdminDashboard() {
             </button>
 
             <button
+              onClick={() => setActiveTab('practical_reviews')}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                activeTab === 'practical_reviews'
+                  ? 'bg-gradient-to-r from-emerald-500/20 to-cyan-500/20 text-emerald-200 border border-emerald-500/40 shadow-sm'
+                  : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
+              }`}
+            >
+              <ClipboardCheck size={15} className="text-emerald-400" />
+              <span>Practical Review Queue</span>
+              {pendingPracticalsCount > 0 && (
+                <span className="rounded-full bg-amber-400/25 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-300">
+                  {pendingPracticalsCount}
+                </span>
+              )}
+            </button>
+
+            <button
               onClick={() => setActiveTab('content_studio')}
               className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
                 activeTab === 'content_studio'
@@ -979,6 +1013,11 @@ export default function AdminDashboard() {
           <div className="space-y-6">
             <LearnersVisitorAnalyticsWidget />
           </div>
+        )}
+
+        {/* ── TAB: Founder Practical Assessment Review Queue ─────────────────── */}
+        {activeTab === 'practical_reviews' && (
+          <FounderPracticalReviewQueue onPendingCountChange={setPendingPracticalsCount} />
         )}
 
         {/* ── TAB 2: Chapter & Video Curriculum CMS ───────────────────────────── */}

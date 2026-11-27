@@ -836,3 +836,33 @@ class PasswordResetToken(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     user = relationship("User", back_populates="password_reset_tokens")
+
+
+class PracticalSubmission(Base):
+    """Reusable multi-track, multi-week (Week >= 2) practical assessment submission.
+
+    Keyed by ``course_slug`` and ``week_number`` so learners across every EduMinds
+    vocational track submit proof against their active course and week, and the
+    Founder/Trainer review queue can inspect, approve, or request revisions with
+    ``trainer_feedback``.
+    """
+
+    __tablename__ = "practical_submissions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    course_slug = Column(String(120), nullable=False, index=True)
+    week_number = Column(Integer, nullable=False, default=2, index=True)
+    task_title = Column(String(255), nullable=False)
+    proof_url = Column(Text, nullable=False)
+    learner_notes = Column(Text, nullable=True)
+    # pending | approved | needs_revision
+    status = Column(String(32), nullable=False, default="pending", server_default="pending", index=True)
+    trainer_feedback = Column(Text, nullable=True)
+    reviewed_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    learner = relationship("User", foreign_keys=[user_id])
+    reviewer = relationship("User", foreign_keys=[reviewed_by_id])

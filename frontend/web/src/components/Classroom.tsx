@@ -88,6 +88,8 @@ import { translateLessonModule } from '../services/translationApi'
 import TrackDirectory from './TrackDirectory'
 import TradeCurriculumOverview from './TradeCurriculumOverview'
 import { getWeeklyQuiz, type WeeklyQuizData } from '../data/quizzes/trackQuizzes'
+import PracticalAssessmentCard from './PracticalAssessmentCard'
+import { normalizePracticalCourseSlug } from '../data/practicalTasks'
 
 // ── Interfaces ────────────────────────────────────────────────────────────────
 
@@ -928,6 +930,11 @@ export default function Classroom() {
   const trackSlug = useMemo(
     () => resolveCanonicalTrackSlug(selectedSkill?.title),
     [selectedSkill]
+  )
+
+  const practicalCourseSlug = useMemo(
+    () => normalizePracticalCourseSlug(selectedSkill?.title || trackSlug),
+    [selectedSkill, trackSlug]
   )
 
   const uploaderCourseSlug = useMemo(() => {
@@ -3604,6 +3611,20 @@ export default function Classroom() {
                   </div>
                 </div>
               </div>
+
+              {/* ════════════════════════════════════════════════════════════════
+                  PRACTICAL ASSESSMENT (REUSABLE ACROSS ALL TRACKS FOR WEEK >= 2)
+                 ════════════════════════════════════════════════════════════════ */}
+              {selectedWeek >= 2 && (
+                <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '28px' }}>
+                  <PracticalAssessmentCard
+                    key={`${practicalCourseSlug}-w${selectedWeek}`}
+                    courseSlug={practicalCourseSlug}
+                    weekNumber={selectedWeek}
+                    courseTitle={selectedSkill?.title}
+                  />
+                </div>
+              )}
 
               {/* ════════════════════════════════════════════════════════════════
                   SECTION 4: MODULE BADGE & ACCREDITATION REWARD

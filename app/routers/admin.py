@@ -77,13 +77,15 @@ def get_admin_dashboard(
     )
 
     # Count practical submissions across disciplines
+    practical_sub_count = db.query(models.PracticalSubmission).count()
     project_sub_count = db.query(models.ProjectSubmission).count()
     catering_sub_count = db.query(models.CateringSubmission).count()
     barbing_sub_count = db.query(models.BarbingSubmission).count()
     tailoring_sub_count = db.query(models.TailoringSubmission).count()
     solar_calc_count = db.query(models.SolarCalculation).count()
     total_practical_submissions = (
-        project_sub_count
+        practical_sub_count
+        + project_sub_count
         + catering_sub_count
         + barbing_sub_count
         + tailoring_sub_count
