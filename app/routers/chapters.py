@@ -344,9 +344,11 @@ def _build_chapter_out(
         for item in sorted(ch.checklist_items or [], key=lambda x: getattr(x, "order_index", 0) or 0)
     ]
 
-    skill_title = (ch.skill.title if ch.skill else "").lower()
-    raw_video = (ch.youtube_url or ch.video_url or ch.stream_url or "").strip()
+    from app.services.video_transcoder import resolve_video_source_url
+
+    raw_video = (ch.video_url or ch.embed_url or ch.youtube_url or ch.stream_url or "").strip()
     is_placeholder = raw_video in ("", "/uploads/sample_video.mp4", "https://www.youtube.com/watch?v=TFOutBiXvFI")
+    resolved_video = resolve_video_source_url(raw_video) if not is_placeholder else {"type": "invalid", "src": "", "provider": None}
     ch_youtube = (
         None
         if is_placeholder
@@ -355,9 +357,13 @@ def _build_chapter_out(
     ch_embed = (
         None
         if is_placeholder
-        else (ch.embed_url or normalize_youtube_embed_url(raw_video or ch_youtube))
+        else (
+            resolved_video["src"]
+            if resolved_video["type"] == "iframe" and resolved_video["src"]
+            else (ch.embed_url if ch.embed_url and resolved_video["type"] != "video" else None)
+        )
     )
-    effective_video = "" if is_placeholder else (ch.video_url or ch_embed or ch_youtube or "")
+    effective_video = "" if is_placeholder else (resolved_video["src"] or ch.video_url or ch_embed or ch_youtube or "")
     effective_stream = "" if is_placeholder else (ch.stream_url or effective_video)
 
     # Normalize chapter title so no duplicate 'Week N: Week N:' or '— Video 2 — Video 2' artifacts remain

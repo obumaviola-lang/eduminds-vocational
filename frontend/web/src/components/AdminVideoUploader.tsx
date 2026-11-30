@@ -20,10 +20,16 @@ import {
   FileVideo,
   ListOrdered,
   HardDrive,
+  Link2,
   Plus,
 } from 'lucide-react'
-import { BASE_URL } from '../api/config'
+import { API_ORIGIN, BASE_URL } from '../api/config'
 import { getStoredToken } from '../lib/auth'
+import {
+  resolveVideoSource,
+  resolvePlayableMediaUrl,
+  UNIVERSAL_IFRAME_ALLOW,
+} from '../lib/videoSource'
 
 export function YoutubeIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
@@ -68,37 +74,8 @@ export const VOCATIONAL_COURSES: CourseTrackItem[] = [
 ]
 
 export function parseYouTubeEmbedUrl(url: string): string | null {
-  if (!url) return null
-  const trimmed = url.trim()
-  if (!trimmed) return null
-
-  if (trimmed.includes('youtube.com/embed/')) {
-    const match = trimmed.match(/youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/)
-    if (match) return `https://www.youtube.com/embed/${match[1]}`
-    return trimmed
-  }
-
-  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) {
-    return `https://www.youtube.com/embed/${trimmed}`
-  }
-
-  const shortMatch = trimmed.match(/youtu\.be\/([a-zA-Z0-9_-]{11})/)
-  if (shortMatch) return `https://www.youtube.com/embed/${shortMatch[1]}`
-
-  const watchMatch = trimmed.match(/[?&]v=([a-zA-Z0-9_-]{11})/)
-  if (watchMatch) return `https://www.youtube.com/embed/${watchMatch[1]}`
-
-  const shortsMatch = trimmed.match(/shorts\/([a-zA-Z0-9_-]{11})/)
-  if (shortsMatch) return `https://www.youtube.com/embed/${shortsMatch[1]}`
-
-  const liveMatch = trimmed.match(/youtube\.com\/(?:live|v|embed|e)\/([a-zA-Z0-9_-]{11})/)
-  if (liveMatch) return `https://www.youtube.com/embed/${liveMatch[1]}`
-
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    return trimmed
-  }
-
-  return null
+  const resolved = resolveVideoSource(url)
+  return resolved.type !== 'invalid' ? resolved.src : null
 }
 
 function normalizeSlug(slugOrTitle?: string): string {
@@ -326,12 +303,12 @@ export default function AdminVideoUploader({
     // Validation
     const invalidItems = videoItems.filter((item) => {
       if (item.sourceType === 'file' && !item.file) return true
-      if (item.sourceType === 'youtube' && !item.url.trim()) return true
+      if (item.sourceType === 'youtube' && resolveVideoSource(item.url).type === 'invalid') return true
       return false
     })
 
     if (invalidItems.length > 0) {
-      setErrorMessage('Please provide a video file or YouTube URL for all video entries.')
+      setErrorMessage('Please provide a video file or a valid video link (Synthesia, YouTube, Vimeo, Loom, Drive, direct .mp4/.webm/.mov, or <iframe> embed) for all video entries.')
       setShowToast(true)
       return
     }
@@ -364,17 +341,25 @@ export default function AdminVideoUploader({
         })
         fileIndex++
       } else {
+        const resolvedUrl = resolveVideoSource(item.url)
+        const normalizedUrl = resolvedUrl.type !== 'invalid' ? resolvedUrl.src : item.url.trim()
         manifest.push({
           title: partTitle,
-          type: 'youtube',
-          url: item.url.trim(),
+          type: resolvedUrl.type === 'video' ? 'video' : 'url',
+          url: normalizedUrl,
           order: idx + 1,
         })
       }
 
+      const resolvedFormUrl = item.sourceType === 'youtube' ? resolveVideoSource(item.url) : null
       formData.append('titles', partTitle)
-      formData.append('source_types', item.sourceType)
-      formData.append('urls', item.sourceType === 'youtube' ? item.url.trim() : '')
+      formData.append('source_types', item.sourceType === 'file' ? 'file' : 'url')
+      formData.append(
+        'urls',
+        item.sourceType === 'youtube'
+          ? (resolvedFormUrl && resolvedFormUrl.type !== 'invalid' ? resolvedFormUrl.src : item.url.trim())
+          : ''
+      )
     })
 
     formData.append('manifest', JSON.stringify(manifest))
@@ -570,7 +555,7 @@ export default function AdminVideoUploader({
             <label
               className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer transition ${
                 item.sourceType === 'youtube'
-                  ? 'bg-red-950/30 border-red-500 text-red-200 shadow-sm'
+                  ? 'bg-cyan-950/30 border-cyan-500 text-cyan-200 shadow-sm'
                   : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
               }`}
             >
@@ -580,10 +565,10 @@ export default function AdminVideoUploader({
                 checked={item.sourceType === 'youtube'}
                 disabled={isSubmitting}
                 onChange={() => handleUpdateItem(item.id, { sourceType: 'youtube', file: null })}
-                className="text-red-500 focus:ring-red-500"
+                className="text-cyan-500 focus:ring-cyan-500"
               />
-              <YoutubeIcon className="w-4 h-4 text-red-500" />
-              <span className="text-xs font-bold">YouTube Link</span>
+              <Link2 className="w-4 h-4 text-cyan-400" />
+              <span className="text-xs font-bold">Video Link</span>
             </label>
           </div>
         </div>
@@ -635,19 +620,39 @@ export default function AdminVideoUploader({
         ) : (
           <div>
             <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-              YouTube Video URL
+              Video Link or Embed Snippet
             </label>
-            <div className="relative">
-              <input
-                type="text"
-                value={item.url}
-                disabled={isSubmitting}
-                onChange={(e) => handleUpdateItem(item.id, { url: e.target.value, errorMessage: undefined })}
-                placeholder="https://youtu.be/... or https://www.youtube.com/watch?v=..."
-                className="w-full pl-9 pr-4 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 placeholder-slate-500 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-red-500/50"
-              />
-              <YoutubeIcon className="w-4 h-4 text-red-500 absolute left-3 top-2.5" />
-            </div>
+            {(() => {
+              const resolvedItemUrl = resolveVideoSource(item.url)
+              const isValid = resolvedItemUrl.type !== 'invalid'
+              return (
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1 min-w-0">
+                      <input
+                        type="text"
+                        value={item.url}
+                        disabled={isSubmitting}
+                        onChange={(e) => handleUpdateItem(item.id, { url: e.target.value, errorMessage: undefined })}
+                        placeholder="Paste Synthesia, YouTube, Vimeo, Drive, or .mp4 link..."
+                        className="w-full pl-9 pr-4 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 placeholder-slate-500 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+                      />
+                      <Link2 className="w-4 h-4 text-cyan-400 absolute left-3 top-2.5" />
+                    </div>
+                    {isValid && resolvedItemUrl.provider && (
+                      <span className="shrink-0 text-[10px] font-bold px-2.5 py-1.5 rounded-lg bg-cyan-500/15 text-cyan-300 border border-cyan-500/35 whitespace-nowrap">
+                        {resolvedItemUrl.provider}
+                      </span>
+                    )}
+                  </div>
+                  {item.url.trim().length > 0 && !isValid && (
+                    <p className="text-[11px] text-rose-400">
+                      Enter a valid https:// video link, direct .mp4/.webm/.mov URL, or &lt;iframe&gt; snippet.
+                    </p>
+                  )}
+                </div>
+              )
+            })()}
           </div>
         )}
 
@@ -972,20 +977,37 @@ export default function AdminVideoUploader({
                 </div>
 
                 <div className="relative aspect-video w-full max-w-md mx-auto rounded-lg overflow-hidden bg-black border border-slate-800">
-                  {parseYouTubeEmbedUrl(previewVideoItem.video_url || previewVideoItem.embed_url || '') ? (
-                    <iframe
-                      src={parseYouTubeEmbedUrl(previewVideoItem.video_url || previewVideoItem.embed_url || '')!}
-                      title={previewVideoItem.title}
-                      className="w-full h-full border-0"
-                      allowFullScreen
-                    />
-                  ) : (
-                    <video
-                      src={previewVideoItem.stream_url || previewVideoItem.video_url}
-                      controls
-                      className="w-full h-full object-contain"
-                    />
-                  )}
+                  {(() => {
+                    const resolvedPreview = resolveVideoSource(
+                      previewVideoItem.video_url ||
+                        previewVideoItem.stream_url ||
+                        previewVideoItem.embed_url ||
+                        previewVideoItem.youtube_url ||
+                        ''
+                    )
+                    if (resolvedPreview.type === 'iframe') {
+                      return (
+                        <iframe
+                          src={resolvedPreview.src}
+                          title={previewVideoItem.title}
+                          className="w-full h-full border-0"
+                          allow={UNIVERSAL_IFRAME_ALLOW}
+                          allowFullScreen
+                        />
+                      )
+                    }
+                    if (resolvedPreview.type === 'video') {
+                      return (
+                        <video
+                          src={resolvePlayableMediaUrl(resolvedPreview.src, API_ORIGIN)}
+                          controls
+                          playsInline
+                          className="w-full h-full object-contain"
+                        />
+                      )
+                    }
+                    return null
+                  })()}
                 </div>
               </div>
             )}
@@ -1271,20 +1293,37 @@ export default function AdminVideoUploader({
               </div>
 
               <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-2xl">
-                {parseYouTubeEmbedUrl(previewVideoItem.video_url || previewVideoItem.embed_url || '') ? (
-                  <iframe
-                    src={parseYouTubeEmbedUrl(previewVideoItem.video_url || previewVideoItem.embed_url || '')!}
-                    title={previewVideoItem.title}
-                    className="w-full h-full border-0"
-                    allowFullScreen
-                  />
-                ) : (
-                  <video
-                    src={previewVideoItem.stream_url || previewVideoItem.video_url}
-                    controls
-                    className="w-full h-full object-contain"
-                  />
-                )}
+                {(() => {
+                  const resolvedPreview = resolveVideoSource(
+                    previewVideoItem.video_url ||
+                      previewVideoItem.stream_url ||
+                      previewVideoItem.embed_url ||
+                      previewVideoItem.youtube_url ||
+                      ''
+                  )
+                  if (resolvedPreview.type === 'iframe') {
+                    return (
+                      <iframe
+                        src={resolvedPreview.src}
+                        title={previewVideoItem.title}
+                        className="w-full h-full border-0"
+                        allow={UNIVERSAL_IFRAME_ALLOW}
+                        allowFullScreen
+                      />
+                    )
+                  }
+                  if (resolvedPreview.type === 'video') {
+                    return (
+                      <video
+                        src={resolvePlayableMediaUrl(resolvedPreview.src, API_ORIGIN)}
+                        controls
+                        playsInline
+                        className="w-full h-full object-contain"
+                      />
+                    )
+                  }
+                  return null
+                })()}
               </div>
             </div>
           )}

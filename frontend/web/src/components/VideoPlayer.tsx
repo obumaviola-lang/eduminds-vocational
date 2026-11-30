@@ -3,6 +3,13 @@ import Hls from 'hls.js'
 import { AlertTriangle, CheckCircle2, ChevronRight, Lightbulb, List, X, PlayCircle, Upload } from 'lucide-react'
 import { VideoTranscriptSync } from './VideoTranscriptSync'
 import type { TranscriptSegment } from './VideoTranscriptSync'
+import { API_ORIGIN } from '../api/config'
+import {
+  resolveVideoSource,
+  resolvePlayableMediaUrl,
+  isYouTubeResolvedSource,
+  UNIVERSAL_IFRAME_ALLOW,
+} from '../lib/videoSource'
 
 export interface ChecklistItemData {
   id: number
@@ -228,46 +235,52 @@ export default function VideoPlayer({
   const [showChapterList, setShowChapterList] = useState(false)
 
   // Support both `videoUrl` (spec) and `src` (legacy) for the source URL.
-  // Never fall back to `activeChapter` when `src` or `videoUrl` is explicitly provided,
-  // preventing `activeChapter` changes during `onTimeUpdate` from altering the stream source!
-  const resolvedSrc = (src ?? videoUrl ?? '').trim()
+  // Never fall back to `activeChapter` when an explicit source prop is provided,
+  // preventing `activeChapter` changes during `onTimeUpdate` from altering the stream source.
+  const explicitRawSrc = (videoUrl || src || embedUrl || youtubeUrl || '').trim()
   const effectiveRawSrc = (
-    videoUrl ||
-    src ||
-    embedUrl ||
-    youtubeUrl ||
+    explicitRawSrc ||
     activeChapter?.stream_url ||
     activeChapter?.video_url ||
     activeChapter?.embed_url ||
+    activeChapter?.youtube_url ||
     ''
   ).trim()
-  const baseYoutubeEmbedSrc = getYouTubeEmbedUrl(
-    embedUrl || youtubeUrl || videoUrl || src || activeChapter?.embed_url || activeChapter?.youtube_url || effectiveRawSrc
-  )
-  // Compute YouTube iframe URL from baseYoutubeEmbedSrc so toggles to `autoPlay` or parent re-renders
+
+  const resolvedSource = useMemo(() => resolveVideoSource(effectiveRawSrc), [effectiveRawSrc])
+  const isYouTubeEmbed = isYouTubeResolvedSource(resolvedSource)
+  const baseIframeSrc = resolvedSource.type === 'iframe' ? resolvedSource.src : null
+  const resolvedSrc =
+    resolvedSource.type === 'video'
+      ? resolvePlayableMediaUrl(resolvedSource.src, API_ORIGIN)
+      : ''
+
+  // Compute iframe URL from baseIframeSrc so toggles to `autoPlay` or parent re-renders
   // never reload a currently playing iframe mid-playback.
   const initialAutoPlayRef = useRef(autoPlay)
   useEffect(() => {
     initialAutoPlayRef.current = autoPlay
-  }, [baseYoutubeEmbedSrc])
+  }, [baseIframeSrc])
 
-  const youtubeEmbedSrc = useMemo(() => {
-    if (!baseYoutubeEmbedSrc) return null
-    const sep = baseYoutubeEmbedSrc.includes('?') ? '&' : '?'
-    return `${baseYoutubeEmbedSrc}${sep}enablejsapi=1&rel=0${initialAutoPlayRef.current ? '&autoplay=1' : ''}`
-  }, [baseYoutubeEmbedSrc])
+  const iframeEmbedSrc = useMemo(() => {
+    if (!baseIframeSrc) return null
+    if (!isYouTubeEmbed) return baseIframeSrc
+    const sep = baseIframeSrc.includes('?') ? '&' : '?'
+    return `${baseIframeSrc}${sep}enablejsapi=1&rel=0${initialAutoPlayRef.current ? '&autoplay=1' : ''}`
+  }, [baseIframeSrc, isYouTubeEmbed])
 
-  const hasDirectVideo = !youtubeEmbedSrc && !!resolvedSrc && resolvedSrc.length > 0 && !resolvedSrc.startsWith('blob:null')
-  const hasValidVideo = !!youtubeEmbedSrc || hasDirectVideo
+  const hasDirectVideo =
+    resolvedSource.type === 'video' && resolvedSrc.length > 0 && !resolvedSrc.startsWith('blob:null')
+  const hasValidVideo = Boolean(iframeEmbedSrc) || hasDirectVideo
 
   // Reset error when src changes
   useEffect(() => {
     setVideoLoadError(false)
-  }, [resolvedSrc, youtubeEmbedSrc])
+  }, [resolvedSrc, iframeEmbedSrc])
 
   // Listen for YouTube IFrame Player API state changes (YT.PlayerState.ENDED === 0)
   useEffect(() => {
-    if (!youtubeEmbedSrc) return
+    if (!isYouTubeEmbed || !iframeEmbedSrc) return
 
     function handleYouTubeMessage(event: MessageEvent) {
       if (!event.origin.includes('youtube.com') && !event.origin.includes('youtube-nocookie.com')) return
@@ -300,7 +313,7 @@ export default function VideoPlayer({
         } else if (ytState === 2) {
           console.info('[VideoPlayer Diagnostics] YouTube event=pause', {
             currentTime: ytTime ?? lastTimeUpdateSecRef.current,
-            src: youtubeEmbedSrc,
+            src: iframeEmbedSrc,
           })
           setPlaybackDiag((prev) => ({
             ...prev,
@@ -313,7 +326,7 @@ export default function VideoPlayer({
         } else if (ytState === 3) {
           console.info('[VideoPlayer Diagnostics] YouTube event=buffering', {
             currentTime: ytTime ?? lastTimeUpdateSecRef.current,
-            src: youtubeEmbedSrc,
+            src: iframeEmbedSrc,
           })
           setPlaybackDiag((prev) => ({
             ...prev,
@@ -326,7 +339,7 @@ export default function VideoPlayer({
         } else if (ytState === 0) {
           console.info('[VideoPlayer Diagnostics] YouTube event=ended', {
             currentTime: ytTime ?? lastTimeUpdateSecRef.current,
-            src: youtubeEmbedSrc,
+            src: iframeEmbedSrc,
           })
           setPlaybackDiag((prev) => ({
             ...prev,
@@ -345,7 +358,7 @@ export default function VideoPlayer({
 
     window.addEventListener('message', handleYouTubeMessage)
     return () => window.removeEventListener('message', handleYouTubeMessage)
-  }, [youtubeEmbedSrc])
+  }, [iframeEmbedSrc, isYouTubeEmbed])
 
   function registerYouTubePlayerBridge() {
     const win = ytIframeRef.current?.contentWindow
@@ -360,8 +373,8 @@ export default function VideoPlayer({
 
   useEffect(() => {
     const video = videoRef.current
-    // Do not attach HTML5 video/HLS if YouTube embed is detected or no valid direct src
-    if (!video || !hasDirectVideo || youtubeEmbedSrc) return
+    // Do not attach HTML5 video/HLS if iframe embed is active or no valid direct src
+    if (!video || !hasDirectVideo || iframeEmbedSrc) return
 
     if (hlsRef.current) {
       hlsRef.current.destroy()
@@ -417,7 +430,7 @@ export default function VideoPlayer({
         stallRecoveryTimerRef.current = null
       }
     }
-  }, [resolvedSrc, youtubeEmbedSrc, hasDirectVideo])
+  }, [resolvedSrc, iframeEmbedSrc, hasDirectVideo])
 
   const sortedChapters = useMemo(
     () => [...chapters].sort((a, b) => a.start_time - b.start_time),
@@ -757,7 +770,7 @@ export default function VideoPlayer({
               No video uploaded yet for Week {weekNumber}.
             </p>
             <p className="text-xs text-slate-400 max-w-sm mb-4">
-              Click below to upload a direct MP4/WebM video file or attach a YouTube demonstration stream.
+              Click below to upload a direct MP4/WebM video file or attach a Synthesia, YouTube, Vimeo, Loom, Google Drive, or external video stream.
             </p>
             {(onOpenUploader || canUpload) && (
               <button
@@ -770,15 +783,15 @@ export default function VideoPlayer({
               </button>
             )}
           </div>
-        ) : youtubeEmbedSrc ? (
-          /* YouTube Embed Player */
+        ) : iframeEmbedSrc ? (
+          /* Universal Responsive 16:9 Embed Player (Synthesia, YouTube, Vimeo, Loom, Google Drive, External) */
           <iframe
-            ref={ytIframeRef}
-            src={youtubeEmbedSrc}
-            onLoad={registerYouTubePlayerBridge}
-            title={title ?? 'YouTube video player'}
+            ref={isYouTubeEmbed ? ytIframeRef : undefined}
+            src={iframeEmbedSrc}
+            onLoad={isYouTubeEmbed ? registerYouTubePlayerBridge : undefined}
+            title={title ?? `${resolvedSource.provider ?? 'Video'} player`}
             className="block h-full w-full bg-black border-0"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allow={UNIVERSAL_IFRAME_ALLOW}
             allowFullScreen
           />
         ) : (
@@ -848,7 +861,9 @@ export default function VideoPlayer({
               }`}
             />
             <span className="font-mono text-[10px] text-slate-300">
-              {playbackDiag.state.toUpperCase()} • t={formatTime(playbackDiag.currentTime)} • rs={playbackDiag.readyState}
+              {hasDirectVideo || isYouTubeEmbed
+                ? `${playbackDiag.state.toUpperCase()} • t=${formatTime(playbackDiag.currentTime)} • rs=${playbackDiag.readyState}`
+                : `${(resolvedSource.provider || 'EXTERNAL').toUpperCase()} EMBED`}
             </span>
             {(playbackDiag.state === 'waiting' || playbackDiag.state === 'stalled') && (
               <span className="text-[10px] font-bold text-amber-300">Auto-Recovering…</span>

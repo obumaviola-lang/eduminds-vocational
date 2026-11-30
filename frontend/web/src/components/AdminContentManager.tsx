@@ -19,9 +19,13 @@ import {
   Edit3,
   FolderPlus,
 } from 'lucide-react'
-import { BASE_URL } from '../api/config'
+import { API_ORIGIN, BASE_URL } from '../api/config'
 import { getStoredToken } from '../lib/auth'
-import { parseYouTubeEmbedUrl } from './AdminVideoUploader'
+import {
+  resolveVideoSource,
+  resolvePlayableMediaUrl,
+  UNIVERSAL_IFRAME_ALLOW,
+} from '../lib/videoSource'
 
 function YoutubeIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
@@ -101,7 +105,8 @@ export default function AdminContentManager({
   const [showToast, setShowToast] = useState<boolean>(false)
 
   const activeCourse = courses.find((c) => c.id === selectedCourseId) || courses[0]
-  const previewEmbedUrl = parseYouTubeEmbedUrl(videoUrl)
+  const resolvedPreview = resolveVideoSource(videoUrl)
+  const hasValidPreview = resolvedPreview.type !== 'invalid'
 
   // Load courses on mount
   useEffect(() => {
@@ -228,6 +233,14 @@ export default function AdminContentManager({
       return
     }
 
+    if (videoUrl.trim() && resolveVideoSource(videoUrl).type === 'invalid') {
+      setErrorMessage('Please enter a valid video link (Synthesia, YouTube, Vimeo, Loom, Drive, direct .mp4/.webm/.mov, or <iframe> embed snippet).')
+      setShowToast(true)
+      return
+    }
+
+    const normalizedUrl = videoUrl.trim() ? resolveVideoSource(videoUrl).src : undefined
+
     setLoading(true)
     setErrorMessage(null)
     setStatusMessage(null)
@@ -236,7 +249,7 @@ export default function AdminContentManager({
       week_number: Number(weekNumber),
       title: title.trim(),
       description: description.trim() || undefined,
-      video_url: videoUrl.trim() || undefined,
+      video_url: normalizedUrl,
       checklist_items: checklistItems.filter((i) => i.trim().length > 0),
     }
 
@@ -447,19 +460,26 @@ export default function AdminContentManager({
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2 flex items-center justify-between">
                 <span className="flex items-center gap-1.5">
                   <Link2 className="w-3.5 h-3.5 text-amber-400" />
-                  <span>YouTube Video Link or Embed URL</span>
+                  <span>Video Link or Embed URL</span>
                 </span>
                 <span className="text-[10px] text-amber-400/80">Auto-normalized</span>
               </label>
-              <div className="relative">
-                <input
-                  type="text"
-                  value={videoUrl}
-                  onChange={(e) => setVideoUrl(e.target.value)}
-                  placeholder="https://youtu.be/Cn0gMCt5814"
-                  className="w-full pl-10 pr-4 py-3 bg-slate-950 border border-slate-700 rounded-2xl text-slate-100 placeholder-slate-500 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-500/50"
-                />
-                <YoutubeIcon className="w-5 h-5 text-red-500 absolute left-3.5 top-3.5" />
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1 min-w-0">
+                  <input
+                    type="text"
+                    value={videoUrl}
+                    onChange={(e) => setVideoUrl(e.target.value)}
+                    placeholder="Paste Synthesia, YouTube, Vimeo, Drive, or .mp4 link..."
+                    className="w-full pl-10 pr-4 py-3 bg-slate-950 border border-slate-700 rounded-2xl text-slate-100 placeholder-slate-500 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-500/50"
+                  />
+                  <Link2 className="w-5 h-5 text-cyan-400 absolute left-3.5 top-3.5" />
+                </div>
+                {hasValidPreview && resolvedPreview.provider && (
+                  <span className="shrink-0 text-[11px] font-bold px-2.5 py-2 rounded-xl bg-cyan-500/15 text-cyan-300 border border-cyan-500/35 whitespace-nowrap">
+                    {resolvedPreview.provider}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -569,21 +589,32 @@ export default function AdminContentManager({
               </span>
             </div>
 
-            {previewEmbedUrl ? (
+            {hasValidPreview ? (
               <div className="space-y-3">
                 <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-2xl">
-                  <iframe
-                    src={previewEmbedUrl}
-                    title="Preview"
-                    className="w-full h-full border-0"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                    allowFullScreen
-                  />
+                  {resolvedPreview.type === 'video' ? (
+                    <video
+                      src={resolvePlayableMediaUrl(resolvedPreview.src, API_ORIGIN)}
+                      controls
+                      playsInline
+                      className="w-full h-full object-contain"
+                    />
+                  ) : (
+                    <iframe
+                      src={resolvedPreview.src}
+                      title={`${resolvedPreview.provider || 'Video'} Preview`}
+                      className="w-full h-full border-0"
+                      allow={UNIVERSAL_IFRAME_ALLOW}
+                      allowFullScreen
+                    />
+                  )}
                 </div>
                 <div className="p-3 bg-slate-950/80 border border-slate-800 rounded-xl text-xs space-y-1">
-                  <span className="text-slate-400 font-semibold">Live Embed Destination:</span>
+                  <span className="text-slate-400 font-semibold">
+                    Live Stream Destination ({resolvedPreview.provider}):
+                  </span>
                   <div className="font-mono text-[11px] text-emerald-400 break-all">
-                    {previewEmbedUrl}
+                    {resolvedPreview.src}
                   </div>
                 </div>
               </div>
@@ -592,7 +623,7 @@ export default function AdminContentManager({
                 <Film className="w-8 h-8 text-slate-600" />
                 <p className="text-xs font-semibold text-slate-300">No Video URL Configured</p>
                 <p className="text-[11px] text-slate-500 max-w-xs">
-                  Provide a YouTube URL to stream on the student portal.
+                  Paste a Synthesia, YouTube, Vimeo, Loom, Google Drive, or direct .mp4/.webm/.mov link to stream on the student portal.
                 </p>
               </div>
             )}

@@ -675,15 +675,23 @@ async def unified_content_upload(
             public_thumb_url = f"/uploads/thumbnails/{clean_slug}/week{week_number}/{target_thumb_name}"
         final_duration = float(transcode_meta.get("duration_seconds") or final_duration)
 
-    # 2. YouTube or External Stream URL
+    # 2. External Video Link (Synthesia, YouTube, Vimeo, Loom, Google Drive, direct MP4/WebM/MOV, iframe snippet, or HTTPS embed)
     else:
-        raw_url = (youtube_url or video_url or "").strip()
+        from app.services.video_transcoder import resolve_video_source_url
+
+        raw_url = (video_url or youtube_url or "").strip()
         if raw_url:
-            clean_embed = normalize_youtube_embed_url(raw_url) or raw_url
-            public_video_url = clean_embed
-            public_stream_url = clean_embed
-            public_embed_url = clean_embed
-            public_youtube_url = raw_url
+            resolved = resolve_video_source_url(raw_url)
+            if resolved["type"] == "invalid" or not resolved["src"]:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Invalid video URL or embed snippet. Please provide a valid Synthesia, YouTube, Vimeo, Loom, Google Drive, direct .mp4/.webm/.mov, or https:// embed URL.",
+                )
+            normalized_src = resolved["src"]
+            public_video_url = normalized_src
+            public_stream_url = normalized_src
+            public_embed_url = normalized_src if resolved["type"] == "iframe" else None
+            public_youtube_url = raw_url if resolved["provider"] == "YouTube" else None
         else:
             public_video_url = ""
             public_stream_url = ""
@@ -759,9 +767,7 @@ async def unified_content_upload(
         if public_video_url:
             chapter.video_url = public_video_url
             chapter.stream_url = public_stream_url
-        if public_embed_url:
             chapter.embed_url = public_embed_url
-        if public_youtube_url:
             chapter.youtube_url = public_youtube_url
         if public_thumb_url:
             chapter.thumbnail_url = public_thumb_url
@@ -1180,30 +1186,41 @@ async def upload_multiple_videos(
                 "file_size_bytes": total_bytes,
             })
         else:
-            # YouTube or external URL
+            # External video link (Synthesia, YouTube, Vimeo, Loom, Google Drive, direct MP4/WebM/MOV, iframe snippet, or HTTPS embed)
             raw_url = item_url.strip() if item_url else ""
             if not raw_url:
                 continue
-            
-            from app.services.video_transcoder import normalize_youtube_embed_url
-            embed_url = normalize_youtube_embed_url(raw_url) or raw_url
+
+            from app.services.video_transcoder import resolve_video_source_url
+
+            resolved = resolve_video_source_url(raw_url)
+            if resolved["type"] == "invalid" or not resolved["src"]:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Invalid video URL for '{item_title}'. Provide a valid Synthesia, YouTube, Vimeo, Loom, Google Drive, direct .mp4/.webm/.mov, or https:// embed URL.",
+                )
+
+            normalized_url = resolved["src"]
+            embed_url = normalized_url if resolved["type"] == "iframe" else None
 
             chapter = crud.save_direct_video_file_chapter(
                 db=db,
                 course_id=skill.id,
                 week_number=week_number,
-                file_url=raw_url,
+                file_url=normalized_url,
                 title=item_title,
             )
             chapter.embed_url = embed_url
+            chapter.youtube_url = raw_url if resolved["provider"] == "YouTube" else None
             db.commit()
             db.refresh(chapter)
 
             processed_videos.append({
                 "chapter_id": chapter.id,
                 "title": chapter.title,
-                "type": "youtube",
-                "url": raw_url,
+                "type": "video" if resolved["type"] == "video" else "url",
+                "provider": resolved["provider"],
+                "url": normalized_url,
                 "embed_url": embed_url,
                 "order_index": chapter.order_index,
             })

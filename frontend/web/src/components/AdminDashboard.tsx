@@ -38,6 +38,7 @@ import {
   Video,
 } from 'lucide-react'
 import { API_ORIGIN, BASE_URL } from '../api/config'
+import { resolveVideoSource } from '../lib/videoSource'
 
 import {
   decodeRoleFromToken,
@@ -350,6 +351,17 @@ export default function AdminDashboard() {
       return
     }
 
+    if (chapterYoutubeUrl.trim() && resolveVideoSource(chapterYoutubeUrl).type === 'invalid') {
+      setErrorBanner('Please enter a valid video link (Synthesia, YouTube, Vimeo, Loom, Drive, direct .mp4/.webm/.mov, or <iframe> embed snippet).')
+      return
+    }
+
+    const resolvedChapterVideo = chapterYoutubeUrl.trim() ? resolveVideoSource(chapterYoutubeUrl) : null
+    const normalizedChapterUrl =
+      resolvedChapterVideo && resolvedChapterVideo.type !== 'invalid'
+        ? resolvedChapterVideo.src
+        : undefined
+
     setIsSavingChapter(true)
     setErrorBanner(null)
 
@@ -358,9 +370,10 @@ export default function AdminDashboard() {
       vocational_skill_id: selectedSkillId || 1,
       title: chapterTitle.trim(),
       week_number: Number(chapterWeek) || 1,
-      youtube_url: chapterYoutubeUrl.trim() || undefined,
-      video_url: chapterYoutubeUrl.trim() || undefined,
-      stream_url: chapterYoutubeUrl.trim() || undefined,
+      youtube_url: resolvedChapterVideo?.provider === 'YouTube' ? normalizedChapterUrl : undefined,
+      video_url: normalizedChapterUrl,
+      stream_url: normalizedChapterUrl,
+      embed_url: resolvedChapterVideo?.type === 'iframe' ? normalizedChapterUrl : undefined,
       duration_seconds: Number(chapterDuration) || 180,
       reading_material: chapterReading.trim() || undefined,
       transcript_json: Array.isArray(transcriptSegments) && transcriptSegments.length > 0 ? transcriptSegments : undefined,
@@ -1172,15 +1185,27 @@ export default function AdminDashboard() {
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="text-xs font-semibold text-slate-300">YouTube Video URL *</label>
-                      <input
-                        type="text"
-                        value={chapterYoutubeUrl}
-                        onChange={(e) => setChapterYoutubeUrl(e.target.value)}
-                        placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
-                        required
-                        className="mt-1 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
-                      />
+                      <label className="text-xs font-semibold text-slate-300">Video Link or Embed URL *</label>
+                      {(() => {
+                        const resolvedChap = resolveVideoSource(chapterYoutubeUrl)
+                        return (
+                          <div className="mt-1 flex items-center gap-2">
+                            <input
+                              type="text"
+                              value={chapterYoutubeUrl}
+                              onChange={(e) => setChapterYoutubeUrl(e.target.value)}
+                              placeholder="Paste Synthesia, YouTube, Vimeo, Drive, or .mp4 link..."
+                              required
+                              className="flex-1 min-w-0 rounded-xl border border-white/15 bg-slate-950 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+                            />
+                            {resolvedChap.type !== 'invalid' && resolvedChap.provider && (
+                              <span className="shrink-0 text-[10px] font-bold px-2 py-1.5 rounded-lg bg-cyan-500/15 text-cyan-300 border border-cyan-500/35 whitespace-nowrap">
+                                {resolvedChap.provider}
+                              </span>
+                            )}
+                          </div>
+                        )
+                      })()}
                     </div>
                     <div>
                       <label className="text-xs font-semibold text-slate-300">Duration (seconds)</label>

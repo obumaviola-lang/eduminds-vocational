@@ -22,6 +22,11 @@ import {
 } from 'lucide-react'
 import { BASE_URL, API_ORIGIN } from '../api/config'
 import { getStoredToken } from '../lib/auth'
+import {
+  resolveVideoSource,
+  resolvePlayableMediaUrl,
+  UNIVERSAL_IFRAME_ALLOW,
+} from '../lib/videoSource'
 
 export interface VideoModuleItem {
   id: number
@@ -45,30 +50,8 @@ export type UploadPhase = 'idle' | 'uploading' | 'processing' | 'ready' | 'error
 
 export function resolveYouTubeEmbedUrl(url?: string): string | null {
   if (!url) return null
-  const trimmed = url.trim()
-  if (!trimmed) return null
-
-  if (trimmed.includes('youtube.com/embed/')) return trimmed
-
-  // youtu.be/<id>
-  const shortMatch = trimmed.match(/youtu\.be\/([\w-]{11})/)
-  if (shortMatch) return `https://www.youtube.com/embed/${shortMatch[1]}`
-
-  // youtube.com/watch?v=<id>
-  const watchMatch = trimmed.match(/[?&]v=([\w-]{11})/)
-  if (watchMatch) return `https://www.youtube.com/embed/${watchMatch[1]}`
-
-  // youtube.com/shorts/<id>
-  const shortsMatch = trimmed.match(/shorts\/([\w-]{11})/)
-  if (shortsMatch) return `https://www.youtube.com/embed/${shortsMatch[1]}`
-
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    if (trimmed.includes('youtube.com') || trimmed.includes('youtu.be')) {
-      return trimmed
-    }
-  }
-
-  return null
+  const resolved = resolveVideoSource(url)
+  return resolved.type === 'iframe' ? resolved.src : null
 }
 
 export default function BarbingWeek1VideoManager() {
@@ -163,24 +146,26 @@ export default function BarbingWeek1VideoManager() {
 
   async function handleUploadSubmit(e: FormEvent) {
     e.preventDefault()
-    if (!file && !youtubeUrl.trim()) {
-      setErrorMessage('Please select a video file or enter an unlisted YouTube video URL.')
+    const resolvedInput = youtubeUrl.trim() ? resolveVideoSource(youtubeUrl) : null
+    if (!file && (!resolvedInput || resolvedInput.type === 'invalid')) {
+      setErrorMessage('Please select a video file or enter a valid video link (Synthesia, YouTube, Vimeo, Loom, Drive, direct .mp4/.webm/.mov, or <iframe> snippet).')
       return
     }
 
     setErrorMessage(null)
     setUploadPhase('uploading')
     setUploadProgress(0)
-    setStatusMessage(file ? 'Uploading video to EduMinds backend...' : 'Linking YouTube video...')
+    setStatusMessage(file ? 'Uploading video to EduMinds backend...' : `Linking ${resolvedInput?.provider || 'video'} stream...`)
 
     const formData = new FormData()
     if (file) {
       formData.append('file', file)
     }
-    if (youtubeUrl.trim()) {
-      formData.append('youtube_url', youtubeUrl.trim())
-      const embed = resolveYouTubeEmbedUrl(youtubeUrl.trim())
-      if (embed) formData.append('embed_url', embed)
+    if (resolvedInput && resolvedInput.type !== 'invalid') {
+      formData.append('youtube_url', resolvedInput.src)
+      if (resolvedInput.type === 'iframe') {
+        formData.append('embed_url', resolvedInput.src)
+      }
     }
     formData.append('title', title)
     formData.append('order_index', String(orderIndex))
@@ -406,19 +391,31 @@ export default function BarbingWeek1VideoManager() {
                 </div>
               </div>
 
-              {/* YouTube Video URL Input */}
+              {/* Video Link / Embed URL Input */}
               <div>
                 <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5 flex items-center justify-between">
-                  <span>YouTube Unlisted Video Link or Embed URL</span>
-                  <span className="text-[10px] text-emerald-400 font-normal">Primary Embed Link</span>
+                  <span>Video Link or Embed Snippet</span>
+                  <span className="text-[10px] text-emerald-400 font-normal">All Video Sources Supported</span>
                 </label>
-                <input
-                  type="text"
-                  value={youtubeUrl}
-                  onChange={(e) => setYoutubeUrl(e.target.value)}
-                  placeholder="e.g., https://youtu.be/Cn0gMCt5814"
-                  className="w-full px-4 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 placeholder-slate-500 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-                />
+                {(() => {
+                  const resolvedLink = resolveVideoSource(youtubeUrl)
+                  return (
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={youtubeUrl}
+                        onChange={(e) => setYoutubeUrl(e.target.value)}
+                        placeholder="Paste Synthesia, YouTube, Vimeo, Drive, or .mp4 link..."
+                        className="flex-1 min-w-0 px-4 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 placeholder-slate-500 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+                      />
+                      {resolvedLink.type !== 'invalid' && resolvedLink.provider && (
+                        <span className="shrink-0 text-[10px] font-bold px-2.5 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 whitespace-nowrap">
+                          {resolvedLink.provider}
+                        </span>
+                      )}
+                    </div>
+                  )
+                })()}
               </div>
 
               {/* Lesson Title */}
@@ -566,78 +563,83 @@ export default function BarbingWeek1VideoManager() {
 
             {selectedVideo ? (
               <div className="space-y-4">
-                {/* Check if YouTube embed URL is available */}
-                {resolveYouTubeEmbedUrl(
-                  selectedVideo.embed_url ||
-                    selectedVideo.youtube_url ||
-                    (selectedVideo.video_url?.includes('youtu') ? selectedVideo.video_url : undefined)
-                ) ? (
-                  <div className="relative rounded-xl overflow-hidden bg-black border border-slate-800 shadow-2xl aspect-video group">
-                    <iframe
-                      src={
-                        resolveYouTubeEmbedUrl(
-                          selectedVideo.embed_url ||
-                            selectedVideo.youtube_url ||
-                            selectedVideo.video_url
-                        )!
-                      }
-                      title={selectedVideo.title}
-                      className="w-full h-full border-0"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                      allowFullScreen
-                    />
+                {/* Resolve video source universally (iframe embed vs HTML5 direct video) */}
+                {(() => {
+                  const resolvedSelected = resolveVideoSource(
+                    selectedVideo.video_url ||
+                      selectedVideo.stream_url ||
+                      selectedVideo.embed_url ||
+                      selectedVideo.youtube_url ||
+                      ''
+                  )
+                  if (resolvedSelected.type === 'iframe') {
+                    return (
+                      <div className="relative rounded-xl overflow-hidden bg-black border border-slate-800 shadow-2xl aspect-video group">
+                        <iframe
+                          src={resolvedSelected.src}
+                          title={selectedVideo.title}
+                          className="w-full h-full border-0"
+                          allow={UNIVERSAL_IFRAME_ALLOW}
+                          allowFullScreen
+                        />
 
-                    {/* Technical Overlay Badges */}
-                    <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 pointer-events-none opacity-90 group-hover:opacity-100 transition-opacity">
-                      <span className="px-2 py-0.5 bg-red-600/90 backdrop-blur text-[10px] font-mono text-white rounded border border-red-400/40 font-bold">
-                        YouTube Embed (Unlisted)
-                      </span>
-                      <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-emerald-400 rounded border border-emerald-500/30">
-                        1080p HD
-                      </span>
-                      <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-teal-300 rounded border border-teal-500/30">
-                        Mobile-Optimized
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="relative rounded-xl overflow-hidden bg-black border border-slate-800 shadow-2xl aspect-video group">
-                    <video
-                      ref={videoRef}
-                      key={selectedVideo.video_url}
-                      controls
-                      playsInline
-                      webkit-playsinline="true"
-                      preload="metadata"
-                      poster={selectedVideo.thumbnail_url ? resolveVideoSrc(selectedVideo.thumbnail_url) : undefined}
-                      className="w-full h-full object-contain"
-                    >
-                      <source
-                        src={resolveVideoSrc(selectedVideo.stream_url || selectedVideo.video_url)}
-                        type="video/mp4; codecs=avc1.640028,mp4a.40.2"
-                      />
-                      <p className="p-4 text-center text-xs text-slate-400">
-                        Your browser does not support HTML5 video playback.
-                      </p>
-                    </video>
+                        {/* Technical Overlay Badges */}
+                        <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 pointer-events-none opacity-90 group-hover:opacity-100 transition-opacity">
+                          <span className="px-2 py-0.5 bg-indigo-600/90 backdrop-blur text-[10px] font-mono text-white rounded border border-indigo-400/40 font-bold">
+                            {resolvedSelected.provider || 'Embedded Video'}
+                          </span>
+                          <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-emerald-400 rounded border border-emerald-500/30">
+                            1080p HD
+                          </span>
+                          <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-teal-300 rounded border border-teal-500/30">
+                            Mobile-Optimized
+                          </span>
+                        </div>
+                      </div>
+                    )
+                  }
+                  const playableSrc = resolvePlayableMediaUrl(
+                    resolvedSelected.type === 'video'
+                      ? resolvedSelected.src
+                      : selectedVideo.stream_url || selectedVideo.video_url || '',
+                    API_ORIGIN
+                  )
+                  return (
+                    <div className="relative rounded-xl overflow-hidden bg-black border border-slate-800 shadow-2xl aspect-video group">
+                      <video
+                        ref={videoRef}
+                        key={playableSrc}
+                        src={playableSrc}
+                        controls
+                        playsInline
+                        webkit-playsinline="true"
+                        preload="metadata"
+                        poster={selectedVideo.thumbnail_url ? resolveVideoSrc(selectedVideo.thumbnail_url) : undefined}
+                        className="w-full h-full object-contain"
+                      >
+                        <p className="p-4 text-center text-xs text-slate-400">
+                          Your browser does not support HTML5 video playback.
+                        </p>
+                      </video>
 
-                    {/* Technical Overlay Badges */}
-                    <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 pointer-events-none opacity-90 group-hover:opacity-100 transition-opacity">
-                      <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-emerald-400 rounded border border-emerald-500/30">
-                        1080p • 30fps
-                      </span>
-                      <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-indigo-300 rounded border border-indigo-500/30">
-                        H.264 (AVC)
-                      </span>
-                      <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-teal-300 rounded border border-teal-500/30">
-                        AAC 48kHz
-                      </span>
-                      <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-amber-300 rounded border border-amber-500/30">
-                        +FastStart
-                      </span>
+                      {/* Technical Overlay Badges */}
+                      <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 pointer-events-none opacity-90 group-hover:opacity-100 transition-opacity">
+                        <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-emerald-400 rounded border border-emerald-500/30">
+                          {resolvedSelected.provider || 'MP4'} • 1080p
+                        </span>
+                        <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-indigo-300 rounded border border-indigo-500/30">
+                          H.264 (AVC)
+                        </span>
+                        <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-teal-300 rounded border border-teal-500/30">
+                          AAC 48kHz
+                        </span>
+                        <span className="px-2 py-0.5 bg-black/70 backdrop-blur text-[10px] font-mono text-amber-300 rounded border border-amber-500/30">
+                          +FastStart
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )
+                })()}
 
                 {/* Playback Controls & Speed Toggle */}
                 <div className="flex items-center justify-between bg-slate-950/60 p-3 rounded-xl border border-slate-800 text-xs">

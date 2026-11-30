@@ -1237,7 +1237,7 @@ export default function Classroom() {
 
     // Filter weekChapters strictly to those for selectedWeek that have a real uploaded/linked video URL
     const validWeekVideoChapters = weekChapters.filter((ch) => {
-      const candidateUrl = ch.embed_url || ch.youtube_url || ch.video_url || ch.stream_url || ''
+      const candidateUrl = ch.video_url || ch.stream_url || ch.embed_url || ch.youtube_url || ''
       return !isPlaceholderVideoUrl(candidateUrl)
     })
 
@@ -1254,7 +1254,7 @@ export default function Classroom() {
           validWeekVideoChapters.length,
           isBarbing
         ),
-        videoUrl: (ch.embed_url || ch.youtube_url || ch.video_url || ch.stream_url || '').trim(),
+        videoUrl: (ch.video_url || ch.stream_url || ch.embed_url || ch.youtube_url || '').trim(),
         duration: ch.duration_seconds ? `${Math.round(ch.duration_seconds / 60)} min` : '15 min',
         description: sanitizePlainPreviewText(ch.description || ch.reading_material || `Week ${selectedWeek} practical demonstration`),
         checklistItems: ch.checklist_items,

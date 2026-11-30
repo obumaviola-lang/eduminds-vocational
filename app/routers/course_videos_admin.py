@@ -489,8 +489,14 @@ def list_course_week_videos(
 
     items = []
     for ch in chapters:
-        ch_youtube = ch.youtube_url or ("https://youtu.be/Cn0gMCt5814" if is_barbing_w1 else None)
-        ch_embed = ch.embed_url or normalize_youtube_embed_url(ch_youtube) or ("https://www.youtube.com/embed/Cn0gMCt5814" if is_barbing_w1 else None)
+        has_any_video = bool(
+            (ch.video_url and ch.video_url.strip() and ch.video_url.strip() != "/uploads/sample_video.mp4")
+            or (ch.stream_url and ch.stream_url.strip() and ch.stream_url.strip() != "/uploads/sample_video.mp4")
+            or (ch.embed_url and ch.embed_url.strip())
+            or (ch.youtube_url and ch.youtube_url.strip())
+        )
+        ch_youtube = ch.youtube_url or ("https://youtu.be/Cn0gMCt5814" if (is_barbing_w1 and not has_any_video) else None)
+        ch_embed = ch.embed_url or normalize_youtube_embed_url(ch_youtube) or ("https://www.youtube.com/embed/Cn0gMCt5814" if (is_barbing_w1 and not has_any_video) else None)
         items.append({
             "id": ch.id,
             "vocational_skill_id": ch.vocational_skill_id,

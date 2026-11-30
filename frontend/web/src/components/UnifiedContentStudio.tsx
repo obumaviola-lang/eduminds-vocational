@@ -26,7 +26,13 @@ import {
 } from 'lucide-react'
 import { BASE_URL, API_ORIGIN } from '../api/config'
 import { getStoredToken } from '../lib/auth'
-import { parseYouTubeEmbedUrl } from './AdminVideoUploader'
+import {
+  resolveVideoSource,
+  resolvePlayableMediaUrl,
+  isYouTubeResolvedSource,
+  UNIVERSAL_IFRAME_ALLOW,
+  type VideoSourceProvider,
+} from '../lib/videoSource'
 import type { QuizQuestion } from '../data/quizzes/trackQuizzes'
 import {
   FIREBASE_CONFIG,
@@ -72,10 +78,34 @@ export interface ChapterVideoItem {
 
 export interface VideoQueueEntry {
   id: string
-  sourceType: 'file' | 'youtube'
+  sourceType: 'file' | 'url'
   file: File | null
-  youtubeUrl: string
+  videoUrl: string
   partTitle: string
+}
+
+function getProviderBadgeClasses(provider?: VideoSourceProvider): string {
+  switch (provider) {
+    case 'Synthesia':
+      return 'text-violet-300 bg-violet-500/15 border border-violet-500/35'
+    case 'YouTube':
+      return 'text-red-300 bg-red-500/15 border border-red-500/35'
+    case 'Vimeo':
+      return 'text-sky-300 bg-sky-500/15 border border-sky-500/35'
+    case 'Loom':
+      return 'text-indigo-300 bg-indigo-500/15 border border-indigo-500/35'
+    case 'Google Drive':
+      return 'text-amber-300 bg-amber-500/15 border border-amber-500/35'
+    case 'MP4':
+    case 'WebM':
+    case 'OGG':
+    case 'MOV':
+    case 'HLS':
+    case 'Direct Video':
+      return 'text-emerald-300 bg-emerald-500/15 border border-emerald-500/35'
+    default:
+      return 'text-cyan-300 bg-cyan-500/15 border border-cyan-500/35'
+  }
 }
 
   const DEFAULT_TRACKS: VocationalTrackMeta[] = [
@@ -95,7 +125,7 @@ function createEmptyVideoRow(index: number, defaultTitle = ''): VideoQueueEntry 
     id: `vid-row-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`,
     sourceType: 'file',
     file: null,
-    youtubeUrl: '',
+    videoUrl: '',
     partTitle: defaultTitle,
   }
 }
@@ -274,14 +304,14 @@ export default function UnifiedContentStudio({
     videoEntries.some(
       (entry) =>
         (entry.sourceType === 'file' && entry.file !== null) ||
-        (entry.sourceType === 'youtube' && entry.youtubeUrl.trim().length > 0)
+        (entry.sourceType === 'url' && resolveVideoSource(entry.videoUrl).type !== 'invalid')
     )
 
-  // Preview embed URL from the first YouTube entry in queue if present
-  const firstYoutubeEntry = videoEntries.find(
-    (entry) => entry.sourceType === 'youtube' && entry.youtubeUrl.trim().length > 0
+  // Live preview source from the first valid Video Link entry in queue if present
+  const firstUrlEntry = videoEntries.find(
+    (entry) => entry.sourceType === 'url' && resolveVideoSource(entry.videoUrl).type !== 'invalid'
   )
-  const previewEmbedUrl = firstYoutubeEntry ? parseYouTubeEmbedUrl(firstYoutubeEntry.youtubeUrl) : null
+  const previewResolvedSource = firstUrlEntry ? resolveVideoSource(firstUrlEntry.videoUrl) : null
 
   function handleCopyLeaddeScript(pkg: VocationalProductionPackage) {
     const scriptText = formatLeaddeVoiceoverScript(pkg)
@@ -411,13 +441,21 @@ export default function UnifiedContentStudio({
     formData.append('quiz_questions', JSON.stringify(mappedQuiz))
 
     // Preserve any existing uploaded video for this week; otherwise leave video_url empty so Week 2+ shows clean "Coming Soon" video placeholder until video is uploaded
-    if (existingWeekVid?.youtube_url) {
-      formData.append('source_type', 'youtube')
-      formData.append('youtube_url', existingWeekVid.youtube_url)
-      formData.append('video_url', existingWeekVid.youtube_url)
-    } else if (existingWeekVid?.video_url) {
-      formData.append('source_type', 'file')
-      formData.append('video_url', existingWeekVid.video_url)
+    if (existingWeekVid) {
+      const existingRaw =
+        existingWeekVid.video_url ||
+        existingWeekVid.stream_url ||
+        existingWeekVid.embed_url ||
+        existingWeekVid.youtube_url ||
+        ''
+      const existingResolved = resolveVideoSource(existingRaw)
+      if (existingResolved.type !== 'invalid') {
+        formData.append('source_type', existingResolved.type === 'video' ? 'file' : 'url')
+        formData.append('video_url', existingResolved.src)
+        if (existingResolved.provider === 'YouTube') {
+          formData.append('youtube_url', existingWeekVid.youtube_url || existingResolved.src)
+        }
+      }
     }
 
     try {
@@ -507,12 +545,19 @@ export default function UnifiedContentStudio({
     }
   }, [selectedVideo?.id, autoPlayLive])
 
+  const selectedVideoResolved = selectedVideo
+    ? resolveVideoSource(
+        selectedVideo.video_url ||
+          selectedVideo.stream_url ||
+          selectedVideo.embed_url ||
+          selectedVideo.youtube_url ||
+          ''
+      )
+    : null
+
   // Listen for YouTube IFrame Player API state === 0 (ENDED) in Live Player
   useEffect(() => {
-    const isYt =
-      selectedVideo?.video_url &&
-      (selectedVideo.video_url.includes('youtube.com') || selectedVideo.video_url.includes('youtu.be'))
-    if (!isYt) return
+    if (!isYouTubeResolvedSource(selectedVideoResolved)) return
 
     function onYtMessage(event: MessageEvent) {
       if (!event.origin.includes('youtube.com') && !event.origin.includes('youtube-nocookie.com')) return
@@ -533,7 +578,7 @@ export default function UnifiedContentStudio({
 
     window.addEventListener('message', onYtMessage)
     return () => window.removeEventListener('message', onYtMessage)
-  }, [selectedVideo?.id, selectedVideo?.video_url, weekVideos.length])
+  }, [selectedVideo?.id, selectedVideo?.video_url, selectedVideoResolved?.src, selectedVideoResolved?.provider, weekVideos.length])
 
   function registerLiveYtBridge() {
     const win = liveYtIframeRef.current?.contentWindow
@@ -860,11 +905,26 @@ export default function UnifiedContentStudio({
       return
     }
 
-    // Filter valid video entries that have a file or a YouTube URL
+    // Validate any entered Video Link rows using resolveVideoSource (no YouTube-only restriction)
+    const invalidUrlEntry = videoEntries.find(
+      (entry) =>
+        entry.sourceType === 'url' &&
+        entry.videoUrl.trim().length > 0 &&
+        resolveVideoSource(entry.videoUrl).type === 'invalid'
+    )
+    if (invalidUrlEntry) {
+      setErrorMessage(
+        'Please enter a valid video link (Synthesia, YouTube, Vimeo, Loom, Google Drive, direct .mp4/.webm/.mov, <iframe> embed snippet, or https:// URL).'
+      )
+      setShowToast(true)
+      return
+    }
+
+    // Filter valid video entries that have a file or a valid resolved video URL
     const validEntries = videoEntries.filter(
       (entry) =>
         (entry.sourceType === 'file' && entry.file !== null) ||
-        (entry.sourceType === 'youtube' && entry.youtubeUrl.trim().length > 0)
+        (entry.sourceType === 'url' && resolveVideoSource(entry.videoUrl).type !== 'invalid')
     )
 
     // Allow saving week-specific SOP, reading material, checklist, and quiz even before a video is uploaded for Week 2–8
@@ -875,7 +935,7 @@ export default function UnifiedContentStudio({
       !readingMaterial.trim() &&
       quizQuestions.length === 0
     ) {
-      setErrorMessage('Please select a video file (.mp4), paste a YouTube link, or generate/fill module SOP & Quiz content.')
+      setErrorMessage('Please select a video file (.mp4), paste a valid video link (Synthesia, YouTube, Vimeo, Drive, or .mp4), or generate/fill module SOP & Quiz content.')
       setShowToast(true)
       return
     }
@@ -930,20 +990,31 @@ export default function UnifiedContentStudio({
         formData.append('replace_existing', String(shouldReplaceExisting))
 
         if (entry) {
-          formData.append('source_type', entry.sourceType)
           if (entry.sourceType === 'file' && entry.file) {
+            formData.append('source_type', 'file')
             formData.append('file', entry.file)
-          } else if (entry.sourceType === 'youtube') {
-            formData.append('youtube_url', entry.youtubeUrl.trim())
-            formData.append('video_url', entry.youtubeUrl.trim())
+          } else if (entry.sourceType === 'url') {
+            const resolvedEntry = resolveVideoSource(entry.videoUrl)
+            formData.append('source_type', resolvedEntry.type === 'video' ? 'video' : 'url')
+            formData.append('video_url', resolvedEntry.src)
+            if (resolvedEntry.provider === 'YouTube') {
+              formData.append('youtube_url', resolvedEntry.src)
+            }
           }
         } else if (weekVideos[0]) {
-          formData.append('source_type', weekVideos[0].youtube_url ? 'youtube' : 'file')
-          if (weekVideos[0].youtube_url) {
-            formData.append('youtube_url', weekVideos[0].youtube_url)
-          }
-          if (weekVideos[0].video_url) {
-            formData.append('video_url', weekVideos[0].video_url)
+          const existingRaw =
+            weekVideos[0].video_url ||
+            weekVideos[0].stream_url ||
+            weekVideos[0].embed_url ||
+            weekVideos[0].youtube_url ||
+            ''
+          const existingResolved = resolveVideoSource(existingRaw)
+          if (existingResolved.type !== 'invalid') {
+            formData.append('source_type', existingResolved.type === 'video' ? 'file' : 'url')
+            formData.append('video_url', existingResolved.src)
+            if (existingResolved.provider === 'YouTube') {
+              formData.append('youtube_url', weekVideos[0].youtube_url || existingResolved.src)
+            }
           }
         }
 
@@ -1107,7 +1178,7 @@ export default function UnifiedContentStudio({
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-1">
-                Upload 1 or multiple 1080p MP4 training videos (up to 500MB each) or YouTube streams per week module.
+                Upload 1 or multiple 1080p MP4 training videos (up to 500MB each) or paste Synthesia, YouTube, Vimeo, Loom, Google Drive, direct .mp4/.webm/.mov, or embed links per week module.
               </p>
             </div>
           </div>
@@ -1459,11 +1530,15 @@ export default function UnifiedContentStudio({
 
               {videoEntries.map((row, idx) => {
                 const displayNum = (appendMode ? weekVideos.length : 0) + idx + 1
-                const rowEmbedPreview =
-                  row.sourceType === 'youtube' ? parseYouTubeEmbedUrl(row.youtubeUrl) : null
+                const rowResolved =
+                  row.sourceType === 'url' ? resolveVideoSource(row.videoUrl) : null
+                const isRowValidUrl = Boolean(rowResolved && rowResolved.type !== 'invalid')
+                const isRowInvalidUrl = Boolean(
+                  row.sourceType === 'url' && row.videoUrl.trim().length > 0 && !isRowValidUrl
+                )
                 const isRowReady =
                   (row.sourceType === 'file' && row.file !== null) ||
-                  (row.sourceType === 'youtube' && row.youtubeUrl.trim().length > 0)
+                  (row.sourceType === 'url' && isRowValidUrl)
 
                 return (
                   <div
@@ -1471,6 +1546,8 @@ export default function UnifiedContentStudio({
                     className={`rounded-2xl border p-4 space-y-3 transition ${
                       isRowReady
                         ? 'border-emerald-500/40 bg-slate-950/90'
+                        : isRowInvalidUrl
+                        ? 'border-rose-500/40 bg-slate-950/80'
                         : 'border-slate-800 bg-slate-950/60'
                     }`}
                   >
@@ -1489,7 +1566,7 @@ export default function UnifiedContentStudio({
                       </div>
 
                       <div className="flex items-center gap-2">
-                        {/* Per-Video Source Toggle: File Upload vs YouTube */}
+                        {/* Per-Video Source Toggle: File Upload vs Universal Video Link */}
                         <div className="flex items-center p-0.5 rounded-xl bg-slate-900 border border-slate-800">
                           <button
                             type="button"
@@ -1505,15 +1582,15 @@ export default function UnifiedContentStudio({
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleUpdateVideoRow(row.id, { sourceType: 'youtube' })}
+                            onClick={() => handleUpdateVideoRow(row.id, { sourceType: 'url' })}
                             className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
-                              row.sourceType === 'youtube'
-                                ? 'bg-red-600 text-white shadow'
+                              row.sourceType === 'url'
+                                ? 'bg-cyan-600 text-white shadow'
                                 : 'text-slate-400 hover:text-slate-200'
                             }`}
                           >
                             <Link2 className="w-3 h-3" />
-                            <span>YouTube</span>
+                            <span>Video Link</span>
                           </button>
                         </div>
 
@@ -1542,7 +1619,7 @@ export default function UnifiedContentStudio({
                       />
                     </div>
 
-                    {/* File Dropzone OR YouTube URL Input */}
+                    {/* File Dropzone OR Universal Video Link Input */}
                     {row.sourceType === 'file' ? (
                       <div
                         onDragOver={(e) => handleRowDragOver(row.id, e)}
@@ -1595,22 +1672,42 @@ export default function UnifiedContentStudio({
                       </div>
                     ) : (
                       <div className="space-y-1.5">
-                        <div className="relative">
+                        <div className="flex items-center gap-2">
                           <input
                             type="text"
-                            value={row.youtubeUrl}
-                            onChange={(e) => handleUpdateVideoRow(row.id, { youtubeUrl: e.target.value })}
-                            placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
-                            className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-red-500 transition"
+                            value={row.videoUrl}
+                            onChange={(e) => handleUpdateVideoRow(row.id, { videoUrl: e.target.value })}
+                            placeholder="Paste Synthesia, YouTube, Vimeo, Drive, or .mp4 link..."
+                            className={`flex-1 min-w-0 bg-slate-900 border rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none transition ${
+                              isRowInvalidUrl
+                                ? 'border-rose-500/70 focus:border-rose-400'
+                                : 'border-slate-700 focus:border-cyan-500'
+                            }`}
                           />
-                          <span className="absolute right-3 top-2.5 text-[10px] font-bold text-red-400 bg-red-500/10 px-2 py-0.5 rounded">
-                            YouTube
-                          </span>
+                          {isRowValidUrl && rowResolved?.provider && (
+                            <span
+                              className={`shrink-0 text-[10px] font-bold px-2.5 py-1.5 rounded-lg whitespace-nowrap ${getProviderBadgeClasses(
+                                rowResolved.provider
+                              )}`}
+                            >
+                              {rowResolved.provider}
+                            </span>
+                          )}
                         </div>
-                        {rowEmbedPreview && (
-                          <p className="text-[11px] text-emerald-400 flex items-center gap-1">
-                            <CheckCircle2 className="w-3 h-3" />
-                            <span>Valid stream: {rowEmbedPreview}</span>
+                        {isRowValidUrl && rowResolved && (
+                          <p className="text-[11px] text-emerald-400 flex items-center gap-1 break-all">
+                            <CheckCircle2 className="w-3 h-3 shrink-0" />
+                            <span>
+                              Detected {rowResolved.provider}: {rowResolved.src}
+                            </span>
+                          </p>
+                        )}
+                        {isRowInvalidUrl && (
+                          <p className="text-[11px] text-rose-400 flex items-center gap-1">
+                            <AlertCircle className="w-3 h-3 shrink-0" />
+                            <span>
+                              Enter a valid https:// video link, direct .mp4/.webm/.mov URL, or &lt;iframe&gt; embed snippet.
+                            </span>
                           </p>
                         )}
                       </div>
@@ -1895,38 +1992,51 @@ export default function UnifiedContentStudio({
 
           {/* Video Player Display */}
           <div className="aspect-video w-full rounded-2xl bg-black overflow-hidden border border-slate-800 shadow-inner relative flex items-center justify-center">
-            {previewEmbedUrl ? (
-              <iframe
-                src={previewEmbedUrl}
-                title="YouTube Preview"
-                className="w-full h-full border-0"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
-            ) : selectedVideo?.video_url ? (
-              selectedVideo.video_url.includes('youtube.com') || selectedVideo.video_url.includes('youtu.be') ? (
+            {previewResolvedSource && previewResolvedSource.type !== 'invalid' ? (
+              previewResolvedSource.type === 'video' ? (
+                <video
+                  key={`preview-video-${previewResolvedSource.src}`}
+                  src={resolvePlayableMediaUrl(previewResolvedSource.src, API_ORIGIN)}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  className="w-full h-full object-contain"
+                />
+              ) : (
+                <iframe
+                  key={`preview-iframe-${previewResolvedSource.src}`}
+                  src={previewResolvedSource.src}
+                  title={`${previewResolvedSource.provider || 'Video'} Preview`}
+                  className="w-full h-full border-0"
+                  allow={UNIVERSAL_IFRAME_ALLOW}
+                  allowFullScreen
+                />
+              )
+            ) : selectedVideo && selectedVideoResolved && selectedVideoResolved.type !== 'invalid' ? (
+              selectedVideoResolved.type === 'iframe' ? (
                 (() => {
-                  const baseYt = parseYouTubeEmbedUrl(selectedVideo.video_url) || selectedVideo.video_url
-                  const sep = baseYt.includes('?') ? '&' : '?'
-                  const ytSrc = `${baseYt}${sep}enablejsapi=1&rel=0${autoPlayLive ? '&autoplay=1' : ''}`
+                  const isYt = isYouTubeResolvedSource(selectedVideoResolved)
+                  const iframeSrc = isYt
+                    ? `${selectedVideoResolved.src}${selectedVideoResolved.src.includes('?') ? '&' : '?'}enablejsapi=1&rel=0${autoPlayLive ? '&autoplay=1' : ''}`
+                    : selectedVideoResolved.src
                   return (
                     <iframe
-                      key={`yt-${selectedVideo.id}`}
-                      ref={liveYtIframeRef}
-                      src={ytSrc}
-                      onLoad={registerLiveYtBridge}
-                      title={selectedVideo.title || 'Video Player'}
+                      key={`embed-${selectedVideo.id}-${selectedVideoResolved.src}`}
+                      ref={isYt ? liveYtIframeRef : undefined}
+                      src={iframeSrc}
+                      onLoad={isYt ? registerLiveYtBridge : undefined}
+                      title={selectedVideo.title || `${selectedVideoResolved.provider || 'Video'} Player`}
                       className="w-full h-full border-0"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allow={UNIVERSAL_IFRAME_ALLOW}
                       allowFullScreen
                     />
                   )
                 })()
               ) : (
                 <video
-                  key={`mp4-${selectedVideo.id}-${selectedVideo.video_url}`}
+                  key={`mp4-${selectedVideo.id}-${selectedVideoResolved.src}`}
                   ref={liveVideoRef}
-                  src={resolveVideoSrc(selectedVideo.video_url)}
+                  src={resolvePlayableMediaUrl(selectedVideoResolved.src, API_ORIGIN)}
                   controls
                   autoPlay={autoPlayLive}
                   playsInline
@@ -1982,7 +2092,7 @@ export default function UnifiedContentStudio({
                 <Film className="w-10 h-10 text-slate-600 mx-auto" />
                 <p className="text-xs text-slate-400">No video published yet for Week {selectedWeek}.</p>
                 <p className="text-[11px] text-slate-500">
-                  Upload 1 or more MP4 files or paste YouTube links on the left to deploy.
+                  Upload 1 or more MP4 files or paste Synthesia, YouTube, Vimeo, Drive, or .mp4 links on the left to deploy.
                 </p>
               </div>
             )}
@@ -2056,7 +2166,12 @@ export default function UnifiedContentStudio({
                               )}
                             </div>
                             <p className="text-[10px] text-slate-400 truncate">
-                              {vid.video_url?.includes('youtu') ? 'YouTube Stream' : '1080p MP4'} • Order #{idx + 1} (ID #{vid.id})
+                              {(() => {
+                                const resolvedItem = resolveVideoSource(
+                                  vid.video_url || vid.stream_url || vid.embed_url || vid.youtube_url || ''
+                                )
+                                return resolvedItem.provider || (resolvedItem.type === 'video' ? '1080p MP4' : 'Video Stream')
+                              })()} • Order #{idx + 1} (ID #{vid.id})
                             </p>
                           </div>
                         </div>

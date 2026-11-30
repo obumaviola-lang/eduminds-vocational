@@ -258,18 +258,181 @@ def extract_youtube_video_id(url: Optional[str]) -> Optional[str]:
     return None
 
 
-def normalize_youtube_embed_url(url: Optional[str]) -> Optional[str]:
-    """Normalize any YouTube URL or ID into a clean HTTPS embed URL."""
-    if not url:
-        return None
-    url = url.strip()
-    if not url:
-        return None
+def resolve_video_source_url(raw_url: Optional[str]) -> Dict[str, Optional[str]]:
+    """
+    Resolve any submitted video source (raw <iframe> snippet, Synthesia share/embed URL,
+    YouTube, Vimeo, Loom, Google Drive, direct .mp4/.webm/.ogg/.mov URL including
+    Firebase/Cloud Storage tokenized URLs, local /uploads/... paths, or any valid https://
+    embed URL) into a normalized dict: {type, src, provider}.
+    """
+    if not raw_url or not isinstance(raw_url, str):
+        return {"type": "invalid", "src": "", "provider": None}
 
-    video_id = extract_youtube_video_id(url)
+    import re
+    from urllib.parse import unquote, urlparse, parse_qs, urlencode
+
+    candidate = raw_url.strip()
+    if not candidate:
+        return {"type": "invalid", "src": "", "provider": None}
+
+    # 1. Extract src automatically if an <iframe> snippet (or wrapper) is pasted
+    if re.search(r"<iframe\b", candidate, flags=re.IGNORECASE):
+        iframe_match = re.search(
+            r'<iframe\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|\'([^\']+)\'|([^\s>]+))',
+            candidate,
+            flags=re.IGNORECASE,
+        )
+        extracted = (
+            (iframe_match.group(1) or iframe_match.group(2) or iframe_match.group(3) or "").strip()
+            if iframe_match
+            else ""
+        )
+        if not extracted:
+            return {"type": "invalid", "src": "", "provider": None}
+        candidate = extracted.replace("&amp;", "&")
+
+    # 2. Local uploaded/static media paths
+    if candidate.startswith(("/uploads/", "/static/", "/api/")):
+        return {"type": "video", "src": candidate, "provider": "MP4"}
+
+    # Backwards-compatible raw 11-char YouTube ID
+    if re.fullmatch(r"[\w-]{11}", candidate):
+        return {
+            "type": "iframe",
+            "src": f"https://www.youtube.com/embed/{candidate}",
+            "provider": "YouTube",
+        }
+
+    if candidate.startswith("//"):
+        candidate = f"https:{candidate}"
+    elif not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", candidate) and re.match(
+        r"^(?:www\.|m\.)?(?:youtube\.com|youtu\.be|youtube-nocookie\.com|share\.synthesia\.io|app\.synthesia\.io|vimeo\.com|player\.vimeo\.com|loom\.com|drive\.google\.com)(?:/|$)",
+        candidate,
+        flags=re.IGNORECASE,
+    ):
+        candidate = f"https://{candidate}"
+
+    parsed = urlparse(candidate)
+    scheme = (parsed.scheme or "").lower()
+    host = (parsed.hostname or "").lower()
+    is_localhost = host in ("localhost", "127.0.0.1")
+
+    if scheme not in ("http", "https") or not host or ("." not in host and not is_localhost):
+        return {"type": "invalid", "src": "", "provider": None}
+
+    # 3. Direct video files (.mp4, .webm, .ogg, .mov, .m4v, .m3u8)
+    decoded_path = unquote(parsed.path or "").lower()
+    ext_match = re.search(r"\.(mp4|webm|ogg|ogv|mov|m4v|m3u8)$", decoded_path)
+    if ext_match:
+        ext = ext_match.group(1)
+        provider_map = {
+            "mp4": "MP4",
+            "m4v": "MP4",
+            "webm": "WebM",
+            "ogg": "OGG",
+            "ogv": "OGG",
+            "mov": "MOV",
+            "m3u8": "HLS",
+        }
+        return {"type": "video", "src": candidate, "provider": provider_map.get(ext, "MP4")}
+
+    query_suffix = f"?{parsed.query}" if parsed.query else ""
+
+    # 4. Synthesia
+    if host == "share.synthesia.io" or host.endswith(".synthesia.io"):
+        if re.match(r"^/embeds/videos/[^/?#]+", parsed.path or "", flags=re.IGNORECASE):
+            return {"type": "iframe", "src": candidate, "provider": "Synthesia"}
+        vid_match = re.match(r"^/videos/([^/?#]+)/?$", parsed.path or "", flags=re.IGNORECASE)
+        if vid_match:
+            return {
+                "type": "iframe",
+                "src": f"https://share.synthesia.io/embeds/videos/{vid_match.group(1)}{query_suffix}",
+                "provider": "Synthesia",
+            }
+        id_match = re.match(r"^/([^/?#]+)/?$", parsed.path or "")
+        if id_match:
+            return {
+                "type": "iframe",
+                "src": f"https://share.synthesia.io/embeds/videos/{id_match.group(1)}{query_suffix}",
+                "provider": "Synthesia",
+            }
+        return {"type": "iframe", "src": candidate, "provider": "Synthesia"}
+
+    # 5. YouTube
+    video_id = extract_youtube_video_id(candidate)
     if video_id:
-        return f"https://www.youtube.com/embed/{video_id}"
+        return {
+            "type": "iframe",
+            "src": f"https://www.youtube.com/embed/{video_id}",
+            "provider": "YouTube",
+        }
 
-    if url.startswith("http://") or url.startswith("https://"):
-        return url
+    # 6. Vimeo
+    if host == "vimeo.com" or host.endswith(".vimeo.com"):
+        if host == "player.vimeo.com" and re.match(r"^/video/\d+", parsed.path or ""):
+            return {"type": "iframe", "src": candidate, "provider": "Vimeo"}
+        vimeo_hash_match = re.match(r"^/(\d+)/([a-zA-Z0-9]+)/?$", parsed.path or "")
+        if vimeo_hash_match:
+            qs = parse_qs(parsed.query)
+            if "h" not in qs:
+                qs["h"] = [vimeo_hash_match.group(2)]
+            encoded = urlencode(qs, doseq=True)
+            return {
+                "type": "iframe",
+                "src": f"https://player.vimeo.com/video/{vimeo_hash_match.group(1)}{'?' + encoded if encoded else ''}",
+                "provider": "Vimeo",
+            }
+        vimeo_id_match = re.search(
+            r"(?:/(?:channels/[^/]+|groups/[^/]+/videos|album/\d+/video|video))?/(\d+)(?:/|$)",
+            parsed.path or "",
+        )
+        if vimeo_id_match:
+            return {
+                "type": "iframe",
+                "src": f"https://player.vimeo.com/video/{vimeo_id_match.group(1)}{query_suffix}",
+                "provider": "Vimeo",
+            }
+
+    # 7. Loom
+    if host == "loom.com" or host.endswith(".loom.com"):
+        if re.match(r"^/embed/[a-zA-Z0-9]+", parsed.path or "", flags=re.IGNORECASE):
+            return {"type": "iframe", "src": candidate, "provider": "Loom"}
+        loom_match = re.match(r"^/share/([a-zA-Z0-9]+)(?:/|$)", parsed.path or "", flags=re.IGNORECASE)
+        if loom_match:
+            return {
+                "type": "iframe",
+                "src": f"https://www.loom.com/embed/{loom_match.group(1)}{query_suffix}",
+                "provider": "Loom",
+            }
+
+    # 8. Google Drive
+    if host == "drive.google.com":
+        drive_match = re.match(r"^/file/d/([a-zA-Z0-9_-]+)", parsed.path or "", flags=re.IGNORECASE)
+        if drive_match:
+            return {
+                "type": "iframe",
+                "src": f"https://drive.google.com/file/d/{drive_match.group(1)}/preview",
+                "provider": "Google Drive",
+            }
+        qs = parse_qs(parsed.query)
+        drive_id = (qs.get("id") or [None])[0]
+        if drive_id and re.fullmatch(r"[a-zA-Z0-9_-]+", drive_id):
+            return {
+                "type": "iframe",
+                "src": f"https://drive.google.com/file/d/{drive_id}/preview",
+                "provider": "Google Drive",
+            }
+
+    # 9. External https:// embed fallback
+    if scheme == "https" or is_localhost:
+        return {"type": "iframe", "src": candidate, "provider": "External Player"}
+
+    return {"type": "invalid", "src": "", "provider": None}
+
+
+def normalize_youtube_embed_url(url: Optional[str]) -> Optional[str]:
+    """Normalize any video URL (YouTube, Synthesia, Vimeo, Loom, Google Drive, iframe snippet, or direct HTTPS URL) into a clean playable URL."""
+    resolved = resolve_video_source_url(url)
+    if resolved["type"] != "invalid" and resolved["src"]:
+        return resolved["src"]
     return None
