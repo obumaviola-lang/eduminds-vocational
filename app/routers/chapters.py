@@ -465,18 +465,26 @@ def create_chapter(
         if not skill:
             skill = resolve_course_skill("barbing", db)
 
-    raw_video = payload.youtube_url or payload.video_url or payload.stream_url or ""
-    effective_youtube = payload.youtube_url or (raw_video if "youtu" in raw_video else None)
-    effective_embed = payload.embed_url or normalize_youtube_embed_url(raw_video) or raw_video
+    from app.services.video_transcoder import resolve_video_source_url
+
+    raw_video = (payload.youtube_url or payload.video_url or payload.stream_url or "").strip()
+    resolved = resolve_video_source_url(raw_video) if raw_video else {"type": "invalid", "src": "", "provider": None}
+    normalized_src = resolved["src"] if resolved["type"] != "invalid" and resolved["src"] else raw_video
+    effective_youtube = payload.youtube_url or (raw_video if resolved.get("provider") == "YouTube" else None)
+    effective_embed = (
+        payload.embed_url
+        if payload.embed_url is not None
+        else (normalized_src if resolved["type"] == "iframe" else None)
+    )
 
     chapter = models.VideoChapter(
         vocational_skill_id=skill.id,
         title=(payload.title or "Practical Workshop Module").strip(),
         week_number=payload.week_number or 1,
-        video_url=effective_embed or raw_video,
-        stream_url=effective_embed or raw_video,
+        video_url=normalized_src,
+        stream_url=normalized_src,
         youtube_url=effective_youtube,
-        embed_url=effective_embed or raw_video,
+        embed_url=effective_embed,
         thumbnail_url=payload.thumbnail_url,
         duration_seconds=float(payload.duration_seconds or 180.0),
         reading_material=payload.reading_material,
@@ -534,11 +542,14 @@ def update_chapter(
 
     raw_video = payload.youtube_url or payload.video_url or payload.stream_url
     if raw_video is not None:
-        clean_embed = normalize_youtube_embed_url(raw_video) or raw_video
-        chapter.video_url = clean_embed
-        chapter.stream_url = clean_embed
-        chapter.embed_url = clean_embed
-        chapter.youtube_url = payload.youtube_url or raw_video
+        from app.services.video_transcoder import resolve_video_source_url
+
+        resolved = resolve_video_source_url(raw_video)
+        normalized_src = resolved["src"] if resolved["type"] != "invalid" and resolved["src"] else raw_video.strip()
+        chapter.video_url = normalized_src
+        chapter.stream_url = normalized_src
+        chapter.embed_url = normalized_src if resolved["type"] == "iframe" else None
+        chapter.youtube_url = payload.youtube_url or (raw_video.strip() if resolved.get("provider") == "YouTube" else None)
 
     if payload.embed_url is not None:
         chapter.embed_url = payload.embed_url

@@ -26,6 +26,7 @@ import {
   resolvePlayableMediaUrl,
   UNIVERSAL_IFRAME_ALLOW,
 } from '../lib/videoSource'
+import { formatUploadError } from '../lib/videoUpload'
 
 function YoutubeIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
@@ -218,7 +219,8 @@ export default function AdminContentManager({
         if (onContentChanged) onContentChanged()
       }
     } catch (err: any) {
-      setErrorMessage(err?.response?.data?.detail || 'Failed to create new course.')
+      setStatusMessage(null)
+      setErrorMessage(formatUploadError(err, 'Failed to create new course.'))
       setShowToast(true)
     } finally {
       setIsCreatingCourse(false)
@@ -280,7 +282,8 @@ export default function AdminContentManager({
         if (onContentChanged) onContentChanged()
       }
     } catch (err: any) {
-      setErrorMessage(err?.response?.data?.detail || err?.message || 'Failed to publish module content.')
+      setStatusMessage(null)
+      setErrorMessage(formatUploadError(err, 'Failed to publish module content.'))
       setShowToast(true)
     } finally {
       setLoading(false)
@@ -289,10 +292,24 @@ export default function AdminContentManager({
 
   return (
     <div className="space-y-6">
-      {/* Toast Alert */}
+      {/* Toast Alert — prioritize errors over status messages */}
       {showToast && (
         <div className="fixed bottom-6 right-6 z-50 max-w-md animate-in fade-in slide-in-from-bottom-5 duration-300">
-          {statusMessage ? (
+          {errorMessage ? (
+            <div className="flex items-start gap-3 p-4 rounded-2xl bg-rose-950/90 border border-rose-500/40 text-rose-100 shadow-2xl backdrop-blur-md">
+              <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+              <div className="space-y-1 text-xs">
+                <p className="font-bold text-sm text-rose-200">Publishing Error</p>
+                <p className="break-words">{errorMessage}</p>
+              </div>
+              <button
+                onClick={() => setShowToast(false)}
+                className="text-rose-400/70 hover:text-rose-200 ml-auto shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          ) : statusMessage ? (
             <div className="flex items-start gap-3 p-4 rounded-2xl bg-emerald-950/90 border border-emerald-500/40 text-emerald-100 shadow-2xl backdrop-blur-md">
               <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
               <div className="space-y-1 text-xs">
@@ -302,20 +319,6 @@ export default function AdminContentManager({
               <button
                 onClick={() => setShowToast(false)}
                 className="text-emerald-400/70 hover:text-emerald-200 ml-auto shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          ) : errorMessage ? (
-            <div className="flex items-start gap-3 p-4 rounded-2xl bg-rose-950/90 border border-rose-500/40 text-rose-100 shadow-2xl backdrop-blur-md">
-              <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
-              <div className="space-y-1 text-xs">
-                <p className="font-bold text-sm text-rose-200">Publishing Error</p>
-                <p>{errorMessage}</p>
-              </div>
-              <button
-                onClick={() => setShowToast(false)}
-                className="text-rose-400/70 hover:text-rose-200 ml-auto shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -553,6 +556,13 @@ export default function AdminContentManager({
                 </button>
               </div>
             </div>
+
+            {errorMessage && (
+              <div className="p-3.5 rounded-2xl bg-rose-950/60 border border-rose-500/40 flex items-start gap-2 text-xs text-rose-200">
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <span className="break-words">{errorMessage}</span>
+              </div>
+            )}
 
             {/* Submit Action Button */}
             <button

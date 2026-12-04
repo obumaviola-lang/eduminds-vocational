@@ -10,6 +10,7 @@ Dynamic Video Upload, Transcoding & Management Router for ALL EduMinds Vocationa
 - POST   /api/v1/admin/courses/{course_slug}/weeks/{week_number}/videos/{chapter_id}/checklist: Add practical checklist item
 """
 
+import asyncio
 import logging
 import os
 import re
@@ -22,10 +23,14 @@ from sqlalchemy import func
 
 from app import models, schemas, auth, database
 from app.services.video_transcoder import (
+    ALLOWED_VIDEO_EXTENSIONS,
+    MAX_VIDEO_UPLOAD_BYTES,
     transcode_to_web_mp4,
     generate_video_thumbnail,
     get_video_storage_dir,
     get_thumbnail_storage_dir,
+    sanitize_upload_filename,
+    stream_upload_to_disk,
     LOCAL_UPLOADS_DIR,
 )
 
@@ -259,72 +264,54 @@ async def upload_course_week_video(
         "ffmpeg_processed": False,
     }
 
-    # If file uploaded, transcode
+    # If file uploaded, stream chunks to disk, validate header, and faststart/transcode off the event loop
     if file and file.filename:
-        original_filename = file.filename or "lesson_video.mp4"
-        ext = os.path.splitext(original_filename)[1].lower()
+        safe_stem, raw_ext = sanitize_upload_filename(file.filename)
+        unique_base = f"{clean_slug}_w{week_number}_{uuid.uuid4().hex[:10]}_{safe_stem[:24]}"
+        temp_input_path = os.path.join(tempfile.gettempdir(), f"{unique_base}_raw{raw_ext}")
 
-        if ext not in _ALLOWED_VIDEO_EXTENSIONS:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Unsupported video extension '{ext}'. Allowed formats: {', '.join(sorted(_ALLOWED_VIDEO_EXTENSIONS))}",
+        try:
+            total_bytes, _, _ = await stream_upload_to_disk(
+                upload_file=file,
+                dest_path=temp_input_path,
+                max_bytes=MAX_VIDEO_UPLOAD_BYTES,
             )
 
-        unique_base = f"{clean_slug}_w{week_number}_{uuid.uuid4().hex[:10]}"
-        temp_input_path = os.path.join(tempfile.gettempdir(), f"{unique_base}_raw{ext}")
+            target_video_dir = get_video_storage_dir(clean_slug, week_number)
+            target_mp4_name = f"{unique_base}_web.mp4"
+            target_mp4_path = os.path.join(target_video_dir, target_mp4_name)
 
-        total_bytes = 0
-        with open(temp_input_path, "wb") as buffer:
-            while True:
-                chunk = await file.read(1024 * 1024)
-                if not chunk:
-                    break
-                total_bytes += len(chunk)
-                if total_bytes > _MAX_VIDEO_UPLOAD_BYTES:
-                    buffer.close()
-                    if os.path.exists(temp_input_path):
-                        os.remove(temp_input_path)
-                    raise HTTPException(
-                        status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                        detail="Uploaded video exceeds the 500MB limit.",
-                    )
-                buffer.write(chunk)
+            transcode_meta = await asyncio.to_thread(
+                transcode_to_web_mp4,
+                input_path=temp_input_path,
+                output_path=target_mp4_path,
+                target_width=1920,
+                target_height=1080,
+                target_fps=30,
+                audio_sample_rate=48000,
+            )
 
-        if total_bytes == 0:
+            target_thumb_dir = get_thumbnail_storage_dir(clean_slug, week_number)
+            target_thumb_name = f"{unique_base}_poster.jpg"
+            target_thumb_path = os.path.join(target_thumb_dir, target_thumb_name)
+            thumb_generated = await asyncio.to_thread(
+                generate_video_thumbnail,
+                target_mp4_path,
+                target_thumb_path,
+                "00:00:01",
+            )
+        finally:
             if os.path.exists(temp_input_path):
-                os.remove(temp_input_path)
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Uploaded video file is empty.",
-            )
-
-        # Transcode to Universal Web MP4
-        target_video_dir = get_video_storage_dir(clean_slug, week_number)
-        target_mp4_name = f"{unique_base}_web.mp4"
-        target_mp4_path = os.path.join(target_video_dir, target_mp4_name)
-
-        transcode_meta = transcode_to_web_mp4(
-            input_path=temp_input_path,
-            output_path=target_mp4_path,
-            target_width=1920,
-            target_height=1080,
-            target_fps=30,
-            audio_sample_rate=48000,
-        )
-
-        target_thumb_dir = get_thumbnail_storage_dir(clean_slug, week_number)
-        target_thumb_name = f"{unique_base}_poster.jpg"
-        target_thumb_path = os.path.join(target_thumb_dir, target_thumb_name)
-        thumb_generated = generate_video_thumbnail(target_mp4_path, target_thumb_path, time_offset="00:00:01")
-
-        if os.path.exists(temp_input_path):
-            try:
-                os.remove(temp_input_path)
-            except Exception:
-                pass
+                try:
+                    os.remove(temp_input_path)
+                except OSError:
+                    pass
 
         public_video_url = f"/uploads/videos/{clean_slug}/week{week_number}/{target_mp4_name}"
         public_thumb_url = f"/uploads/thumbnails/{clean_slug}/week{week_number}/{target_thumb_name}" if thumb_generated else public_thumb_url
+        # Clear external YouTube/embed URLs when an uploaded MP4 is provided so player renders HTML5 <video>
+        effective_youtube_url = None
+        effective_embed_url = None
 
     # Save/Update VideoChapter in DB
     chapter = None

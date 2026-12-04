@@ -14,32 +14,40 @@ Owner & Administrative Control Panel Router for EduMinds:
 - DELETE /api/v1/admin/users/{user_id}: Permanent user deletion with cascade & founder protection
 """
 
+import asyncio
 import json
 import logging
 import os
 import re
 import shutil
+import tempfile
 import uuid
 from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
+from starlette.datastructures import UploadFile as StarletteUploadFile
 from sqlalchemy.orm import Session
 from sqlalchemy import func, desc
 
 from app import models, schemas, auth, database, crud
 from app.routers.chapters import _resolve_chapter_transcript, _resolve_chapter_resources, _build_chapter_out
 from app.services.video_transcoder import (
+    ALLOWED_VIDEO_EXTENSIONS,
+    MAX_VIDEO_UPLOAD_BYTES,
     get_video_storage_dir,
     get_thumbnail_storage_dir,
     generate_video_thumbnail,
     normalize_youtube_embed_url,
+    sanitize_upload_filename,
+    stream_upload_to_disk,
+    transcode_to_web_mp4,
     LOCAL_UPLOADS_DIR,
 )
 
 logger = logging.getLogger(__name__)
 
-_ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".webm", ".avi", ".mkv", ".m4v"}
-_MAX_VIDEO_UPLOAD_BYTES = 500 * 1024 * 1024  # 500 MB
+_ALLOWED_VIDEO_EXTENSIONS = ALLOWED_VIDEO_EXTENSIONS
+_MAX_VIDEO_UPLOAD_BYTES = MAX_VIDEO_UPLOAD_BYTES
 
 router = APIRouter(prefix="/api/v1/admin", tags=["Admin & Owner Control Panel"])
 
@@ -605,72 +613,54 @@ async def unified_content_upload(
     public_thumb_url = f"/static/thumbnails/{clean_slug}_w{week_number}.jpg"
     final_duration = float(duration_seconds or 180.0)
 
-    # 1. Direct Binary File Upload
+    # 1. Direct Binary File Upload (streamed in 1 MB chunks, validated by header, faststart/transcoded off event loop)
+    transcode_meta: Dict[str, Any] = {}
     if file and file.filename:
-        orig_name = file.filename or "lesson_video.mp4"
-        ext = os.path.splitext(orig_name)[1].lower()
-        if ext not in _ALLOWED_VIDEO_EXTENSIONS:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Unsupported video extension '{ext}'. Allowed formats: {', '.join(sorted(_ALLOWED_VIDEO_EXTENSIONS))}",
+        safe_stem, raw_ext = sanitize_upload_filename(file.filename)
+        unique_tag = f"{clean_slug}_w{week_number}_{uuid.uuid4().hex[:8]}_{safe_stem[:24]}"
+        temp_input_path = os.path.join(tempfile.gettempdir(), f"{unique_tag}_raw{raw_ext}")
+
+        try:
+            await stream_upload_to_disk(
+                upload_file=file,
+                dest_path=temp_input_path,
+                max_bytes=MAX_VIDEO_UPLOAD_BYTES,
             )
 
-        unique_tag = f"{clean_slug}_w{week_number}_{uuid.uuid4().hex[:8]}"
-        import tempfile
-        temp_input_path = os.path.join(tempfile.gettempdir(), f"{unique_tag}_raw{ext}")
+            target_video_dir = get_video_storage_dir(clean_slug, week_number)
+            target_mp4_name = f"{unique_tag}_web.mp4"
+            target_mp4_path = os.path.join(target_video_dir, target_mp4_name)
 
-        total_bytes = 0
-        with open(temp_input_path, "wb") as buffer:
-            while True:
-                chunk = await file.read(1024 * 1024)
-                if not chunk:
-                    break
-                total_bytes += len(chunk)
-                if total_bytes > _MAX_VIDEO_UPLOAD_BYTES:
-                    buffer.close()
-                    if os.path.exists(temp_input_path):
-                        os.remove(temp_input_path)
-                    raise HTTPException(
-                        status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                        detail="Uploaded video exceeds the 500MB limit.",
-                    )
-                buffer.write(chunk)
+            transcode_meta = await asyncio.to_thread(
+                transcode_to_web_mp4,
+                input_path=temp_input_path,
+                output_path=target_mp4_path,
+                target_width=1920,
+                target_height=1080,
+                target_fps=30,
+                audio_sample_rate=48000,
+            )
 
-        if total_bytes == 0:
+            target_thumb_dir = get_thumbnail_storage_dir(clean_slug, week_number)
+            target_thumb_name = f"{unique_tag}_poster.jpg"
+            target_thumb_path = os.path.join(target_thumb_dir, target_thumb_name)
+            thumb_generated = await asyncio.to_thread(
+                generate_video_thumbnail,
+                target_mp4_path,
+                target_thumb_path,
+                "00:00:01",
+            )
+        finally:
             if os.path.exists(temp_input_path):
-                os.remove(temp_input_path)
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Uploaded video file is empty.",
-            )
-
-        target_video_dir = get_video_storage_dir(clean_slug, week_number)
-        target_mp4_name = f"{unique_tag}_web.mp4"
-        target_mp4_path = os.path.join(target_video_dir, target_mp4_name)
-
-        transcode_meta = transcode_to_web_mp4(
-            input_path=temp_input_path,
-            output_path=target_mp4_path,
-            target_width=1920,
-            target_height=1080,
-            target_fps=30,
-            audio_sample_rate=48000,
-        )
-
-        target_thumb_dir = get_thumbnail_storage_dir(clean_slug, week_number)
-        target_thumb_name = f"{unique_tag}_poster.jpg"
-        target_thumb_path = os.path.join(target_thumb_dir, target_thumb_name)
-        thumb_generated = generate_video_thumbnail(target_mp4_path, target_thumb_path, time_offset="00:00:01")
-
-        if os.path.exists(temp_input_path):
-            try:
-                os.remove(temp_input_path)
-            except Exception:
-                pass
+                try:
+                    os.remove(temp_input_path)
+                except OSError:
+                    pass
 
         public_video_url = f"/uploads/videos/{clean_slug}/week{week_number}/{target_mp4_name}"
         public_stream_url = public_video_url
-        public_embed_url = public_video_url
+        public_embed_url = None
+        public_youtube_url = None
         if thumb_generated:
             public_thumb_url = f"/uploads/thumbnails/{clean_slug}/week{week_number}/{target_thumb_name}"
         final_duration = float(transcode_meta.get("duration_seconds") or final_duration)
@@ -898,65 +888,48 @@ async def upload_direct_video_file(
 
     clean_slug = re.sub(r"[^a-z0-9]+", "-", skill.title.lower()).strip("-")
 
-    # 2. Check file format
-    original_filename = file.filename or "lesson_video.mp4"
-    ext = os.path.splitext(original_filename)[1].lower()
-    if ext not in _ALLOWED_VIDEO_EXTENSIONS:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Unsupported video extension '{ext}'. Allowed formats: {', '.join(sorted(_ALLOWED_VIDEO_EXTENSIONS))}",
-        )
-
-    # 3. Create target storage directory
-    target_video_dir = get_video_storage_dir(clean_slug, week_number)
-    os.makedirs(target_video_dir, exist_ok=True)
-
+    # 2. Stream file to temp disk, validate MIME/header, optimize with +faststart remux or graceful copy fallback
+    safe_name, raw_ext = sanitize_upload_filename(file.filename)
     unique_tag = uuid.uuid4().hex[:8]
-    raw_name = os.path.splitext(original_filename)[0]
-    safe_name = re.sub(r"[^a-zA-Z0-9_-]", "_", raw_name)[:32]
-    saved_filename = f"{clean_slug}_w{week_number}_{unique_tag}_{safe_name}{ext}"
+    temp_input_path = os.path.join(tempfile.gettempdir(), f"{clean_slug}_w{week_number}_{unique_tag}_raw{raw_ext}")
+
+    target_video_dir = get_video_storage_dir(clean_slug, week_number)
+    saved_filename = f"{clean_slug}_w{week_number}_{unique_tag}_{safe_name[:32]}.mp4"
     saved_file_path = os.path.join(target_video_dir, saved_filename)
 
-    # 4. Stream write file to disk
-    total_bytes = 0
-    with open(saved_file_path, "wb") as buffer:
-        while True:
-            chunk = await file.read(1024 * 1024)
-            if not chunk:
-                break
-            total_bytes += len(chunk)
-            if total_bytes > _MAX_VIDEO_UPLOAD_BYTES:
-                buffer.close()
-                if os.path.exists(saved_file_path):
-                    os.remove(saved_file_path)
-                raise HTTPException(
-                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                    detail="Uploaded video exceeds the 500MB limit.",
-                )
-            buffer.write(chunk)
-
-    if total_bytes == 0:
-        if os.path.exists(saved_file_path):
-            os.remove(saved_file_path)
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Uploaded video file is empty.",
+    public_thumb_url = f"/static/thumbnails/{clean_slug}_w{week_number}.jpg"
+    try:
+        total_bytes, _, _ = await stream_upload_to_disk(
+            upload_file=file,
+            dest_path=temp_input_path,
+            max_bytes=MAX_VIDEO_UPLOAD_BYTES,
         )
+        transcode_meta = await asyncio.to_thread(
+            transcode_to_web_mp4,
+            input_path=temp_input_path,
+            output_path=saved_file_path,
+            target_width=1920,
+            target_height=1080,
+            target_fps=30,
+            audio_sample_rate=48000,
+        )
+        try:
+            target_thumb_dir = get_thumbnail_storage_dir(clean_slug, week_number)
+            thumb_name = f"{clean_slug}_w{week_number}_{unique_tag}_poster.jpg"
+            thumb_path = os.path.join(target_thumb_dir, thumb_name)
+            if await asyncio.to_thread(generate_video_thumbnail, saved_file_path, thumb_path, "00:00:01"):
+                public_thumb_url = f"/uploads/thumbnails/{clean_slug}/week{week_number}/{thumb_name}"
+        except Exception as exc:
+            logger.warning("Thumbnail generation skipped for %s: %s", saved_filename, exc)
+    finally:
+        if os.path.exists(temp_input_path):
+            try:
+                os.remove(temp_input_path)
+            except OSError:
+                pass
 
     # 5. Public URL for serving
     public_video_url = f"/uploads/videos/{clean_slug}/week{week_number}/{saved_filename}"
-
-    # 6. Generate poster thumbnail if possible
-    public_thumb_url = f"/static/thumbnails/{clean_slug}_w{week_number}.jpg"
-    try:
-        target_thumb_dir = get_thumbnail_storage_dir(clean_slug, week_number)
-        os.makedirs(target_thumb_dir, exist_ok=True)
-        thumb_name = f"{clean_slug}_w{week_number}_{unique_tag}_poster.jpg"
-        thumb_path = os.path.join(target_thumb_dir, thumb_name)
-        if generate_video_thumbnail(saved_file_path, thumb_path, time_offset="00:00:01"):
-            public_thumb_url = f"/uploads/thumbnails/{clean_slug}/week{week_number}/{thumb_name}"
-    except Exception as exc:
-        logger.warning("Thumbnail generation skipped for %s: %s", saved_filename, exc)
 
     # 7. Save / Append to database video sequence
     chapter = crud.save_direct_video_file_chapter(
@@ -967,6 +940,7 @@ async def upload_direct_video_file(
         title=title,
         description=description,
         order_index=order_index,
+        duration_seconds=float(transcode_meta.get("duration_seconds") or 180.0),
         thumbnail_url=public_thumb_url,
         replace_existing=bool(replace_existing),
     )
@@ -1017,7 +991,7 @@ async def upload_multiple_videos(
     course_id: Optional[int] = Form(None),
     course_slug: Optional[str] = Form(None),
     course_name: Optional[str] = Form(None),
-    week_number: int = Form(1),
+    week_number: Optional[int] = Form(None),
     manifest: Optional[str] = Form(None),
     titles: Optional[List[str]] = Form(None),
     source_types: Optional[List[str]] = Form(None),
@@ -1027,10 +1001,38 @@ async def upload_multiple_videos(
     db: Session = Depends(database.get_db),
 ):
     """
-    Accepts dynamic video entries (multipart files and YouTube links) in a single FormData request,
-    saves direct video files to server storage, and appends chapters into the course/week curriculum sequence.
+    Accepts dynamic video entries (multipart files and universal video links) in a single FormData request,
+    streams direct video files safely to server storage, and appends chapters into the course/week curriculum sequence.
     """
-    if week_number < 1 or week_number > 52:
+    # Parse raw multipart form first so direct alias routes (which pass None for Form defaults) work identically
+    form_data = await request.form()
+
+    def _form_str(param_val: Any, key: str) -> Optional[str]:
+        if isinstance(param_val, str) and param_val.strip():
+            return param_val.strip()
+        raw = form_data.get(key)
+        return raw.strip() if isinstance(raw, str) and raw.strip() else None
+
+    raw_course_id = course_id if isinstance(course_id, int) else None
+    if raw_course_id is None:
+        cid_str = _form_str(None, "course_id")
+        if cid_str and cid_str.isdigit():
+            raw_course_id = int(cid_str)
+
+    effective_course_slug = _form_str(course_slug, "course_slug")
+    effective_course_name = _form_str(course_name, "course_name")
+    effective_manifest = _form_str(manifest, "manifest")
+
+    raw_week = week_number if isinstance(week_number, int) else None
+    if raw_week is None:
+        wk_str = _form_str(None, "week_number")
+        try:
+            raw_week = int(wk_str) if wk_str else 1
+        except ValueError:
+            raw_week = 1
+    effective_week = raw_week
+
+    if effective_week < 1 or effective_week > 52:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Week number must be between 1 and 52.",
@@ -1039,38 +1041,41 @@ async def upload_multiple_videos(
     # 1. Resolve vocational skill / course
     from app.routers.course_videos_admin import resolve_course_skill
     skill = None
-    if course_id:
-        skill = db.query(models.VocationalSkill).filter(models.VocationalSkill.id == course_id).first()
-    if not skill and course_slug:
-        skill = resolve_course_skill(course_slug, db)
-    if not skill and course_name:
-        skill = resolve_course_skill(course_name, db)
+    if raw_course_id:
+        skill = db.query(models.VocationalSkill).filter(models.VocationalSkill.id == raw_course_id).first()
+    if not skill and effective_course_slug:
+        skill = resolve_course_skill(effective_course_slug, db)
+    if not skill and effective_course_name:
+        skill = resolve_course_skill(effective_course_name, db)
     if not skill:
         skill = resolve_course_skill("barbing", db)
 
     clean_slug = re.sub(r"[^a-z0-9]+", "-", skill.title.lower()).strip("-")
 
-    # 2. Parse items to process from FormData
-    form_data = await request.form()
-    
-    # Read files list if passed
-    uploaded_files: List[UploadFile] = []
-    for key, value in form_data.multi_items():
-        if isinstance(value, UploadFile) and value.filename:
+    # 2. Collect uploaded files (match BOTH StarletteUploadFile from request.form() and FastAPI UploadFile)
+    uploaded_files: List[Any] = []
+    for _key, value in form_data.multi_items():
+        if isinstance(value, (UploadFile, StarletteUploadFile)) and getattr(value, "filename", None):
             uploaded_files.append(value)
+    if not uploaded_files and isinstance(files, list):
+        uploaded_files = [f for f in files if getattr(f, "filename", None)]
 
     items_to_process = []
-    
-    if manifest:
+
+    if effective_manifest:
         try:
-            parsed_manifest = json.loads(manifest)
+            parsed_manifest = json.loads(effective_manifest)
             if isinstance(parsed_manifest, list):
                 for idx, m_item in enumerate(parsed_manifest):
                     title = m_item.get("title") or f"Part {idx + 1}"
                     source_type = m_item.get("type") or m_item.get("source_type") or "file"
                     file_idx = m_item.get("file_index", idx)
                     url_val = m_item.get("url") or ""
-                    file_obj = uploaded_files[file_idx] if (source_type == "file" and file_idx < len(uploaded_files)) else None
+                    file_obj = (
+                        uploaded_files[file_idx]
+                        if (source_type == "file" and isinstance(file_idx, int) and 0 <= file_idx < len(uploaded_files))
+                        else None
+                    )
                     items_to_process.append({
                         "title": title,
                         "type": source_type,
@@ -1085,7 +1090,7 @@ async def upload_multiple_videos(
         form_titles = form_data.getlist("titles") or form_data.getlist("title")
         form_types = form_data.getlist("source_types") or form_data.getlist("source_type") or form_data.getlist("types")
         form_urls = form_data.getlist("urls") or form_data.getlist("url")
-        
+
         count = max(len(form_titles), len(form_types), len(uploaded_files), 1)
         file_cursor = 0
         for i in range(count):
@@ -1110,72 +1115,88 @@ async def upload_multiple_videos(
         )
 
     # 3. Create target storage directories (both primary and production mirrors)
-    primary_dir = get_video_storage_dir(clean_slug, week_number)
-    mirror_dir = os.path.join("/var/www/eduminds/uploads/videos", clean_slug, f"week{week_number}")
-    os.makedirs(primary_dir, exist_ok=True)
+    primary_dir = get_video_storage_dir(clean_slug, effective_week)
+    mirror_dir = os.path.join("/var/www/eduminds/uploads/videos", clean_slug, f"week{effective_week}")
     try:
         os.makedirs(mirror_dir, exist_ok=True)
-    except Exception:
+    except OSError:
         pass
 
     processed_videos = []
 
     for item in items_to_process:
-        item_title = item.get("title") or f"Week {week_number} Video"
+        item_title = item.get("title") or f"Week {effective_week} Video"
         item_type = item.get("type", "file")
         item_url = item.get("url", "")
-        item_file: Optional[UploadFile] = item.get("file")
+        item_file: Optional[Any] = item.get("file")
+
+        if item_type == "file" and not item_file:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Video entry '{item_title}' was marked as a file upload, but no binary video file was received by the server.",
+            )
 
         if item_type == "file" and item_file:
-            orig_name = item_file.filename or "video.mp4"
-            ext = os.path.splitext(orig_name)[1].lower()
-            if ext not in _ALLOWED_VIDEO_EXTENSIONS:
-                ext = ".mp4"
-            
+            safe_name, raw_ext = sanitize_upload_filename(getattr(item_file, "filename", None))
             unique_tag = uuid.uuid4().hex[:8]
-            raw_name = os.path.splitext(orig_name)[0]
-            safe_name = re.sub(r"[^a-zA-Z0-9_-]", "_", raw_name)[:32]
-            saved_filename = f"{clean_slug}_w{week_number}_{unique_tag}_{safe_name}{ext}"
+            temp_input_path = os.path.join(tempfile.gettempdir(), f"{clean_slug}_w{effective_week}_{unique_tag}_raw{raw_ext}")
+            saved_filename = f"{clean_slug}_w{effective_week}_{unique_tag}_{safe_name[:32]}.mp4"
             saved_file_path = os.path.join(primary_dir, saved_filename)
 
-            # Write file to primary storage
-            total_bytes = 0
-            with open(saved_file_path, "wb") as buffer:
-                while True:
-                    chunk = await item_file.read(1024 * 1024)
-                    if not chunk:
-                        break
-                    total_bytes += len(chunk)
-                    if total_bytes > _MAX_VIDEO_UPLOAD_BYTES:
-                        buffer.close()
-                        if os.path.exists(saved_file_path):
-                            os.remove(saved_file_path)
-                        raise HTTPException(
-                            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                            detail=f"Video file '{orig_name}' exceeds the 500MB limit.",
-                        )
-                    buffer.write(chunk)
+            public_thumb_url = f"/static/thumbnails/{clean_slug}_w{effective_week}.jpg"
+            try:
+                total_bytes, _, _ = await stream_upload_to_disk(
+                    upload_file=item_file,
+                    dest_path=temp_input_path,
+                    max_bytes=MAX_VIDEO_UPLOAD_BYTES,
+                )
+                transcode_meta = await asyncio.to_thread(
+                    transcode_to_web_mp4,
+                    input_path=temp_input_path,
+                    output_path=saved_file_path,
+                    target_width=1920,
+                    target_height=1080,
+                    target_fps=30,
+                    audio_sample_rate=48000,
+                )
+                try:
+                    target_thumb_dir = get_thumbnail_storage_dir(clean_slug, effective_week)
+                    thumb_name = f"{clean_slug}_w{effective_week}_{unique_tag}_poster.jpg"
+                    thumb_path = os.path.join(target_thumb_dir, thumb_name)
+                    if await asyncio.to_thread(generate_video_thumbnail, saved_file_path, thumb_path, "00:00:01"):
+                        public_thumb_url = f"/uploads/thumbnails/{clean_slug}/week{effective_week}/{thumb_name}"
+                except Exception as exc:
+                    logger.warning("Thumbnail generation skipped for %s: %s", saved_filename, exc)
+            finally:
+                if os.path.exists(temp_input_path):
+                    try:
+                        os.remove(temp_input_path)
+                    except OSError:
+                        pass
 
-            # Mirror to /var/www/eduminds/uploads/ if available
+            # Mirror to /var/www/eduminds/uploads/ if available and different from primary_dir
             try:
                 mirror_path = os.path.join(mirror_dir, saved_filename)
-                if os.path.exists(os.path.dirname(mirror_path)):
-                    shutil.copyfile(saved_file_path, mirror_path)
+                if os.path.exists(os.path.dirname(mirror_path)) and os.path.abspath(saved_file_path) != os.path.abspath(mirror_path):
+                    await asyncio.to_thread(shutil.copyfile, saved_file_path, mirror_path)
             except Exception as e:
                 logger.warning("Could not mirror video file to %s: %s", mirror_dir, e)
 
-            public_video_url = f"/uploads/videos/{clean_slug}/week{week_number}/{saved_filename}"
-            public_thumb_url = f"/static/thumbnails/{clean_slug}_w{week_number}.jpg"
+            public_video_url = f"/uploads/videos/{clean_slug}/week{effective_week}/{saved_filename}"
 
-            # Persist chapter to DB
+            # Persist chapter to DB (leave embed_url=None for direct uploaded MP4)
             chapter = crud.save_direct_video_file_chapter(
                 db=db,
                 course_id=skill.id,
-                week_number=week_number,
+                week_number=effective_week,
                 file_url=public_video_url,
                 title=item_title,
+                duration_seconds=float(transcode_meta.get("duration_seconds") or 180.0),
                 thumbnail_url=public_thumb_url,
             )
+            chapter.embed_url = None
+            db.commit()
+            db.refresh(chapter)
 
             processed_videos.append({
                 "chapter_id": chapter.id,
@@ -1183,7 +1204,8 @@ async def upload_multiple_videos(
                 "type": "file",
                 "url": public_video_url,
                 "order_index": chapter.order_index,
-                "file_size_bytes": total_bytes,
+                "file_size_bytes": transcode_meta.get("size_bytes", total_bytes),
+                "processing_mode": transcode_meta.get("processing_mode", "direct_copy"),
             })
         else:
             # External video link (Synthesia, YouTube, Vimeo, Loom, Google Drive, direct MP4/WebM/MOV, iframe snippet, or HTTPS embed)
@@ -1206,7 +1228,7 @@ async def upload_multiple_videos(
             chapter = crud.save_direct_video_file_chapter(
                 db=db,
                 course_id=skill.id,
-                week_number=week_number,
+                week_number=effective_week,
                 file_url=normalized_url,
                 title=item_title,
             )
@@ -1225,13 +1247,19 @@ async def upload_multiple_videos(
                 "order_index": chapter.order_index,
             })
 
+    if not processed_videos:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="No valid video files or links were processed from the upload request.",
+        )
+
     return {
         "status": "success",
-        "message": f"Successfully processed and uploaded {len(processed_videos)} video(s) for {skill.title} Week {week_number}.",
+        "message": f"Successfully processed and uploaded {len(processed_videos)} video(s) for {skill.title} Week {effective_week}.",
         "course_id": skill.id,
         "course_slug": clean_slug,
         "course_title": skill.title,
-        "week_number": week_number,
+        "week_number": effective_week,
         "videos": processed_videos,
     }
 

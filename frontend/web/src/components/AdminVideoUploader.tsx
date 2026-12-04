@@ -30,6 +30,14 @@ import {
   resolvePlayableMediaUrl,
   UNIVERSAL_IFRAME_ALLOW,
 } from '../lib/videoSource'
+import {
+  validateVideoFile,
+  sanitizeVideoFileForFormData,
+  formatFileSizeMb,
+  formatUploadError,
+  VIDEO_UPLOAD_TIMEOUT_MS,
+  MAX_VIDEO_UPLOAD_MB,
+} from '../lib/videoUpload'
 
 export function YoutubeIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
@@ -91,15 +99,6 @@ function normalizeSlug(slugOrTitle?: string): string {
   if (s.includes('weld')) return 'welding'
   if (s.includes('plumb')) return 'plumbing'
   return slugOrTitle
-}
-
-function formatBytes(bytes: number, decimals = 1) {
-  if (!+bytes) return '0 Bytes'
-  const k = 1024
-  const dm = decimals < 0 ? 0 : decimals
-  const sizes = ['Bytes', 'KB', 'MB', 'GB']
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`
 }
 
 export interface VideoFormItem {
@@ -332,7 +331,8 @@ export default function AdminVideoUploader({
       const partTitle = item.title.trim() || `${activeCourse.title} - Week ${weekNumber} (Part ${idx + 1})`
 
       if (item.sourceType === 'file' && item.file) {
-        formData.append('files', item.file)
+        const safeFile = sanitizeVideoFileForFormData(item.file)
+        formData.append('files', safeFile, safeFile.name)
         manifest.push({
           title: partTitle,
           type: 'file',
@@ -373,7 +373,7 @@ export default function AdminVideoUploader({
       let response
       const reqConfig = {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
-        timeout: 0,
+        timeout: VIDEO_UPLOAD_TIMEOUT_MS,
         maxContentLength: Infinity,
         maxBodyLength: Infinity,
         onUploadProgress: (progressEvent: any) => {
@@ -388,9 +388,14 @@ export default function AdminVideoUploader({
       }
       try {
         response = await axios.post(`${BASE_URL}/admin/videos/upload`, formData, reqConfig)
-      } catch {
-        // Direct /api/admin alias fallback
-        response = await axios.post(`${BASE_URL}/api/admin/videos/upload`, formData, reqConfig)
+      } catch (primaryErr: any) {
+        // Only fall back to /api/admin alias if the primary route returned 404/405 (never mask 413/422/500/502)
+        const primaryStatus = primaryErr?.response?.status
+        if (primaryStatus === 404 || primaryStatus === 405) {
+          response = await axios.post(`${BASE_URL}/api/admin/videos/upload`, formData, reqConfig)
+        } else {
+          throw primaryErr
+        }
       }
 
       if (response && response.data) {
@@ -402,6 +407,7 @@ export default function AdminVideoUploader({
         const msg =
           response.data.message ||
           `Successfully processed and uploaded ${count} video(s) for ${activeCourse.title} Week ${weekNumber}!`
+        setErrorMessage(null)
         setStatusMessage(msg)
         setShowToast(true)
 
@@ -428,8 +434,8 @@ export default function AdminVideoUploader({
         }
       }
     } catch (err: any) {
-      const errorDetail =
-        err?.response?.data?.detail || err?.message || 'Failed to upload and save video sequence.'
+      setStatusMessage(null)
+      const errorDetail = formatUploadError(err, 'Failed to upload and save video sequence.')
       setErrorMessage(errorDetail)
       setShowToast(true)
       setVideoItems((prev) =>
@@ -582,15 +588,30 @@ export default function AdminVideoUploader({
             <label className="block cursor-pointer">
               <input
                 type="file"
-                accept="video/mp4,video/webm,video/quicktime,video/x-matroska,video/*"
+                accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
                 disabled={isSubmitting}
                 className="hidden"
                 onChange={(e) => {
                   const f = e.target.files?.[0]
                   if (f) {
+                    const validation = validateVideoFile(f)
+                    if (!validation.ok || !validation.file) {
+                      setStatusMessage(null)
+                      setErrorMessage(validation.error || 'Unsupported video file.')
+                      setShowToast(true)
+                      handleUpdateItem(item.id, {
+                        file: null,
+                        status: 'error',
+                        errorMessage: validation.error || 'Unsupported video file.',
+                      })
+                      e.target.value = ''
+                      return
+                    }
+                    setErrorMessage(null)
                     handleUpdateItem(item.id, {
-                      file: f,
+                      file: validation.file,
                       title: item.title || f.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' '),
+                      status: 'idle',
                       errorMessage: undefined,
                     })
                   }
@@ -606,12 +627,12 @@ export default function AdminVideoUploader({
                 <div className="flex items-center gap-2 overflow-hidden truncate">
                   <Upload className="w-4 h-4 text-amber-400 shrink-0" />
                   <span className="truncate font-medium">
-                    {item.file ? item.file.name : 'Choose file (accepts .mp4, .webm)'}
+                    {item.file ? item.file.name : `Choose file (.mp4, .webm, .mov — max ${MAX_VIDEO_UPLOAD_MB} MB)`}
                   </span>
                 </div>
                 {item.file && (
                   <span className="text-[11px] text-slate-400 font-mono shrink-0">
-                    {formatBytes(item.file.size)}
+                    {formatFileSizeMb(item.file.size)}
                   </span>
                 )}
               </div>
@@ -656,13 +677,19 @@ export default function AdminVideoUploader({
           </div>
         )}
 
-        {/* Individual Item Progress Bar */}
+        {/* Individual Item Progress Bar & Exact Error Details */}
         {item.status === 'uploading' && (
           <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
             <div
               className="h-full bg-gradient-to-r from-amber-500 to-orange-500 transition-all duration-150"
               style={{ width: `${item.progress}%` }}
             />
+          </div>
+        )}
+        {item.errorMessage && (
+          <div className="p-2.5 rounded-xl bg-rose-950/60 border border-rose-500/40 text-rose-200 text-[11px] flex items-start gap-2">
+            <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />
+            <span className="break-words">{item.errorMessage}</span>
           </div>
         )}
       </div>
@@ -850,6 +877,21 @@ export default function AdminVideoUploader({
               <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
                 {videoItems.map((item, idx) => renderVideoFormItem(item, idx))}
               </div>
+
+              {/* Inline Upload Error Banner */}
+              {errorMessage && (
+                <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-500/40 text-rose-200 text-xs flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                  <span className="break-words flex-1">{errorMessage}</span>
+                  <button
+                    type="button"
+                    onClick={() => setErrorMessage(null)}
+                    className="text-rose-400/70 hover:text-rose-200 shrink-0"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
 
               {/* Action Buttons */}
               <div className="flex flex-col sm:flex-row items-center gap-2 pt-1">
@@ -1162,6 +1204,21 @@ export default function AdminVideoUploader({
             <div className="space-y-3.5 max-h-[480px] overflow-y-auto pr-1">
               {videoItems.map((item, idx) => renderVideoFormItem(item, idx))}
             </div>
+
+            {/* Inline Upload Error Banner */}
+            {errorMessage && (
+              <div className="p-3.5 rounded-2xl bg-rose-950/60 border border-rose-500/40 text-rose-200 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <span className="break-words flex-1">{errorMessage}</span>
+                <button
+                  type="button"
+                  onClick={() => setErrorMessage(null)}
+                  className="text-rose-400/70 hover:text-rose-200 shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
 
             {/* Bottom Row Actions */}
             <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">

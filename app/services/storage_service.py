@@ -86,49 +86,57 @@ async def save_uploaded_file(file: UploadFile, subfolder: str = "showcase") -> T
             detail=f"Unsupported file format '{ext}'. Allowed extensions: {allowed}",
         )
 
-    content = await file.read()
-    size_bytes = len(content)
-
-    max_limit = MAX_VIDEO_SIZE_BYTES if ext in ALLOWED_VIDEO_EXTS else MAX_IMAGE_SIZE_BYTES
-    if size_bytes > max_limit:
-        mb_limit = max_limit // (1024 * 1024)
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=f"File exceeds the {mb_limit}MB size limit.",
-        )
-
+    # Stream file in 1 MB chunks to local disk first so large videos never exhaust RAM
+    target_dir = os.path.join(LOCAL_UPLOADS_DIR, subfolder)
+    os.makedirs(target_dir, exist_ok=True)
     unique_filename = f"{uuid.uuid4().hex}{ext}"
+    local_path = os.path.join(target_dir, unique_filename)
+    max_limit = MAX_VIDEO_SIZE_BYTES if ext in ALLOWED_VIDEO_EXTS else MAX_IMAGE_SIZE_BYTES
+
+    size_bytes = 0
+    with open(local_path, "wb") as f:
+        while True:
+            chunk = await file.read(1024 * 1024)
+            if not chunk:
+                break
+            size_bytes += len(chunk)
+            if size_bytes > max_limit:
+                f.close()
+                if os.path.exists(local_path):
+                    os.remove(local_path)
+                mb_limit = max_limit // (1024 * 1024)
+                raise HTTPException(
+                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    detail=f"File exceeds the {mb_limit}MB size limit.",
+                )
+            f.write(chunk)
+
     content_type = file.content_type or ("video/mp4" if ext in ALLOWED_VIDEO_EXTS else "image/jpeg")
 
-    # Try S3 upload first if credentials are set
+    # Try S3 upload first if credentials are set (streaming from disk via upload_file)
     if is_s3_configured():
         s3_client = _get_boto3_client()
         if s3_client:
             try:
                 s3_key = f"{subfolder}/{unique_filename}"
-                s3_client.put_object(
-                    Bucket=S3_BUCKET,
-                    Key=s3_key,
-                    Body=content,
-                    ContentType=content_type,
-                    ACL="public-read",
+                s3_client.upload_file(
+                    local_path,
+                    S3_BUCKET,
+                    s3_key,
+                    ExtraArgs={"ContentType": content_type, "ACL": "public-read"},
                 )
                 if S3_PUBLIC_BASE_URL:
                     url = f"{S3_PUBLIC_BASE_URL.rstrip('/')}/{s3_key}"
                 else:
                     url = f"https://{S3_BUCKET}.s3.{S3_REGION}.amazonaws.com/{s3_key}"
                 logger.info("Successfully uploaded to S3: %s", url)
+                try:
+                    os.remove(local_path)
+                except OSError:
+                    pass
                 return url, unique_filename, size_bytes, "s3"
             except Exception as e:
                 logger.error("S3 upload failed: %s. Falling back to local storage.", e)
-
-    # Local Disk Fallback
-    target_dir = os.path.join(LOCAL_UPLOADS_DIR, subfolder)
-    os.makedirs(target_dir, exist_ok=True)
-    local_path = os.path.join(target_dir, unique_filename)
-
-    with open(local_path, "wb") as f:
-        f.write(content)
 
     url = f"/uploads/{subfolder}/{unique_filename}"
     logger.info("Saved file locally to: %s", local_path)

@@ -239,7 +239,7 @@ def save_direct_video_file_chapter(
         if chapter:
             chapter.video_url = file_url
             chapter.stream_url = file_url
-            chapter.embed_url = file_url
+            chapter.embed_url = None if file_url.startswith("/") or file_url.lower().endswith((".mp4", ".webm", ".mov", ".m4v", ".ogg")) else file_url
             if title:
                 chapter.title = title.strip()
             if description is not None:
@@ -270,13 +270,14 @@ def save_direct_video_file_chapter(
         else f"{skill.title} - Week {week_number} (Part {order_index})"
     )
 
+    is_direct_file = file_url.startswith("/") or file_url.lower().endswith((".mp4", ".webm", ".mov", ".m4v", ".ogg"))
     new_chapter = models.VideoChapter(
         vocational_skill_id=course_id,
         week_number=week_number,
         title=effective_title,
         video_url=file_url,
         stream_url=file_url,
-        embed_url=file_url,
+        embed_url=None if is_direct_file else file_url,
         thumbnail_url=thumbnail_url,
         duration_seconds=duration_seconds,
         start_time=0.0,

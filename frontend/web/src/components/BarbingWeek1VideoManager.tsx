@@ -27,6 +27,14 @@ import {
   resolvePlayableMediaUrl,
   UNIVERSAL_IFRAME_ALLOW,
 } from '../lib/videoSource'
+import {
+  validateVideoFile,
+  sanitizeVideoFileForFormData,
+  formatFileSizeMb,
+  formatUploadError,
+  VIDEO_UPLOAD_TIMEOUT_MS,
+  MAX_VIDEO_UPLOAD_MB,
+} from '../lib/videoUpload'
 
 export interface VideoModuleItem {
   id: number
@@ -115,7 +123,13 @@ export default function BarbingWeek1VideoManager() {
 
   function handleFileSelect(e: ChangeEvent<HTMLInputElement>) {
     if (e.target.files && e.target.files[0]) {
-      setFile(e.target.files[0])
+      const validation = validateVideoFile(e.target.files[0])
+      if (!validation.ok || !validation.file) {
+        setErrorMessage(validation.error || 'Please select a valid video file (MP4, WebM, or MOV).')
+        e.target.value = ''
+        return
+      }
+      setFile(validation.file)
       setErrorMessage(null)
     }
   }
@@ -134,12 +148,12 @@ export default function BarbingWeek1VideoManager() {
     e.preventDefault()
     setIsDragOver(false)
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      const droppedFile = e.dataTransfer.files[0]
-      if (droppedFile.type.startsWith('video/') || /\.(mp4|mov|webm|mkv|avi)$/i.test(droppedFile.name)) {
-        setFile(droppedFile)
+      const validation = validateVideoFile(e.dataTransfer.files[0])
+      if (validation.ok && validation.file) {
+        setFile(validation.file)
         setErrorMessage(null)
       } else {
-        setErrorMessage('Please drop a valid video file (.mp4, .mov, .webm, .mkv).')
+        setErrorMessage(validation.error || 'Please drop a valid video file (MP4, WebM, or MOV).')
       }
     }
   }
@@ -155,11 +169,16 @@ export default function BarbingWeek1VideoManager() {
     setErrorMessage(null)
     setUploadPhase('uploading')
     setUploadProgress(0)
-    setStatusMessage(file ? 'Uploading video to EduMinds backend...' : `Linking ${resolvedInput?.provider || 'video'} stream...`)
+    setStatusMessage(
+      file
+        ? `Uploading "${file.name}" (${formatFileSizeMb(file.size)}) to EduMinds backend...`
+        : `Linking ${resolvedInput?.provider || 'video'} stream...`
+    )
 
     const formData = new FormData()
     if (file) {
-      formData.append('file', file)
+      const safeFile = sanitizeVideoFileForFormData(file)
+      formData.append('file', safeFile, safeFile.name)
     }
     if (resolvedInput && resolvedInput.type !== 'invalid') {
       formData.append('youtube_url', resolvedInput.src)
@@ -174,10 +193,11 @@ export default function BarbingWeek1VideoManager() {
 
     try {
       const res = await axios.post(`${BASE_URL}/admin/courses/barbing/week1/videos`, formData, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'multipart/form-data',
-        },
+        // Do NOT manually set Content-Type: multipart/form-data so the browser includes the multipart boundary
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        timeout: VIDEO_UPLOAD_TIMEOUT_MS,
+        maxContentLength: Infinity,
+        maxBodyLength: Infinity,
         onUploadProgress: (progressEvent) => {
           if (progressEvent.total) {
             const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total)
@@ -186,8 +206,8 @@ export default function BarbingWeek1VideoManager() {
               setUploadPhase('processing')
               setStatusMessage(
                 file
-                  ? 'Transcoding to Universal Web-Compatible MP4 (H.264 AVC, AAC Stereo, 1080p @ 30fps, FastStart moov)...'
-                  : 'Registering YouTube link in database...'
+                  ? 'Optimizing MP4 for FastStart streaming on server...'
+                  : 'Registering video link in database...'
               )
             }
           }
@@ -196,6 +216,7 @@ export default function BarbingWeek1VideoManager() {
 
       if (res.status === 201 || res.status === 200) {
         setUploadPhase('ready')
+        setErrorMessage(null)
         setStatusMessage('Video successfully published to Barbing Week 1 curriculum!')
         setFile(null)
         await fetchWeek1Videos()
@@ -205,10 +226,8 @@ export default function BarbingWeek1VideoManager() {
       }
     } catch (err: any) {
       setUploadPhase('error')
-      const msg =
-        err?.response?.data?.detail ||
-        err?.message ||
-        'An error occurred while publishing the video.'
+      const msg = formatUploadError(err, 'An error occurred while publishing the video.')
+      setStatusMessage(msg)
       setErrorMessage(msg)
     }
   }
@@ -362,7 +381,7 @@ export default function BarbingWeek1VideoManager() {
                 <input
                   id="barbing-video-file-input"
                   type="file"
-                  accept="video/mp4,video/quicktime,video/webm,video/x-matroska,video/avi"
+                  accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
                   className="hidden"
                   onChange={handleFileSelect}
                 />
@@ -375,7 +394,7 @@ export default function BarbingWeek1VideoManager() {
                     <div>
                       <p className="text-sm font-semibold text-emerald-300">{file.name}</p>
                       <p className="text-xs text-slate-400 mt-1">
-                        {(file.size / (1024 * 1024)).toFixed(2)} MB • Ready to transcode
+                        {formatFileSizeMb(file.size)} • {file.type || 'video/mp4'} • Sanitized &amp; ready
                       </p>
                     </div>
                   ) : (
@@ -384,7 +403,7 @@ export default function BarbingWeek1VideoManager() {
                         Drag and drop your Barbing Week 1 video here, or <span className="text-emerald-400 underline">browse</span>
                       </p>
                       <p className="text-xs text-slate-400 mt-1">
-                        Accepts MP4, MOV, WebM, MKV (Auto-standardized to 1080p 30fps H.264)
+                        Accepts MP4, WebM, MOV (video/mp4, video/webm, video/quicktime) • Up to {MAX_VIDEO_UPLOAD_MB} MB
                       </p>
                     </div>
                   )}

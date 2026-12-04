@@ -8,6 +8,7 @@ Admin & Instructor Video Upload & Management Router for Barbing Course - Week 1:
 - POST /api/v1/admin/courses/barbing/week1/videos/{chapter_id}/checklist: Add checklist item
 """
 
+import asyncio
 import logging
 import os
 import uuid
@@ -19,8 +20,11 @@ from sqlalchemy import func
 
 from app import models, schemas, auth, database
 from app.services.video_transcoder import (
+    MAX_VIDEO_UPLOAD_BYTES,
     transcode_to_web_mp4,
     generate_video_thumbnail,
+    sanitize_upload_filename,
+    stream_upload_to_disk,
     LOCAL_UPLOADS_DIR,
     BARBING_VIDEOS_DIR,
     BARBING_THUMBS_DIR,
@@ -119,71 +123,51 @@ async def upload_barbing_week1_video(
         "ffmpeg_processed": False,
     }
 
-    # If a file was actually uploaded, perform transcoding
+    # If a file was actually uploaded, stream to disk and perform faststart/transcoding off the event loop
     if file and file.filename:
-        original_filename = file.filename or "lesson_video.mp4"
-        ext = os.path.splitext(original_filename)[1].lower()
+        safe_stem, raw_ext = sanitize_upload_filename(file.filename)
+        unique_base = f"barbing_w1_{uuid.uuid4().hex[:12]}_{safe_stem[:20]}"
+        temp_input_path = os.path.join(tempfile.gettempdir(), f"{unique_base}_raw{raw_ext}")
 
-        if ext not in _ALLOWED_VIDEO_EXTENSIONS:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Unsupported video extension '{ext}'. Allowed formats: {', '.join(sorted(_ALLOWED_VIDEO_EXTENSIONS))}",
+        try:
+            await stream_upload_to_disk(
+                upload_file=file,
+                dest_path=temp_input_path,
+                max_bytes=MAX_VIDEO_UPLOAD_BYTES,
             )
 
-        unique_base = f"barbing_w1_{uuid.uuid4().hex[:12]}"
-        temp_input_path = os.path.join(tempfile.gettempdir(), f"{unique_base}_raw{ext}")
+            target_mp4_name = f"{unique_base}_web.mp4"
+            target_mp4_path = os.path.join(BARBING_VIDEOS_DIR, target_mp4_name)
 
-        total_bytes = 0
-        with open(temp_input_path, "wb") as buffer:
-            while True:
-                chunk = await file.read(1024 * 1024)  # 1MB chunks
-                if not chunk:
-                    break
-                total_bytes += len(chunk)
-                if total_bytes > _MAX_VIDEO_UPLOAD_BYTES:
-                    buffer.close()
-                    if os.path.exists(temp_input_path):
-                        os.remove(temp_input_path)
-                    raise HTTPException(
-                        status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                        detail="Uploaded video exceeds the 500MB limit.",
-                    )
-                buffer.write(chunk)
+            transcode_meta = await asyncio.to_thread(
+                transcode_to_web_mp4,
+                input_path=temp_input_path,
+                output_path=target_mp4_path,
+                target_width=1920,
+                target_height=1080,
+                target_fps=30,
+                audio_sample_rate=48000,
+            )
 
-        if total_bytes == 0:
+            target_thumb_name = f"{unique_base}_poster.jpg"
+            target_thumb_path = os.path.join(BARBING_THUMBS_DIR, target_thumb_name)
+            thumb_generated = await asyncio.to_thread(
+                generate_video_thumbnail,
+                target_mp4_path,
+                target_thumb_path,
+                "00:00:01",
+            )
+        finally:
             if os.path.exists(temp_input_path):
-                os.remove(temp_input_path)
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Uploaded video file is empty.",
-            )
-
-        # Transcode to universal web-compatible MP4
-        target_mp4_name = f"{unique_base}_web.mp4"
-        target_mp4_path = os.path.join(BARBING_VIDEOS_DIR, target_mp4_name)
-
-        transcode_meta = transcode_to_web_mp4(
-            input_path=temp_input_path,
-            output_path=target_mp4_path,
-            target_width=1920,
-            target_height=1080,
-            target_fps=30,
-            audio_sample_rate=48000,
-        )
-
-        # Extract thumbnail poster frame
-        target_thumb_name = f"{unique_base}_poster.jpg"
-        target_thumb_path = os.path.join(BARBING_THUMBS_DIR, target_thumb_name)
-        thumb_generated = generate_video_thumbnail(target_mp4_path, target_thumb_path, time_offset="00:00:01")
-
-        if os.path.exists(temp_input_path):
-            try:
-                os.remove(temp_input_path)
-            except Exception:
-                pass
+                try:
+                    os.remove(temp_input_path)
+                except OSError:
+                    pass
 
         public_video_url = f"/uploads/videos/barbing/week1/{target_mp4_name}"
         public_thumb_url = f"/uploads/thumbnails/barbing/week1/{target_thumb_name}" if thumb_generated else public_thumb_url
+        effective_youtube_url = None
+        effective_embed_url = None
 
     # Update existing or create new VideoChapter
     chapter = None

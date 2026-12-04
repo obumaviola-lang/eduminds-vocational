@@ -33,6 +33,14 @@ import {
   UNIVERSAL_IFRAME_ALLOW,
   type VideoSourceProvider,
 } from '../lib/videoSource'
+import {
+  validateVideoFile,
+  sanitizeVideoFileForFormData,
+  formatFileSizeMb,
+  formatUploadError,
+  VIDEO_UPLOAD_TIMEOUT_MS,
+  MAX_VIDEO_UPLOAD_MB,
+} from '../lib/videoUpload'
 import type { QuizQuestion } from '../data/quizzes/trackQuizzes'
 import {
   FIREBASE_CONFIG,
@@ -777,7 +785,15 @@ export default function UnifiedContentStudio({
   function handleRowFileSelect(rowId: string, e: ChangeEvent<HTMLInputElement>) {
     if (e.target.files && e.target.files[0]) {
       const selectedFile = e.target.files[0]
-      handleUpdateVideoRow(rowId, { file: selectedFile })
+      const validation = validateVideoFile(selectedFile)
+      if (!validation.ok || !validation.file) {
+        setStatusMessage(null)
+        setErrorMessage(validation.error || 'Invalid video file selected.')
+        setShowToast(true)
+        e.target.value = ''
+        return
+      }
+      handleUpdateVideoRow(rowId, { file: validation.file })
       setErrorMessage(null)
     }
   }
@@ -797,11 +813,13 @@ export default function UnifiedContentStudio({
     setDragOverRowId(null)
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       const dropped = e.dataTransfer.files[0]
-      if (dropped.type.startsWith('video/') || /\.(mp4|mov|webm|mkv|avi)$/i.test(dropped.name)) {
-        handleUpdateVideoRow(rowId, { sourceType: 'file', file: dropped })
+      const validation = validateVideoFile(dropped)
+      if (validation.ok && validation.file) {
+        handleUpdateVideoRow(rowId, { sourceType: 'file', file: validation.file })
         setErrorMessage(null)
       } else {
-        setErrorMessage('Please drop a valid video file (.mp4, .mov, .webm, .mkv).')
+        setStatusMessage(null)
+        setErrorMessage(validation.error || 'Please drop a valid video file (MP4, WebM, or MOV).')
         setShowToast(true)
       }
     }
@@ -991,8 +1009,9 @@ export default function UnifiedContentStudio({
 
         if (entry) {
           if (entry.sourceType === 'file' && entry.file) {
+            const safeFile = sanitizeVideoFileForFormData(entry.file)
             formData.append('source_type', 'file')
-            formData.append('file', entry.file)
+            formData.append('file', safeFile, safeFile.name)
           } else if (entry.sourceType === 'url') {
             const resolvedEntry = resolveVideoSource(entry.videoUrl)
             formData.append('source_type', resolvedEntry.type === 'video' ? 'video' : 'url')
@@ -1032,7 +1051,7 @@ export default function UnifiedContentStudio({
 
         const res = await axios.post(`${BASE_URL}/admin/content/upload`, formData, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
-          timeout: 0,
+          timeout: VIDEO_UPLOAD_TIMEOUT_MS,
           maxContentLength: Infinity,
           maxBodyLength: Infinity,
           onUploadProgress: (progressEvent) => {
@@ -1045,7 +1064,7 @@ export default function UnifiedContentStudio({
               if (itemPercent >= 100 && entry?.sourceType === 'file') {
                 setUploadPhase('processing')
                 setStatusMessage(
-                  `Transcoding Video ${idx + 1}/${totalParts}: H.264 High 4.1, AAC 48kHz, 1080p @ 30fps...`
+                  `Finalizing Video ${idx + 1}/${totalParts} on server (FastStart MP4 optimization)...`
                 )
               }
             }
@@ -1059,6 +1078,7 @@ export default function UnifiedContentStudio({
 
       setUploadPhase('ready')
       setUploadProgress(100)
+      setErrorMessage(null)
       setStatusMessage(
         validEntries.length > 0
           ? `Successfully published ${validEntries.length} video(s) to ${activeTrack.title} Week ${selectedWeek}!`
@@ -1075,13 +1095,8 @@ export default function UnifiedContentStudio({
       if (onContentChanged) onContentChanged()
     } catch (err: any) {
       setUploadPhase('error')
-      const detail = err?.response?.data?.detail
-      const msg =
-        typeof detail === 'string'
-          ? detail
-          : Array.isArray(detail)
-          ? detail.map((d: any) => d.msg || d.message).join(', ')
-          : err?.message || 'Failed to save and publish course content.'
+      setStatusMessage(null)
+      const msg = formatUploadError(err, 'Failed to save and publish course content.')
       setErrorMessage(msg)
       setShowToast(true)
     }
@@ -1134,10 +1149,21 @@ export default function UnifiedContentStudio({
 
   return (
     <div className="space-y-6">
-      {/* Floating Toast Alert */}
+      {/* Floating Toast Alert — always prioritize errors so failed uploads never display a stale green toast */}
       {showToast && (
         <div className="fixed bottom-6 right-6 z-50 max-w-md animate-in fade-in slide-in-from-bottom-5 duration-300">
-          {statusMessage ? (
+          {errorMessage ? (
+            <div className="flex items-start gap-3 p-4 rounded-2xl bg-rose-950/95 border border-rose-500/40 text-rose-100 shadow-2xl backdrop-blur-md">
+              <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+              <div className="space-y-1 text-xs">
+                <p className="font-bold text-sm text-rose-200">Upload / Publishing Error</p>
+                <p className="break-words">{errorMessage}</p>
+              </div>
+              <button onClick={() => setShowToast(false)} className="text-rose-400/70 hover:text-rose-200 ml-auto shrink-0">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          ) : statusMessage ? (
             <div className="flex items-start gap-3 p-4 rounded-2xl bg-emerald-950/95 border border-emerald-500/40 text-emerald-100 shadow-2xl backdrop-blur-md">
               <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
               <div className="space-y-1 text-xs">
@@ -1145,17 +1171,6 @@ export default function UnifiedContentStudio({
                 <p>{statusMessage}</p>
               </div>
               <button onClick={() => setShowToast(false)} className="text-emerald-400/70 hover:text-emerald-200 ml-auto shrink-0">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          ) : errorMessage ? (
-            <div className="flex items-start gap-3 p-4 rounded-2xl bg-rose-950/95 border border-rose-500/40 text-rose-100 shadow-2xl backdrop-blur-md">
-              <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
-              <div className="space-y-1 text-xs">
-                <p className="font-bold text-sm text-rose-200">Publishing Notice</p>
-                <p>{errorMessage}</p>
-              </div>
-              <button onClick={() => setShowToast(false)} className="text-rose-400/70 hover:text-rose-200 ml-auto shrink-0">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -1637,7 +1652,7 @@ export default function UnifiedContentStudio({
                         <input
                           id={`video-file-input-${row.id}`}
                           type="file"
-                          accept="video/mp4,video/quicktime,video/webm,video/x-matroska,video/avi"
+                          accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
                           onChange={(e) => handleRowFileSelect(row.id, e)}
                           className="hidden"
                         />
@@ -1650,7 +1665,7 @@ export default function UnifiedContentStudio({
                               <div className="min-w-0">
                                 <p className="text-xs font-bold text-emerald-300 truncate">{row.file.name}</p>
                                 <p className="text-[11px] text-slate-400">
-                                  {(row.file.size / (1024 * 1024)).toFixed(2)} MB • 1080p FastStart ready
+                                  {formatFileSizeMb(row.file.size)} • {row.file.type || 'video/mp4'} • Sanitized &amp; FastStart ready
                                 </p>
                               </div>
                             </div>
@@ -1662,10 +1677,10 @@ export default function UnifiedContentStudio({
                           <div className="flex flex-col items-center gap-1.5 py-2">
                             <UploadCloud className="w-6 h-6 text-indigo-400" />
                             <p className="text-xs font-bold text-white">
-                              Drag &amp; drop Video #{displayNum} (.mp4, .mov, .webm) or click to browse
+                              Drag &amp; drop Video #{displayNum} (.mp4, .webm, .mov) or click to browse
                             </p>
                             <span className="text-[10px] text-slate-400">
-                              Up to 500MB • Transcoded to 1080p @ 30fps
+                              Accepted: video/mp4, video/webm, video/quicktime • Up to {MAX_VIDEO_UPLOAD_MB} MB
                             </span>
                           </div>
                         )}
@@ -1920,12 +1935,32 @@ export default function UnifiedContentStudio({
               </div>
             </div>
 
-            {/* Upload Progress Bar */}
+            {/* Upload Progress Bar & Inline Error Banner */}
             {uploadPhase !== 'idle' && (
-              <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-300 font-medium">{statusMessage || 'Processing upload...'}</span>
-                  <span className="text-indigo-400 font-bold">{uploadProgress}%</span>
+              <div
+                className={`p-4 rounded-2xl border space-y-2 ${
+                  uploadPhase === 'error'
+                    ? 'bg-rose-950/50 border-rose-500/40'
+                    : 'bg-slate-950 border-slate-800'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span
+                    className={`font-medium break-words ${
+                      uploadPhase === 'error' ? 'text-rose-200' : 'text-slate-300'
+                    }`}
+                  >
+                    {uploadPhase === 'error'
+                      ? errorMessage || 'Upload failed.'
+                      : statusMessage || 'Processing upload...'}
+                  </span>
+                  <span
+                    className={`font-bold shrink-0 ${
+                      uploadPhase === 'error' ? 'text-rose-400' : 'text-indigo-400'
+                    }`}
+                  >
+                    {uploadProgress}%
+                  </span>
                 </div>
                 <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
                   <div
@@ -1939,6 +1974,20 @@ export default function UnifiedContentStudio({
                     style={{ width: `${uploadProgress}%` }}
                   />
                 </div>
+              </div>
+            )}
+
+            {errorMessage && uploadPhase !== 'error' && (
+              <div className="p-3.5 rounded-2xl bg-rose-950/60 border border-rose-500/40 flex items-start gap-2.5 text-xs text-rose-200">
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <span className="break-words flex-1">{errorMessage}</span>
+                <button
+                  type="button"
+                  onClick={() => setErrorMessage(null)}
+                  className="text-rose-400/70 hover:text-rose-200 shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
             )}
 

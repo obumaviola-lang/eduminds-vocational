@@ -341,7 +341,11 @@ _DEFAULT_CORS_ORIGINS = [
     "https://www.eduminds.netlify.app",
     "https://eduminds-vocational.netlify.app",
     "https://www.eduminds-vocational.netlify.app",
-    # Live Production Backend (DigitalOcean Droplet)
+    # Live Production Domain & Backend (DigitalOcean Droplet)
+    "https://learneduminds.com",
+    "https://www.learneduminds.com",
+    "http://learneduminds.com",
+    "http://www.learneduminds.com",
     "http://67.205.146.185:8000",
     "http://67.205.146.185:5173",
     "http://67.205.146.185:3000",
@@ -375,7 +379,7 @@ app.add_middleware(
     allow_origins=_resolve_cors_origins(),
     # Permit any Netlify subdomain (deploy previews / branch deploys / live apps),
     # Render backends, localhost on any port, plus the null origin used by offline webviews.
-    allow_origin_regex=r"^(https://.*\.netlify\.app|https://.*\.onrender\.com|http://localhost(:\d+)?|http://127\.0\.0\.1(:\d+)?|null)$",
+    allow_origin_regex=r"^(https?://(www\.)?learneduminds\.com|https://.*\.netlify\.app|https://.*\.onrender\.com|http://localhost(:\d+)?|http://127\.0\.0\.1(:\d+)?|null)$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -430,7 +434,20 @@ async def api_admin_videos_upload_direct(
 ):
     """Direct alias for /api/admin/videos/upload."""
     from app.routers.admin import upload_multiple_videos
-    return await upload_multiple_videos(request=request, db=db, current_user=current_user)
+    return await upload_multiple_videos(
+        request=request,
+        course_id=None,
+        course_slug=None,
+        course_name=None,
+        week_number=None,
+        manifest=None,
+        titles=None,
+        source_types=None,
+        urls=None,
+        files=None,
+        current_user=current_user,
+        db=db,
+    )
 
 
 @app.post("/api/admin/content/upload", tags=["Admin & Owner Control Panel"], status_code=200)
