@@ -31,6 +31,19 @@ from sqlalchemy import func, desc
 
 from app import models, schemas, auth, database, crud
 from app.routers.chapters import _resolve_chapter_transcript, _resolve_chapter_resources, _build_chapter_out
+from app.services.lifecycle_archive import (
+    active_user_conditions,
+    active_visitor_conditions,
+    archive_learner_to_cold_storage,
+    archive_visitor_log_to_cold_storage,
+    compute_days_remaining,
+    get_retention_days,
+    is_protected_owner,
+    restore_record_from_cold_archive,
+    run_expired_trash_archive_cleanup,
+    trashed_user_condition,
+    trashed_visitor_condition,
+)
 from app.services.video_transcoder import (
     ALLOWED_VIDEO_EXTENSIONS,
     MAX_VIDEO_UPLOAD_BYTES,
@@ -1623,8 +1636,16 @@ def get_executive_summary(
     """Returns strategic platform analytics, global enrollment stats, and cap table breakdown."""
     _seed_default_team_if_empty(db)
 
-    total_students = db.query(models.User).filter(func.lower(models.User.role) == "student").count()
-    total_active_learners = db.query(models.User).filter((models.User.xp > 0) | (models.User.streak_days > 0)).count()
+    total_students = (
+        db.query(models.User)
+        .filter(func.lower(models.User.role) == "student", *active_user_conditions())
+        .count()
+    )
+    total_active_learners = (
+        db.query(models.User)
+        .filter((models.User.xp > 0) | (models.User.streak_days > 0), *active_user_conditions())
+        .count()
+    )
     total_certs = db.query(models.Certificate).count()
     total_practicals = db.query(models.VideoSubmission).count()
 
@@ -1703,7 +1724,7 @@ def get_all_registered_users(
     Owner & Admin protected endpoint to view every registered user account, 
     including emails, usernames, roles, email_verified, and status.
     """
-    user_query = db.query(models.User)
+    user_query = db.query(models.User).filter(*active_user_conditions())
     if query and query.strip():
         term = f"%{query.lower().strip()}%"
         user_query = user_query.filter(
@@ -1861,6 +1882,12 @@ def delete_user_account(
             db.query(models.Submission).filter(models.Submission.student_id == s.id).delete(synchronize_session=False)
             db.delete(s)
 
+        # Unlink visitor telemetry rows so FK constraints never block user deletion
+        db.query(models.VisitorLog).filter(models.VisitorLog.user_id == user_id).update(
+            {models.VisitorLog.user_id: None},
+            synchronize_session=False,
+        )
+
         # Delete target user
         db.delete(target_user)
         db.commit()
@@ -1892,31 +1919,125 @@ delete_admin_user = delete_user_account
 
 # ── 5. Visitor Telemetry & Analytics Tracking ─────────────────────────────────
 
+NO_COURSE_SELECTED_LABEL = "No Course Selected"
+
+
+def _hash_visitor_token(raw: str, length: int = 12) -> str:
+    import hashlib
+    return hashlib.sha256(raw.encode("utf-8", errors="ignore")).hexdigest()[:length]
+
+
+def _extract_client_ip(request: Optional[Request], explicit_ip: Optional[str] = None) -> Optional[str]:
+    if explicit_ip and explicit_ip.strip():
+        return explicit_ip.strip()[:100]
+    if request is not None:
+        forwarded = request.headers.get("x-forwarded-for")
+        if forwarded:
+            first_ip = forwarded.split(",")[0].strip()
+            if first_ip:
+                return first_ip[:100]
+        real_ip = request.headers.get("x-real-ip")
+        if real_ip and real_ip.strip():
+            return real_ip.strip()[:100]
+        if request.client and request.client.host:
+            return str(request.client.host)[:100]
+    return None
+
+
+def _resolve_user_course(
+    user: models.User,
+    vocational_skills_by_id: Dict[int, str],
+) -> tuple[Optional[int], str, bool]:
+    """
+    Resolve a learner's chosen vocational course cleanly.
+    Returns (course_id, display_course_name, has_course_selected).
+    Falls back gracefully to 'No Course Selected' when no course is associated yet.
+    """
+    cid = getattr(user, "selected_course_id", None)
+    cname = (getattr(user, "selected_course_name", None) or "").strip()
+
+    if cid and not cname and cid in vocational_skills_by_id:
+        cname = vocational_skills_by_id[cid]
+
+    if not cname:
+        # Fallback 1: check active skill enrollments (UserSkillAccess -> Skill)
+        accesses = getattr(user, "skill_accesses", None) or []
+        for acc in accesses:
+            skill_obj = getattr(acc, "skill", None)
+            if skill_obj and getattr(skill_obj, "name", None):
+                cname = str(skill_obj.name).strip()
+                break
+
+    if not cname:
+        # Fallback 2: check TalentProfile primary skill
+        talent = getattr(user, "talent_profile", None)
+        if talent is not None:
+            p_skill = getattr(talent, "primary_skill", None)
+            if p_skill and getattr(p_skill, "title", None):
+                cid = cid or p_skill.id
+                cname = str(p_skill.title).strip()
+
+    if not cname:
+        # Fallback 3: check issued certificates
+        certs = getattr(user, "certificates", None) or []
+        for cert in certs:
+            if getattr(cert, "course_name", None):
+                cid = cid or getattr(cert, "skill_id", None)
+                cname = str(cert.course_name).strip()
+                break
+
+    if cname:
+        return cid, cname, True
+    return None, NO_COURSE_SELECTED_LABEL, False
+
 
 @router.post(
     "/visitors/track",
     summary="Track visitor activity",
-    description="Logs anonymous or authenticated visitors landing on the platform.",
+    description="Logs anonymous or authenticated visitors landing on the platform with privacy-safe IP hashing and session attribution.",
 )
 def track_visitor(
+    request: Request,
     ip_address: Optional[str] = Query(None),
     user_agent: Optional[str] = Query(None),
     path: Optional[str] = Query(None),
     referrer: Optional[str] = Query(None),
+    visitor_fingerprint: Optional[str] = Query(None),
     payload: Optional[schemas.VisitorTrackRequest] = None,
+    current_user: Optional[models.User] = Depends(auth.get_current_user_optional),
     db: Session = Depends(database.get_db),
 ):
     """
     Logs anonymous or authenticated visitors landing on the platform.
+    Automatically attributes authenticated users when a valid Bearer token is present,
+    and generates a privacy-safe fingerprint/IP hash for anonymous pre-registration visitors.
     """
-    from datetime import datetime, timezone
+    resolved_ip = _extract_client_ip(
+        request,
+        (payload.ip_address if payload and payload.ip_address else None) or ip_address,
+    )
+    resolved_ua = (
+        (payload.user_agent if payload and payload.user_agent else None)
+        or user_agent
+        or request.headers.get("user-agent")
+    )
+    resolved_path = ((payload.path if payload and payload.path else None) or path or "/").strip()[:255]
+    resolved_ref = ((payload.referrer if payload and payload.referrer else None) or referrer or "").strip()[:255] or None
+    client_fp = ((payload.visitor_fingerprint if payload and payload.visitor_fingerprint else None) or visitor_fingerprint or "").strip()[:120]
 
-    resolved_ip = (payload.ip_address if payload and payload.ip_address else None) or ip_address
-    resolved_ua = (payload.user_agent if payload and payload.user_agent else None) or user_agent
-    resolved_path = (payload.path if payload and payload.path else None) or path or "/"
-    resolved_ref = (payload.referrer if payload and payload.referrer else None) or referrer
+    ip_hash = _hash_visitor_token(resolved_ip or "unknown-ip", 12) if resolved_ip else None
+    if client_fp:
+        resolved_fp = client_fp
+    else:
+        fp_seed = f"{resolved_ip or 'no-ip'}|{(resolved_ua or '')[:64]}"
+        resolved_fp = f"anon-{_hash_visitor_token(fp_seed, 12)}"
 
+    is_auth = current_user is not None
     log = models.VisitorLog(
+        user_id=current_user.id if current_user else None,
+        visitor_fingerprint=resolved_fp,
+        ip_hash=ip_hash,
+        is_authenticated=is_auth,
         ip_address=resolved_ip,
         user_agent=resolved_ua,
         path=resolved_path,
@@ -1926,7 +2047,12 @@ def track_visitor(
     db.add(log)
     db.commit()
     db.refresh(log)
-    return {"status": "tracked", "id": log.id}
+    return {
+        "status": "tracked",
+        "id": log.id,
+        "is_authenticated": is_auth,
+        "visitor_fingerprint": resolved_fp,
+    }
 
 
 @router.get(
@@ -1945,6 +2071,7 @@ def get_all_visitors(
     """
     visitors = (
         db.query(models.VisitorLog)
+        .filter(*active_visitor_conditions())
         .order_by(models.VisitorLog.visited_at.desc())
         .limit(limit)
         .all()
@@ -1956,37 +2083,259 @@ def get_all_visitors(
     "/learners",
     response_model=schemas.LearnersAndVisitorAnalyticsOut,
     summary="Get all registered learners and visitor analytics (Founder / Executive protected)",
-    description="Protected endpoint returning registered learners with profile/gamification details, plus visitor traffic statistics.",
+    description="Protected endpoint returning registered learners with chosen courses & progress, plus separated anonymous vs. authenticated visitor telemetry.",
 )
 def get_learners_and_visitor_analytics(
     limit: int = Query(200, ge=1, le=1000, description="Max learners to retrieve"),
     offset: int = Query(0, ge=0, description="Pagination offset"),
     role_filter: Optional[str] = Query(None, description="Optional role filter (e.g. student)"),
+    course_filter: Optional[str] = Query(None, description="Optional chosen course name or ID filter"),
     db: Session = Depends(database.get_db),
     current_user: models.User = Depends(auth.executive_or_owner_required),
 ):
     """
-    Returns registered learners (name, email, sign-up timestamp, verification, progress)
-    and comprehensive visitor traffic analytics for the founder dashboard.
+    Returns registered learners (name, email, chosen course, sign-up timestamp, verification, progress),
+    per-course demand breakdown, and separated Anonymous vs. Authenticated Visitor Telemetry.
     """
     now = datetime.now(timezone.utc)
     today_cutoff = now - timedelta(days=1)
     week_cutoff = now - timedelta(days=7)
 
-    # 1. Visitor Analytics Aggregation
-    total_pageviews = db.query(models.VisitorLog).count()
-    
-    # Unique visitors calculation with fallback
-    raw_unique_ips = db.query(func.count(func.distinct(models.VisitorLog.ip_address))).scalar() or 0
-    unique_visitors = raw_unique_ips if raw_unique_ips > 0 else (total_pageviews if total_pageviews > 0 else 0)
+    # Pre-load vocational skills for fast ID -> title resolution
+    vocational_skills = db.query(models.VocationalSkill).all()
+    vocational_skills_by_id: Dict[int, str] = {s.id: s.title for s in vocational_skills}
 
-    today_visits = db.query(models.VisitorLog).filter(models.VisitorLog.visited_at >= today_cutoff).count()
-    last_7_days_visits = db.query(models.VisitorLog).filter(models.VisitorLog.visited_at >= week_cutoff).count()
+    # 1. Registered Learners Roster & Course Demand Breakdown (active non-deleted records only)
+    learner_query = db.query(models.User).filter(*active_user_conditions())
+    if role_filter:
+        learner_query = learner_query.filter(func.lower(models.User.role) == role_filter.lower().strip())
 
-    # Top visited paths
+    all_matching_users = (
+        learner_query.order_by(
+            models.User.created_at.desc().nullslast(),
+            models.User.id.desc(),
+        )
+        .all()
+    )
+
+    users_by_id: Dict[int, models.User] = {}
+    user_course_cache: Dict[int, tuple[Optional[int], str, bool]] = {}
+    course_counts: Dict[str, Dict[str, Any]] = {}
+    learners_with_course_count = 0
+    active_learners_count = 0
+
+    for u in all_matching_users:
+        users_by_id[u.id] = u
+        c_id, c_name, has_course = _resolve_user_course(u, vocational_skills_by_id)
+        user_course_cache[u.id] = (c_id, c_name, has_course)
+        if has_course:
+            learners_with_course_count += 1
+        if (u.xp or 0) > 0 or (u.streak_days or 0) > 0 or (u.total_tasks_completed or 0) > 0 or bool(u.is_verified):
+            active_learners_count += 1
+
+        bucket = course_counts.setdefault(
+            c_name,
+            {"course_id": c_id, "course_name": c_name, "learner_count": 0},
+        )
+        bucket["learner_count"] += 1
+        if bucket["course_id"] is None and c_id is not None:
+            bucket["course_id"] = c_id
+
+    total_learners_count = len(all_matching_users)
+
+    # Build sorted course demand summary (selected courses by demand desc, 'No Course Selected' at end)
+    course_demand_summary: List[schemas.CourseDemandItem] = []
+    sorted_buckets = sorted(
+        course_counts.values(),
+        key=lambda item: (item["course_name"] == NO_COURSE_SELECTED_LABEL, -item["learner_count"], item["course_name"].lower()),
+    )
+    for b in sorted_buckets:
+        pct = round((b["learner_count"] / total_learners_count) * 100, 1) if total_learners_count > 0 else 0.0
+        course_demand_summary.append(
+            schemas.CourseDemandItem(
+                course_id=b["course_id"],
+                course_name=b["course_name"],
+                learner_count=b["learner_count"],
+                percentage=pct,
+            )
+        )
+
+    # Apply optional course_filter before pagination
+    filtered_users = all_matching_users
+    if course_filter and course_filter.strip() and course_filter.strip().lower() != "all":
+        cf = course_filter.strip().lower()
+        filtered_users = [
+            u for u in all_matching_users
+            if (
+                user_course_cache[u.id][1].lower() == cf
+                or cf in user_course_cache[u.id][1].lower()
+                or (cf.isdigit() and user_course_cache[u.id][0] == int(cf))
+                or (cf in ("none", "unassigned", "no_course") and not user_course_cache[u.id][2])
+            )
+        ]
+
+    paginated_users = filtered_users[offset : offset + limit]
+
+    learners_list: List[schemas.LearnerItemOut] = []
+    for u in paginated_users:
+        enrolled_count = len(u.skill_accesses) if getattr(u, "skill_accesses", None) else 0
+        certs_count = len(u.certificates) if getattr(u, "certificates", None) else 0
+        c_id, c_name, has_course = user_course_cache[u.id]
+        learners_list.append(
+            schemas.LearnerItemOut(
+                id=u.id,
+                username=u.username,
+                email=u.email,
+                role=u.role or "student",
+                course_id=c_id,
+                course_name=c_name,
+                selected_course_id=c_id,
+                selected_course_name=c_name if has_course else None,
+                has_course_selected=has_course,
+                created_at=u.created_at,
+                is_verified=bool(u.is_verified),
+                xp=u.xp or 0,
+                level=u.level or 1,
+                streak_days=u.streak_days or 0,
+                total_tasks_completed=u.total_tasks_completed or 0,
+                last_active_date=u.last_active_date,
+                enrolled_skills_count=max(enrolled_count, 1 if has_course else 0),
+                completed_chapters_count=u.total_tasks_completed or 0,
+                certificates_count=certs_count,
+            )
+        )
+
+    # 2. Separated Visitor Telemetry Aggregation (active non-deleted records only)
+    total_pageviews = db.query(models.VisitorLog).filter(*active_visitor_conditions()).count()
+    today_visits = (
+        db.query(models.VisitorLog)
+        .filter(*active_visitor_conditions(), models.VisitorLog.visited_at >= today_cutoff)
+        .count()
+    )
+    last_7_days_visits = (
+        db.query(models.VisitorLog)
+        .filter(*active_visitor_conditions(), models.VisitorLog.visited_at >= week_cutoff)
+        .count()
+    )
+
+    # Load recent active telemetry logs (up to 1500 latest events) for accurate session & route attribution
+    telemetry_logs = (
+        db.query(models.VisitorLog)
+        .filter(*active_visitor_conditions())
+        .order_by(models.VisitorLog.visited_at.desc())
+        .limit(1500)
+        .all()
+    )
+
+    # Ensure any referenced user not in role-filtered users_by_id is loaded for session attribution
+    missing_user_ids = {
+        log.user_id for log in telemetry_logs if log.user_id is not None and log.user_id not in users_by_id
+    }
+    if missing_user_ids:
+        extra_users = db.query(models.User).filter(models.User.id.in_(missing_user_ids)).all()
+        for eu in extra_users:
+            users_by_id[eu.id] = eu
+            user_course_cache[eu.id] = _resolve_user_course(eu, vocational_skills_by_id)
+
+    anon_groups: Dict[str, Dict[str, Any]] = {}
+    auth_groups: Dict[int, Dict[str, Any]] = {}
+    anonymous_pageviews_count = 0
+    authenticated_pageviews_count = 0
+
+    # Iterate chronologically (oldest -> newest) so first_visited_path and last_visited_path are exact
+    for log in reversed(telemetry_logs):
+        log_path = (log.path or "/").strip() or "/"
+        log_ref = (log.referrer or "").strip() or None
+        is_auth_event = bool(log.user_id is not None or getattr(log, "is_authenticated", False))
+
+        if is_auth_event and log.user_id is not None and log.user_id in users_by_id:
+            authenticated_pageviews_count += 1
+            u = users_by_id[log.user_id]
+            c_id, c_name, _ = user_course_cache.get(u.id, (None, NO_COURSE_SELECTED_LABEL, False))
+            grp = auth_groups.get(u.id)
+            if grp is None:
+                grp = {
+                    "user_id": u.id,
+                    "username": u.username,
+                    "email": u.email,
+                    "role": u.role or "student",
+                    "course_id": c_id,
+                    "course_name": c_name,
+                    "pages_visited": [log_path],
+                    "log_ids": [log.id],
+                    "last_visited_path": log_path,
+                    "total_pageviews": 1,
+                    "first_active_at": log.visited_at,
+                    "last_active_at": log.visited_at,
+                }
+                auth_groups[u.id] = grp
+            else:
+                grp["total_pageviews"] += 1
+                grp["log_ids"].append(log.id)
+                grp["last_visited_path"] = log_path
+                grp["last_active_at"] = log.visited_at or grp["last_active_at"]
+                if log_path not in grp["pages_visited"] and len(grp["pages_visited"]) < 15:
+                    grp["pages_visited"].append(log_path)
+        else:
+            anonymous_pageviews_count += 1
+            ip_hash = getattr(log, "ip_hash", None) or (
+                _hash_visitor_token(log.ip_address, 12) if log.ip_address else None
+            )
+            fp = getattr(log, "visitor_fingerprint", None) or (
+                f"anon-{ip_hash}" if ip_hash else f"anon-{_hash_visitor_token(f'{log.user_agent or log.id}', 12)}"
+            )
+            grp = anon_groups.get(fp)
+            if grp is None:
+                grp = {
+                    "visitor_id": fp,
+                    "ip_hash": ip_hash or fp.replace("anon-", "")[:12],
+                    "first_visited_path": log_path,
+                    "last_visited_path": log_path,
+                    "visited_paths": [log_path],
+                    "log_ids": [log.id],
+                    "total_pageviews": 1,
+                    "referrer": log_ref,
+                    "user_agent": log.user_agent,
+                    "first_seen_at": log.visited_at,
+                    "last_seen_at": log.visited_at,
+                }
+                anon_groups[fp] = grp
+            else:
+                grp["total_pageviews"] += 1
+                grp["log_ids"].append(log.id)
+                grp["last_visited_path"] = log_path
+                grp["last_seen_at"] = log.visited_at or grp["last_seen_at"]
+                if not grp["referrer"] and log_ref:
+                    grp["referrer"] = log_ref
+                if log_path not in grp["visited_paths"] and len(grp["visited_paths"]) < 15:
+                    grp["visited_paths"].append(log_path)
+
+    anonymous_visitors_list = [
+        schemas.AnonymousVisitorSessionOut(**g)
+        for g in sorted(
+            anon_groups.values(),
+            key=lambda x: x["last_seen_at"] or datetime.min.replace(tzinfo=timezone.utc),
+            reverse=True,
+        )[:100]
+    ]
+
+    authenticated_sessions_list = [
+        schemas.AuthenticatedLearnerSessionOut(**g)
+        for g in sorted(
+            auth_groups.values(),
+            key=lambda x: x["last_active_at"] or datetime.min.replace(tzinfo=timezone.utc),
+            reverse=True,
+        )[:100]
+    ]
+
+    anonymous_visitors_count = len(anon_groups)
+    authenticated_sessions_count = len(auth_groups)
+    unique_visitors = anonymous_visitors_count + authenticated_sessions_count
+
+    # Top visited paths (active non-deleted logs only)
     top_paths_query = (
         db.query(models.VisitorLog.path, func.count(models.VisitorLog.id).label("hits"))
-        .filter(models.VisitorLog.path.isnot(None))
+        .filter(*active_visitor_conditions(), models.VisitorLog.path.isnot(None))
         .group_by(models.VisitorLog.path)
         .order_by(desc("hits"))
         .limit(10)
@@ -1998,108 +2347,655 @@ def get_learners_and_visitor_analytics(
         if path
     ]
     if not top_paths and total_pageviews > 0:
-        top_paths = [{"path": "/dashboard", "count": total_pageviews}]
+        top_paths = [{"path": "/", "count": total_pageviews}]
 
-    # 7-Day daily traffic trend
+    # 7-Day daily traffic trend (split by anonymous vs. authenticated)
     daily_trends = []
     for i in range(6, -1, -1):
         day_date = now - timedelta(days=i)
         day_start = datetime(day_date.year, day_date.month, day_date.day, 0, 0, 0, tzinfo=timezone.utc)
         day_end = day_start + timedelta(days=1)
-        
-        day_visits = (
+
+        day_logs = (
             db.query(models.VisitorLog)
-            .filter(models.VisitorLog.visited_at >= day_start, models.VisitorLog.visited_at < day_end)
-            .count()
+            .filter(
+                *active_visitor_conditions(),
+                models.VisitorLog.visited_at >= day_start,
+                models.VisitorLog.visited_at < day_end,
+            )
+            .all()
         )
-        day_unique = (
-            db.query(func.count(func.distinct(models.VisitorLog.ip_address)))
-            .filter(models.VisitorLog.visited_at >= day_start, models.VisitorLog.visited_at < day_end)
-            .scalar()
-            or day_visits
-        )
+        day_visits = len(day_logs)
+        day_auth_visits = sum(1 for dl in day_logs if dl.user_id is not None or bool(getattr(dl, "is_authenticated", False)))
+        day_anon_visits = day_visits - day_auth_visits
+        day_unique_keys = {
+            (f"u:{dl.user_id}" if dl.user_id is not None else (getattr(dl, "visitor_fingerprint", None) or dl.ip_address or str(dl.id)))
+            for dl in day_logs
+        }
         daily_trends.append({
             "date": day_start.strftime("%b %d"),
             "visits": day_visits,
-            "unique_visitors": min(day_unique, day_visits) if day_unique else day_visits,
+            "unique_visitors": len(day_unique_keys),
+            "anonymous_visits": day_anon_visits,
+            "authenticated_visits": day_auth_visits,
         })
 
-    # Recent visitors list
-    recent_visitors = (
-        db.query(models.VisitorLog)
-        .order_by(models.VisitorLog.visited_at.desc())
-        .limit(20)
-        .all()
-    )
-
-    # 2. Registered Learners Roster
-    learner_query = db.query(models.User)
-    if role_filter:
-        learner_query = learner_query.filter(func.lower(models.User.role) == role_filter.lower().strip())
-    
-    total_learners_count = learner_query.count()
-    active_learners_count = learner_query.filter(
-        (models.User.xp > 0)
-        | (models.User.streak_days > 0)
-        | (models.User.total_tasks_completed > 0)
-        | (models.User.is_verified == True)  # noqa: E712
-    ).count()
-
-    users = (
-        learner_query.order_by(
-            models.User.created_at.desc().nullslast(),
-            models.User.id.desc(),
-        )
-        .offset(offset)
-        .limit(limit)
-        .all()
-    )
-
-    learners_list = []
-    for u in users:
-        enrolled_count = len(u.skill_accesses) if getattr(u, "skill_accesses", None) else 0
-        certs_count = len(u.certificates) if getattr(u, "certificates", None) else 0
-        learners_list.append(
-            schemas.LearnerItemOut(
-                id=u.id,
-                username=u.username,
-                email=u.email,
-                role=u.role or "student",
-                created_at=u.created_at,
-                is_verified=bool(u.is_verified),
-                xp=u.xp or 0,
-                level=u.level or 1,
-                streak_days=u.streak_days or 0,
-                total_tasks_completed=u.total_tasks_completed or 0,
-                last_active_date=u.last_active_date,
-                enrolled_skills_count=enrolled_count,
-                completed_chapters_count=u.total_tasks_completed or 0,
-                certificates_count=certs_count,
+    # Enriched recent raw visitor events (latest 30)
+    recent_visitors_out: List[schemas.VisitorLogOut] = []
+    for log in telemetry_logs[:30]:
+        u = users_by_id.get(log.user_id) if log.user_id is not None else None
+        c_name = user_course_cache[u.id][1] if (u and u.id in user_course_cache) else None
+        recent_visitors_out.append(
+            schemas.VisitorLogOut(
+                id=log.id,
+                user_id=log.user_id,
+                username=u.username if u else None,
+                course_name=c_name,
+                visitor_fingerprint=getattr(log, "visitor_fingerprint", None),
+                ip_hash=getattr(log, "ip_hash", None),
+                is_authenticated=bool(log.user_id is not None or getattr(log, "is_authenticated", False)),
+                ip_address=log.ip_address,
+                user_agent=log.user_agent,
+                path=log.path,
+                referrer=log.referrer,
+                visited_at=log.visited_at,
             )
         )
 
-    # Calculate conversion rate: registered learners / total unique visitors
-    conversion_base = max(unique_visitors, total_learners_count, 1)
-    conversion_rate = round((total_learners_count / conversion_base) * 100, 2)
+    # Pre-registration conversion rate: registered learners / (anonymous prospects + registered learners)
+    conversion_base = max(anonymous_visitors_count + total_learners_count, 1)
+    conversion_rate = round((total_learners_count / conversion_base) * 100, 1)
     if conversion_rate > 100.0:
         conversion_rate = 100.0
 
     visitor_stats = schemas.VisitorStatsSummaryOut(
         total_pageviews=total_pageviews,
         unique_visitors=unique_visitors,
+        anonymous_visitors_count=anonymous_visitors_count,
+        anonymous_pageviews_count=anonymous_pageviews_count,
+        authenticated_sessions_count=authenticated_sessions_count,
+        authenticated_pageviews_count=authenticated_pageviews_count,
         today_visits=today_visits,
         last_7_days_visits=last_7_days_visits,
         top_paths=top_paths,
         daily_trends=daily_trends,
-        recent_visitors=recent_visitors,
+        recent_visitors=recent_visitors_out,
+        anonymous_visitors=anonymous_visitors_list,
+        authenticated_sessions=authenticated_sessions_list,
         conversion_rate_percentage=conversion_rate,
     )
+
+    trashed_learners_count = db.query(models.User).filter(trashed_user_condition()).count()
+    trashed_visitors_count = db.query(models.VisitorLog).filter(trashed_visitor_condition()).count()
+    archived_count = db.query(models.ArchivedRecord).count()
 
     return schemas.LearnersAndVisitorAnalyticsOut(
         total_learners_count=total_learners_count,
         active_learners_count=active_learners_count,
+        learners_with_course_count=learners_with_course_count,
+        trashed_count=trashed_learners_count + trashed_visitors_count,
+        trashed_learners_count=trashed_learners_count,
+        trashed_visitors_count=trashed_visitors_count,
+        archived_count=archived_count,
+        retention_days=get_retention_days(),
+        course_demand_summary=course_demand_summary,
         learners=learners_list,
         visitor_stats=visitor_stats,
+    )
+
+
+# ── 6. 3-Stage Soft-Delete, Trash (30-Day Retention) & Cold Archive Endpoints ─
+
+
+@router.post(
+    "/learners/{user_id}/soft-delete",
+    response_model=schemas.SoftDeleteResponse,
+    summary="Move a registered learner to Trash (30-day holding window)",
+)
+@router.delete(
+    "/learners/{user_id}",
+    response_model=schemas.SoftDeleteResponse,
+    summary="Soft-delete a registered learner into Trash",
+)
+def soft_delete_learner(
+    user_id: int,
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(auth.executive_or_owner_required),
+):
+    """Stage 1: Soft-delete a learner (sets deleted_at=NOW(), status='deleted', blocks login). Protects Owner accounts."""
+    target_user = db.query(models.User).filter(models.User.id == user_id).first()
+    if not target_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Learner not found.")
+
+    if is_protected_owner(target_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Platform Owner accounts (role='owner') are permanently protected and cannot be deleted.",
+        )
+
+    if (target_user.role or "").lower() in ("admin", "executive") and not auth.is_owner_user(current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the Platform Owner can move Admin or Executive accounts to Trash.",
+        )
+
+    now = datetime.now(timezone.utc)
+    retention_days = get_retention_days()
+    target_user.deleted_at = now
+    target_user.status = "deleted"
+    db.commit()
+    db.refresh(target_user)
+
+    logger.info(
+        "[TRASH-SOFT-DELETE] Learner '%s' (ID %d) moved to Trash by %s",
+        target_user.username,
+        target_user.id,
+        current_user.username,
+    )
+    return schemas.SoftDeleteResponse(
+        status="trashed",
+        message=f"Learner '{target_user.username}' moved to Trash. It will stay in Trash for {retention_days} days before moving to Cold Archive.",
+        record_type="learner",
+        deleted_count=1,
+        retention_days=retention_days,
+        deleted_at=now,
+    )
+
+
+@router.delete(
+    "/visitors/{visitor_id}",
+    response_model=schemas.SoftDeleteResponse,
+    summary="Move a single visitor telemetry log to Trash",
+)
+def soft_delete_single_visitor_log(
+    visitor_id: int,
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(auth.executive_or_owner_required),
+):
+    """Stage 1: Soft-delete a single visitor log row into Trash."""
+    log = db.query(models.VisitorLog).filter(models.VisitorLog.id == visitor_id).first()
+    if not log:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Visitor log not found.")
+
+    now = datetime.now(timezone.utc)
+    retention_days = get_retention_days()
+    log.deleted_at = now
+    log.status = "deleted"
+    db.commit()
+
+    return schemas.SoftDeleteResponse(
+        status="trashed",
+        message=f"Visitor log #{visitor_id} moved to Trash for {retention_days} days before Cold Archive.",
+        record_type="visitor_log",
+        deleted_count=1,
+        retention_days=retention_days,
+        deleted_at=now,
+    )
+
+
+@router.post(
+    "/visitors/soft-delete",
+    response_model=schemas.SoftDeleteResponse,
+    summary="Bulk soft-delete visitor telemetry logs into Trash",
+)
+def bulk_soft_delete_visitor_logs(
+    payload: schemas.BulkVisitorDeleteRequest,
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(auth.executive_or_owner_required),
+):
+    """Stage 1: Bulk soft-delete visitor logs by IDs, anonymous fingerprints, user IDs, or age (older_than_days)."""
+    query = db.query(models.VisitorLog).filter(*active_visitor_conditions())
+    filters_applied = False
+
+    if payload.visitor_log_ids:
+        query = query.filter(models.VisitorLog.id.in_(payload.visitor_log_ids))
+        filters_applied = True
+    elif payload.visitor_fingerprints:
+        clean_fps = [fp.strip() for fp in payload.visitor_fingerprints if fp and fp.strip()]
+        if clean_fps:
+            query = query.filter(models.VisitorLog.visitor_fingerprint.in_(clean_fps))
+            filters_applied = True
+    elif payload.user_ids:
+        query = query.filter(models.VisitorLog.user_id.in_(payload.user_ids))
+        filters_applied = True
+    elif payload.older_than_days is not None:
+        cutoff = datetime.now(timezone.utc) - timedelta(days=int(payload.older_than_days))
+        query = query.filter(models.VisitorLog.visited_at < cutoff)
+        filters_applied = True
+
+    if not filters_applied:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Provide visitor_log_ids, visitor_fingerprints, user_ids, or older_than_days to soft-delete.",
+        )
+
+    now = datetime.now(timezone.utc)
+    retention_days = get_retention_days()
+    deleted_count = query.update(
+        {
+            models.VisitorLog.deleted_at: now,
+            models.VisitorLog.status: "deleted",
+        },
+        synchronize_session=False,
+    )
+    db.commit()
+
+    logger.info(
+        "[TRASH-BULK-DELETE] %d visitor log(s) moved to Trash by %s",
+        deleted_count,
+        current_user.username,
+    )
+    return schemas.SoftDeleteResponse(
+        status="trashed",
+        message=f"Moved {deleted_count} visitor telemetry record(s) to Trash ({retention_days}-day retention before Cold Archive).",
+        record_type="visitor_log",
+        deleted_count=int(deleted_count or 0),
+        retention_days=retention_days,
+        deleted_at=now,
+    )
+
+
+@router.get(
+    "/trash",
+    response_model=schemas.TrashSummaryOut,
+    summary="List all soft-deleted learners and visitor logs in Trash (Stage 2)",
+)
+def get_trash_records(
+    limit: int = Query(300, ge=1, le=1000),
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(auth.executive_or_owner_required),
+):
+    """Stage 2: Returns soft-deleted learners and visitor logs with deleted_at timestamps and days remaining."""
+    retention_days = get_retention_days()
+    vocational_skills = db.query(models.VocationalSkill).all()
+    vocational_skills_by_id: Dict[int, str] = {s.id: s.title for s in vocational_skills}
+
+    trashed_users = (
+        db.query(models.User)
+        .filter(trashed_user_condition())
+        .order_by(models.User.deleted_at.desc().nullslast(), models.User.id.desc())
+        .limit(limit)
+        .all()
+    )
+
+    learners_out: List[schemas.TrashedLearnerOut] = []
+    for u in trashed_users:
+        _, c_name, _ = _resolve_user_course(u, vocational_skills_by_id)
+        learners_out.append(
+            schemas.TrashedLearnerOut(
+                id=u.id,
+                username=u.username,
+                email=u.email,
+                role=u.role or "student",
+                course_name=c_name,
+                is_verified=bool(u.is_verified),
+                xp=u.xp or 0,
+                level=u.level or 1,
+                total_tasks_completed=u.total_tasks_completed or 0,
+                created_at=u.created_at,
+                deleted_at=u.deleted_at,
+                days_remaining=compute_days_remaining(u.deleted_at, retention_days),
+                retention_days=retention_days,
+            )
+        )
+
+    trashed_visitors = (
+        db.query(models.VisitorLog)
+        .filter(trashed_visitor_condition())
+        .order_by(models.VisitorLog.deleted_at.desc().nullslast(), models.VisitorLog.id.desc())
+        .limit(limit)
+        .all()
+    )
+
+    user_ids = {v.user_id for v in trashed_visitors if v.user_id is not None}
+    usernames_by_id: Dict[int, str] = {}
+    if user_ids:
+        for uid, uname in db.query(models.User.id, models.User.username).filter(models.User.id.in_(user_ids)).all():
+            usernames_by_id[uid] = uname
+
+    visitors_out: List[schemas.TrashedVisitorLogOut] = []
+    for v in trashed_visitors:
+        visitors_out.append(
+            schemas.TrashedVisitorLogOut(
+                id=v.id,
+                user_id=v.user_id,
+                username=usernames_by_id.get(v.user_id) if v.user_id else None,
+                visitor_fingerprint=getattr(v, "visitor_fingerprint", None),
+                ip_hash=getattr(v, "ip_hash", None),
+                is_authenticated=bool(v.user_id is not None or getattr(v, "is_authenticated", False)),
+                path=v.path or "/",
+                referrer=v.referrer,
+                visited_at=v.visited_at,
+                deleted_at=v.deleted_at,
+                days_remaining=compute_days_remaining(v.deleted_at, retention_days),
+                retention_days=retention_days,
+            )
+        )
+
+    total_learners_trashed = db.query(models.User).filter(trashed_user_condition()).count()
+    total_visitors_trashed = db.query(models.VisitorLog).filter(trashed_visitor_condition()).count()
+
+    return schemas.TrashSummaryOut(
+        retention_days=retention_days,
+        trashed_learners_count=total_learners_trashed,
+        trashed_visitors_count=total_visitors_trashed,
+        total_trashed_count=total_learners_trashed + total_visitors_trashed,
+        learners=learners_out,
+        visitors=visitors_out,
+    )
+
+
+@router.post(
+    "/trash/learners/{user_id}/restore",
+    response_model=schemas.RestoreRecordResponse,
+    summary="Restore a soft-deleted learner from Trash back to Active status",
+)
+def restore_trashed_learner(
+    user_id: int,
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(auth.executive_or_owner_required),
+):
+    target_user = db.query(models.User).filter(models.User.id == user_id).first()
+    if not target_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Trashed learner not found.")
+
+    target_user.deleted_at = None
+    target_user.status = "active"
+    db.commit()
+    db.refresh(target_user)
+
+    logger.info("[TRASH-RESTORE] Learner '%s' (ID %d) restored by %s", target_user.username, user_id, current_user.username)
+    return schemas.RestoreRecordResponse(
+        status="restored",
+        message=f"Learner '{target_user.username}' restored to Active status.",
+        record_type="learner",
+        restored_id=target_user.id,
+        email_or_identifier=target_user.email,
+        source="trash",
+    )
+
+
+@router.post(
+    "/trash/visitors/{visitor_id}/restore",
+    response_model=schemas.RestoreRecordResponse,
+    summary="Restore a soft-deleted visitor log from Trash back to Active status",
+)
+def restore_trashed_visitor(
+    visitor_id: int,
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(auth.executive_or_owner_required),
+):
+    log = db.query(models.VisitorLog).filter(models.VisitorLog.id == visitor_id).first()
+    if not log:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Trashed visitor log not found.")
+
+    log.deleted_at = None
+    log.status = "active"
+    db.commit()
+
+    return schemas.RestoreRecordResponse(
+        status="restored",
+        message=f"Visitor telemetry record #{visitor_id} restored to Active status.",
+        record_type="visitor_log",
+        restored_id=log.id,
+        email_or_identifier=log.visitor_fingerprint or log.path or f"visitor-{log.id}",
+        source="trash",
+    )
+
+
+@router.post(
+    "/trash/visitors/restore-bulk",
+    summary="Bulk restore soft-deleted visitor logs from Trash",
+)
+def bulk_restore_trashed_visitors(
+    payload: schemas.BulkTrashActionRequest,
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(auth.executive_or_owner_required),
+):
+    if not payload.visitor_log_ids:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No visitor_log_ids provided.")
+
+    restored_count = (
+        db.query(models.VisitorLog)
+        .filter(models.VisitorLog.id.in_(payload.visitor_log_ids))
+        .update(
+            {models.VisitorLog.deleted_at: None, models.VisitorLog.status: "active"},
+            synchronize_session=False,
+        )
+    )
+    db.commit()
+    return {
+        "status": "restored",
+        "restored_count": int(restored_count or 0),
+        "message": f"Restored {restored_count} visitor log(s) to Active status.",
+    }
+
+
+@router.post(
+    "/trash/learners/{user_id}/archive-now",
+    response_model=schemas.ArchiveNowResponse,
+    summary="Immediately move a trashed learner into Cold Archive and purge from live users table",
+)
+def archive_learner_immediately(
+    user_id: int,
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(auth.executive_or_owner_required),
+):
+    target_user = db.query(models.User).filter(models.User.id == user_id).first()
+    if not target_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Learner not found in Trash.")
+
+    if is_protected_owner(target_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Platform Owner accounts cannot be archived.",
+        )
+
+    vocational_skills_by_id = {s.id: s.title for s in db.query(models.VocationalSkill).all()}
+    _, course_name, _ = _resolve_user_course(target_user, vocational_skills_by_id)
+
+    try:
+        archived = archive_learner_to_cold_storage(target_user, db, course_name=course_name)
+        db.commit()
+        db.refresh(archived)
+    except ValueError as val_exc:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(val_exc))
+    except Exception as exc:
+        db.rollback()
+        logger.exception("[ARCHIVE-NOW] Failed archiving learner %d: %s", user_id, exc)
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Failed to archive learner: {exc}")
+
+    return schemas.ArchiveNowResponse(
+        status="archived",
+        message=f"Learner '{archived.email_or_identifier}' moved to Cold Archive and purged from active users table.",
+        archived_id=archived.id,
+        record_type=archived.record_type,
+        original_id=archived.original_id,
+        email_or_identifier=archived.email_or_identifier,
+        archived_at=archived.archived_at,
+    )
+
+
+@router.post(
+    "/trash/visitors/{visitor_id}/archive-now",
+    response_model=schemas.ArchiveNowResponse,
+    summary="Immediately move a trashed visitor log into Cold Archive and purge from visitor_logs",
+)
+def archive_visitor_immediately(
+    visitor_id: int,
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(auth.executive_or_owner_required),
+):
+    log = db.query(models.VisitorLog).filter(models.VisitorLog.id == visitor_id).first()
+    if not log:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Visitor log not found in Trash.")
+
+    username = None
+    if log.user_id:
+        u = db.query(models.User).filter(models.User.id == log.user_id).first()
+        username = u.username if u else None
+
+    try:
+        archived = archive_visitor_log_to_cold_storage(log, db, username=username)
+        db.commit()
+        db.refresh(archived)
+    except Exception as exc:
+        db.rollback()
+        logger.exception("[ARCHIVE-NOW] Failed archiving visitor log %d: %s", visitor_id, exc)
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Failed to archive visitor log: {exc}")
+
+    return schemas.ArchiveNowResponse(
+        status="archived",
+        message=f"Visitor log #{visitor_id} moved to Cold Archive and purged from active telemetry table.",
+        archived_id=archived.id,
+        record_type=archived.record_type,
+        original_id=archived.original_id,
+        email_or_identifier=archived.email_or_identifier,
+        archived_at=archived.archived_at,
+    )
+
+
+@router.post(
+    "/trash/visitors/archive-bulk",
+    summary="Bulk archive trashed visitor logs into Cold Archive immediately",
+)
+def bulk_archive_trashed_visitors(
+    payload: schemas.BulkTrashActionRequest,
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(auth.executive_or_owner_required),
+):
+    if not payload.visitor_log_ids:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No visitor_log_ids provided.")
+
+    logs = db.query(models.VisitorLog).filter(models.VisitorLog.id.in_(payload.visitor_log_ids)).all()
+    count = 0
+    for log in logs:
+        archive_visitor_log_to_cold_storage(log, db)
+        count += 1
+    db.commit()
+
+    return {
+        "status": "archived",
+        "archived_count": count,
+        "message": f"Moved {count} visitor log(s) to Cold Archive and purged from active tables.",
+    }
+
+
+@router.get(
+    "/cold-archive",
+    response_model=schemas.ColdArchiveListOut,
+    summary="Read-only Cold Archive explorer (Owner Mode only)",
+)
+def list_cold_archive_records(
+    q: Optional[str] = Query(None, description="Search by email, fingerprint, or identifier"),
+    record_type: Optional[str] = Query(None, description="Filter by record_type: learner | visitor_log"),
+    limit: int = Query(200, ge=1, le=1000),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(database.get_db),
+    current_owner: models.User = Depends(auth.get_current_active_owner),
+):
+    """Stage 3: Lightweight Owner-only search & inspection of archived_records indexed by identifier and date."""
+    query = db.query(models.ArchivedRecord)
+
+    if record_type and record_type.strip().lower() in ("learner", "visitor_log"):
+        query = query.filter(models.ArchivedRecord.record_type == record_type.strip().lower())
+
+    if q and q.strip():
+        term = f"%{q.strip().lower()}%"
+        query = query.filter(func.lower(models.ArchivedRecord.email_or_identifier).like(term))
+
+    records = (
+        query.order_by(models.ArchivedRecord.archived_at.desc(), models.ArchivedRecord.id.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+
+    total_archived = db.query(models.ArchivedRecord).count()
+    archived_learners = (
+        db.query(models.ArchivedRecord)
+        .filter(models.ArchivedRecord.record_type == "learner")
+        .count()
+    )
+    archived_visitors = (
+        db.query(models.ArchivedRecord)
+        .filter(models.ArchivedRecord.record_type == "visitor_log")
+        .count()
+    )
+
+    return schemas.ColdArchiveListOut(
+        total_archived_count=total_archived,
+        archived_learners_count=archived_learners,
+        archived_visitors_count=archived_visitors,
+        retention_days=get_retention_days(),
+        records=[schemas.ArchivedRecordOut.model_validate(r) for r in records],
+    )
+
+
+@router.post(
+    "/cold-archive/run-cleanup",
+    response_model=schemas.ArchiveCleanupResponse,
+    summary="Run automated Cold Archive cleanup for expired Trash records (30 or 60 day retention)",
+)
+def trigger_cold_archive_cleanup(
+    payload: Optional[schemas.ArchiveCleanupRequest] = None,
+    retention_days: Optional[int] = Query(None, ge=1, le=365, description="Retention window in days (e.g. 30 or 60)"),
+    db: Session = Depends(database.get_db),
+    current_user: models.User = Depends(auth.executive_or_owner_required),
+):
+    """Stage 3: Moves all Trash records older than `retention_days` into `archived_records` and purges live tables."""
+    effective_days = payload.retention_days if (payload and payload.retention_days is not None) else retention_days
+    result = run_expired_trash_archive_cleanup(db, retention_days=effective_days)
+    total = result["total_archived_count"]
+    days_used = result["retention_days"]
+    return schemas.ArchiveCleanupResponse(
+        status="completed",
+        retention_days=days_used,
+        cutoff_timestamp=result["cutoff_timestamp"],
+        archived_learners_count=result["archived_learners_count"],
+        archived_visitors_count=result["archived_visitors_count"],
+        total_archived_count=total,
+        message=(
+            f"Archived {total} expired Trash record(s) older than {days_used} days into Cold Archive."
+            if total > 0
+            else f"Cleanup complete: no Trash records older than {days_used} days needed archiving."
+        ),
+    )
+
+
+@router.post(
+    "/cold-archive/{archive_id}/restore",
+    response_model=schemas.RestoreRecordResponse,
+    summary="Restore a record from Cold Archive back into Active tables (Owner Mode only)",
+)
+def restore_from_cold_archive(
+    archive_id: int,
+    db: Session = Depends(database.get_db),
+    current_owner: models.User = Depends(auth.get_current_active_owner),
+):
+    """Stage 3: Restores an archived learner or visitor log from `archived_records` back to active status."""
+    record = db.query(models.ArchivedRecord).filter(models.ArchivedRecord.id == archive_id).first()
+    if not record:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Archived record not found.")
+
+    try:
+        restored = restore_record_from_cold_archive(record, db)
+    except ValueError as val_exc:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(val_exc))
+    except Exception as exc:
+        db.rollback()
+        logger.exception("[COLD-ARCHIVE-RESTORE] Failed restoring archive #%d: %s", archive_id, exc)
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Failed to restore archived record: {exc}")
+
+    return schemas.RestoreRecordResponse(
+        status="restored",
+        message=f"Restored {restored['record_type']} '{restored['email_or_identifier']}' from Cold Archive to Active tables.",
+        record_type=restored["record_type"],
+        restored_id=restored["restored_id"],
+        email_or_identifier=restored["email_or_identifier"],
+        source="cold_archive",
     )
 
 

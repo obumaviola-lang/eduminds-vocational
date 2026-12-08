@@ -61,10 +61,18 @@ def register_student(
         .first()
     )
     if existing_user:
+        is_trashed = (
+            getattr(existing_user, "deleted_at", None) is not None
+            or (getattr(existing_user, "status", "active") or "active").lower() == "deleted"
+        )
         if existing_user.email and existing_user.email.lower().strip() == clean_email:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="A user with this email already exists.",
+                detail=(
+                    "This email belongs to a recently deleted account currently in Trash. Please contact an administrator to restore it."
+                    if is_trashed
+                    else "A user with this email already exists."
+                ),
             )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -90,6 +98,32 @@ def register_student(
     assigned_is_admin = True if is_owner else False
     assigned_is_verified = True if is_owner else False
 
+    # Resolve chosen vocational course / track for pre-registration & learner analytics
+    submitted_course_id = user_in.course_id or user_in.selected_course_id
+    submitted_course_name = (user_in.course_name or user_in.selected_course_name or "").strip() or None
+    resolved_course_id: Optional[int] = None
+    resolved_course_name: Optional[str] = submitted_course_name
+
+    try:
+        from app.routers.course_videos_admin import resolve_course_skill
+
+        matched_track = None
+        if submitted_course_id:
+            matched_track = (
+                db.query(models.VocationalSkill)
+                .filter(models.VocationalSkill.id == submitted_course_id)
+                .first()
+            )
+        if not matched_track and submitted_course_name:
+            matched_track = resolve_course_skill(submitted_course_name, db)
+        if matched_track:
+            resolved_course_id = matched_track.id
+            resolved_course_name = matched_track.title
+    except Exception as course_exc:
+        logger.warning("Course lookup during registration fell back to raw course_name: %s", course_exc)
+        if submitted_course_id:
+            resolved_course_id = submitted_course_id
+
     new_user = models.User(
         username=clean_username,
         email=clean_email,
@@ -97,6 +131,8 @@ def register_student(
         role=assigned_role,
         is_admin=assigned_is_admin,
         is_verified=assigned_is_verified,
+        selected_course_id=resolved_course_id,
+        selected_course_name=resolved_course_name,
         created_at=datetime.now(timezone.utc),
     )
 
@@ -111,6 +147,45 @@ def register_student(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to create account in database.",
         ) from exc
+
+    # Automatically create matching enrollment record in user_skill_access when a Skill row matches
+    if resolved_course_name:
+        try:
+            matching_skill = (
+                db.query(models.Skill)
+                .filter(func.lower(models.Skill.name).ilike(f"%{resolved_course_name.split('&')[0].strip().lower()}%"))
+                .first()
+            )
+            if not matching_skill:
+                matching_skill = models.Skill(
+                    name=resolved_course_name,
+                    description=f"Vocational training track: {resolved_course_name}",
+                    is_free=True,
+                )
+                db.add(matching_skill)
+                db.flush()
+
+            existing_access = (
+                db.query(models.UserSkillAccess)
+                .filter(
+                    models.UserSkillAccess.user_id == new_user.id,
+                    models.UserSkillAccess.skill_id == matching_skill.id,
+                )
+                .first()
+            )
+            if not existing_access:
+                db.add(
+                    models.UserSkillAccess(
+                        user_id=new_user.id,
+                        skill_id=matching_skill.id,
+                        active=True,
+                        status="not_started",
+                    )
+                )
+            db.commit()
+        except Exception as enroll_exc:
+            db.rollback()
+            logger.warning("Non-fatal: could not auto-create enrollment record for user %s: %s", new_user.id, enroll_exc)
 
     # Generate 24-hour email verification token
     verification_token = auth_utils.create_email_verification_token(new_user.email)
@@ -128,6 +203,10 @@ def register_student(
         is_verified=new_user.is_verified,
         verification_token=verification_token,
         message=msg,
+        course_id=new_user.selected_course_id,
+        course_name=new_user.selected_course_name,
+        selected_course_id=new_user.selected_course_id,
+        selected_course_name=new_user.selected_course_name,
     )
 
 
@@ -314,6 +393,22 @@ def login_student(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid credentials",
             headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    # Block login for soft-deleted accounts (Trash holding window)
+    is_user_owner = (
+        auth_utils.is_owner_user(user)
+        or auth_utils.is_owner_identity(user.email)
+        or auth_utils.is_owner_identity(user.username)
+        or (user.role or "").lower() == "owner"
+    )
+    if not is_user_owner and (
+        getattr(user, "deleted_at", None) is not None
+        or (getattr(user, "status", "active") or "active").lower() == "deleted"
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account has been deactivated and moved to Trash. Please contact an administrator to restore access.",
         )
 
     password_ok = (
@@ -590,6 +685,51 @@ def reset_password(
     return schemas.ResetPasswordResponse(
         message="Password has been reset successfully. You can now log in with your new password.",
     )
+
+
+@router.get(
+    "/public/courses",
+    summary="List available vocational courses for public signup & pre-registration",
+    description="Public endpoint returning active vocational courses so learners can choose their track during pre-registration.",
+)
+def get_public_registration_courses(
+    db: Session = Depends(get_db),
+):
+    """Return available vocational tracks for signup/pre-registration dropdown."""
+    import re
+    from app.routers.course_videos_admin import COURSE_SLUG_MAP
+
+    tracks = db.query(models.VocationalSkill).order_by(models.VocationalSkill.id.asc()).all()
+    if not tracks:
+        for _slug, meta in COURSE_SLUG_MAP.items():
+            db.add(
+                models.VocationalSkill(
+                    title=meta["title"],
+                    category=meta["category"],
+                    bayelsa_focus=True,
+                )
+            )
+        try:
+            db.commit()
+            tracks = db.query(models.VocationalSkill).order_by(models.VocationalSkill.id.asc()).all()
+        except SQLAlchemyError:
+            db.rollback()
+            tracks = []
+
+    results = []
+    for t in tracks:
+        slug = re.sub(r"[^a-z0-9]+", "-", (t.title or "").lower()).strip("-")
+        for k, meta in COURSE_SLUG_MAP.items():
+            if meta["title"].lower() in (t.title or "").lower() or (t.title or "").lower() in meta["title"].lower():
+                slug = k
+                break
+        results.append({
+            "id": t.id,
+            "slug": slug,
+            "title": t.title,
+            "category": t.category or "Vocational",
+        })
+    return {"courses": results}
 
 
 @router.get(

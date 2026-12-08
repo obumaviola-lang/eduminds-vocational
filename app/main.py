@@ -243,10 +243,38 @@ async def lifespan(app_instance: FastAPI):
 
     asyncio.create_task(_seed_if_empty_once())
 
+    # Stage 3 Automated Cold-Archive Cleanup Job:
+    # Periodically moves expired Trash records older than ARCHIVE_RETENTION_DAYS (default 30d)
+    # into lightweight `archived_records` (JSONB) and purges them from live tables.
+    async def _scheduled_cold_archive_cleanup_loop() -> None:
+        from app.services.lifecycle_archive import run_expired_trash_archive_cleanup
+
+        interval_hours = max(1, int(os.getenv("ARCHIVE_CLEANUP_INTERVAL_HOURS", "6")))
+        try:
+            await asyncio.sleep(90)
+            while True:
+                def _run_once() -> None:
+                    db = database.get_session()
+                    try:
+                        run_expired_trash_archive_cleanup(db)
+                    finally:
+                        db.close()
+
+                try:
+                    await asyncio.to_thread(_run_once)
+                except Exception:
+                    logger.exception("[COLD-ARCHIVE-SCHEDULER] Scheduled cleanup pass failed")
+                await asyncio.sleep(interval_hours * 3600)
+        except asyncio.CancelledError:
+            logger.info("[COLD-ARCHIVE-SCHEDULER] Background archive cleanup task stopped cleanly")
+
+    archive_cleanup_task = asyncio.create_task(_scheduled_cold_archive_cleanup_loop())
+
     print("[STARTUP] App ready — DB schema init running in background")
     try:
         yield
     finally:
+        archive_cleanup_task.cancel()
         print("[SHUTDOWN] FastAPI lifespan shutdown complete")
 
 

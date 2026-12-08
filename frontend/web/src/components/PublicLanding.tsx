@@ -9,10 +9,10 @@ type Track = {
 }
 
 const TRACKS: Track[] = [
-  { id: 1, title: 'Professional Barbing', category: 'Beauty & Styling' },
+  { id: 1, title: 'Barbing & Modern Grooming', category: 'Beauty & Styling' },
   { id: 2, title: 'Catering & Culinary Arts', category: 'Hospitality' },
-  { id: 3, title: 'Professional Hairdressing', category: 'Beauty & Styling' },
-  { id: 4, title: 'Industrial & Structural Welding', category: 'Construction' },
+  { id: 3, title: 'Hairdressing & Cosmetology', category: 'Beauty & Styling' },
+  { id: 4, title: 'Solar Energy Installation', category: 'Energy' },
 ]
 
 function categoryClass(category: string) {
@@ -94,11 +94,18 @@ export default function PublicLanding() {
 
               <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 sm:gap-4">
                 <button
-                  onClick={() => navigate('/login')}
+                  onClick={() => navigate('/signup')}
                   className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 px-7 py-4 font-bold text-[#101820] shadow-lg transition hover:-translate-y-0.5 min-h-[48px]"
                 >
-                  <span>Sign In / Get Started</span>
+                  <span>Pre-Register / Choose Course</span>
                   <ArrowRight size={18} />
+                </button>
+
+                <button
+                  onClick={() => navigate('/login')}
+                  className="flex items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/5 px-6 py-4 font-bold text-white shadow-lg backdrop-blur-sm transition hover:bg-white/10 hover:-translate-y-0.5 min-h-[48px]"
+                >
+                  <span>Sign In</span>
                 </button>
 
                 <button
@@ -139,10 +146,10 @@ export default function PublicLanding() {
                 <p className="flex-1 text-base font-semibold leading-snug tracking-tight text-white/90 group-hover:text-white transition">{t.title}</p>
 
                 <button
-                  onClick={() => navigate('/login')}
+                  onClick={() => navigate(`/signup?course=${encodeURIComponent(t.title)}`)}
                   className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 py-2 text-xs font-semibold text-cyan-300 transition hover:border-cyan-400/60 hover:bg-cyan-500/20 hover:text-cyan-200"
                 >
-                  Sign in to explore
+                  Pre-register for this track
                   <ArrowRight size={13} className="shrink-0" />
                 </button>
               </div>

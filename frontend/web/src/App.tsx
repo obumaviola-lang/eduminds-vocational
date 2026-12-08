@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 
-import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom'
 
 import './App.css'
 import Dashboard from './components/Dashboard'
@@ -28,6 +28,7 @@ import StepByStepPracticalWorkflow from './components/StepByStepPracticalWorkflo
 import axios from 'axios'
 import Classroom from './components/Classroom'
 import { clearStoredToken, decodeRoleFromToken, getStoredToken, storeAuthSession } from './lib/auth'
+import { trackPageVisit } from './lib/visitorTracker'
 import { API_ORIGIN as BACKEND_URL } from './api/config'
 
 import AdminDashboard from './components/AdminDashboard'
@@ -40,31 +41,22 @@ import RoleSwitcherBar from './components/RoleSwitcherBar'
 
 
 
+function RouteTelemetryTracker() {
+  const location = useLocation()
+
+  useEffect(() => {
+    trackPageVisit(location.pathname)
+  }, [location.pathname])
+
+  return null
+}
+
 function DashboardShell() {
   const token = getStoredToken()
   const [role, setRole] = useState(() => {
     const t = getStoredToken()
     return t ? decodeRoleFromToken(t) : 'Student'
   })
-
-  useEffect(() => {
-    // Non-blocking visitor analytics telemetry
-    try {
-      axios
-        .post(
-          `${BACKEND_URL}/api/v1/admin/visitors/track`,
-          {
-            path: window.location.pathname,
-            referrer: document.referrer || undefined,
-            user_agent: navigator.userAgent,
-          },
-          { timeout: 5000 }
-        )
-        .catch(() => {})
-    } catch {
-      // Ignore background telemetry errors
-    }
-  }, [])
 
   useEffect(() => {
     function handleOverride() {
@@ -134,6 +126,7 @@ function DashboardShell() {
 function App() {
   return (
     <BrowserRouter>
+      <RouteTelemetryTracker />
       <RoleSwitcherBar />
       <Routes>
         {/* Public routes */}

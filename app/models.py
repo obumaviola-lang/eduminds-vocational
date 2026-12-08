@@ -2,6 +2,7 @@ import enum
 from datetime import datetime, timezone
 
 from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, Text, DateTime, Float, BigInteger, UniqueConstraint, Enum, JSON
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.sql import expression, func
 from sqlalchemy.orm import relationship
 from app.database import Base
@@ -16,6 +17,14 @@ class User(Base):
     is_admin = Column(Boolean, default=False, server_default=expression.false(), nullable=False)
     is_verified = Column(Boolean, default=False, server_default=expression.false(), nullable=False)
     role = Column(String(50), default="student", server_default="student", nullable=False)
+
+    # Chosen Vocational Course / Pre-Registration Track
+    selected_course_id = Column(Integer, ForeignKey("vocational_skills.id", ondelete="SET NULL"), nullable=True, index=True)
+    selected_course_name = Column(String(200), nullable=True, index=True)
+
+    # 3-Stage Soft-Delete / Trash Lifecycle (active | deleted)
+    status = Column(String(32), default="active", server_default="active", nullable=False, index=True)
+    deleted_at = Column(DateTime(timezone=True), nullable=True, index=True)
     
     # Gamification Fields
     xp = Column(Integer, default=0, server_default="0", nullable=False)
@@ -62,8 +71,8 @@ class User(Base):
         return bool(self.is_verified)
 
     @property
-    def status(self) -> str:
-        return "active" if bool(self.is_verified) else "pending"
+    def is_deleted(self) -> bool:
+        return self.deleted_at is not None or (self.status or "").lower() == "deleted"
 
 
 class Skill(Base):
@@ -815,11 +824,43 @@ class VisitorLog(Base):
     __tablename__ = "visitor_logs"
 
     id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    visitor_fingerprint = Column(String(128), nullable=True, index=True)
+    ip_hash = Column(String(64), nullable=True, index=True)
+    is_authenticated = Column(Boolean, default=False, server_default=expression.false(), nullable=False)
     ip_address = Column(String(100), nullable=True)
     user_agent = Column(Text, nullable=True)
     path = Column(String(255), nullable=True)
     referrer = Column(String(255), nullable=True)
     visited_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    status = Column(String(32), default="active", server_default="active", nullable=False, index=True)
+    deleted_at = Column(DateTime(timezone=True), nullable=True, index=True)
+
+    user = relationship("User", foreign_keys=[user_id])
+
+
+class ArchivedRecord(Base):
+    """Lightweight Cold Archive table for purged learners and visitor logs.
+
+    Indexed strictly by record_type, email_or_identifier, and timestamps so active
+    operational queries stay fast while preserving full JSONB snapshots.
+    """
+
+    __tablename__ = "archived_records"
+
+    id = Column(Integer, primary_key=True, index=True)
+    record_type = Column(String(32), nullable=False, index=True)  # "learner" | "visitor_log"
+    original_id = Column(Integer, nullable=False)
+    email_or_identifier = Column(String(255), nullable=False, index=True)
+    payload = Column(JSON().with_variant(JSONB(), "postgresql"), nullable=False)
+    deleted_at = Column(DateTime(timezone=True), nullable=True, index=True)
+    archived_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+        index=True,
+    )
 
 
 class PasswordResetToken(Base):

@@ -1,14 +1,36 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import axios from 'axios'
-import { ArrowLeft, ArrowRight, UserPlus, Loader2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, UserPlus, Loader2, BookOpen } from 'lucide-react'
 import { API_ORIGIN as BACKEND_URL } from '../api/config'
 import { storeAuthSession } from '../lib/auth'
 
+interface CourseOption {
+  id: number
+  slug: string
+  title: string
+  category: string
+}
+
+const DEFAULT_SIGNUP_COURSES: CourseOption[] = [
+  { id: 1, slug: 'barbing', title: 'Barbing & Modern Grooming', category: 'Personal Services' },
+  { id: 2, slug: 'tailoring', title: 'Fashion Design & Tailoring', category: 'Creative' },
+  { id: 3, slug: 'catering', title: 'Catering & Culinary Arts', category: 'Hospitality' },
+  { id: 4, slug: 'hairdressing', title: 'Hairdressing & Cosmetology', category: 'Personal Services' },
+  { id: 5, slug: 'solar', title: 'Solar Energy Installation', category: 'Energy' },
+  { id: 6, slug: 'marine-engine', title: 'Marine Engine Maintenance', category: 'Technical' },
+  { id: 7, slug: 'aquaculture', title: 'Aquaculture & Fish Farming', category: 'Agriculture' },
+  { id: 8, slug: 'welding', title: 'Welding & Fabrication', category: 'Technical' },
+  { id: 9, slug: 'plumbing', title: 'Plumbing & Pipefitting', category: 'Technical' },
+]
+
 export default function Signup() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
 
+  const [courses, setCourses] = useState<CourseOption[]>(DEFAULT_SIGNUP_COURSES)
+  const [selectedCourseTitle, setSelectedCourseTitle] = useState('')
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -18,6 +40,44 @@ export default function Signup() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
 
+  // Hydrate live courses from PostgreSQL and apply optional ?course=<slug> pre-selection
+  useEffect(() => {
+    let active = true
+    const preselect = (searchParams.get('course') || '').trim().toLowerCase()
+
+    function applyPreselect(list: CourseOption[]) {
+      if (!preselect) return
+      const matched = list.find(
+        (c) =>
+          c.slug.toLowerCase() === preselect ||
+          c.title.toLowerCase() === preselect ||
+          c.title.toLowerCase().includes(preselect)
+      )
+      if (matched) {
+        setSelectedCourseTitle(matched.title)
+      }
+    }
+
+    applyPreselect(DEFAULT_SIGNUP_COURSES)
+
+    axios
+      .get<{ courses?: CourseOption[] }>(`${BACKEND_URL}/api/v1/public/courses`, { timeout: 8000 })
+      .then((res) => {
+        if (!active) return
+        if (res.data?.courses && Array.isArray(res.data.courses) && res.data.courses.length > 0) {
+          setCourses(res.data.courses)
+          applyPreselect(res.data.courses)
+        }
+      })
+      .catch(() => {
+        // Keep canonical DEFAULT_SIGNUP_COURSES fallback
+      })
+
+    return () => {
+      active = false
+    }
+  }, [searchParams])
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
@@ -25,9 +85,15 @@ export default function Signup() {
     const cleanUsername = username.trim()
     const cleanEmail = email.toLowerCase().trim()
     const cleanPassword = password.trim()
+    const chosenCourse = courses.find((c) => c.title === selectedCourseTitle)
 
     if (!cleanUsername || !cleanEmail || !cleanPassword) {
       setError('Please fill in all fields.')
+      return
+    }
+
+    if (!selectedCourseTitle.trim()) {
+      setError('Please select your Course / Vocational Track to continue.')
       return
     }
 
@@ -37,7 +103,7 @@ export default function Signup() {
     }
 
     setIsSubmitting(true)
-    setStatusMessage('Creating your account…')
+    setStatusMessage('Creating your account & saving your chosen course…')
 
     const wakeTimer = setTimeout(() => {
       setStatusMessage('Connecting to EduMinds cloud server (waking up instance if idle)…')
@@ -49,7 +115,13 @@ export default function Signup() {
       try {
         const regRes = await axios.post(
           `${BACKEND_URL}/api/v1/register`,
-          { username: cleanUsername, email: cleanEmail, password: cleanPassword },
+          {
+            username: cleanUsername,
+            email: cleanEmail,
+            password: cleanPassword,
+            course_id: chosenCourse?.id ?? undefined,
+            course_name: chosenCourse?.title || selectedCourseTitle.trim(),
+          },
           { timeout: 45000 }
         )
         registeredUser = regRes.data
@@ -218,6 +290,42 @@ export default function Signup() {
               onChange={(e) => setEmail(e.target.value)}
               required
             />
+          </label>
+
+          <label>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <BookOpen size={14} style={{ color: '#f28925' }} />
+              <span>Course / Vocational Track *</span>
+            </span>
+            <select
+              name="course_name"
+              value={selectedCourseTitle}
+              onChange={(e) => setSelectedCourseTitle(e.target.value)}
+              required
+              style={{
+                width: '100%',
+                padding: '12px 14px',
+                borderRadius: '14px',
+                border: '1px solid rgba(244, 239, 228, 0.16)',
+                background: 'rgba(10, 18, 28, 0.85)',
+                color: selectedCourseTitle ? '#f4efe4' : 'rgba(244, 239, 228, 0.55)',
+                fontSize: '0.92rem',
+                outline: 'none',
+              }}
+            >
+              <option value="" disabled style={{ background: '#0f172a', color: '#94a3b8' }}>
+                Select your vocational track…
+              </option>
+              {courses.map((course) => (
+                <option
+                  key={`${course.id}-${course.slug}`}
+                  value={course.title}
+                  style={{ background: '#0f172a', color: '#f8fafc' }}
+                >
+                  {course.title} ({course.category})
+                </option>
+              ))}
+            </select>
           </label>
 
           <label>

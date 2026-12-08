@@ -331,14 +331,26 @@ async def get_current_user(
     if not user:
         raise credentials_exception
 
-    # Absolute Owner dynamic enforcement on every authenticated request
-    if (
+    # Block soft-deleted non-owner accounts immediately even if they hold an unexpired JWT
+    is_owner_account = (
         is_owner_user(user)
         or is_owner_identity(normalized_subject)
         or (user.email and is_owner_identity(user.email))
         or (user.username and is_owner_identity(user.username))
         or payload.get("role") == "owner"
+        or (user.role or "").lower() == "owner"
+    )
+    if not is_owner_account and (
+        getattr(user, "deleted_at", None) is not None
+        or (getattr(user, "status", "active") or "active").lower() == "deleted"
     ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account has been moved to Trash and access is disabled. Contact an administrator to restore it.",
+        )
+
+    # Absolute Owner dynamic enforcement on every authenticated request
+    if is_owner_account:
         updated = False
         if user.role != "owner":
             user.role = "owner"
@@ -348,6 +360,10 @@ async def get_current_user(
             updated = True
         if not user.is_verified:
             user.is_verified = True
+            updated = True
+        if getattr(user, "deleted_at", None) is not None or (getattr(user, "status", "active") or "active").lower() == "deleted":
+            user.deleted_at = None
+            user.status = "active"
             updated = True
         if updated:
             try:
@@ -433,6 +449,20 @@ async def get_current_user_optional(
                     db.rollback()
                     owner_u = db.query(models.User).filter(models.User.role == "owner").first()
             user = owner_u
+
+        if user and not (
+            is_owner_user(user)
+            or is_owner_identity(normalized_subject)
+            or (user.email and is_owner_identity(user.email))
+            or (user.username and is_owner_identity(user.username))
+            or payload.get("role") == "owner"
+            or (user.role or "").lower() == "owner"
+        ):
+            if (
+                getattr(user, "deleted_at", None) is not None
+                or (getattr(user, "status", "active") or "active").lower() == "deleted"
+            ):
+                return None
 
         if user and (
             is_owner_user(user)

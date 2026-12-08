@@ -217,10 +217,21 @@ def upgrade_database_schema(engine_instance=None) -> None:
                     default_clause = ""
                     if col.server_default is not None:
                         arg_val = getattr(col.server_default, "arg", None)
-                        if hasattr(arg_val, "text"):
-                            default_clause = f" DEFAULT {arg_val.text}"
-                        elif arg_val is not None:
-                            default_clause = f" DEFAULT {arg_val}"
+                        raw_default = arg_val.text if hasattr(arg_val, "text") else arg_val
+                        if raw_default is not None:
+                            raw_str = str(raw_default).strip()
+                            upper_raw = raw_str.upper()
+                            is_sql_literal = (
+                                (raw_str.startswith("'") and raw_str.endswith("'"))
+                                or upper_raw in {"TRUE", "FALSE", "NULL", "CURRENT_TIMESTAMP", "NOW()"}
+                                or raw_str.endswith("()")
+                                or raw_str.replace(".", "", 1).lstrip("-").isdigit()
+                            )
+                            if is_sql_literal:
+                                default_clause = f" DEFAULT {raw_str}"
+                            else:
+                                escaped = raw_str.replace("'", "''")
+                                default_clause = f" DEFAULT '{escaped}'"
                     elif col.default is not None and getattr(col.default, "is_scalar", False):
                         val = col.default.arg
                         if isinstance(val, bool):

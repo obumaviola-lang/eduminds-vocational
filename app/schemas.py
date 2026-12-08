@@ -8,6 +8,11 @@ class UserCreate(BaseModel):
     username: str
     email: EmailStr
     password: str
+    course_id: Optional[int] = None
+    course_name: Optional[str] = None
+    selected_course_id: Optional[int] = None
+    selected_course_name: Optional[str] = None
+    model_config = ConfigDict(extra="ignore")
 
 class UserOut(BaseModel):
     id: int
@@ -16,6 +21,8 @@ class UserOut(BaseModel):
     is_admin: bool
     is_verified: bool = False
     role: str
+    selected_course_id: Optional[int] = None
+    selected_course_name: Optional[str] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
     model_config = ConfigDict(from_attributes=True)
@@ -28,6 +35,10 @@ class UserRegisterResponse(BaseModel):
     is_verified: bool
     verification_token: str
     message: str
+    course_id: Optional[int] = None
+    course_name: Optional[str] = None
+    selected_course_id: Optional[int] = None
+    selected_course_name: Optional[str] = None
 
 class VerifyEmailResponse(BaseModel):
     message: str
@@ -957,6 +968,8 @@ class AdminUserOut(BaseModel):
     is_verified: bool = False
     email_verified: bool = False
     status: str = "active"
+    selected_course_id: Optional[int] = None
+    selected_course_name: Optional[str] = None
     created_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
@@ -974,10 +987,18 @@ class VisitorTrackRequest(BaseModel):
     user_agent: Optional[str] = None
     path: Optional[str] = None
     referrer: Optional[str] = None
+    visitor_fingerprint: Optional[str] = None
+    model_config = ConfigDict(extra="ignore")
 
 
 class VisitorLogOut(BaseModel):
     id: int
+    user_id: Optional[int] = None
+    username: Optional[str] = None
+    course_name: Optional[str] = None
+    visitor_fingerprint: Optional[str] = None
+    ip_hash: Optional[str] = None
+    is_authenticated: bool = False
     ip_address: Optional[str] = None
     user_agent: Optional[str] = None
     path: Optional[str] = None
@@ -987,11 +1008,52 @@ class VisitorLogOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class CourseDemandItem(BaseModel):
+    course_id: Optional[int] = None
+    course_name: str
+    learner_count: int = 0
+    percentage: float = 0.0
+
+
+class AnonymousVisitorSessionOut(BaseModel):
+    visitor_id: str
+    ip_hash: Optional[str] = None
+    first_visited_path: str = "/"
+    last_visited_path: str = "/"
+    visited_paths: List[str] = Field(default_factory=list)
+    log_ids: List[int] = Field(default_factory=list)
+    total_pageviews: int = 0
+    referrer: Optional[str] = None
+    user_agent: Optional[str] = None
+    first_seen_at: Optional[datetime] = None
+    last_seen_at: Optional[datetime] = None
+
+
+class AuthenticatedLearnerSessionOut(BaseModel):
+    user_id: int
+    username: str
+    email: str
+    role: str = "student"
+    course_id: Optional[int] = None
+    course_name: str = "No Course Selected"
+    pages_visited: List[str] = Field(default_factory=list)
+    log_ids: List[int] = Field(default_factory=list)
+    last_visited_path: str = "/dashboard"
+    total_pageviews: int = 0
+    first_active_at: Optional[datetime] = None
+    last_active_at: Optional[datetime] = None
+
+
 class LearnerItemOut(BaseModel):
     id: int
     username: str
     email: str
     role: str = "student"
+    course_id: Optional[int] = None
+    course_name: str = "No Course Selected"
+    selected_course_id: Optional[int] = None
+    selected_course_name: Optional[str] = None
+    has_course_selected: bool = False
     created_at: Optional[datetime] = None
     is_verified: bool = False
     xp: int = 0
@@ -1015,24 +1077,157 @@ class DailyTrendItem(BaseModel):
     date: str
     visits: int
     unique_visitors: int
+    anonymous_visits: int = 0
+    authenticated_visits: int = 0
 
 
 class VisitorStatsSummaryOut(BaseModel):
     total_pageviews: int = 0
     unique_visitors: int = 0
+    anonymous_visitors_count: int = 0
+    anonymous_pageviews_count: int = 0
+    authenticated_sessions_count: int = 0
+    authenticated_pageviews_count: int = 0
     today_visits: int = 0
     last_7_days_visits: int = 0
     top_paths: List[TopPathItem] = Field(default_factory=list)
     daily_trends: List[DailyTrendItem] = Field(default_factory=list)
     recent_visitors: List[VisitorLogOut] = Field(default_factory=list)
+    anonymous_visitors: List[AnonymousVisitorSessionOut] = Field(default_factory=list)
+    authenticated_sessions: List[AuthenticatedLearnerSessionOut] = Field(default_factory=list)
     conversion_rate_percentage: float = 0.0
 
 
 class LearnersAndVisitorAnalyticsOut(BaseModel):
     total_learners_count: int = 0
     active_learners_count: int = 0
+    learners_with_course_count: int = 0
+    trashed_count: int = 0
+    trashed_learners_count: int = 0
+    trashed_visitors_count: int = 0
+    archived_count: int = 0
+    retention_days: int = 30
+    course_demand_summary: List[CourseDemandItem] = Field(default_factory=list)
     learners: List[LearnerItemOut] = Field(default_factory=list)
     visitor_stats: VisitorStatsSummaryOut
+
+
+# ── 3-Stage Soft-Delete, Trash (30-Day Retention) & Cold Archive Schemas ────
+
+class SoftDeleteResponse(BaseModel):
+    status: str = "trashed"
+    message: str
+    record_type: str  # "learner" | "visitor_log"
+    deleted_count: int = 1
+    retention_days: int = 30
+    deleted_at: Optional[datetime] = None
+
+
+class BulkVisitorDeleteRequest(BaseModel):
+    visitor_log_ids: Optional[List[int]] = None
+    visitor_fingerprints: Optional[List[str]] = None
+    user_ids: Optional[List[int]] = None
+    older_than_days: Optional[int] = Field(default=None, ge=1, le=3650)
+    model_config = ConfigDict(extra="ignore")
+
+
+class BulkTrashActionRequest(BaseModel):
+    visitor_log_ids: List[int] = Field(default_factory=list)
+    model_config = ConfigDict(extra="ignore")
+
+
+class TrashedLearnerOut(BaseModel):
+    id: int
+    username: str
+    email: str
+    role: str = "student"
+    course_name: str = "No Course Selected"
+    is_verified: bool = False
+    xp: int = 0
+    level: int = 1
+    total_tasks_completed: int = 0
+    created_at: Optional[datetime] = None
+    deleted_at: Optional[datetime] = None
+    days_remaining: int = 30
+    retention_days: int = 30
+
+
+class TrashedVisitorLogOut(BaseModel):
+    id: int
+    user_id: Optional[int] = None
+    username: Optional[str] = None
+    visitor_fingerprint: Optional[str] = None
+    ip_hash: Optional[str] = None
+    is_authenticated: bool = False
+    path: Optional[str] = None
+    referrer: Optional[str] = None
+    visited_at: Optional[datetime] = None
+    deleted_at: Optional[datetime] = None
+    days_remaining: int = 30
+    retention_days: int = 30
+
+
+class TrashSummaryOut(BaseModel):
+    retention_days: int = 30
+    trashed_learners_count: int = 0
+    trashed_visitors_count: int = 0
+    total_trashed_count: int = 0
+    learners: List[TrashedLearnerOut] = Field(default_factory=list)
+    visitors: List[TrashedVisitorLogOut] = Field(default_factory=list)
+
+
+class RestoreRecordResponse(BaseModel):
+    status: str = "restored"
+    message: str
+    record_type: str
+    restored_id: int
+    email_or_identifier: str
+    source: str = "trash"  # "trash" | "cold_archive"
+
+
+class ArchiveNowResponse(BaseModel):
+    status: str = "archived"
+    message: str
+    archived_id: int
+    record_type: str
+    original_id: int
+    email_or_identifier: str
+    archived_at: Optional[datetime] = None
+
+
+class ArchivedRecordOut(BaseModel):
+    id: int
+    record_type: str
+    original_id: int
+    email_or_identifier: str
+    payload: Dict[str, Any] = Field(default_factory=dict)
+    deleted_at: Optional[datetime] = None
+    archived_at: Optional[datetime] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ColdArchiveListOut(BaseModel):
+    total_archived_count: int = 0
+    archived_learners_count: int = 0
+    archived_visitors_count: int = 0
+    retention_days: int = 30
+    records: List[ArchivedRecordOut] = Field(default_factory=list)
+
+
+class ArchiveCleanupRequest(BaseModel):
+    retention_days: Optional[int] = Field(default=None, ge=1, le=365)
+    model_config = ConfigDict(extra="ignore")
+
+
+class ArchiveCleanupResponse(BaseModel):
+    status: str = "completed"
+    retention_days: int = 30
+    cutoff_timestamp: datetime
+    archived_learners_count: int = 0
+    archived_visitors_count: int = 0
+    total_archived_count: int = 0
+    message: str
 
 
 # --- NKENNEAi Localized Translation Schemas ---
