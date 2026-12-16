@@ -225,11 +225,11 @@ export default function Signup() {
       <div className="login-panel">
         {/* Left copy panel */}
         <div className="login-copy">
-          <p className="eyebrow">EduMinds Platform</p>
-          <h1>Start your vocational journey.</h1>
+          <p className="eyebrow">EduMinds Vocational · Yenagoa, Bayelsa State, Nigeria</p>
+          <h1>Create your EduMinds Vocational account.</h1>
           <p className="lede">
-            Join learners worldwide building real skills through
-            expert-led video courses, hands-on practice, and instant AI feedback.
+            Enroll in practical vocational training with AI-guided learning roadmaps, hands-on
+            assessments, and professional certificates from EduMinds Vocational Venture.
           </p>
 
           {/* Feature highlights */}

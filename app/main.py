@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from dotenv import load_dotenv
 import shutil
 from fastapi import FastAPI, Depends, HTTPException, status, BackgroundTasks, Request, Header, Form, UploadFile, File
-from fastapi.responses import HTMLResponse, StreamingResponse, FileResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, StreamingResponse, FileResponse, PlainTextResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.routing import APIRoute
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
@@ -291,6 +291,51 @@ def health_check():
     Azure App Service uses this route to determine whether the container is alive.
     """
     return PlainTextResponse("OK")
+
+
+@app.get("/robots.txt", include_in_schema=False)
+def robots_txt():
+    """Serve search engine crawl rules pointing to the canonical sitemap."""
+    site_url = os.getenv("SITE_URL", "https://learneduminds.com").rstrip("/")
+    body = (
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Disallow: /admin\n"
+        "Disallow: /dashboard\n"
+        "Disallow: /api/\n\n"
+        f"Sitemap: {site_url}/sitemap.xml\n"
+    )
+    return PlainTextResponse(body)
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+def sitemap_xml():
+    """Serve XML sitemap for EduMinds Vocational public pages."""
+    site_url = os.getenv("SITE_URL", "https://learneduminds.com").rstrip("/")
+    today_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    public_routes = [
+        ("/", "weekly", "1.0"),
+        ("/signup", "weekly", "0.9"),
+        ("/recruiter", "weekly", "0.8"),
+        ("/showcase", "weekly", "0.8"),
+        ("/login", "monthly", "0.7"),
+    ]
+    url_entries = "\n".join(
+        f"  <url>\n"
+        f"    <loc>{site_url}{route_path}</loc>\n"
+        f"    <lastmod>{today_iso}</lastmod>\n"
+        f"    <changefreq>{freq}</changefreq>\n"
+        f"    <priority>{priority}</priority>\n"
+        f"  </url>"
+        for route_path, freq, priority in public_routes
+    )
+    xml_body = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f"{url_entries}\n"
+        "</urlset>\n"
+    )
+    return Response(content=xml_body, media_type="application/xml")
 
 
 templates = Jinja2Templates(directory="templates")

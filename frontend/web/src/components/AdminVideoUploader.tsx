@@ -540,11 +540,10 @@ export default function AdminVideoUploader({
           </label>
           <div className="grid grid-cols-2 gap-2">
             <label
-              className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer transition ${
-                item.sourceType === 'file'
-                  ? 'bg-amber-950/30 border-amber-500 text-amber-200 shadow-sm'
-                  : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
-              }`}
+              className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer transition ${item.sourceType === 'file'
+                ? 'bg-amber-950/30 border-amber-500 text-amber-200 shadow-sm'
+                : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                }`}
             >
               <input
                 type="radio"
@@ -559,11 +558,10 @@ export default function AdminVideoUploader({
             </label>
 
             <label
-              className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer transition ${
-                item.sourceType === 'youtube'
-                  ? 'bg-cyan-950/30 border-cyan-500 text-cyan-200 shadow-sm'
-                  : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
-              }`}
+              className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer transition ${item.sourceType === 'youtube'
+                ? 'bg-cyan-950/30 border-cyan-500 text-cyan-200 shadow-sm'
+                : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                }`}
             >
               <input
                 type="radio"
@@ -618,11 +616,10 @@ export default function AdminVideoUploader({
                 }}
               />
               <div
-                className={`px-4 py-2.5 rounded-xl border flex items-center justify-between text-xs transition ${
-                  item.file
-                    ? 'bg-amber-950/40 border-amber-500/50 text-amber-200'
-                    : 'bg-slate-950 border-dashed border-slate-700 hover:border-amber-500/60 text-slate-400'
-                }`}
+                className={`px-4 py-2.5 rounded-xl border flex items-center justify-between text-xs transition ${item.file
+                  ? 'bg-amber-950/40 border-amber-500/50 text-amber-200'
+                  : 'bg-slate-950 border-dashed border-slate-700 hover:border-amber-500/60 text-slate-400'
+                  }`}
               >
                 <div className="flex items-center gap-2 overflow-hidden truncate">
                   <Upload className="w-4 h-4 text-amber-400 shrink-0" />
@@ -710,11 +707,10 @@ export default function AdminVideoUploader({
         {/* Toast Alert */}
         {showToast && (
           <div
-            className={`p-3 border-b flex items-center justify-between text-xs animate-in fade-in ${
-              errorMessage
-                ? 'bg-rose-950/90 border-rose-500/40 text-rose-200'
-                : 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200'
-            }`}
+            className={`p-3 border-b flex items-center justify-between text-xs animate-in fade-in ${errorMessage
+              ? 'bg-rose-950/90 border-rose-500/40 text-rose-200'
+              : 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200'
+              }`}
           >
             <div className="flex items-center gap-2">
               {errorMessage ? (
@@ -733,9 +729,8 @@ export default function AdminVideoUploader({
         {/* Collapsible Header */}
         <div
           onClick={() => isCollapsible && setIsExpanded((prev) => !prev)}
-          className={`flex items-center justify-between px-4 py-3 bg-gradient-to-r from-amber-950/40 via-slate-900/90 to-slate-900/90 border-b border-amber-500/20 ${
-            isCollapsible ? 'cursor-pointer select-none hover:bg-amber-950/60 transition-colors' : ''
-          }`}
+          className={`flex items-center justify-between px-4 py-3 bg-gradient-to-r from-amber-950/40 via-slate-900/90 to-slate-900/90 border-b border-amber-500/20 ${isCollapsible ? 'cursor-pointer select-none hover:bg-amber-950/60 transition-colors' : ''
+            }`}
         >
           <div className="flex items-center gap-2.5 flex-wrap">
             <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-inner">
@@ -760,11 +755,10 @@ export default function AdminVideoUploader({
 
           <div className="flex items-center gap-2">
             <span
-              className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold ${
-                existingVideos.length > 0 || currentVideoUrl
-                  ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                  : 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
-              }`}
+              className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold ${existingVideos.length > 0 || currentVideoUrl
+                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                : 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                }`}
             >
               {existingVideos.length > 0 ? (
                 <>
@@ -843,11 +837,10 @@ export default function AdminVideoUploader({
                       type="button"
                       key={w}
                       onClick={() => handleSelectWeek(w)}
-                      className={`py-1 rounded-lg text-[11px] font-mono font-bold transition-all flex items-center justify-center ${
-                        weekNumber === w
-                          ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 shadow-md'
-                          : 'bg-slate-950/80 border border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
-                      }`}
+                      className={`py-1 rounded-lg text-[11px] font-mono font-bold transition-all flex items-center justify-center ${weekNumber === w
+                        ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 shadow-md'
+                        : 'bg-slate-950/80 border border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
+                        }`}
                     >
                       W{w}
                     </button>
@@ -945,11 +938,10 @@ export default function AdminVideoUploader({
                   {existingVideos.map((ch, idx) => (
                     <div
                       key={ch.id}
-                      className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition ${
-                        previewVideoItem?.id === ch.id
-                          ? 'bg-emerald-950/30 border-emerald-500/50'
-                          : 'bg-slate-900/90 border-slate-800 hover:border-slate-700'
-                      }`}
+                      className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition ${previewVideoItem?.id === ch.id
+                        ? 'bg-emerald-950/30 border-emerald-500/50'
+                        : 'bg-slate-900/90 border-slate-800 hover:border-slate-700'
+                        }`}
                     >
                       <div
                         className="flex items-center gap-2.5 overflow-hidden flex-1 cursor-pointer"
@@ -1022,10 +1014,10 @@ export default function AdminVideoUploader({
                   {(() => {
                     const resolvedPreview = resolveVideoSource(
                       previewVideoItem.video_url ||
-                        previewVideoItem.stream_url ||
-                        previewVideoItem.embed_url ||
-                        previewVideoItem.youtube_url ||
-                        ''
+                      previewVideoItem.stream_url ||
+                      previewVideoItem.embed_url ||
+                      previewVideoItem.youtube_url ||
+                      ''
                     )
                     if (resolvedPreview.type === 'iframe') {
                       return (
@@ -1066,11 +1058,10 @@ export default function AdminVideoUploader({
       {showToast && (
         <div className="fixed bottom-6 right-6 z-50 max-w-md animate-in fade-in slide-in-from-bottom-5 duration-300">
           <div
-            className={`flex items-start gap-3 p-4 rounded-2xl border shadow-2xl backdrop-blur-md ${
-              errorMessage
-                ? 'bg-rose-950/90 border-rose-500/40 text-rose-100'
-                : 'bg-emerald-950/90 border-emerald-500/40 text-emerald-100'
-            }`}
+            className={`flex items-start gap-3 p-4 rounded-2xl border shadow-2xl backdrop-blur-md ${errorMessage
+              ? 'bg-rose-950/90 border-rose-500/40 text-rose-100'
+              : 'bg-emerald-950/90 border-emerald-500/40 text-emerald-100'
+              }`}
           >
             {errorMessage ? (
               <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
@@ -1170,11 +1161,10 @@ export default function AdminVideoUploader({
                   type="button"
                   key={w}
                   onClick={() => handleSelectWeek(w)}
-                  className={`py-2 rounded-xl text-xs font-mono font-bold transition-all flex items-center justify-center gap-1 ${
-                    weekNumber === w
-                      ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 shadow-md shadow-amber-500/20'
-                      : 'bg-slate-950 border border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
-                  }`}
+                  className={`py-2 rounded-xl text-xs font-mono font-bold transition-all flex items-center justify-center gap-1 ${weekNumber === w
+                    ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 shadow-md shadow-amber-500/20'
+                    : 'bg-slate-950 border border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
+                    }`}
                 >
                   <span>W{w}</span>
                   {weekNumber === w && <Check className="w-3 h-3 stroke-[3]" />}
@@ -1276,11 +1266,10 @@ export default function AdminVideoUploader({
                 {existingVideos.map((ch, idx) => (
                   <div
                     key={ch.id}
-                    className={`p-3 rounded-2xl border flex items-center justify-between gap-3 transition ${
-                      previewVideoItem?.id === ch.id
-                        ? 'bg-emerald-950/30 border-emerald-500/50 shadow-md shadow-emerald-500/10'
-                        : 'bg-slate-950 border-slate-800 hover:border-slate-700'
-                    }`}
+                    className={`p-3 rounded-2xl border flex items-center justify-between gap-3 transition ${previewVideoItem?.id === ch.id
+                      ? 'bg-emerald-950/30 border-emerald-500/50 shadow-md shadow-emerald-500/10'
+                      : 'bg-slate-950 border-slate-800 hover:border-slate-700'
+                      }`}
                   >
                     <div
                       className="flex items-center gap-3 overflow-hidden flex-1 cursor-pointer"
@@ -1353,10 +1342,10 @@ export default function AdminVideoUploader({
                 {(() => {
                   const resolvedPreview = resolveVideoSource(
                     previewVideoItem.video_url ||
-                      previewVideoItem.stream_url ||
-                      previewVideoItem.embed_url ||
-                      previewVideoItem.youtube_url ||
-                      ''
+                    previewVideoItem.stream_url ||
+                    previewVideoItem.embed_url ||
+                    previewVideoItem.youtube_url ||
+                    ''
                   )
                   if (resolvedPreview.type === 'iframe') {
                     return (

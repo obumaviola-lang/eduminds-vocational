@@ -257,11 +257,12 @@ export default function Login({ onLoginSuccess }: LoginProps) {
     <section className="login-shell pb-24 sm:pb-12">
       <div className="login-panel">
         <div className="login-copy">
-          <p className="eyebrow">EduMinds Architecture</p>
-          <h1>Welcome back. Continue your journey.</h1>
+          <p className="eyebrow">EduMinds Vocational</p>
+          <h1>Sign in to EduMinds Vocational.</h1>
           <p className="lede">
-            Sign in to access vocational learning tracks, verify your NIPOST LGA postcode,
-            or oversee the EduMinds platform with strict role security.
+            Access your vocational courses, AI-guided learning roadmaps, practical assessments,
+            and certificates on EduMinds Vocational — built in Yenagoa, Bayelsa State, Nigeria by
+            EduMinds Vocational Venture.
           </p>
 
           <div className="signal-list" aria-hidden="true">
