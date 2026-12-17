@@ -907,3 +907,39 @@ class PracticalSubmission(Base):
 
     learner = relationship("User", foreign_keys=[user_id])
     reviewer = relationship("User", foreign_keys=[reviewed_by_id])
+
+
+class StudentSectionProgress(Base):
+    """Granular per-section, per-week progress & sequential lock persistence across all tracks.
+
+    Stores completed reading sections, sequential video parts, quiz pass status,
+    and active study seconds so refreshing the page or switching devices preserves
+    each learner's exact progress and unlocked week/module state.
+    """
+
+    __tablename__ = "student_section_progress"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "track_slug",
+            "week_number",
+            "section_id",
+            name="uq_student_section_progress_key",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    track_slug = Column(String(100), nullable=False, index=True)
+    skill_id = Column(Integer, nullable=True, index=True)
+    week_number = Column(Integer, nullable=False, index=True)
+    section_id = Column(String(120), nullable=False, index=True)
+    section_type = Column(String(40), nullable=False, default="section", server_default="section")
+    is_completed = Column(Boolean, nullable=False, default=True, server_default=expression.true())
+    score = Column(Float, nullable=True)
+    passed = Column(Boolean, nullable=False, default=False, server_default=expression.false())
+    active_seconds = Column(Integer, nullable=False, default=0, server_default="0")
+    completed_at = Column(DateTime(timezone=True), server_default=func.now(), default=lambda: datetime.now(timezone.utc), nullable=True)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=True)
+
+    user = relationship("User", foreign_keys=[user_id])

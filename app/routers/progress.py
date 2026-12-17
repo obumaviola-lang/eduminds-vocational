@@ -14,14 +14,20 @@ import logging
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import models, schemas
-from app.auth import get_current_user
+from app.auth import get_current_user, get_current_user_optional
 from app.database import get_db
+from app.services.curriculum_progress import (
+    assert_week_unlocked,
+    build_track_progress_state,
+    complete_section_with_lock_check,
+    resolve_track_slug_for_skill,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -112,6 +118,53 @@ class StudentProgressResponse(BaseModel):
     total_chapters: int
 
 
+# ── Sequential Progress Tracker & Strict Module/Week Locking Endpoints ───────
+
+
+@router.get(
+    "/track/{track_slug}/state",
+    response_model=schemas.TrackProgressStateOut,
+    summary="Get persisted section/module progress and sequential unlock state for a track",
+)
+def get_track_progress_state(
+    track_slug: str,
+    request: Request,
+    total_weeks: int = Query(8, ge=1, le=52),
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return every completed section ID, quiz pass status, and unlocked week for the authenticated learner."""
+    return build_track_progress_state(
+        db=db,
+        user=current_user,
+        track_slug=track_slug,
+        total_weeks=total_weeks,
+        request=request,
+    )
+
+
+@router.post(
+    "/track/{track_slug}/section/complete",
+    response_model=schemas.TrackProgressStateOut,
+    summary="Mark a section/video/quiz complete with strict sequential lock enforcement",
+)
+def complete_track_section(
+    track_slug: str,
+    payload: schemas.SectionCompleteRequest,
+    request: Request,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Persist section completion in PostgreSQL, enforce sequential section/week locks, and auto-unlock next week at 100%."""
+    return complete_section_with_lock_check(
+        db=db,
+        user=current_user,
+        track_slug=track_slug,
+        payload=payload,
+        request=request,
+    )
+
+
 @router.get("/{roadmap_id}", response_model=List[schemas.UserProgressOut])
 def get_roadmap_progress(
     roadmap_id: int,
@@ -165,6 +218,7 @@ def toggle_stage_completion(
 )
 def update_student_progress(
     payload: schemas.ProgressUpdateRequest,
+    request: Request,
     current_user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -181,9 +235,14 @@ def update_student_progress(
         chapter = db.query(models.VideoChapter).filter(models.VideoChapter.id == payload.chapter_id).first()
         if not chapter:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Chapter {payload.chapter_id} not found")
-        
+
         if skill_id is None:
             skill_id = chapter.vocational_skill_id
+
+        # Enforce sequential week lock for Student View (Founder/Admin preview bypasses)
+        if chapter.week_number and int(chapter.week_number) >= 2:
+            resolved_slug = resolve_track_slug_for_skill(db, skill_id)
+            assert_week_unlocked(db, current_user, resolved_slug, int(chapter.week_number), request=request)
 
         comp_state = True if payload.chapter_completed is None else bool(payload.chapter_completed)
         
@@ -423,12 +482,42 @@ def update_student_progress(
         "percentage for the course. Uses an in-memory store for now."
     ),
 )
-def submit_quiz(payload: QuizSubmitRequest):
-    """Record a student's quiz score and update their progress."""
-    student_id = payload.student_id
+def submit_quiz(
+    payload: QuizSubmitRequest,
+    request: Request,
+    current_user: Optional[models.User] = Depends(get_current_user_optional),
+    db: Session = Depends(get_db),
+):
+    """Record a student's quiz score, enforce sequential week locking, and persist to PostgreSQL."""
+    student_id = current_user.id if current_user else payload.student_id
     course_id = payload.course_id
     chapter_id = payload.chapter_id
     quiz_score = payload.quiz_score
+
+    # Enforce strict sequential week lock & persist quiz pass in PostgreSQL when authenticated
+    if current_user is not None:
+        resolved_slug = resolve_track_slug_for_skill(db, course_id)
+        if chapter_id >= 2:
+            assert_week_unlocked(db, current_user, resolved_slug, chapter_id, request=request)
+        try:
+            complete_section_with_lock_check(
+                db=db,
+                user=current_user,
+                track_slug=resolved_slug,
+                payload=schemas.SectionCompleteRequest(
+                    skill_id=course_id,
+                    week_number=max(1, chapter_id),
+                    section_id="quiz",
+                    section_type="quiz",
+                    score=quiz_score,
+                    passed=(quiz_score >= 75.0),
+                ),
+                request=request,
+            )
+        except HTTPException:
+            raise
+        except Exception as persist_exc:
+            logger.warning("Non-fatal: failed persisting quiz to StudentSectionProgress: %s", persist_exc)
 
     # ── Initialise nested dicts if needed ──────────────────────────────────
     if student_id not in _quiz_store:

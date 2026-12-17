@@ -13,7 +13,9 @@ import {
   ArrowLeft,
   Share2,
   Check,
+  Lock,
 } from 'lucide-react'
+import { SectionStatusBadge, type SectionStatus } from './StickyProgressTracker'
 import {
   getTrackDirectoryMeta,
   getStructuredTrackSyllabus,
@@ -27,6 +29,8 @@ import { exportTrackFullCurriculumPdf } from '../utils/pdfExportUtils'
 export interface TradeCurriculumOverviewProps {
   skill: VocationalSkill
   completedWeeks?: number[]
+  highestUnlockedWeek?: number
+  isFounderPreview?: boolean
   onSelectWeek: (weekNumber: number) => void
   onBackToDirectory: () => void
   onOpenPracticalWorkbench?: (weekNumber: number) => void
@@ -35,6 +39,8 @@ export interface TradeCurriculumOverviewProps {
 export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = ({
   skill,
   completedWeeks = [],
+  highestUnlockedWeek,
+  isFounderPreview = false,
   onSelectWeek,
   onBackToDirectory,
   onOpenPracticalWorkbench,
@@ -538,30 +544,47 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
 
             const sops = studyModule?.technicalSops || []
             const isExpanded = expandedWeek === weekNum
+            const effectiveUnlockedMax =
+              highestUnlockedWeek ??
+              Math.max(1, completedWeeks.length > 0 ? Math.max(...completedWeeks) + 1 : 1)
+            const isLocked = !isFounderPreview && weekNum > effectiveUnlockedMax
+            const weekStatus: SectionStatus = isCompleted
+              ? 'completed'
+              : isLocked
+              ? 'locked'
+              : 'in_progress'
 
             return (
               <div
                 key={weekNum}
                 style={{
                   borderRadius: '18px',
-                  background: isCompleted
+                  background: isLocked
+                    ? 'rgba(15, 23, 42, 0.42)'
+                    : isCompleted
                     ? 'rgba(6, 214, 160, 0.04)'
                     : 'rgba(15, 23, 42, 0.65)',
                   border: isCompleted
                     ? '1px solid rgba(6, 214, 160, 0.35)'
-                    : '1px solid rgba(255, 255, 255, 0.08)',
-                  boxShadow: '0 4px 20px rgba(0, 0, 0, 0.25)',
+                    : isLocked
+                    ? '1px dashed rgba(148, 163, 184, 0.25)'
+                    : '1px solid rgba(251, 191, 36, 0.3)',
+                  boxShadow: isLocked ? 'none' : '0 4px 20px rgba(0, 0, 0, 0.25)',
                   overflow: 'hidden',
                   transition: 'all 0.2s ease',
+                  opacity: isLocked ? 0.68 : 1,
                 }}
               >
                 {/* Week Header Row */}
                 <div
-                  onClick={(e) => handleTriggerSelectWeek(e, weekNum)}
+                  onClick={(e) => {
+                    if (!isLocked) handleTriggerSelectWeek(e, weekNum)
+                  }}
                   role="button"
-                  tabIndex={0}
+                  tabIndex={isLocked ? -1 : 0}
+                  aria-disabled={isLocked}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
+                    if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
                       e.preventDefault()
                       handleTriggerSelectWeek(e, weekNum)
                     }
@@ -572,12 +595,12 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     gap: '16px',
-                    cursor: 'pointer',
+                    cursor: isLocked ? 'not-allowed' : 'pointer',
                     flexWrap: 'wrap',
                     touchAction: 'manipulation',
                   }}
                   onMouseEnter={(e) => {
-                    e.currentTarget.style.background = 'rgba(255, 255, 255, 0.03)'
+                    if (!isLocked) e.currentTarget.style.background = 'rgba(255, 255, 255, 0.03)'
                   }}
                   onMouseLeave={(e) => {
                     e.currentTarget.style.background = 'transparent'
@@ -590,11 +613,15 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
                         width: '44px',
                         height: '44px',
                         borderRadius: '14px',
-                        background: isCompleted
+                        background: isLocked
+                          ? 'rgba(148, 163, 184, 0.14)'
+                          : isCompleted
                           ? 'rgba(6, 214, 160, 0.2)'
                           : `${meta.accentColor}18`,
-                        border: `1.5px solid ${isCompleted ? '#06d6a0' : meta.accentColor}`,
-                        color: isCompleted ? '#06d6a0' : meta.accentColor,
+                        border: `1.5px solid ${
+                          isLocked ? '#64748b' : isCompleted ? '#06d6a0' : meta.accentColor
+                        }`,
+                        color: isLocked ? '#94a3b8' : isCompleted ? '#06d6a0' : meta.accentColor,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -603,7 +630,7 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
                         flexShrink: 0,
                       }}
                     >
-                      {isCompleted ? <Check size={20} strokeWidth={3} /> : `W${weekNum}`}
+                      {isCompleted ? <Check size={20} strokeWidth={3} /> : isLocked ? <Lock size={18} /> : `W${weekNum}`}
                     </div>
 
                     <div style={{ flex: 1 }}>
@@ -614,26 +641,13 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
                             fontWeight: 800,
                             textTransform: 'uppercase',
                             letterSpacing: '0.06em',
-                            color: isCompleted ? '#06d6a0' : '#38bdf8',
+                            color: isLocked ? '#94a3b8' : isCompleted ? '#06d6a0' : '#38bdf8',
                           }}
                         >
                           Week {weekNum} of 8
                         </span>
 
-                        {isCompleted && (
-                          <span
-                            style={{
-                              fontSize: '0.68rem',
-                              fontWeight: 800,
-                              padding: '2px 8px',
-                              borderRadius: '10px',
-                              background: 'rgba(6, 214, 160, 0.15)',
-                              color: '#06d6a0',
-                            }}
-                          >
-                            Completed
-                          </span>
-                        )}
+                        <SectionStatusBadge status={weekStatus} compact />
                       </div>
 
                       <h3
@@ -722,25 +736,46 @@ export const TradeCurriculumOverview: React.FC<TradeCurriculumOverviewProps> = (
 
                     <button
                       type="button"
-                      onClick={(e) => handleTriggerSelectWeek(e, weekNum)}
+                      disabled={isLocked}
+                      onClick={(e) => {
+                        if (!isLocked) handleTriggerSelectWeek(e, weekNum)
+                      }}
+                      title={
+                        isLocked
+                          ? `Complete Week ${weekNum - 1} (100%) to unlock Week ${weekNum}`
+                          : `Enter Week ${weekNum} Lesson`
+                      }
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '6px',
                         padding: '8px 16px',
                         borderRadius: '10px',
-                        background: 'rgba(34, 211, 238, 0.14)',
-                        border: '1px solid rgba(34, 211, 238, 0.35)',
-                        color: '#22d3ee',
+                        background: isLocked
+                          ? 'rgba(148, 163, 184, 0.12)'
+                          : 'rgba(34, 211, 238, 0.14)',
+                        border: isLocked
+                          ? '1px solid rgba(148, 163, 184, 0.3)'
+                          : '1px solid rgba(34, 211, 238, 0.35)',
+                        color: isLocked ? '#94a3b8' : '#22d3ee',
                         fontSize: '0.82rem',
                         fontWeight: 800,
-                        cursor: 'pointer',
+                        cursor: isLocked ? 'not-allowed' : 'pointer',
                         whiteSpace: 'nowrap',
                         touchAction: 'manipulation',
                       }}
                     >
-                      <span>Enter Lesson</span>
-                      <ChevronRight size={14} />
+                      {isLocked ? (
+                        <>
+                          <Lock size={13} />
+                          <span>Locked</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Enter Lesson</span>
+                          <ChevronRight size={14} />
+                        </>
+                      )}
                     </button>
                   </div>
                 </div>

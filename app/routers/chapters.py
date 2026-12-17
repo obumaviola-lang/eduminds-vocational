@@ -6,10 +6,11 @@ import json
 import logging
 import re
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
 from app import auth, database, models, schemas
+from app.services.curriculum_progress import assert_week_unlocked, normalize_track_slug
 from app.services.video_transcoder import normalize_youtube_embed_url
 
 logger = logging.getLogger(__name__)
@@ -397,6 +398,7 @@ def _build_chapter_out(
 @router.get("/{skill_id}", response_model=List[schemas.VideoChapterOut])
 def list_chapters(
     skill_id: int,
+    request: Request,
     week_number: Optional[int] = Query(None, description="Optional week_number filter (1-8) for strict week isolation"),
     current_user: models.User = Depends(auth.get_current_user),
     db: Session = Depends(database.get_db),
@@ -405,6 +407,16 @@ def list_chapters(
     skill = db.query(models.VocationalSkill).filter(models.VocationalSkill.id == skill_id).first()
     if not skill:
         raise HTTPException(status_code=404, detail="Vocational skill not found")
+
+    # Enforce strict sequential week lock when a student directly queries a locked week (>= 2)
+    if week_number is not None and week_number >= 2:
+        assert_week_unlocked(
+            db=db,
+            user=current_user,
+            track_slug=normalize_track_slug(skill.title),
+            week_number=week_number,
+            request=request,
+        )
 
     completed_chapter_ids = {
         p.chapter_id

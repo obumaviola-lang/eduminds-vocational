@@ -22,7 +22,13 @@ import {
   Check,
   Video,
   Sparkles,
+  Lock,
 } from 'lucide-react'
+import {
+  SectionCountdownButton,
+  SectionStatusBadge,
+  type SectionStatus,
+} from './StickyProgressTracker'
 import type { StudyModuleData, ReadingSection } from '../data/studyModules/types'
 import { getAllStudyModulesForTrack } from '../data/studyModules'
 import { exportModuleAsPdf, exportTrackFullCurriculumPdf } from '../utils/pdfExportUtils'
@@ -53,6 +59,12 @@ interface StudyContentReaderProps {
   onOpenPractical?: (week: number) => void
   onJumpToVideoTimestamp?: (seconds: number) => void
   renderMarkdownCustom?: (markdown: string) => React.ReactNode
+  /** Sequential progress tracker: list of completed section IDs for the active week (e.g. ["reading-1"]). */
+  completedSectionIds?: string[]
+  /** When true (Founder/Admin View), all reading sections are previewable without sequential blocks. */
+  isFounderPreview?: boolean
+  /** Callback fired when a learner completes a reading section after the anti-skip countdown. */
+  onCompleteReadingSection?: (sectionId: string, elapsedSeconds: number) => void
 }
 
 /**
@@ -102,6 +114,9 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
   onOpenPractical,
   onJumpToVideoTimestamp,
   renderMarkdownCustom,
+  completedSectionIds,
+  isFounderPreview = false,
+  onCompleteReadingSection,
 }) => {
   const [fontSize, setFontSize] = useState<'sm' | 'base' | 'lg'>('base')
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false)
@@ -250,21 +265,45 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
   }
 
   const renderReadingSection = (reading: ReadingSection, totalReadings: number) => {
+    const sectionId = `reading-${reading.readingNumber}`
+    const prevSectionId = `reading-${reading.readingNumber - 1}`
+    const sequentialEnabled = Boolean(onCompleteReadingSection)
+    const completedSet = new Set(completedSectionIds || [])
+    const isCompleted = completedSet.has(sectionId)
+    const isPrevDone = reading.readingNumber <= 1 || completedSet.has(prevSectionId)
+    const isLocked = sequentialEnabled && !isFounderPreview && !isPrevDone
+    const sectionStatus: SectionStatus = isCompleted
+      ? 'completed'
+      : isLocked
+      ? 'locked'
+      : 'in_progress'
+
     return (
       <article
         key={reading.id}
+        id={`section-${sectionId}`}
         style={{
+          scrollMarginTop: '148px',
           padding: 'clamp(20px, 3.5vw, 30px)',
           borderRadius: '18px',
-          background: lowBandwidthMode ? '#0c1424' : 'linear-gradient(180deg, rgba(15, 23, 42, 0.95) 0%, rgba(10, 16, 30, 0.98) 100%)',
-          border: '1px solid rgba(56, 189, 248, 0.22)',
-          boxShadow: lowBandwidthMode ? 'none' : '0 12px 36px rgba(0,0,0,0.4)',
+          background: isLocked
+            ? 'rgba(12, 18, 30, 0.72)'
+            : lowBandwidthMode
+            ? '#0c1424'
+            : 'linear-gradient(180deg, rgba(15, 23, 42, 0.95) 0%, rgba(10, 16, 30, 0.98) 100%)',
+          border: isCompleted
+            ? '1px solid rgba(74, 222, 128, 0.4)'
+            : isLocked
+            ? '1px dashed rgba(148, 163, 184, 0.3)'
+            : '1px solid rgba(251, 191, 36, 0.35)',
+          boxShadow: lowBandwidthMode || isLocked ? 'none' : '0 12px 36px rgba(0,0,0,0.4)',
           display: 'flex',
           flexDirection: 'column',
           gap: '20px',
           width: '100%',
           boxSizing: 'border-box',
           overflow: 'hidden',
+          opacity: isLocked ? 0.72 : 1,
         }}
       >
         {/* Reading Header */}
@@ -284,7 +323,7 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
                   border: '1px solid rgba(56, 189, 248, 0.35)',
                 }}
               >
-                Reading {reading.readingNumber} of {totalReadings}
+                Module {reading.readingNumber} of {totalReadings}
               </span>
               <span
                 style={{
@@ -298,13 +337,14 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
                 <Clock size={13} style={{ color: '#38bdf8' }} />
                 {reading.estimatedTimeMinutes} min read
               </span>
+              {sequentialEnabled && <SectionStatusBadge status={sectionStatus} />}
             </div>
             <h3
               style={{
                 margin: 0,
                 fontSize: fontSize === 'sm' ? '1.18rem' : fontSize === 'lg' ? '1.45rem' : '1.3rem',
                 fontWeight: 900,
-                color: '#ffffff',
+                color: isLocked ? '#94a3b8' : '#ffffff',
                 lineHeight: 1.35,
                 letterSpacing: '-0.015em',
               }}
@@ -313,6 +353,46 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
             </h3>
           </div>
         </div>
+
+        {isLocked ? (
+          <div
+            style={{
+              padding: '28px 20px',
+              borderRadius: '14px',
+              background: 'rgba(15, 23, 42, 0.85)',
+              border: '1px solid rgba(148, 163, 184, 0.25)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              textAlign: 'center',
+              gap: '10px',
+            }}
+          >
+            <div
+              style={{
+                width: '44px',
+                height: '44px',
+                borderRadius: '12px',
+                background: 'rgba(148, 163, 184, 0.14)',
+                border: '1px solid rgba(148, 163, 184, 0.3)',
+                color: '#94a3b8',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Lock size={20} />
+            </div>
+            <div style={{ fontSize: '0.94rem', fontWeight: 800, color: '#cbd5e1' }}>
+              Module {reading.readingNumber} is Locked
+            </div>
+            <p style={{ margin: 0, maxWidth: '420px', fontSize: '0.82rem', color: '#94a3b8', lineHeight: 1.55 }}>
+              Complete <strong>Module {reading.readingNumber - 1}</strong> above and click{' '}
+              <strong>Mark Section Complete</strong> to unlock this section.
+            </p>
+          </div>
+        ) : (
+        <>
 
         {/* Card Content Grid: Side-by-Side on Desktop, Stacked on Mobile */}
         <div
@@ -536,6 +616,46 @@ export const StudyContentReader: React.FC<StudyContentReaderProps> = ({
               </p>
             </div>
           </div>
+        )}
+
+        {/* Per-Section Anti-Skip Completion Bar */}
+        {sequentialEnabled && onCompleteReadingSection && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '12px',
+              paddingTop: '14px',
+              borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+            }}
+          >
+            <span style={{ fontSize: '0.8rem', color: '#94a3b8', fontWeight: 600 }}>
+              {isCompleted
+                ? `Module ${reading.readingNumber} completed. Next section is unlocked.`
+                : `Finish reviewing Module ${reading.readingNumber} to unlock ${
+                    reading.readingNumber < totalReadings
+                      ? `Module ${reading.readingNumber + 1}`
+                      : 'the Video Demonstration'
+                  }.`}
+            </span>
+            <SectionCountdownButton
+              sectionKey={`${studyModule.id}:${sectionId}`}
+              isCompleted={isCompleted}
+              isLocked={isLocked}
+              isFounderPreview={isFounderPreview}
+              buttonLabel={
+                reading.readingNumber < totalReadings
+                  ? `Mark Module ${reading.readingNumber} Complete & Unlock Next`
+                  : `Mark Module ${reading.readingNumber} Complete`
+              }
+              completedLabel={`Module ${reading.readingNumber} Completed ✓`}
+              onComplete={(elapsed) => onCompleteReadingSection(sectionId, elapsed)}
+            />
+          </div>
+        )}
+        </>
         )}
       </article>
     )

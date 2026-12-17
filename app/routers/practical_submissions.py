@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 
 from app import auth, models, schemas
 from app.database import get_db
+from app.services.curriculum_progress import assert_week_unlocked, normalize_track_slug
 from app.services.practical_tasks import (
     MIN_PRACTICAL_WEEK,
     format_course_title,
@@ -233,6 +234,15 @@ async def create_practical_submission(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Either proof_url or an uploaded proof file is required.",
         )
+
+    # Enforce sequential week lock on practical submission (Founder/Admin preview bypasses)
+    assert_week_unlocked(
+        db=db,
+        user=current_user,
+        track_slug=normalize_track_slug(raw_course_slug),
+        week_number=raw_week_number,
+        request=request,
+    )
 
     canonical_slug = normalize_course_slug(raw_course_slug)
     task_cfg = get_practical_task_config(canonical_slug, raw_week_number)

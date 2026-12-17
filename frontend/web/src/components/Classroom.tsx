@@ -59,8 +59,22 @@ import {
   getUserTier,
   isExecutiveTier,
   isAdminOrOwner,
-  isActualExecutiveOrOwner,
 } from '../lib/auth'
+import { MIN_VIDEO_WATCH_PERCENT } from '../config/progressConfig'
+import {
+  fetchTrackProgressState,
+  loadLocalTrackProgress,
+  persistSectionCompletion,
+  saveLocalTrackProgress,
+  type TrackProgressState,
+} from '../services/curriculumProgressApi'
+import {
+  StickyProgressTracker,
+  SectionStatusBadge,
+  SectionCountdownButton,
+  type SectionStatus,
+  type TrackedSectionItem,
+} from './StickyProgressTracker'
 import { API_ORIGIN, normalizeSkillOption } from '../api/config'
 import {
   queueProgressUpdate,
@@ -596,6 +610,19 @@ export default function Classroom() {
   })
   const [founderBypass, setFounderBypass] = useState<boolean>(false)
 
+  // Persistent Sequential Progress & Locking State (Hydrated from FastAPI PostgreSQL)
+  const [trackProgressState, setTrackProgressState] = useState<TrackProgressState | null>(null)
+  const [completedSectionsByWeek, setCompletedSectionsByWeek] = useState<Record<string, string[]>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('eduminds_completed_sections_by_week') || '{}')
+    } catch {
+      return {}
+    }
+  })
+  const [videoWatchPercentMap, setVideoWatchPercentMap] = useState<Record<string, number>>({})
+  const [unlockToast, setUnlockToast] = useState<{ weekNumber: number; message: string } | null>(null)
+  const [lockWarningToast, setLockWarningToast] = useState<string | null>(null)
+
   // Quiz Engine State for Step 3
   const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({})
   const [quizSubmitted, setQuizSubmitted] = useState<boolean>(false)
@@ -666,7 +693,7 @@ export default function Classroom() {
 
   const [isAdminView, setIsAdminView] = useState<boolean>(() => {
     const tier = getUserTier()
-    return tier === 'founder' || isExecutiveTier() || isAdminOrOwner() || isActualExecutiveOrOwner()
+    return tier === 'founder' || isExecutiveTier() || isAdminOrOwner()
   })
   const [showAdminUploader, setShowAdminUploader] = useState<boolean>(false)
 
@@ -674,7 +701,7 @@ export default function Classroom() {
   useEffect(() => {
     function handleRoleChange() {
       const tier = getUserTier()
-      setIsAdminView(tier === 'founder' || isExecutiveTier() || isAdminOrOwner() || isActualExecutiveOrOwner())
+      setIsAdminView(tier === 'founder' || isExecutiveTier() || isAdminOrOwner())
     }
     window.addEventListener('eduminds:role-override-changed', handleRoleChange)
     window.addEventListener('eduminds:auth-changed', handleRoleChange)
@@ -685,6 +712,9 @@ export default function Classroom() {
       window.removeEventListener('storage', handleRoleChange)
     }
   }, [])
+
+  // Effective Founder Preview Mode: unrestricted in Founder/Admin View; strictly locked in Student View
+  const isFounderPreview = isAdminView || founderBypass
 
   const [celebrationCert, setCelebrationCert] = useState<CertificateInfo | null>(null)
   const [showCelebrationModal, setShowCelebrationModal] = useState(false)
@@ -1269,20 +1299,225 @@ export default function Classroom() {
     return videoParts[activeVideoPartIndex] || videoParts[0] || null
   }, [videoParts, activeVideoPartIndex])
 
-  // ── Step Completion Computations ─────────────────────────────────────────────
+  // ── Persistent Backend Progress Hydration & Sequential Lock Computations ──
+  useEffect(() => {
+    if (!trackSlug) return
+    let active = true
+
+    const applyServerState = (state: TrackProgressState) => {
+      if (!active) return
+      setTrackProgressState(state)
+
+      // Merge completed section IDs per week into local state for instant cross-device sync
+      setCompletedSectionsByWeek((prev) => {
+        const next = { ...prev }
+        Object.values(state.weeks || {}).forEach((wkState) => {
+          const wkKey = `${trackSlug}_w${wkState.week_number}`
+          const merged = Array.from(
+            new Set([...(next[wkKey] || []), ...(wkState.completed_section_ids || [])])
+          )
+          next[wkKey] = merged
+        })
+        try {
+          localStorage.setItem('eduminds_completed_sections_by_week', JSON.stringify(next))
+        } catch {
+          // ignore
+        }
+        return next
+      })
+
+      // Hydrate video parts & quiz scores from backend state
+      setCompletedVideoParts((prev) => {
+        const next = { ...prev }
+        Object.values(state.weeks || {}).forEach((wkState) => {
+          for (const sid of wkState.completed_section_ids || []) {
+            if (sid.startsWith('video-p')) {
+              const partNum = sid.replace('video-p', '')
+              next[`${trackSlug}_w${wkState.week_number}_p${partNum}`] = true
+            }
+          }
+        })
+        try {
+          localStorage.setItem('eduminds_completed_video_parts', JSON.stringify(next))
+        } catch {
+          // ignore
+        }
+        return next
+      })
+
+      setQuizScoreMap((prev) => {
+        const next = { ...prev }
+        Object.values(state.weeks || {}).forEach((wkState) => {
+          if (wkState.quiz_passed || wkState.quiz_score != null) {
+            const wkKey = `${trackSlug}_w${wkState.week_number}`
+            next[wkKey] = {
+              passed: Boolean(wkState.quiz_passed || next[wkKey]?.passed),
+              score: Math.max(Number(wkState.quiz_score || 0), Number(next[wkKey]?.score || 0)),
+            }
+          }
+        })
+        try {
+          localStorage.setItem('eduminds_quiz_score_map', JSON.stringify(next))
+        } catch {
+          // ignore
+        }
+        return next
+      })
+    }
+
+    const cached = loadLocalTrackProgress(trackSlug)
+    if (cached) applyServerState(cached)
+
+    void fetchTrackProgressState(trackSlug, availableWeeks.length || 8).then((fresh) => {
+      if (fresh) applyServerState(fresh)
+    })
+
+    return () => {
+      active = false
+    }
+  }, [trackSlug, availableWeeks.length, isAdminView])
+
+  // Compute completed weeks & strict sequential highest unlocked week
+  const completedWeeksList = useMemo<number[]>(() => {
+    const done = new Set<number>()
+    for (const wk of trackProgressState?.completed_weeks || []) {
+      done.add(Number(wk))
+    }
+    for (const ch of chapters) {
+      if (ch.is_completed && ch.week_number) {
+        done.add(Number(ch.week_number))
+      }
+    }
+    for (const wk of availableWeeks) {
+      const wkKey = `${trackSlug}_w${wk}`
+      if (quizScoreMap[wkKey]?.passed) {
+        done.add(wk)
+      }
+    }
+    return Array.from(done).sort((a, b) => a - b)
+  }, [trackProgressState, chapters, availableWeeks, trackSlug, quizScoreMap])
+
+  const highestUnlockedWeek = useMemo<number>(() => {
+    if (isFounderPreview) {
+      return availableWeeks.length > 0 ? Math.max(...availableWeeks) : 8
+    }
+    let highest = 1
+    for (const wk of availableWeeks) {
+      if (wk === 1) {
+        highest = Math.max(highest, 1)
+      } else if (completedWeeksList.includes(wk - 1)) {
+        highest = Math.max(highest, wk)
+      } else {
+        break
+      }
+    }
+    return highest
+  }, [isFounderPreview, availableWeeks, completedWeeksList])
+
+  const isWeekUnlocked = (wk: number): boolean => {
+    if (isFounderPreview) return true
+    if (wk <= 1) return true
+    return wk <= highestUnlockedWeek
+  }
+
+  // Guard direct URL access (?week=N) in Student View so students cannot skip locked weeks
+  useEffect(() => {
+    if (!isFounderPreview && selectedWeek > highestUnlockedWeek) {
+      setLockWarningToast(
+        `Week ${selectedWeek} is locked. Complete 100% of Week ${selectedWeek - 1} (all sections, video, and quiz) to unlock it.`
+      )
+      setSelectedWeek(highestUnlockedWeek)
+    }
+  }, [isFounderPreview, selectedWeek, highestUnlockedWeek])
+
+  // Auto-dismiss lock warning toast
+  useEffect(() => {
+    if (!lockWarningToast) return
+    const t = window.setTimeout(() => setLockWarningToast(null), 5500)
+    return () => window.clearTimeout(t)
+  }, [lockWarningToast])
+
+  // ── Step & Section Completion Computations (Single Source of Truth) ──────────
   const weekProgressKey = `${trackSlug}_w${selectedWeek}`
-  const isStep1Complete = Boolean(step1CompletedMap[weekProgressKey])
+
+  // Reading section IDs for the active week (e.g. Barbing Week 1 has reading-1..reading-5)
+  const readingSectionDefs = useMemo(() => {
+    if (activeStudyModule?.readings && activeStudyModule.readings.length > 0) {
+      return activeStudyModule.readings.map((r) => ({
+        id: `reading-${r.readingNumber}`,
+        label: `Module ${r.readingNumber}: ${r.title}`,
+        shortLabel: `Mod ${r.readingNumber}`,
+        domId: `section-reading-${r.readingNumber}`,
+        type: 'reading' as const,
+      }))
+    }
+    return [
+      {
+        id: 'reading-1',
+        label: `Week ${selectedWeek} Study Guide & SOPs`,
+        shortLabel: 'Reading',
+        domId: 'section-reading',
+        type: 'reading' as const,
+      },
+    ]
+  }, [activeStudyModule, selectedWeek])
+
+  const activeWeekCompletedSectionIds = useMemo<string[]>(() => {
+    const set = new Set<string>(completedSectionsByWeek[weekProgressKey] || [])
+    const serverWk = trackProgressState?.weeks?.[String(selectedWeek)]
+    if (serverWk?.completed_section_ids) {
+      for (const id of serverWk.completed_section_ids) set.add(id)
+    }
+    if (step1CompletedMap[weekProgressKey]) {
+      for (const r of readingSectionDefs) set.add(r.id)
+    }
+    videoParts.forEach((part) => {
+      if (completedVideoParts[`${trackSlug}_w${selectedWeek}_p${part.partNumber}`]) {
+        set.add(`video-p${part.partNumber}`)
+      }
+    })
+    if (quizScoreMap[weekProgressKey]?.passed) {
+      set.add('quiz')
+    }
+    return Array.from(set)
+  }, [
+    completedSectionsByWeek,
+    weekProgressKey,
+    trackProgressState,
+    selectedWeek,
+    step1CompletedMap,
+    readingSectionDefs,
+    videoParts,
+    completedVideoParts,
+    trackSlug,
+    quizScoreMap,
+  ])
+
+  const completedSectionSet = useMemo(
+    () => new Set<string>(activeWeekCompletedSectionIds),
+    [activeWeekCompletedSectionIds]
+  )
+
+  const areAllReadingSectionsComplete = useMemo(
+    () => readingSectionDefs.every((r) => completedSectionSet.has(r.id)),
+    [readingSectionDefs, completedSectionSet]
+  )
+
+  const isStep1Complete = areAllReadingSectionsComplete
 
   // Sequential video completion check
   const isVideoPartCompleted = (partIndex: number): boolean => {
     const part = videoParts[partIndex]
     if (!part) return false
     const key = `${trackSlug}_w${selectedWeek}_p${part.partNumber}`
-    return Boolean(completedVideoParts[key])
+    return Boolean(completedVideoParts[key] || completedSectionSet.has(`video-p${part.partNumber}`))
   }
 
+  const isVideoSectionLocked = !isFounderPreview && !areAllReadingSectionsComplete
+
   const isVideoPartUnlocked = (partIndex: number): boolean => {
-    if (isAdminView || founderBypass) return true
+    if (isFounderPreview) return true
+    if (isVideoSectionLocked) return false
     if (partIndex === 0) return true
     // Part N is unlocked ONLY if Part N-1 is completed
     return isVideoPartCompleted(partIndex - 1)
@@ -1291,13 +1526,138 @@ export default function Classroom() {
   const areAllVideoPartsComplete = useMemo(() => {
     if (videoParts.length === 0) return true
     return videoParts.every((_, idx) => isVideoPartCompleted(idx))
-  }, [videoParts, completedVideoParts, trackSlug, selectedWeek])
+  }, [videoParts, completedVideoParts, completedSectionSet, trackSlug, selectedWeek])
 
-  const isStep2Complete = areAllVideoPartsComplete
+  const isStep2Complete = areAllReadingSectionsComplete && areAllVideoPartsComplete
+
+  const isQuizSectionLocked = !isFounderPreview && (!areAllReadingSectionsComplete || !areAllVideoPartsComplete)
 
   const savedQuizResult = quizScoreMap[weekProgressKey]
-  const isStep3Complete = Boolean(savedQuizResult?.passed)
+  const isStep3Complete = Boolean(savedQuizResult?.passed || completedSectionSet.has('quiz'))
   const isStep4Complete = isStep3Complete // Badge is unlocked instantly when Step 3 is passed
+
+  // Ordered sections list powering the Sticky Progress Tracker & Backend Sequential Enforcement
+  const trackedWeekSections = useMemo<TrackedSectionItem[]>(() => {
+    const rawItems: Array<{
+      id: string
+      label: string
+      shortLabel: string
+      domId: string
+      type: 'reading' | 'video' | 'quiz' | 'module'
+    }> = [
+      ...readingSectionDefs,
+      ...videoParts.map((part) => ({
+        id: `video-p${part.partNumber}`,
+        label: videoParts.length > 1 ? `Video Part ${part.partNumber}: ${part.title}` : `Video: ${part.title}`,
+        shortLabel: videoParts.length > 1 ? `Video ${part.partNumber}` : 'Video',
+        domId: 'section-video',
+        type: 'video' as const,
+      })),
+      {
+        id: 'quiz',
+        label: `Week ${selectedWeek} Quiz Assessment`,
+        shortLabel: 'Quiz',
+        domId: 'section-quiz',
+        type: 'quiz' as const,
+      },
+    ]
+
+    let previousCompleted = true
+    return rawItems.map((item) => {
+      const done = completedSectionSet.has(item.id)
+      const unlocked = isFounderPreview || previousCompleted
+      const status: SectionStatus = done ? 'completed' : unlocked ? 'in_progress' : 'locked'
+      previousCompleted = done
+      return { ...item, status }
+    })
+  }, [readingSectionDefs, videoParts, selectedWeek, completedSectionSet, isFounderPreview])
+
+  const orderedWeekSectionIds = useMemo(
+    () => trackedWeekSections.map((s) => s.id),
+    [trackedWeekSections]
+  )
+
+  const completedTrackedSectionsCount = useMemo(
+    () => trackedWeekSections.filter((s) => s.status === 'completed').length,
+    [trackedWeekSections]
+  )
+
+  const step1Status: SectionStatus = isStep1Complete ? 'completed' : 'in_progress'
+  const step2Status: SectionStatus = isStep2Complete
+    ? 'completed'
+    : isVideoSectionLocked
+    ? 'locked'
+    : 'in_progress'
+  const step3Status: SectionStatus = isStep3Complete
+    ? 'completed'
+    : isQuizSectionLocked
+    ? 'locked'
+    : 'in_progress'
+  const step4Status: SectionStatus = isStep4Complete ? 'completed' : 'locked'
+
+  // Unified handler to mark any Reading, Video, or Quiz section complete + sync to FastAPI PostgreSQL
+  const handleCompleteTrackedSection = async (
+    sectionId: string,
+    sectionType: 'reading' | 'video' | 'quiz' | 'module',
+    activeSeconds = 0,
+    score?: number,
+    passed?: boolean
+  ) => {
+    const wasWeekAlreadyDone = completedWeeksList.includes(selectedWeek)
+
+    // Optimistic local state update so StickyProgressTracker updates immediately
+    const shouldMarkDone = sectionType !== 'quiz' || Boolean(passed)
+    if (shouldMarkDone) {
+      setCompletedSectionsByWeek((prev) => {
+        const cur = prev[weekProgressKey] || []
+        if (cur.includes(sectionId)) return prev
+        const next = { ...prev, [weekProgressKey]: [...cur, sectionId] }
+        try {
+          localStorage.setItem('eduminds_completed_sections_by_week', JSON.stringify(next))
+        } catch {
+          // ignore
+        }
+        return next
+      })
+    }
+
+    // Persist to FastAPI PostgreSQL with strict sequential lock check
+    const result = await persistSectionCompletion(trackSlug, {
+      skill_id: selectedSkillId,
+      week_number: selectedWeek,
+      section_id: sectionId,
+      section_type: sectionType,
+      ordered_section_ids: orderedWeekSectionIds,
+      active_seconds: activeSeconds,
+      score,
+      passed,
+      total_weeks: availableWeeks.length || 8,
+    })
+
+    if (result.ok) {
+      setTrackProgressState(result.state)
+      saveLocalTrackProgress(trackSlug, result.state)
+      if (result.state.newly_unlocked_week) {
+        setUnlockToast({
+          weekNumber: result.state.newly_unlocked_week,
+          message: `Week ${result.state.newly_unlocked_week} Unlocked!`,
+        })
+      }
+    } else if (result.error && result.error.toLowerCase().includes('locked')) {
+      setLockWarningToast(result.error)
+      return
+    } else if (
+      sectionType === 'quiz' &&
+      passed &&
+      !wasWeekAlreadyDone &&
+      selectedWeek < (availableWeeks.length || 8)
+    ) {
+      setUnlockToast({
+        weekNumber: selectedWeek + 1,
+        message: `Week ${selectedWeek + 1} Unlocked!`,
+      })
+    }
+  }
 
   function mapToTrackKey(name?: string): ProgressTrackKey {
     const n = (name || '').toLowerCase()
@@ -1406,20 +1766,21 @@ export default function Classroom() {
   }
 
   // Complete Step 1 & Advance to Step 2
-  const handleCompleteStep1 = () => {
+  const handleCompleteStep1 = (elapsedSeconds = 0) => {
     setStep1CompletedMap((prev) => {
       const next = { ...prev, [weekProgressKey]: true }
       localStorage.setItem('eduminds_step1_completed_map', JSON.stringify(next))
       return next
     })
+    void handleCompleteTrackedSection('reading-1', 'reading', elapsedSeconds)
     setActiveStep(2)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    scrollToSection('section-video', 2)
   }
 
   // Complete a Video Part in Step 2
   // When autoAdvance === false (manual "Mark Part Completed" button click), only mark the part completed
   // without switching activeVideoPartIndex or interrupting a currently playing video.
-  const handleCompleteVideoPart = (partIndex: number, autoAdvance = false) => {
+  const handleCompleteVideoPart = (partIndex: number, autoAdvance = false, elapsedSeconds = 0) => {
     const part = videoParts[partIndex]
     if (!part) return
     const key = `${trackSlug}_w${selectedWeek}_p${part.partNumber}`
@@ -1430,6 +1791,8 @@ export default function Classroom() {
       localStorage.setItem('eduminds_completed_video_parts', JSON.stringify(next))
       return next
     })
+
+    void handleCompleteTrackedSection(`video-p${part.partNumber}`, 'video', elapsedSeconds)
 
     if (autoAdvance) {
       // Triggered by onEnded: advance to the next video in upload order and auto-play it
@@ -1477,6 +1840,9 @@ export default function Classroom() {
       localStorage.setItem('eduminds_quiz_score_map', JSON.stringify(next))
       return next
     })
+
+    // Persist quiz outcome to backend sequential progress store (auto-unlocks Week N+1 at 100%)
+    await handleCompleteTrackedSection('quiz', 'quiz', 0, calculatedScore, isPass)
 
     if (isPass) {
       // Persist unlocked badge to global badges registry
@@ -1711,8 +2077,16 @@ export default function Classroom() {
         /* ── IMMERSIVE 8-WEEK TRADE CURRICULUM OVERVIEW ── */
         <TradeCurriculumOverview
           skill={selectedSkill}
-          completedWeeks={chapters.filter((c) => c.is_completed).map((c) => c.week_number || 1)}
+          completedWeeks={completedWeeksList}
+          highestUnlockedWeek={highestUnlockedWeek}
+          isFounderPreview={isFounderPreview}
           onSelectWeek={(wk) => {
+            if (!isWeekUnlocked(wk)) {
+              setLockWarningToast(
+                `Week ${wk} is locked. Complete 100% of Week ${wk - 1} to unlock it.`
+              )
+              return
+            }
             setSelectedWeek(wk)
             setViewMode('lesson-content')
             setActiveStep(1)
@@ -1921,19 +2295,32 @@ export default function Classroom() {
 
                   {availableWeeks.map((wk) => {
                     const isActive = wk === selectedWeek
-                    const ch = chapters.find((c) => c.week_number === wk)
-                    const isDone = ch?.is_completed || quizScoreMap[`${trackSlug}_w${wk}`]?.passed
+                    const isDone = completedWeeksList.includes(wk)
+                    const isLocked = !isWeekUnlocked(wk)
                     const title = getWeekTitle(wk)
 
                     return (
                       <button
                         key={wk}
+                        type="button"
+                        disabled={isLocked}
                         onClick={() => {
+                          if (isLocked) {
+                            setLockWarningToast(
+                              `Week ${wk} is locked. Complete 100% of Week ${wk - 1} to unlock it.`
+                            )
+                            return
+                          }
                           setSelectedWeek(wk)
                           setViewMode('lesson-content')
                           setActiveStep(1)
                           if (isMobile) setSidebarOpen(false)
                         }}
+                        title={
+                          isLocked
+                            ? `Locked: Complete 100% of Week ${wk - 1} to unlock Week ${wk}`
+                            : `Week ${wk}: ${title}`
+                        }
                         style={{
                           display: 'flex',
                           alignItems: 'flex-start',
@@ -1942,19 +2329,28 @@ export default function Classroom() {
                           borderRadius: '12px',
                           border: `1px solid ${
                             isActive
-                              ? 'rgba(34,211,238,0.5)'
+                              ? 'rgba(251,191,36,0.55)'
                               : isDone
-                              ? 'rgba(34,197,94,0.3)'
+                              ? 'rgba(34,197,94,0.35)'
+                              : isLocked
+                              ? 'rgba(148,163,184,0.12)'
                               : 'transparent'
                           }`,
                           background: isActive
-                            ? 'rgba(34,211,238,0.12)'
+                            ? 'rgba(245,158,11,0.14)'
                             : isDone
-                            ? 'rgba(34,197,94,0.06)'
+                            ? 'rgba(34,197,94,0.08)'
                             : 'rgba(255,255,255,0.02)',
-                          color: isActive ? '#22d3ee' : isDone ? '#4ade80' : 'rgba(244,239,228,0.75)',
+                          color: isLocked
+                            ? '#64748b'
+                            : isActive
+                            ? '#fde68a'
+                            : isDone
+                            ? '#4ade80'
+                            : 'rgba(244,239,228,0.75)',
                           textAlign: 'left',
-                          cursor: 'pointer',
+                          cursor: isLocked ? 'not-allowed' : 'pointer',
+                          opacity: isLocked ? 0.55 : 1,
                           transition: 'all 0.15s ease',
                           width: '100%',
                         }}
@@ -1964,12 +2360,14 @@ export default function Classroom() {
                             width: '24px',
                             height: '24px',
                             borderRadius: '8px',
-                            background: isActive
-                              ? '#22d3ee'
+                            background: isLocked
+                              ? 'rgba(148,163,184,0.16)'
                               : isDone
                               ? '#4ade80'
+                              : isActive
+                              ? '#fbbf24'
                               : 'rgba(255,255,255,0.08)',
-                            color: isActive || isDone ? '#060d13' : '#f4efe4',
+                            color: isLocked ? '#94a3b8' : isActive || isDone ? '#060d13' : '#f4efe4',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -1979,7 +2377,7 @@ export default function Classroom() {
                             marginTop: '1px',
                           }}
                         >
-                          {isDone ? <Check size={14} strokeWidth={3} /> : wk}
+                          {isDone ? <Check size={14} strokeWidth={3} /> : isLocked ? <Lock size={12} /> : wk}
                         </div>
 
                         <div style={{ flex: 1, minWidth: 0 }}>
@@ -1987,11 +2385,19 @@ export default function Classroom() {
                             <div style={{ fontSize: '0.78rem', fontWeight: isActive ? 800 : 600, color: isActive ? '#f8fafc' : 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               Week {wk}
                             </div>
-                            {isDone && (
+                            {isDone ? (
                               <span style={{ fontSize: '0.64rem', color: '#4ade80', fontWeight: 800 }}>
-                                ✓ Passed
+                                Completed ✓
                               </span>
-                            )}
+                            ) : isLocked ? (
+                              <span style={{ fontSize: '0.64rem', color: '#94a3b8', fontWeight: 700 }}>
+                                Locked 🔒
+                              </span>
+                            ) : isActive ? (
+                              <span style={{ fontSize: '0.64rem', color: '#fbbf24', fontWeight: 800 }}>
+                                In Progress
+                              </span>
+                            ) : null}
                           </div>
                           <div style={{ fontSize: '0.72rem', color: 'rgba(244,239,228,0.6)', lineHeight: 1.3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '2px' }}>
                             {title}
@@ -2075,7 +2481,8 @@ export default function Classroom() {
                 position: 'sticky',
                 top: 0,
                 zIndex: 30,
-                background: 'rgba(6, 13, 19, 0.96)',
+                minHeight: '52px',
+                background: 'rgba(6, 13, 19, 0.98)',
                 backdropFilter: 'blur(16px)',
                 borderBottom: '1px solid rgba(244, 239, 228, 0.08)',
                 padding: '10px 18px',
@@ -2215,19 +2622,39 @@ export default function Classroom() {
               </div>
             </div>
 
-            {/* ── UNIFIED LINEAR FLOW NAVIGATION & PROGRESS HEADER BAR ── */}
+            {/* ── BOLD STICKY PROGRESS TRACKER (PINNED BELOW TOP NAV BAR) ── */}
+            <StickyProgressTracker
+              trackTitle={selectedSkill?.title || 'Vocational Track'}
+              weekNumber={selectedWeek}
+              totalWeeks={availableWeeks.length}
+              completedWeeksCount={completedWeeksList.length}
+              completedSectionsCount={completedTrackedSectionsCount}
+              totalSectionsCount={trackedWeekSections.length}
+              sections={trackedWeekSections}
+              isFounderPreview={isFounderPreview}
+              topOffsetPx={52}
+              onSelectSection={(sec) => {
+                if (sec.type === 'video') {
+                  const pMatch = sec.id.match(/^video-p(\d+)$/)
+                  if (pMatch) setActiveVideoPartIndex(Math.max(0, Number(pMatch[1]) - 1))
+                  scrollToSection('section-video', 2)
+                } else if (sec.type === 'quiz') {
+                  scrollToSection('section-quiz', 3)
+                } else {
+                  scrollToSection(sec.domId, 1)
+                }
+              }}
+            />
+
+            {/* ── 4-STEP MODULE FLOW OVERVIEW STRIP (WITH SEQUENTIAL LOCKS) ── */}
             <div
               style={{
-                background: 'rgba(12, 22, 32, 0.98)',
-                borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-                padding: '12px 18px',
+                background: 'rgba(12, 22, 32, 0.72)',
+                borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
+                padding: '10px 18px',
                 display: 'grid',
                 gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
                 gap: '10px',
-                position: 'sticky',
-                top: 0,
-                zIndex: 30,
-                backdropFilter: 'blur(10px)',
               }}
             >
               {/* Step 1 Jump Nav */}
@@ -2240,9 +2667,9 @@ export default function Classroom() {
                   gap: '10px',
                   padding: '10px 14px',
                   borderRadius: '12px',
-                  border: activeStep === 1 ? '1px solid #22d3ee' : isStep1Complete ? '1px solid rgba(34,197,94,0.4)' : '1px solid rgba(255,255,255,0.08)',
-                  background: activeStep === 1 ? 'rgba(34,211,238,0.16)' : isStep1Complete ? 'rgba(34,197,94,0.08)' : 'rgba(255,255,255,0.02)',
-                  color: activeStep === 1 ? '#22d3ee' : isStep1Complete ? '#4ade80' : 'rgba(244,239,228,0.7)',
+                  border: activeStep === 1 ? '1px solid #fbbf24' : isStep1Complete ? '1px solid rgba(34,197,94,0.45)' : '1px solid rgba(255,255,255,0.08)',
+                  background: activeStep === 1 ? 'rgba(245,158,11,0.14)' : isStep1Complete ? 'rgba(34,197,94,0.08)' : 'rgba(255,255,255,0.02)',
+                  color: activeStep === 1 ? '#fde68a' : isStep1Complete ? '#4ade80' : 'rgba(244,239,228,0.7)',
                   cursor: 'pointer',
                   textAlign: 'left',
                   transition: 'all 0.15s ease',
@@ -2253,8 +2680,8 @@ export default function Classroom() {
                     width: '28px',
                     height: '28px',
                     borderRadius: '8px',
-                    background: isStep1Complete ? '#4ade80' : activeStep === 1 ? '#22d3ee' : 'rgba(255,255,255,0.08)',
-                    color: isStep1Complete || activeStep === 1 ? '#060d13' : '#f4efe4',
+                    background: isStep1Complete ? '#4ade80' : '#fbbf24',
+                    color: '#060d13',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -2265,11 +2692,12 @@ export default function Classroom() {
                 >
                   {isStep1Complete ? <Check size={16} strokeWidth={3.5} /> : '1'}
                 </div>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.8, fontWeight: 700 }}>
-                    Step 1
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                    <span style={{ fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.85, fontWeight: 700 }}>Step 1</span>
+                    <SectionStatusBadge status={step1Status} compact />
                   </div>
-                  <div style={{ fontSize: '0.84rem', fontWeight: 800, color: activeStep === 1 ? '#fff' : 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <div style={{ fontSize: '0.82rem', fontWeight: 800, color: activeStep === 1 ? '#fff' : 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '2px' }}>
                     1. Reading &amp; SOPs
                   </div>
                 </div>
@@ -2278,17 +2706,22 @@ export default function Classroom() {
               {/* Step 2 Jump Nav */}
               <button
                 type="button"
-                onClick={() => scrollToSection('section-video', 2)}
+                disabled={isVideoSectionLocked}
+                onClick={() => {
+                  if (!isVideoSectionLocked) scrollToSection('section-video', 2)
+                }}
+                title={isVideoSectionLocked ? 'Complete all Reading sections first to unlock Video' : 'Jump to Video Demonstration'}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: '10px',
                   padding: '10px 14px',
                   borderRadius: '12px',
-                  border: activeStep === 2 ? '1px solid #06d6a0' : isStep2Complete ? '1px solid rgba(34,197,94,0.4)' : '1px solid rgba(255,255,255,0.08)',
-                  background: activeStep === 2 ? 'rgba(6,214,160,0.16)' : isStep2Complete ? 'rgba(34,197,94,0.08)' : 'rgba(255,255,255,0.02)',
-                  color: activeStep === 2 ? '#06d6a0' : isStep2Complete ? '#4ade80' : 'rgba(244,239,228,0.7)',
-                  cursor: 'pointer',
+                  border: isVideoSectionLocked ? '1px dashed rgba(148,163,184,0.25)' : activeStep === 2 ? '1px solid #fbbf24' : isStep2Complete ? '1px solid rgba(34,197,94,0.45)' : '1px solid rgba(255,255,255,0.08)',
+                  background: isVideoSectionLocked ? 'rgba(148,163,184,0.06)' : activeStep === 2 ? 'rgba(245,158,11,0.14)' : isStep2Complete ? 'rgba(34,197,94,0.08)' : 'rgba(255,255,255,0.02)',
+                  color: isVideoSectionLocked ? '#94a3b8' : activeStep === 2 ? '#fde68a' : isStep2Complete ? '#4ade80' : 'rgba(244,239,228,0.7)',
+                  cursor: isVideoSectionLocked ? 'not-allowed' : 'pointer',
+                  opacity: isVideoSectionLocked ? 0.6 : 1,
                   textAlign: 'left',
                   transition: 'all 0.15s ease',
                 }}
@@ -2298,8 +2731,8 @@ export default function Classroom() {
                     width: '28px',
                     height: '28px',
                     borderRadius: '8px',
-                    background: isStep2Complete ? '#4ade80' : activeStep === 2 ? '#06d6a0' : 'rgba(255,255,255,0.08)',
-                    color: isStep2Complete || activeStep === 2 ? '#060d13' : '#f4efe4',
+                    background: isStep2Complete ? '#4ade80' : isVideoSectionLocked ? 'rgba(148,163,184,0.2)' : '#fbbf24',
+                    color: isVideoSectionLocked ? '#94a3b8' : '#060d13',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -2308,13 +2741,14 @@ export default function Classroom() {
                     flexShrink: 0,
                   }}
                 >
-                  {isStep2Complete ? <Check size={16} strokeWidth={3.5} /> : '2'}
+                  {isStep2Complete ? <Check size={16} strokeWidth={3.5} /> : isVideoSectionLocked ? <Lock size={14} /> : '2'}
                 </div>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.8, fontWeight: 700 }}>
-                    Step 2
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                    <span style={{ fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.85, fontWeight: 700 }}>Step 2</span>
+                    <SectionStatusBadge status={step2Status} compact />
                   </div>
-                  <div style={{ fontSize: '0.84rem', fontWeight: 800, color: activeStep === 2 ? '#fff' : 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <div style={{ fontSize: '0.82rem', fontWeight: 800, color: activeStep === 2 && !isVideoSectionLocked ? '#fff' : 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '2px' }}>
                     2. Video Demonstration
                   </div>
                 </div>
@@ -2323,17 +2757,22 @@ export default function Classroom() {
               {/* Step 3 Jump Nav */}
               <button
                 type="button"
-                onClick={() => scrollToSection('section-quiz', 3)}
+                disabled={isQuizSectionLocked}
+                onClick={() => {
+                  if (!isQuizSectionLocked) scrollToSection('section-quiz', 3)
+                }}
+                title={isQuizSectionLocked ? 'Complete Reading and Video first to unlock the Quiz' : 'Jump to Summary Assessment'}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: '10px',
                   padding: '10px 14px',
                   borderRadius: '12px',
-                  border: activeStep === 3 ? '1px solid #38bdf8' : isStep3Complete ? '1px solid rgba(34,197,94,0.4)' : '1px solid rgba(255,255,255,0.08)',
-                  background: activeStep === 3 ? 'rgba(56,189,248,0.16)' : isStep3Complete ? 'rgba(34,197,94,0.08)' : 'rgba(255,255,255,0.02)',
-                  color: activeStep === 3 ? '#38bdf8' : isStep3Complete ? '#4ade80' : 'rgba(244,239,228,0.7)',
-                  cursor: 'pointer',
+                  border: isQuizSectionLocked ? '1px dashed rgba(148,163,184,0.25)' : activeStep === 3 ? '1px solid #fbbf24' : isStep3Complete ? '1px solid rgba(34,197,94,0.45)' : '1px solid rgba(255,255,255,0.08)',
+                  background: isQuizSectionLocked ? 'rgba(148,163,184,0.06)' : activeStep === 3 ? 'rgba(245,158,11,0.14)' : isStep3Complete ? 'rgba(34,197,94,0.08)' : 'rgba(255,255,255,0.02)',
+                  color: isQuizSectionLocked ? '#94a3b8' : activeStep === 3 ? '#fde68a' : isStep3Complete ? '#4ade80' : 'rgba(244,239,228,0.7)',
+                  cursor: isQuizSectionLocked ? 'not-allowed' : 'pointer',
+                  opacity: isQuizSectionLocked ? 0.6 : 1,
                   textAlign: 'left',
                   transition: 'all 0.15s ease',
                 }}
@@ -2343,8 +2782,8 @@ export default function Classroom() {
                     width: '28px',
                     height: '28px',
                     borderRadius: '8px',
-                    background: isStep3Complete ? '#4ade80' : activeStep === 3 ? '#38bdf8' : 'rgba(255,255,255,0.08)',
-                    color: isStep3Complete || activeStep === 3 ? '#060d13' : '#f4efe4',
+                    background: isStep3Complete ? '#4ade80' : isQuizSectionLocked ? 'rgba(148,163,184,0.2)' : '#fbbf24',
+                    color: isQuizSectionLocked ? '#94a3b8' : '#060d13',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -2353,13 +2792,14 @@ export default function Classroom() {
                     flexShrink: 0,
                   }}
                 >
-                  {isStep3Complete ? <Check size={16} strokeWidth={3.5} /> : '3'}
+                  {isStep3Complete ? <Check size={16} strokeWidth={3.5} /> : isQuizSectionLocked ? <Lock size={14} /> : '3'}
                 </div>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.8, fontWeight: 700 }}>
-                    Step 3
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                    <span style={{ fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.85, fontWeight: 700 }}>Step 3</span>
+                    <SectionStatusBadge status={step3Status} compact />
                   </div>
-                  <div style={{ fontSize: '0.84rem', fontWeight: 800, color: activeStep === 3 ? '#fff' : 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <div style={{ fontSize: '0.82rem', fontWeight: 800, color: activeStep === 3 && !isQuizSectionLocked ? '#fff' : 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '2px' }}>
                     3. Summary Assessment
                   </div>
                 </div>
@@ -2368,17 +2808,21 @@ export default function Classroom() {
               {/* Step 4 Jump Nav */}
               <button
                 type="button"
-                onClick={() => scrollToSection('section-badge', 4)}
+                disabled={!isStep4Complete && !isFounderPreview}
+                onClick={() => {
+                  if (isStep4Complete || isFounderPreview) scrollToSection('section-badge', 4)
+                }}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: '10px',
                   padding: '10px 14px',
                   borderRadius: '12px',
-                  border: activeStep === 4 ? '1px solid #fbbf24' : isStep4Complete ? '1px solid rgba(245,158,11,0.5)' : '1px solid rgba(255,255,255,0.08)',
-                  background: activeStep === 4 ? 'rgba(245,158,11,0.18)' : isStep4Complete ? 'rgba(245,158,11,0.08)' : 'rgba(255,255,255,0.02)',
-                  color: activeStep === 4 ? '#fbbf24' : isStep4Complete ? '#fbbf24' : 'rgba(244,239,228,0.7)',
-                  cursor: 'pointer',
+                  border: !isStep4Complete && !isFounderPreview ? '1px dashed rgba(148,163,184,0.25)' : isStep4Complete ? '1px solid rgba(34,197,94,0.5)' : '1px solid rgba(255,255,255,0.08)',
+                  background: isStep4Complete ? 'rgba(34,197,94,0.1)' : 'rgba(148,163,184,0.06)',
+                  color: isStep4Complete ? '#4ade80' : '#94a3b8',
+                  cursor: !isStep4Complete && !isFounderPreview ? 'not-allowed' : 'pointer',
+                  opacity: !isStep4Complete && !isFounderPreview ? 0.6 : 1,
                   textAlign: 'left',
                   transition: 'all 0.15s ease',
                 }}
@@ -2388,8 +2832,8 @@ export default function Classroom() {
                     width: '28px',
                     height: '28px',
                     borderRadius: '8px',
-                    background: isStep4Complete ? '#fbbf24' : activeStep === 4 ? '#fbbf24' : 'rgba(255,255,255,0.08)',
-                    color: isStep4Complete || activeStep === 4 ? '#060d13' : '#f4efe4',
+                    background: isStep4Complete ? '#4ade80' : 'rgba(148,163,184,0.2)',
+                    color: isStep4Complete ? '#060d13' : '#94a3b8',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -2398,13 +2842,14 @@ export default function Classroom() {
                     flexShrink: 0,
                   }}
                 >
-                  {isStep4Complete ? <Award size={16} strokeWidth={3} /> : '4'}
+                  {isStep4Complete ? <Award size={16} strokeWidth={3} /> : <Lock size={14} />}
                 </div>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.8, fontWeight: 700 }}>
-                    Step 4
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                    <span style={{ fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.85, fontWeight: 700 }}>Step 4</span>
+                    <SectionStatusBadge status={step4Status} compact />
                   </div>
-                  <div style={{ fontSize: '0.84rem', fontWeight: 800, color: activeStep === 4 ? '#fff' : 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <div style={{ fontSize: '0.82rem', fontWeight: 800, color: isStep4Complete ? '#fff' : 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '2px' }}>
                     4. Module Badge
                   </div>
                 </div>
@@ -2445,6 +2890,7 @@ export default function Classroom() {
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <SectionStatusBadge status={step1Status} />
                     <LocalizedLessonToggle
                       id="classroom-step1-banner-lang-toggle"
                       currentLanguage={classroomLangMode}
@@ -2454,24 +2900,29 @@ export default function Classroom() {
 
                     <button
                       type="button"
-                      onClick={() => scrollToSection('section-video', 2)}
+                      disabled={isVideoSectionLocked}
+                      onClick={() => {
+                        if (!isVideoSectionLocked) scrollToSection('section-video', 2)
+                      }}
+                      title={isVideoSectionLocked ? 'Complete all reading modules first to unlock Video' : 'Scroll to Video Demonstration'}
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '8px',
                         padding: '10px 18px',
                         borderRadius: '12px',
-                        background: 'rgba(34,211,238,0.12)',
-                        border: '1px solid rgba(34,211,238,0.4)',
-                        color: '#22d3ee',
+                        background: isVideoSectionLocked ? 'rgba(148,163,184,0.12)' : 'rgba(34,211,238,0.12)',
+                        border: isVideoSectionLocked ? '1px solid rgba(148,163,184,0.3)' : '1px solid rgba(34,211,238,0.4)',
+                        color: isVideoSectionLocked ? '#94a3b8' : '#22d3ee',
                         fontSize: '0.85rem',
                         fontWeight: 800,
-                        cursor: 'pointer',
+                        cursor: isVideoSectionLocked ? 'not-allowed' : 'pointer',
                         transition: 'all 0.15s ease',
                       }}
                     >
-                      <span>Jump to Video ↓</span>
-                      <ArrowRight size={16} />
+                      {isVideoSectionLocked ? <Lock size={14} /> : null}
+                      <span>{isVideoSectionLocked ? 'Video Locked 🔒' : 'Jump to Video ↓'}</span>
+                      {!isVideoSectionLocked && <ArrowRight size={16} />}
                     </button>
                   </div>
                 </div>
@@ -2604,9 +3055,14 @@ export default function Classroom() {
                     studyModule={activeStudyModule}
                     onOpenPractical={(w) => navigate(`/submit-practical?track=${trackSlug}&week=${w}`)}
                     onJumpToVideoTimestamp={(_seconds) => {
-                      scrollToSection('section-video', 2)
+                      if (!isVideoSectionLocked) scrollToSection('section-video', 2)
                     }}
                     renderMarkdownCustom={renderMarkdown}
+                    completedSectionIds={activeWeekCompletedSectionIds}
+                    isFounderPreview={isFounderPreview}
+                    onCompleteReadingSection={(secId, elapsed) => {
+                      void handleCompleteTrackedSection(secId, 'reading', elapsed)
+                    }}
                   />
                 ) : readingMaterial ? (
                   <div
@@ -2772,65 +3228,58 @@ export default function Classroom() {
                   </div>
                 )}
 
-                {/* Step 1 Completion & Scroll to Video Button */}
-                <div
-                  style={{
-                    padding: '20px',
-                    borderRadius: '16px',
-                    background: 'linear-gradient(135deg, rgba(34,211,238,0.08) 0%, rgba(6,214,160,0.08) 100%)',
-                    border: '1px solid rgba(34,211,238,0.25)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    flexWrap: 'wrap',
-                    gap: '14px',
-                  }}
-                >
-                  <div>
-                    <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: '#f8fafc' }}>
-                      Ready for the Video Demonstration?
-                    </h4>
-                    <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'rgba(244,239,228,0.7)' }}>
-                      Confirm review of the SOPs and schematics to mark Step 1 complete and proceed to the video player.
-                    </p>
-                  </div>
-
-                  <button
-                    onClick={handleCompleteStep1}
+                {/* Step 1 Completion & Anti-Skip Guardrail (Fallback when week has single reading section) */}
+                {(!activeStudyModule?.readings || activeStudyModule.readings.length === 0) && (
+                  <div
                     style={{
-                      display: 'inline-flex',
+                      padding: '20px',
+                      borderRadius: '16px',
+                      background: 'linear-gradient(135deg, rgba(34,211,238,0.08) 0%, rgba(6,214,160,0.08) 100%)',
+                      border: '1px solid rgba(34,211,238,0.25)',
+                      display: 'flex',
                       alignItems: 'center',
-                      gap: '8px',
-                      padding: '12px 24px',
-                      borderRadius: '12px',
-                      background: 'linear-gradient(135deg, #06d6a0 0%, #059669 100%)',
-                      color: '#042f2e',
-                      fontSize: '0.9rem',
-                      fontWeight: 900,
-                      border: 'none',
-                      cursor: 'pointer',
-                      boxShadow: '0 4px 18px rgba(6, 214, 160, 0.35)',
-                      transition: 'all 0.15s ease',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      gap: '14px',
                     }}
                   >
-                    <Check size={18} strokeWidth={3} />
-                    <span>Mark Step 1 Complete &amp; Scroll to Video ↓</span>
-                    <ArrowRight size={18} />
-                  </button>
-                </div>
+                    <div>
+                      <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: '#f8fafc' }}>
+                        Ready for the Video Demonstration?
+                      </h4>
+                      <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'rgba(244,239,228,0.7)' }}>
+                        Complete the study guide above to mark Step 1 complete and unlock the Week {selectedWeek} video player.
+                      </p>
+                    </div>
+
+                    <SectionCountdownButton
+                      sectionKey={`${weekProgressKey}:reading-1`}
+                      isCompleted={isStep1Complete}
+                      isLocked={false}
+                      isFounderPreview={isFounderPreview}
+                      buttonLabel="Mark Section Complete & Unlock Video ↓"
+                      completedLabel="Step 1 Completed ✓"
+                      onComplete={(elapsed) => handleCompleteStep1(elapsed)}
+                    />
+                  </div>
+                )}
               </div>
 
               {/* ════════════════════════════════════════════════════════════════
                   SECTION 2: VIDEO DEMONSTRATION (DIRECT FILE & YOUTUBE STREAM)
                  ════════════════════════════════════════════════════════════════ */}
-              <div id="section-video" style={{ scrollMarginTop: '80px', display: 'flex', flexDirection: 'column', gap: '22px', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '28px' }}>
+              <div id="section-video" style={{ scrollMarginTop: '148px', display: 'flex', flexDirection: 'column', gap: '22px', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '28px' }}>
                 {/* Step 2 Header & Video Part Progress Bar */}
                 <div
                   style={{
                     padding: '16px 20px',
                     borderRadius: '16px',
-                    background: 'linear-gradient(90deg, rgba(6,214,160,0.12) 0%, rgba(34,211,238,0.06) 100%)',
-                    border: '1px solid rgba(6,214,160,0.3)',
+                    background: isVideoSectionLocked
+                      ? 'rgba(15, 23, 42, 0.72)'
+                      : 'linear-gradient(90deg, rgba(6,214,160,0.12) 0%, rgba(34,211,238,0.06) 100%)',
+                    border: isVideoSectionLocked
+                      ? '1px dashed rgba(148,163,184,0.35)'
+                      : '1px solid rgba(6,214,160,0.3)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
@@ -2839,18 +3288,23 @@ export default function Classroom() {
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <Video size={24} style={{ color: '#06d6a0', flexShrink: 0 }} />
+                    {isVideoSectionLocked ? (
+                      <Lock size={22} style={{ color: '#94a3b8', flexShrink: 0 }} />
+                    ) : (
+                      <Video size={24} style={{ color: '#06d6a0', flexShrink: 0 }} />
+                    )}
                     <div>
-                      <div style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', color: '#06d6a0', letterSpacing: '0.06em' }}>
+                      <div style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', color: isVideoSectionLocked ? '#94a3b8' : '#06d6a0', letterSpacing: '0.06em' }}>
                         Step 2 of 4 • Practical Demonstration
                       </div>
-                      <h3 style={{ margin: '2px 0 0', fontSize: '1.2rem', fontWeight: 800, color: '#f8fafc' }}>
+                      <h3 style={{ margin: '2px 0 0', fontSize: '1.2rem', fontWeight: 800, color: isVideoSectionLocked ? '#cbd5e1' : '#f8fafc' }}>
                         Week {selectedWeek} Masterclass Demonstration
                       </h3>
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <SectionStatusBadge status={step2Status} />
                     {isAdminView && (
                       <button
                         type="button"
@@ -2876,26 +3330,87 @@ export default function Classroom() {
 
                     <button
                       type="button"
-                      onClick={() => scrollToSection('section-quiz', 3)}
+                      disabled={isQuizSectionLocked}
+                      onClick={() => {
+                        if (!isQuizSectionLocked) scrollToSection('section-quiz', 3)
+                      }}
+                      title={isQuizSectionLocked ? 'Complete Reading and Video first to unlock the Quiz' : 'Scroll to Quiz'}
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '6px',
                         padding: '8px 16px',
                         borderRadius: '10px',
-                        background: 'rgba(56,189,248,0.14)',
-                        border: '1px solid rgba(56,189,248,0.35)',
-                        color: '#38bdf8',
+                        background: isQuizSectionLocked ? 'rgba(148,163,184,0.12)' : 'rgba(56,189,248,0.14)',
+                        border: isQuizSectionLocked ? '1px solid rgba(148,163,184,0.3)' : '1px solid rgba(56,189,248,0.35)',
+                        color: isQuizSectionLocked ? '#94a3b8' : '#38bdf8',
                         fontSize: '0.82rem',
+                        fontWeight: 800,
+                        cursor: isQuizSectionLocked ? 'not-allowed' : 'pointer',
+                      }}
+                    >
+                      {isQuizSectionLocked && <Lock size={13} />}
+                      <span>{isQuizSectionLocked ? 'Quiz Locked 🔒' : 'Jump to Quiz ↓'}</span>
+                      {!isQuizSectionLocked && <ArrowRight size={15} />}
+                    </button>
+                  </div>
+                </div>
+
+                {isVideoSectionLocked ? (
+                  <div
+                    style={{
+                      padding: '44px 24px',
+                      borderRadius: '18px',
+                      background: 'rgba(12, 20, 32, 0.85)',
+                      border: '1px dashed rgba(148, 163, 184, 0.35)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      textAlign: 'center',
+                      gap: '12px',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: '54px',
+                        height: '54px',
+                        borderRadius: '16px',
+                        background: 'rgba(148, 163, 184, 0.14)',
+                        border: '1px solid rgba(148, 163, 184, 0.35)',
+                        color: '#94a3b8',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Lock size={24} />
+                    </div>
+                    <h4 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 900, color: '#e2e8f0' }}>
+                      Video Demonstration Locked
+                    </h4>
+                    <p style={{ margin: 0, maxWidth: '480px', fontSize: '0.86rem', color: '#94a3b8', lineHeight: 1.55 }}>
+                      Complete all Step 1 reading modules above (in sequential order) to unlock the Week {selectedWeek} video demonstration.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('section-reading', 1)}
+                      style={{
+                        marginTop: '4px',
+                        padding: '10px 20px',
+                        borderRadius: '11px',
+                        background: 'rgba(245, 158, 11, 0.2)',
+                        border: '1px solid rgba(251, 191, 36, 0.5)',
+                        color: '#fde68a',
+                        fontSize: '0.84rem',
                         fontWeight: 800,
                         cursor: 'pointer',
                       }}
                     >
-                      <span>Jump to Quiz ↓</span>
-                      <ArrowRight size={15} />
+                      Return to Step 1 Reading ↑
                     </button>
                   </div>
-                </div>
+                ) : (
+                <>
 
                 {/* Sequential Video Parts Selector Tabs */}
                 {videoParts.length > 1 && (
@@ -3071,6 +3586,12 @@ export default function Classroom() {
                         src={activeVideoPart.videoUrl}
                         autoPlay={autoPlayNextPart}
                         onEnded={() => handleCompleteVideoPart(activeVideoPartIndex, true)}
+                        onWatchProgress={(pct) => {
+                          const vKey = `${weekProgressKey}:video-p${activeVideoPart.partNumber}`
+                          setVideoWatchPercentMap((prev) =>
+                            (prev[vKey] || 0) >= pct ? prev : { ...prev, [vKey]: pct }
+                          )
+                        }}
                         chapters={weekChapters}
                         transcript={activeChapter?.transcript}
                         weekNumber={selectedWeek}
@@ -3169,33 +3690,20 @@ export default function Classroom() {
                         </p>
                       </div>
 
-                      <button
-                        onClick={() => handleCompleteVideoPart(activeVideoPartIndex)}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '8px',
-                          padding: '10px 20px',
-                          borderRadius: '12px',
-                          background: isVideoPartCompleted(activeVideoPartIndex)
-                            ? 'rgba(34,197,94,0.18)'
-                            : 'linear-gradient(135deg, #06d6a0 0%, #059669 100%)',
-                          border: isVideoPartCompleted(activeVideoPartIndex) ? '1px solid rgba(34,197,94,0.5)' : 'none',
-                          color: isVideoPartCompleted(activeVideoPartIndex) ? '#4ade80' : '#042f2e',
-                          fontSize: '0.85rem',
-                          fontWeight: 800,
-                          cursor: 'pointer',
-                          transition: 'all 0.15s ease',
-                          boxShadow: isVideoPartCompleted(activeVideoPartIndex) ? 'none' : '0 4px 16px rgba(6,214,160,0.3)',
-                        }}
-                      >
-                        <Check size={16} strokeWidth={3} />
-                        <span>
-                          {isVideoPartCompleted(activeVideoPartIndex)
-                            ? `Part ${activeVideoPart.partNumber} Watched & Completed ✓`
-                            : `Mark Part ${activeVideoPart.partNumber} Completed`}
-                        </span>
-                      </button>
+                      <SectionCountdownButton
+                        sectionKey={`${weekProgressKey}:video-p${activeVideoPart.partNumber}`}
+                        isCompleted={isVideoPartCompleted(activeVideoPartIndex)}
+                        isLocked={!isVideoPartUnlocked(activeVideoPartIndex)}
+                        isFounderPreview={isFounderPreview}
+                        overrideUnlocked={
+                          (videoWatchPercentMap[`${weekProgressKey}:video-p${activeVideoPart.partNumber}`] || 0) >=
+                          MIN_VIDEO_WATCH_PERCENT
+                        }
+                        overrideReason={`Unlocked after reaching ${MIN_VIDEO_WATCH_PERCENT}% video playback`}
+                        buttonLabel={`Mark Part ${activeVideoPart.partNumber} Completed`}
+                        completedLabel={`Part ${activeVideoPart.partNumber} Watched & Completed ✓`}
+                        onComplete={(elapsed) => handleCompleteVideoPart(activeVideoPartIndex, false, elapsed)}
+                      />
                     </div>
                   )}
                 </div>
@@ -3251,37 +3759,52 @@ export default function Classroom() {
                   </div>
 
                   <button
-                    onClick={() => scrollToSection('section-quiz', 3)}
+                    type="button"
+                    disabled={isQuizSectionLocked}
+                    onClick={() => {
+                      if (!isQuizSectionLocked) scrollToSection('section-quiz', 3)
+                    }}
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '8px',
                       padding: '12px 24px',
                       borderRadius: '12px',
-                      background: 'linear-gradient(135deg, #38bdf8 0%, #2563eb 100%)',
-                      color: '#0f172a',
+                      background: isQuizSectionLocked
+                        ? 'rgba(148,163,184,0.15)'
+                        : 'linear-gradient(135deg, #38bdf8 0%, #2563eb 100%)',
+                      color: isQuizSectionLocked ? '#94a3b8' : '#0f172a',
                       fontSize: '0.9rem',
                       fontWeight: 900,
-                      border: 'none',
-                      cursor: 'pointer',
-                      boxShadow: '0 4px 18px rgba(56,189,248,0.35)',
+                      border: isQuizSectionLocked ? '1px solid rgba(148,163,184,0.3)' : 'none',
+                      cursor: isQuizSectionLocked ? 'not-allowed' : 'pointer',
+                      boxShadow: isQuizSectionLocked ? 'none' : '0 4px 18px rgba(56,189,248,0.35)',
                     }}
                   >
-                    <span>Proceed to Step 3: Summary Assessment ↓</span>
-                    <ArrowRight size={18} />
+                    {isQuizSectionLocked && <Lock size={15} />}
+                    <span>
+                      {isQuizSectionLocked
+                        ? 'Complete Video to Unlock Quiz 🔒'
+                        : 'Proceed to Step 3: Summary Assessment ↓'}
+                    </span>
+                    {!isQuizSectionLocked && <ArrowRight size={18} />}
                   </button>
                 </div>
+                </>
+                )}
               </div>
 
               {/* ════════════════════════════════════════════════════════════════
                   SECTION 3: SUMMARY QUESTIONS / INTERACTIVE QUIZ ASSESSMENT
                  ════════════════════════════════════════════════════════════════ */}
-              <div id="section-quiz" style={{ scrollMarginTop: '80px', display: 'flex', flexDirection: 'column', gap: '22px', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '28px' }}>
+              <div id="section-quiz" style={{ scrollMarginTop: '148px', display: 'flex', flexDirection: 'column', gap: '22px', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '28px' }}>
                 <div
                   style={{
                     borderRadius: '18px',
                     background: 'rgba(12, 24, 34, 0.85)',
-                    border: '1px solid rgba(56,189,248,0.35)',
+                    border: isQuizSectionLocked
+                      ? '1px dashed rgba(148,163,184,0.35)'
+                      : '1px solid rgba(56,189,248,0.35)',
                     boxShadow: '0 10px 40px rgba(0,0,0,0.4)',
                     overflow: 'hidden',
                     display: 'flex',
@@ -3302,15 +3825,16 @@ export default function Classroom() {
                     }}
                   >
                     <div>
-                      <div style={{ fontSize: '0.74rem', fontWeight: 800, textTransform: 'uppercase', color: '#38bdf8', letterSpacing: '0.06em' }}>
+                      <div style={{ fontSize: '0.74rem', fontWeight: 800, textTransform: 'uppercase', color: isQuizSectionLocked ? '#94a3b8' : '#38bdf8', letterSpacing: '0.06em' }}>
                         Step 3 of 4 • Technical Knowledge Assessment (75% Pass Mark Required)
                       </div>
-                      <h3 style={{ margin: '2px 0 0', fontSize: '1.2rem', fontWeight: 800, color: '#f8fafc' }}>
+                      <h3 style={{ margin: '2px 0 0', fontSize: '1.2rem', fontWeight: 800, color: isQuizSectionLocked ? '#cbd5e1' : '#f8fafc' }}>
                         {currentWeeklyQuiz.title}
                       </h3>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <SectionStatusBadge status={step3Status} />
                       <span
                         style={{
                           fontSize: '0.74rem',
@@ -3329,7 +3853,43 @@ export default function Classroom() {
 
                   {/* Quiz Body */}
                   <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                    {quizSubmitted ? (
+                    {isQuizSectionLocked ? (
+                      <div
+                        style={{
+                          padding: '32px 20px',
+                          borderRadius: '14px',
+                          background: 'rgba(15, 23, 42, 0.78)',
+                          border: '1px dashed rgba(148, 163, 184, 0.3)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          textAlign: 'center',
+                          gap: '10px',
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: '50px',
+                            height: '50px',
+                            borderRadius: '14px',
+                            background: 'rgba(148, 163, 184, 0.14)',
+                            border: '1px solid rgba(148, 163, 184, 0.3)',
+                            color: '#94a3b8',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Lock size={22} />
+                        </div>
+                        <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 900, color: '#e2e8f0' }}>
+                          Week {selectedWeek} Quiz is Locked
+                        </h4>
+                        <p style={{ margin: 0, maxWidth: '460px', fontSize: '0.84rem', color: '#94a3b8', lineHeight: 1.55 }}>
+                          Finish all Step 1 reading sections and mark the Step 2 video demonstration complete to unlock this assessment and progress to Week {selectedWeek + 1}.
+                        </p>
+                      </div>
+                    ) : quizSubmitted ? (
                       /* Quiz Result Summary */
                       <div
                         style={{
@@ -3629,7 +4189,13 @@ export default function Classroom() {
               {/* ════════════════════════════════════════════════════════════════
                   SECTION 4: MODULE BADGE & ACCREDITATION REWARD
                  ════════════════════════════════════════════════════════════════ */}
-              <div id="section-badge" style={{ scrollMarginTop: '80px', display: 'flex', flexDirection: 'column', gap: '22px', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '28px' }}>
+              <div id="section-badge" style={{ scrollMarginTop: '148px', display: 'flex', flexDirection: 'column', gap: '22px', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '28px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+                  <span style={{ fontSize: '0.76rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#fbbf24' }}>
+                    Step 4 of 4 • Module Badge &amp; Week Unlock
+                  </span>
+                  <SectionStatusBadge status={step4Status} />
+                </div>
                 {isStep4Complete ? (
                   /* Step 4 Stunning Unlocked Badge Showcase */
                   <div
@@ -3980,6 +4546,147 @@ export default function Classroom() {
               </div>
             </div>
           </main>
+        </div>
+      )}
+
+      {/* ── WEEK UNLOCKED CELEBRATION BANNER / TOAST ── */}
+      {unlockToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            position: 'fixed',
+            bottom: '24px',
+            right: '24px',
+            zIndex: 90,
+            maxWidth: '420px',
+            width: 'calc(100vw - 32px)',
+            borderRadius: '18px',
+            background: 'linear-gradient(135deg, #052e16 0%, #064e3b 65%, #0f172a 100%)',
+            border: '2px solid #4ade80',
+            boxShadow: '0 20px 50px rgba(0,0,0,0.7), 0 0 28px rgba(34,197,94,0.35)',
+            padding: '16px 18px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div
+                style={{
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '12px',
+                  background: '#22c55e',
+                  color: '#052e16',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Award size={22} strokeWidth={2.8} />
+              </div>
+              <div>
+                <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#ffffff' }}>
+                  {unlockToast.message}
+                </div>
+                <div style={{ fontSize: '0.78rem', color: '#bbf7d0', marginTop: '2px' }}>
+                  You reached 100% completion. Week {unlockToast.weekNumber} is now ready to start.
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setUnlockToast(null)}
+              style={{
+                background: 'rgba(255,255,255,0.08)',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '4px',
+                color: '#cbd5e1',
+                cursor: 'pointer',
+              }}
+              aria-label="Dismiss unlock banner"
+            >
+              <X size={15} />
+            </button>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+            <button
+              type="button"
+              onClick={() => {
+                const nextWk = unlockToast.weekNumber
+                setUnlockToast(null)
+                setSelectedWeek(nextWk)
+                setActiveStep(1)
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+              }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '9px 16px',
+                borderRadius: '10px',
+                background: 'linear-gradient(135deg, #4ade80 0%, #22c55e 100%)',
+                color: '#052e16',
+                fontSize: '0.82rem',
+                fontWeight: 900,
+                border: 'none',
+                cursor: 'pointer',
+              }}
+            >
+              <span>Continue to Week {unlockToast.weekNumber}</span>
+              <ArrowRight size={15} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── SEQUENTIAL LOCK NOTICE TOAST ── */}
+      {lockWarningToast && (
+        <div
+          role="alert"
+          style={{
+            position: 'fixed',
+            bottom: unlockToast ? '156px' : '24px',
+            right: '24px',
+            zIndex: 88,
+            maxWidth: '400px',
+            width: 'calc(100vw - 32px)',
+            borderRadius: '14px',
+            background: 'rgba(15, 23, 42, 0.98)',
+            border: '1px solid rgba(251, 191, 36, 0.6)',
+            boxShadow: '0 14px 36px rgba(0,0,0,0.65)',
+            padding: '12px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            color: '#fde68a',
+            fontSize: '0.82rem',
+            fontWeight: 700,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Lock size={16} style={{ color: '#fbbf24', flexShrink: 0 }} />
+            <span>{lockWarningToast}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setLockWarningToast(null)}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: '#94a3b8',
+              cursor: 'pointer',
+              padding: '2px',
+            }}
+            aria-label="Dismiss lock notice"
+          >
+            <X size={14} />
+          </button>
         </div>
       )}
 

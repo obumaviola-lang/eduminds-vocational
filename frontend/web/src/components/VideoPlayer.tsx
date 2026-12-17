@@ -143,6 +143,8 @@ export interface VideoPlayerProps {
   canUpload?: boolean
   /** Callback fired when playback reaches the end of the current video (HTML5 onEnded or YouTube state === 0). */
   onEnded?: () => void
+  /** Callback fired as HTML5 video playback progresses (0-100) for anti-skip unlock thresholds (~80%). */
+  onWatchProgress?: (percent: number) => void
   /** Automatically begin playback when switching to the next video in a module playlist. */
   autoPlay?: boolean
 }
@@ -195,6 +197,7 @@ export default function VideoPlayer({
   onOpenUploader,
   canUpload = false,
   onEnded,
+  onWatchProgress,
   autoPlay = false,
 }: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -480,6 +483,11 @@ export default function VideoPlayer({
           networkState: video?.networkState,
           isRecovering: false,
         }))
+      }
+
+      if (dur > 0 && onWatchProgress) {
+        const pct = Math.min(100, Math.round((cur / dur) * 100))
+        onWatchProgress(pct)
       }
 
       if (dur > 0 && cur / dur >= 0.9 && activeChapter && onProgressMilestone) {

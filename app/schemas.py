@@ -1328,4 +1328,44 @@ class PracticalSubmissionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+# --- Sequential Progress Tracker & Strict Module/Week Locking Schemas ---
+
+class SectionCompleteRequest(BaseModel):
+    skill_id: Optional[int] = None
+    week_number: int = Field(..., ge=1, le=52)
+    section_id: str = Field(..., min_length=1, max_length=120)
+    section_type: str = Field(default="reading", description="reading | video | quiz | module")
+    ordered_section_ids: List[str] = Field(
+        default_factory=list,
+        description="Ordered list of required section IDs in this week for strict sequential validation.",
+    )
+    active_seconds: int = Field(default=0, ge=0, le=86400)
+    score: Optional[float] = Field(default=None, ge=0.0, le=100.0)
+    passed: Optional[bool] = None
+    total_weeks: int = Field(default=8, ge=1, le=52)
+    model_config = ConfigDict(extra="ignore")
+
+
+class WeekProgressStateOut(BaseModel):
+    week_number: int
+    is_unlocked: bool
+    is_completed: bool
+    completed_section_ids: List[str] = Field(default_factory=list)
+    quiz_passed: bool = False
+    quiz_score: Optional[float] = None
+
+
+class TrackProgressStateOut(BaseModel):
+    track_slug: str
+    total_weeks: int = 8
+    highest_unlocked_week: int = 1
+    completed_weeks: List[int] = Field(default_factory=list)
+    overall_progress_percent: int = 0
+    is_preview_mode: bool = False
+    weeks: Dict[str, WeekProgressStateOut] = Field(default_factory=dict)
+    completed_section_ids: List[str] = Field(default_factory=list)
+    newly_unlocked_week: Optional[int] = None
+    message: Optional[str] = None
+
+
 
