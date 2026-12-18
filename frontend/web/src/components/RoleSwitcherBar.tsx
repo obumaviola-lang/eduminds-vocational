@@ -15,7 +15,25 @@ export default function RoleSwitcherBar() {
   const [effectiveTier, setEffectiveTier] = useState<RoleViewTier>('student')
   const [overrideView, setOverrideView] = useState<RoleViewTier | null>(null)
   const [isAuthorized, setIsAuthorized] = useState(false)
-  const [isCollapsed, setIsCollapsed] = useState(false)
+  const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('eduminds_role_switcher_collapsed') === '1'
+    } catch {
+      return false
+    }
+  })
+
+  function toggleCollapsed() {
+    setIsCollapsed((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem('eduminds_role_switcher_collapsed', next ? '1' : '0')
+      } catch {
+        // Ignore storage errors
+      }
+      return next
+    })
+  }
 
   function refreshState() {
     const authorized = isActualExecutiveOrOwner()
@@ -68,81 +86,96 @@ export default function RoleSwitcherBar() {
   return (
     <aside
       aria-label="Role Switcher Toolbar"
+      className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-1.5"
       style={{
-        position: 'fixed',
-        bottom: 'clamp(12px, 3vh, 20px)',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        zIndex: 9999,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: '6px',
-        maxWidth: 'calc(100vw - 16px)',
+        maxWidth: 'calc(100vw - 24px)',
         pointerEvents: 'auto',
       }}
     >
-      {/* Floating Toolbar Container */}
+      {/* Compact Corner Floating Toolbar Container */}
       <div
         className="no-scrollbar"
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '6px',
-          padding: isCollapsed ? '6px 12px' : '6px 10px',
-          borderRadius: '24px',
-          background: 'rgba(8, 17, 26, 0.96)',
-          backdropFilter: 'blur(16px)',
-          WebkitBackdropFilter: 'blur(16px)',
+          gap: '4px',
+          padding: isCollapsed ? '4px 8px' : '4px 7px',
+          borderRadius: '9999px',
+          background: 'rgba(8, 17, 26, 0.92)',
+          backdropFilter: 'blur(14px)',
+          WebkitBackdropFilter: 'blur(14px)',
           border: isSimulating
-            ? '1px solid rgba(245, 158, 11, 0.75)'
-            : '1px solid rgba(255, 255, 255, 0.15)',
+            ? '1px solid rgba(245, 158, 11, 0.7)'
+            : '1px solid rgba(255, 255, 255, 0.14)',
           boxShadow: isSimulating
-            ? '0 12px 36px -6px rgba(245, 158, 11, 0.4), 0 0 20px rgba(245, 158, 11, 0.2)'
-            : '0 12px 36px -8px rgba(0, 0, 0, 0.75)',
-          transition: 'all 240ms ease',
-          maxWidth: 'calc(100vw - 16px)',
+            ? '0 8px 24px -6px rgba(245, 158, 11, 0.35), 0 0 14px rgba(245, 158, 11, 0.15)'
+            : '0 8px 24px -6px rgba(0, 0, 0, 0.65)',
+          transition: 'all 200ms ease',
+          maxWidth: 'calc(100vw - 24px)',
           overflowX: 'auto',
           scrollbarWidth: 'none',
         }}
       >
         {/* Header Indicator */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', paddingRight: '2px', flexShrink: 0 }}>
+        <div
+          onClick={isCollapsed ? toggleCollapsed : undefined}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '4px',
+            paddingRight: '2px',
+            flexShrink: 0,
+            cursor: isCollapsed ? 'pointer' : 'default',
+          }}
+          title={isCollapsed ? 'Click to expand Founder / Student View switcher' : undefined}
+        >
           <span
             style={{
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              width: '24px',
-              height: '24px',
+              width: '20px',
+              height: '20px',
               borderRadius: '50%',
               background: isSimulating ? 'rgba(245, 158, 11, 0.25)' : 'rgba(35, 129, 151, 0.25)',
               color: isSimulating ? '#fde047' : '#67e8f9',
             }}
           >
-            {isSimulating ? <Eye size={13} /> : <Sparkles size={13} />}
+            {isSimulating ? <Eye size={11} /> : <Sparkles size={11} />}
           </span>
-          {!isCollapsed && (
+          {isCollapsed ? (
             <span
-              className="hidden md:inline"
               style={{
-                fontSize: '0.74rem',
+                fontSize: '0.68rem',
                 fontWeight: 700,
-                letterSpacing: '0.06em',
-                textTransform: 'uppercase',
+                letterSpacing: '0.03em',
                 color: isSimulating ? '#fef08a' : 'rgba(244, 239, 228, 0.85)',
                 whiteSpace: 'nowrap',
               }}
             >
-              {isSimulating ? 'Simulating:' : 'View:'}
+              {effectiveTier === 'founder' ? 'Founder' : 'Student'}
+            </span>
+          ) : (
+            <span
+              className="hidden lg:inline"
+              style={{
+                fontSize: '0.66rem',
+                fontWeight: 700,
+                letterSpacing: '0.06em',
+                textTransform: 'uppercase',
+                color: isSimulating ? '#fef08a' : 'rgba(244, 239, 228, 0.78)',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {isSimulating ? 'Sim:' : 'View:'}
             </span>
           )}
         </div>
 
         {/* View Switching Buttons */}
         {!isCollapsed && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
-            {/* 1. 👑 Founder View Button */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+            {/* 1. Founder View Button */}
             <button
               type="button"
               onClick={() => handleSelectView('founder')}
@@ -150,10 +183,10 @@ export default function RoleSwitcherBar() {
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '5px',
-                padding: '6px 10px',
-                borderRadius: '16px',
-                fontSize: '0.76rem',
+                gap: '4px',
+                padding: '4px 8px',
+                borderRadius: '9999px',
+                fontSize: '0.7rem',
                 fontWeight: effectiveTier === 'founder' ? 700 : 500,
                 border: effectiveTier === 'founder'
                   ? '1px solid rgba(234, 179, 8, 0.8)'
@@ -164,15 +197,15 @@ export default function RoleSwitcherBar() {
                 color: effectiveTier === 'founder' ? '#fef08a' : 'rgba(244, 239, 228, 0.75)',
                 cursor: 'pointer',
                 transition: 'all 160ms ease',
-                boxShadow: effectiveTier === 'founder' ? '0 0 12px rgba(234, 179, 8, 0.3)' : 'none',
+                boxShadow: effectiveTier === 'founder' ? '0 0 10px rgba(234, 179, 8, 0.25)' : 'none',
                 whiteSpace: 'nowrap',
               }}
             >
-              <Crown size={13} style={{ color: '#facc15' }} />
+              <Crown size={11} style={{ color: '#facc15' }} />
               <span>Founder<span className="hidden sm:inline"> View</span></span>
             </button>
 
-            {/* 2. 🎓 Student View Button */}
+            {/* 2. Student View Button */}
             <button
               type="button"
               onClick={() => handleSelectView('student')}
@@ -180,10 +213,10 @@ export default function RoleSwitcherBar() {
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '5px',
-                padding: '6px 10px',
-                borderRadius: '16px',
-                fontSize: '0.76rem',
+                gap: '4px',
+                padding: '4px 8px',
+                borderRadius: '9999px',
+                fontSize: '0.7rem',
                 fontWeight: effectiveTier === 'student' ? 700 : 500,
                 border: effectiveTier === 'student'
                   ? '1px solid rgba(242, 137, 37, 0.8)'
@@ -194,11 +227,11 @@ export default function RoleSwitcherBar() {
                 color: effectiveTier === 'student' ? '#fdba74' : 'rgba(244, 239, 228, 0.75)',
                 cursor: 'pointer',
                 transition: 'all 160ms ease',
-                boxShadow: effectiveTier === 'student' ? '0 0 12px rgba(242, 137, 37, 0.3)' : 'none',
+                boxShadow: effectiveTier === 'student' ? '0 0 10px rgba(242, 137, 37, 0.25)' : 'none',
                 whiteSpace: 'nowrap',
               }}
             >
-              <GraduationCap size={13} style={{ color: '#fb923c' }} />
+              <GraduationCap size={11} style={{ color: '#fb923c' }} />
               <span>Student<span className="hidden sm:inline"> View</span></span>
             </button>
 
@@ -211,10 +244,10 @@ export default function RoleSwitcherBar() {
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '4px',
-                  padding: '6px 8px',
-                  borderRadius: '16px',
-                  fontSize: '0.74rem',
+                  gap: '3px',
+                  padding: '4px 7px',
+                  borderRadius: '9999px',
+                  fontSize: '0.68rem',
                   fontWeight: 600,
                   border: '1px solid rgba(239, 68, 68, 0.4)',
                   background: 'rgba(239, 68, 68, 0.15)',
@@ -224,8 +257,8 @@ export default function RoleSwitcherBar() {
                   whiteSpace: 'nowrap',
                 }}
               >
-                <RotateCcw size={12} />
-                <span>Reset<span className="hidden sm:inline"> View</span></span>
+                <RotateCcw size={11} />
+                <span>Reset</span>
               </button>
             )}
           </div>
@@ -234,23 +267,24 @@ export default function RoleSwitcherBar() {
         {/* Collapse / Expand Toggle Button */}
         <button
           type="button"
-          onClick={() => setIsCollapsed(!isCollapsed)}
+          onClick={toggleCollapsed}
           title={isCollapsed ? 'Expand Role Switcher Toolbar' : 'Collapse Role Switcher Toolbar'}
           style={{
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
-            width: '26px',
-            height: '26px',
+            width: '22px',
+            height: '22px',
             borderRadius: '50%',
-            border: '1px solid rgba(244, 239, 228, 0.15)',
+            border: '1px solid rgba(244, 239, 228, 0.14)',
             background: 'rgba(255, 255, 255, 0.06)',
             color: 'rgba(244, 239, 228, 0.8)',
             cursor: 'pointer',
-            marginLeft: '2px',
+            marginLeft: '1px',
+            flexShrink: 0,
           }}
         >
-          {isCollapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+          {isCollapsed ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
         </button>
       </div>
     </aside>

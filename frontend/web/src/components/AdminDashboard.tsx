@@ -878,7 +878,7 @@ export default function AdminDashboard() {
       </header>
 
       {/* Main Content Area */}
-      <main className="mx-auto max-w-7xl p-3 py-6 sm:p-6 lg:p-8">
+      <main className="mx-auto max-w-7xl p-3 py-6 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-24">
         {/* Banner Alerts */}
         {errorBanner && (
           <div className="mb-6 flex items-center justify-between rounded-2xl border border-rose-500/40 bg-rose-950/40 p-4 text-sm text-rose-200 backdrop-blur">

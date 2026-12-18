@@ -273,7 +273,7 @@ export const AdminCredentialsPanel: React.FC = () => {
   }, [overview, searchQuery])
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pb-20">
       {/* ── SECTION 1: CREDENTIALS PREVIEW (FOUNDER DESIGN REVIEW) ─────────────── */}
       <section className="rounded-3xl border border-amber-500/30 bg-slate-900/75 p-5 shadow-2xl backdrop-blur sm:p-7">
         <div className="flex flex-col gap-4 border-b border-white/10 pb-5 xl:flex-row xl:items-end xl:justify-between">
