@@ -27,6 +27,8 @@ import {
 
 export interface CredentialVisualData {
   student_name: string
+  surname?: string | null
+  other_names?: string | null
   track_title: string
   track_slug?: string
   credential_id: string
@@ -35,6 +37,85 @@ export interface CredentialVisualData {
   milestone_week?: number
   issued_at?: string | null
   verification_url?: string
+}
+
+const KNOWN_HANDLE_DISPLAY_NAMES: Record<string, string> = {
+  obumaniebisu: 'Obuma Ni-ebisu',
+  obumaebema: 'Obuma Ni-ebisu',
+}
+
+function cleanNamePart(raw?: string | null): string {
+  const collapsed = (raw || '').trim().replace(/\s+/g, ' ')
+  if (!collapsed) return ''
+  return collapsed
+    .split(' ')
+    .map((word) => {
+      if (word.includes('-')) {
+        if (word !== word.toLowerCase() && word !== word.toUpperCase()) return word
+        const segs = word.split('-').filter(Boolean)
+        if (segs.length === 0) return ''
+        return (
+          segs[0].charAt(0).toUpperCase() +
+          segs[0].slice(1).toLowerCase() +
+          (segs.length > 1 ? '-' + segs.slice(1).map((s) => s.toLowerCase()).join('-') : '')
+        )
+      }
+      if (word === word.toLowerCase() || word === word.toUpperCase()) {
+        return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+      }
+      return word
+    })
+    .filter(Boolean)
+    .join(' ')
+}
+
+/**
+ * Ensures learner names on Badges, Certificates, and Admin tables are always properly spaced
+ * as "Surname Other Name(s)" and never run together as a single jammed lowercase username.
+ */
+export function formatCredentialDisplayName(
+  data: Pick<CredentialVisualData, 'student_name' | 'surname' | 'other_names'>
+): string {
+  const sur = cleanNamePart(data.surname)
+  const oth = cleanNamePart(data.other_names)
+  if (sur || oth) {
+    return [sur, oth].filter(Boolean).join(' ')
+  }
+
+  let raw = (data.student_name || '').trim()
+  if (!raw) return 'Obuma Ni-ebisu'
+  if (raw.includes('@')) {
+    raw = raw.split('@')[0]
+  }
+
+  const compact = raw.toLowerCase().replace(/[^a-z0-9]/g, '')
+  if (KNOWN_HANDLE_DISPLAY_NAMES[compact]) {
+    return KNOWN_HANDLE_DISPLAY_NAMES[compact]
+  }
+
+  if (/\s+/.test(raw)) {
+    return cleanNamePart(raw)
+  }
+
+  const spaced = raw
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/[_.]+/g, ' ')
+    .replace(/([a-zA-Z])(\d+)$/, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  if (spaced.includes(' ')) {
+    return cleanNamePart(spaced)
+  }
+
+  if (spaced.includes('-')) {
+    const parts = spaced.split('-').filter(Boolean)
+    if (parts.length >= 2 && parts.every((p) => p.length >= 3)) {
+      return parts.map((p) => cleanNamePart(p)).join(' ')
+    }
+  }
+
+  return cleanNamePart(spaced) || 'Learner'
 }
 
 const ISSUER_FOOTER_TEXT =
@@ -156,9 +237,10 @@ function downloadMilestoneBadgePng(data: CredentialVisualData): void {
   ctx.font = '600 18px Inter, system-ui, sans-serif'
   ctx.fillText('AWARDED TO', 350, 232)
 
+  const displayName = formatCredentialDisplayName(data)
   ctx.fillStyle = '#ffffff'
   ctx.font = '900 48px Inter, system-ui, sans-serif'
-  ctx.fillText(data.student_name, 350, 290)
+  ctx.fillText(displayName, 350, 290)
 
   ctx.fillStyle = '#cbd5e1'
   ctx.font = '400 20px Inter, system-ui, sans-serif'
@@ -216,7 +298,8 @@ function downloadMilestoneBadgePng(data: CredentialVisualData): void {
  */
 function printFinalCertificate(data: CredentialVisualData): void {
   const issuedDate = formatCredentialDate(data.issued_at)
-  const safeStudent = escapeHtml(data.student_name)
+  const displayName = formatCredentialDisplayName(data)
+  const safeStudent = escapeHtml(displayName)
   const safeTrack = escapeHtml(data.track_title)
   const safeCode = escapeHtml(data.credential_id)
 
@@ -405,6 +488,7 @@ export const MilestoneBadgeCard: React.FC<MilestoneBadgeCardProps> = ({
 }) => {
   const [sharedFeedback, setSharedFeedback] = useState(false)
   const issuedDate = formatCredentialDate(data.issued_at)
+  const displayName = formatCredentialDisplayName(data)
 
   async function handleShare() {
     const shareText = `I earned the ${data.track_title} Foundations — Verified (Week 4 Milestone) badge from EduMinds Vocational! Verification Code: ${data.credential_id} • ${OFFICIAL_URL}`
@@ -487,7 +571,7 @@ export const MilestoneBadgeCard: React.FC<MilestoneBadgeCardProps> = ({
               Awarded To
             </div>
             <h3 className="mt-0.5 text-2xl font-black tracking-tight text-white">
-              {data.student_name}
+              {displayName}
             </h3>
             <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
               Recognized for achieving 100% completion of Weeks 1–4 foundational training,
@@ -571,6 +655,7 @@ export const FinalCompletionCertificateCard: React.FC<FinalCompletionCertificate
   isSamplePreview = false,
 }) => {
   const issuedDate = formatCredentialDate(data.issued_at)
+  const displayName = formatCredentialDisplayName(data)
 
   return (
     <div className="flex flex-col gap-3">
@@ -610,7 +695,7 @@ export const FinalCompletionCertificateCard: React.FC<FinalCompletionCertificate
             className="mt-2 border-b-2 border-slate-300 px-6 pb-2 text-3xl font-bold text-slate-950 sm:text-4xl"
             style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
           >
-            {data.student_name}
+            {displayName}
           </div>
 
           <p className="mt-4 max-w-2xl text-sm leading-relaxed text-slate-700">

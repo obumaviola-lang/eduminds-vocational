@@ -321,6 +321,9 @@ def ensure_owner_user(session=None):
                 username="obumaniebisu",
                 email="obumaebema@gmail.com",
                 hashed_password=hashed_pwd,
+                surname="Obuma",
+                other_names="Ni-ebisu",
+                full_name="Obuma Ni-ebisu",
                 role="owner",
                 is_admin=True,
                 is_verified=True,
@@ -347,6 +350,16 @@ def ensure_owner_user(session=None):
                 if not user.is_verified:
                     user.is_verified = True
                     updated = True
+                if (user.username or "").strip().lower() == "obumaniebisu":
+                    if not (user.surname or "").strip():
+                        user.surname = "Obuma"
+                        updated = True
+                    if not (user.other_names or "").strip():
+                        user.other_names = "Ni-ebisu"
+                        updated = True
+                    if not (user.full_name or "").strip():
+                        user.full_name = "Obuma Ni-ebisu"
+                        updated = True
                 if updated:
                     session.commit()
                     session.refresh(user)

@@ -4,10 +4,12 @@
  * Founder / Admin "Badges & Certificates" tab inside EduMinds Control Panel:
  *  1. Credentials Preview — instant inspection of both the Mid-Track Milestone Badge
  *     (Week 4 / 50%) and the Final Completion Certificate (Week 8 / 100%) for any
- *     vocational track and sample learner name, with live PNG download, Share, and Print/PDF.
- *  2. Students Badges & Certificates Table — live overview of every student's track,
- *     current progress (e.g. "Week 4 — 50%" / "Week 8 — 100%"), Milestone Badge status
- *     ("Earned (Date)" or "Pending"), and Final Certificate status ("Issued (Date)" or "Pending").
+ *     vocational track using separate Surname and Other Name(s) inputs combined cleanly
+ *     with a space, plus live PNG download, Share, and Print/PDF.
+ *  2. Students Badges & Certificates Table — live overview of every student's properly
+ *     spaced full name (with username/email muted underneath), track, current progress
+ *     (e.g. "Week 4 — 50%" / "Week 8 — 100%"), Milestone Badge status ("Earned (Date)"
+ *     or "Pending"), and Final Certificate status ("Issued (Date)" or "Pending").
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
@@ -25,17 +27,21 @@ import {
   X,
 } from 'lucide-react'
 import { BASE_URL } from '../api/config'
-import { getStoredToken, getUserIdentifier } from '../lib/auth'
+import { getStoredToken } from '../lib/auth'
 import {
-  CredentialVisualData,
+  type CredentialVisualData,
   FinalCompletionCertificateCard,
   MilestoneBadgeCard,
   formatCredentialDate,
+  formatCredentialDisplayName,
 } from './CredentialVisuals'
 
 interface AdminStudentCredentialRow {
   user_id: number
   student_name: string
+  surname?: string | null
+  other_names?: string | null
+  student_username?: string | null
   student_email: string
   track_slug: string
   track_title: string
@@ -61,6 +67,8 @@ interface AdminCredentialsOverview {
 
 interface CredentialPreviewResponse {
   student_name: string
+  surname?: string
+  other_names?: string
   track_slug: string
   track_title: string
   issuer_name: string
@@ -83,13 +91,25 @@ const TRACK_OPTIONS: Array<{ slug: string; title: string }> = [
   { slug: 'plumbing', title: 'Plumbing & Pipefitting' },
 ]
 
-function buildFallbackPreview(trackSlug: string, studentName: string): CredentialPreviewResponse {
+function buildFallbackPreview(
+  trackSlug: string,
+  surname: string,
+  otherNames: string
+): CredentialPreviewResponse {
   const track = TRACK_OPTIONS.find((t) => t.slug === trackSlug) || TRACK_OPTIONS[0]
-  const cleanName = studentName.trim() || 'Obuma Ni-ebisu'
+  const cleanSurname = surname.trim()
+  const cleanOther = otherNames.trim()
+  const combinedName = formatCredentialDisplayName({
+    student_name: [cleanSurname, cleanOther].filter(Boolean).join(' ') || 'Obuma Ni-ebisu',
+    surname: cleanSurname || undefined,
+    other_names: cleanOther || undefined,
+  })
   const nowIso = new Date().toISOString()
 
   return {
-    student_name: cleanName,
+    student_name: combinedName,
+    surname: cleanSurname || 'Obuma',
+    other_names: cleanOther || 'Ni-ebisu',
     track_slug: track.slug,
     track_title: track.title,
     issuer_name: 'EduMinds Vocational',
@@ -97,7 +117,9 @@ function buildFallbackPreview(trackSlug: string, studentName: string): Credentia
     head_office: 'Yenagoa, Bayelsa State, Nigeria',
     official_url: 'https://learneduminds.com',
     milestone_badge: {
-      student_name: cleanName,
+      student_name: combinedName,
+      surname: cleanSurname || undefined,
+      other_names: cleanOther || undefined,
       track_slug: track.slug,
       track_title: track.title,
       credential_type: 'milestone_badge',
@@ -108,7 +130,9 @@ function buildFallbackPreview(trackSlug: string, studentName: string): Credentia
       verification_url: 'https://learneduminds.com/verify/EDM-MB-SAMPLE4',
     },
     final_certificate: {
-      student_name: cleanName,
+      student_name: combinedName,
+      surname: cleanSurname || undefined,
+      other_names: cleanOther || undefined,
       track_slug: track.slug,
       track_title: track.title,
       credential_type: 'final_certificate',
@@ -137,18 +161,12 @@ function formatShortDate(iso?: string | null): string {
 }
 
 export const AdminCredentialsPanel: React.FC = () => {
-  const defaultFounderName = useMemo(() => {
-    const id = getUserIdentifier()
-    if (!id) return 'Obuma Ni-ebisu'
-    if (id.includes('@')) return 'Obuma Ni-ebisu'
-    return id
-  }, [])
-
-  // Preview state
+  // Separate Surname and Other Name(s) inputs (never a combined username handle)
   const [previewTrack, setPreviewTrack] = useState<string>('modern-grooming')
-  const [previewName, setPreviewName] = useState<string>(defaultFounderName)
+  const [previewSurname, setPreviewSurname] = useState<string>('Obuma')
+  const [previewOtherNames, setPreviewOtherNames] = useState<string>('Ni-ebisu')
   const [previewData, setPreviewData] = useState<CredentialPreviewResponse>(() =>
-    buildFallbackPreview('modern-grooming', defaultFounderName)
+    buildFallbackPreview('modern-grooming', 'Obuma', 'Ni-ebisu')
   )
   const [previewLoading, setPreviewLoading] = useState<boolean>(false)
 
@@ -168,16 +186,17 @@ export const AdminCredentialsPanel: React.FC = () => {
   }, [])
 
   const fetchPreview = useCallback(
-    async (slug: string, name: string) => {
+    async (slug: string, surname: string, otherNames: string) => {
       setPreviewLoading(true)
-      // Update immediately with local preview so the UI stays crisp
-      setPreviewData(buildFallbackPreview(slug, name))
+      // Update immediately with properly spaced local preview so the UI stays crisp
+      setPreviewData(buildFallbackPreview(slug, surname, otherNames))
       try {
         const res = await axios.get<CredentialPreviewResponse>(`${BASE_URL}/credentials/preview`, {
           headers: getAuthHeaders(),
           params: {
             track: slug,
-            student_name: name.trim() || undefined,
+            surname: surname.trim() || undefined,
+            other_names: otherNames.trim() || undefined,
           },
           timeout: 8000,
         })
@@ -223,10 +242,10 @@ export const AdminCredentialsPanel: React.FC = () => {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      fetchPreview(previewTrack, previewName)
+      fetchPreview(previewTrack, previewSurname, previewOtherNames)
     }, 220)
     return () => window.clearTimeout(timer)
-  }, [previewTrack, previewName, fetchPreview])
+  }, [previewTrack, previewSurname, previewOtherNames, fetchPreview])
 
   useEffect(() => {
     fetchOverview(trackFilter)
@@ -236,21 +255,28 @@ export const AdminCredentialsPanel: React.FC = () => {
     const rows = overview?.rows || []
     const q = searchQuery.trim().toLowerCase()
     if (!q) return rows
-    return rows.filter(
-      (r) =>
-        r.student_name.toLowerCase().includes(q) ||
+    return rows.filter((r) => {
+      const displayName = formatCredentialDisplayName({
+        student_name: r.student_name,
+        surname: r.surname,
+        other_names: r.other_names,
+      }).toLowerCase()
+      return (
+        displayName.includes(q) ||
+        (r.student_username && r.student_username.toLowerCase().includes(q)) ||
         r.student_email.toLowerCase().includes(q) ||
         r.track_title.toLowerCase().includes(q) ||
         (r.milestone_badge_code && r.milestone_badge_code.toLowerCase().includes(q)) ||
         (r.final_certificate_code && r.final_certificate_code.toLowerCase().includes(q))
-    )
+      )
+    })
   }, [overview, searchQuery])
 
   return (
     <div className="space-y-8">
       {/* ── SECTION 1: CREDENTIALS PREVIEW (FOUNDER DESIGN REVIEW) ─────────────── */}
       <section className="rounded-3xl border border-amber-500/30 bg-slate-900/75 p-5 shadow-2xl backdrop-blur sm:p-7">
-        <div className="flex flex-col gap-4 border-b border-white/10 pb-5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-4 border-b border-white/10 pb-5 xl:flex-row xl:items-end xl:justify-between">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/35 bg-amber-400/10 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-amber-300">
               <Sparkles size={13} />
@@ -267,8 +293,8 @@ export const AdminCredentialsPanel: React.FC = () => {
             </p>
           </div>
 
-          {/* Interactive Track + Sample Student Switcher */}
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end">
+          {/* Interactive Track + Separate Surname & Other Name(s) Inputs */}
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end">
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 Preview Track
@@ -276,7 +302,7 @@ export const AdminCredentialsPanel: React.FC = () => {
               <select
                 value={previewTrack}
                 onChange={(e) => setPreviewTrack(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 py-2 text-xs font-semibold text-white focus:border-amber-400 focus:outline-none sm:w-56"
+                className="mt-1 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 py-2 text-xs font-semibold text-white focus:border-amber-400 focus:outline-none sm:w-52"
               >
                 {TRACK_OPTIONS.map((t) => (
                   <option key={t.slug} value={t.slug}>
@@ -288,14 +314,27 @@ export const AdminCredentialsPanel: React.FC = () => {
 
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Sample Learner Name
+                Surname
               </label>
               <input
                 type="text"
-                value={previewName}
-                onChange={(e) => setPreviewName(e.target.value)}
-                placeholder="e.g. Obuma Ni-ebisu"
-                className="mt-1 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 py-2 text-xs font-semibold text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none sm:w-48"
+                value={previewSurname}
+                onChange={(e) => setPreviewSurname(e.target.value)}
+                placeholder="e.g. Obuma"
+                className="mt-1 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 py-2 text-xs font-semibold text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none sm:w-40"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Other Name(s)
+              </label>
+              <input
+                type="text"
+                value={previewOtherNames}
+                onChange={(e) => setPreviewOtherNames(e.target.value)}
+                placeholder="e.g. Ni-ebisu"
+                className="mt-1 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 py-2 text-xs font-semibold text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none sm:w-44"
               />
             </div>
 
@@ -409,7 +448,7 @@ export const AdminCredentialsPanel: React.FC = () => {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search student, email, or code..."
+                placeholder="Search learner name, email, or code..."
                 className="w-56 rounded-xl border border-white/15 bg-slate-950 py-2 pl-8 pr-3 text-xs text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
               />
             </div>
@@ -449,7 +488,7 @@ export const AdminCredentialsPanel: React.FC = () => {
           <table className="w-full min-w-[780px] text-left text-xs text-slate-200">
             <thead className="border-b border-white/10 bg-slate-950/80 text-[11px] font-bold uppercase tracking-wider text-slate-400">
               <tr>
-                <th className="px-4 py-3.5">Student Name</th>
+                <th className="px-4 py-3.5">Learner Full Name</th>
                 <th className="px-4 py-3.5">Vocational Track</th>
                 <th className="px-4 py-3.5">Current Progress</th>
                 <th className="px-4 py-3.5">Milestone Badge (Week 4)</th>
@@ -473,14 +512,27 @@ export const AdminCredentialsPanel: React.FC = () => {
                 filteredRows.map((row) => {
                   const badgeEarned = row.milestone_badge_status === 'Earned'
                   const certIssued = row.final_certificate_status === 'Issued'
+                  const displayName = formatCredentialDisplayName({
+                    student_name: row.student_name,
+                    surname: row.surname,
+                    other_names: row.other_names,
+                  })
+                  const showHandle =
+                    Boolean(row.student_username) &&
+                    row.student_username!.toLowerCase() !== displayName.toLowerCase() &&
+                    row.student_username!.toLowerCase() !== row.student_email.toLowerCase()
+
                   return (
                     <tr
                       key={`${row.user_id}-${row.track_slug}`}
                       className="transition hover:bg-white/[0.03]"
                     >
                       <td className="px-4 py-3.5">
-                        <div className="font-bold text-white">{row.student_name}</div>
-                        <div className="text-[11px] text-slate-400">{row.student_email}</div>
+                        <div className="font-bold text-white">{displayName}</div>
+                        <div className="mt-0.5 text-[11px] text-slate-400">
+                          {showHandle ? `@${row.student_username} · ` : ''}
+                          {row.student_email}
+                        </div>
                       </td>
 
                       <td className="px-4 py-3.5">
@@ -524,7 +576,9 @@ export const AdminCredentialsPanel: React.FC = () => {
                                 type="button"
                                 onClick={() =>
                                   setInspectedCredential({
-                                    student_name: row.student_name,
+                                    student_name: displayName,
+                                    surname: row.surname,
+                                    other_names: row.other_names,
                                     track_title: row.track_title,
                                     track_slug: row.track_slug,
                                     credential_id: row.milestone_badge_code!,
@@ -562,7 +616,9 @@ export const AdminCredentialsPanel: React.FC = () => {
                                 type="button"
                                 onClick={() =>
                                   setInspectedCredential({
-                                    student_name: row.student_name,
+                                    student_name: displayName,
+                                    surname: row.surname,
+                                    other_names: row.other_names,
                                     track_title: row.track_title,
                                     track_slug: row.track_slug,
                                     credential_id: row.final_certificate_code!,
@@ -607,7 +663,7 @@ export const AdminCredentialsPanel: React.FC = () => {
             <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
               <div>
                 <h4 className="text-sm font-black text-white">
-                  Issued Credential · {inspectedCredential.student_name}
+                  Issued Credential · {formatCredentialDisplayName(inspectedCredential)}
                 </h4>
                 <p className="text-[11px] text-slate-400">
                   {inspectedCredential.track_title} · Issued{' '}

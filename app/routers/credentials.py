@@ -25,7 +25,9 @@ from app.services.credentials_service import (
     build_admin_credentials_overview,
     build_sample_credentials_preview,
     build_student_credentials_summary,
+    resolve_user_credential_name,
     serialize_credential,
+    split_and_format_full_name,
 )
 
 router = APIRouter(prefix="/api/v1/credentials", tags=["Credentials & Milestones"])
@@ -63,11 +65,84 @@ def get_admin_credentials_overview(
 )
 def get_sample_credentials_preview(
     track: str = Query("modern-grooming", description="Track slug to preview (e.g. modern-grooming, solar, catering, tailoring)"),
-    student_name: Optional[str] = Query(None, description="Optional sample student name"),
+    surname: Optional[str] = Query(None, description="Sample learner Surname"),
+    other_names: Optional[str] = Query(None, description="Sample learner Other Name(s)"),
+    student_name: Optional[str] = Query(None, description="Optional combined sample learner name"),
     current_user: models.User = Depends(auth.executive_or_owner_required),
+    db: Session = Depends(get_db),
 ):
-    fallback_name = (student_name or "").strip() or current_user.username or "Obuma Ni-ebisu"
-    return build_sample_credentials_preview(track_slug=track, student_name=fallback_name)
+    if (surname or "").strip() or (other_names or "").strip():
+        return build_sample_credentials_preview(
+            track_slug=track,
+            surname=surname,
+            other_names=other_names,
+        )
+    if (student_name or "").strip():
+        return build_sample_credentials_preview(
+            track_slug=track,
+            student_name=student_name,
+        )
+    default_display, default_sur, default_other = resolve_user_credential_name(current_user, db)
+    return build_sample_credentials_preview(
+        track_slug=track,
+        student_name=default_display,
+        surname=default_sur,
+        other_names=default_other,
+    )
+
+
+@router.patch(
+    "/me/name",
+    summary="Update the current learner's structured Surname and Other Name(s) used on Badges and Certificates",
+)
+def update_my_credential_name(
+    payload: schemas.LearnerNameUpdateRequest,
+    current_user: models.User = Depends(auth.get_current_user),
+    db: Session = Depends(get_db),
+):
+    display_name, sur, oth = split_and_format_full_name(
+        None, surname=payload.surname, other_names=payload.other_names
+    )
+    current_user.surname = sur
+    current_user.other_names = oth
+    current_user.full_name = display_name
+    db.commit()
+    db.refresh(current_user)
+    return {
+        "user_id": current_user.id,
+        "student_name": display_name,
+        "surname": sur,
+        "other_names": oth,
+    }
+
+
+@router.patch(
+    "/admin/students/{user_id}/name",
+    summary="Founder/Admin update for a student's structured Surname and Other Name(s) on credentials",
+)
+def admin_update_student_credential_name(
+    user_id: int,
+    payload: schemas.LearnerNameUpdateRequest,
+    current_user: models.User = Depends(auth.executive_or_owner_required),
+    db: Session = Depends(get_db),
+):
+    target = db.query(models.User).filter(models.User.id == user_id).first()
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student user not found.")
+    display_name, sur, oth = split_and_format_full_name(
+        None, surname=payload.surname, other_names=payload.other_names
+    )
+    target.surname = sur
+    target.other_names = oth
+    target.full_name = display_name
+    db.commit()
+    db.refresh(target)
+    return {
+        "user_id": target.id,
+        "student_name": display_name,
+        "surname": sur,
+        "other_names": oth,
+    }
 
 
 @router.get(
@@ -91,10 +166,10 @@ def verify_student_credential(
         )
 
     user = db.query(models.User).filter(models.User.id == row.user_id).first()
-    student_name = (user.username if user and user.username else f"Learner #{row.user_id}")
+    student_name, sur, oth = resolve_user_credential_name(user, db)
     return {
         "valid": True,
-        "credential": serialize_credential(row, student_name),
+        "credential": serialize_credential(row, student_name, sur, oth),
         "issuer": f"{ISSUER_PRODUCT_NAME}, a product of {ISSUER_LEGAL_ENTITY}",
         "head_office": ISSUER_HEAD_OFFICE,
         "official_url": OFFICIAL_WEBSITE_URL,

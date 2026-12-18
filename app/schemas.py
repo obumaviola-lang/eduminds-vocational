@@ -8,6 +8,11 @@ class UserCreate(BaseModel):
     username: str
     email: EmailStr
     password: str
+    surname: Optional[str] = None
+    other_names: Optional[str] = None
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    full_name: Optional[str] = None
     course_id: Optional[int] = None
     course_name: Optional[str] = None
     selected_course_id: Optional[int] = None
@@ -18,6 +23,11 @@ class UserOut(BaseModel):
     id: int
     username: str
     email: str
+    surname: Optional[str] = None
+    other_names: Optional[str] = None
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    full_name: Optional[str] = None
     is_admin: bool
     is_verified: bool = False
     role: str
@@ -72,6 +82,11 @@ class UserUpdate(BaseModel):
     email: Optional[EmailStr] = None
     password: Optional[str] = None
     username: Optional[str] = None
+    surname: Optional[str] = None
+    other_names: Optional[str] = None
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    full_name: Optional[str] = None
 
 class Token(BaseModel):
     access_token: str
@@ -1359,6 +1374,8 @@ class StudentCredentialOut(BaseModel):
     id: Optional[int] = None
     user_id: Optional[int] = None
     student_name: str
+    surname: Optional[str] = None
+    other_names: Optional[str] = None
     track_slug: str
     track_title: str
     credential_type: str  # "milestone_badge" | "final_certificate"
@@ -1410,6 +1427,9 @@ class StudentCredentialsSummaryOut(BaseModel):
 class AdminStudentCredentialRowOut(BaseModel):
     user_id: int
     student_name: str
+    surname: Optional[str] = None
+    other_names: Optional[str] = None
+    student_username: Optional[str] = None
     student_email: str
     track_slug: str
     track_title: str
@@ -1435,6 +1455,8 @@ class AdminCredentialsOverviewOut(BaseModel):
 
 class CredentialPreviewOut(BaseModel):
     student_name: str
+    surname: str = "Obuma"
+    other_names: str = "Ni-ebisu"
     track_slug: str
     track_title: str
     issuer_name: str = "EduMinds Vocational"
@@ -1443,6 +1465,11 @@ class CredentialPreviewOut(BaseModel):
     official_url: str = "https://learneduminds.com"
     milestone_badge: StudentCredentialOut
     final_certificate: StudentCredentialOut
+
+
+class LearnerNameUpdateRequest(BaseModel):
+    surname: str = Field(min_length=1, max_length=100)
+    other_names: str = Field(min_length=1, max_length=150)
 
 
 

@@ -14,6 +14,7 @@ Global Learner Wording Rule:
 from __future__ import annotations
 
 import logging
+import re
 import secrets
 import string
 from datetime import datetime, timezone
@@ -90,14 +91,149 @@ def _generate_unique_credential_code(db: Session, credential_type: str) -> str:
     return f"{prefix}-{secrets.token_hex(4).upper()}"
 
 
+KNOWN_HANDLE_NAMES: Dict[str, Tuple[str, str]] = {
+    "obumaniebisu": ("Obuma", "Ni-ebisu"),
+    "obumaebema": ("Obuma", "Ni-ebisu"),
+}
+
+
+def _clean_name_part(raw: Optional[str]) -> str:
+    """Normalize whitespace and smartly capitalize a name part while preserving hyphens."""
+    text = re.sub(r"\s+", " ", (raw or "").strip())
+    if not text:
+        return ""
+    tokens: List[str] = []
+    for word in text.split(" "):
+        if "-" in word:
+            # Preserve intentional casing like "Ni-ebisu" if already mixed-case, else capitalize first segment
+            if word != word.lower() and word != word.upper():
+                tokens.append(word)
+            else:
+                parts = [p for p in word.split("-") if p]
+                if parts:
+                    tokens.append(parts[0].capitalize() + ("-" + "-".join(p.lower() for p in parts[1:]) if len(parts) > 1 else ""))
+        elif word == word.lower() or word == word.upper():
+            tokens.append(word.capitalize())
+        else:
+            tokens.append(word)
+    return " ".join(tokens)
+
+
+def split_and_format_full_name(
+    raw_name: Optional[str],
+    surname: Optional[str] = None,
+    other_names: Optional[str] = None,
+) -> Tuple[str, str, str]:
+    """Return (display_name, surname, other_names) properly spaced and capitalized.
+
+    Never returns a jammed lowercase username handle like 'obumaniebisu'.
+    """
+    clean_sur = _clean_name_part(surname)
+    clean_other = _clean_name_part(other_names)
+    if clean_sur or clean_other:
+        display = " ".join(p for p in (clean_sur, clean_other) if p).strip()
+        return display, clean_sur, clean_other
+
+    raw = (raw_name or "").strip()
+    if not raw:
+        return "Obuma Ni-ebisu", "Obuma", "Ni-ebisu"
+
+    # Strip email domain if an email address was passed as fallback
+    if "@" in raw:
+        raw = raw.split("@", 1)[0]
+
+    compact_key = re.sub(r"[^a-z0-9]", "", raw.lower())
+    if compact_key in KNOWN_HANDLE_NAMES:
+        ks, ko = KNOWN_HANDLE_NAMES[compact_key]
+        return f"{ks} {ko}", ks, ko
+
+    # If already contains whitespace, normalize parts into Surname + Other Name(s)
+    if re.search(r"\s+", raw):
+        normalized = _clean_name_part(raw)
+        pieces = normalized.split(" ")
+        return normalized, pieces[0], " ".join(pieces[1:])
+
+    # Break camelCase / PascalCase and common username delimiters (_, ., -) into spaces
+    spaced = re.sub(r"([a-z])([A-Z])", r"\1 \2", raw)
+    spaced = re.sub(r"[_\.]+", " ", spaced)
+    spaced = re.sub(r"([a-zA-Z])(\d+)$", r"\1", spaced)
+    spaced = re.sub(r"\s+", " ", spaced).strip()
+
+    if " " in spaced:
+        normalized = _clean_name_part(spaced)
+        pieces = normalized.split(" ")
+        return normalized, pieces[0], " ".join(pieces[1:])
+
+    # Hyphenated single token like "john-doe" -> space if both halves look like separate names
+    if "-" in spaced:
+        parts = [p for p in spaced.split("-") if p]
+        if len(parts) >= 2 and all(len(p) >= 3 for p in parts):
+            normalized = " ".join(_clean_name_part(p) for p in parts)
+            pieces = normalized.split(" ")
+            return normalized, pieces[0], " ".join(pieces[1:])
+
+    single = _clean_name_part(spaced)
+    return single or "Learner", single or "Learner", ""
+
+
+def resolve_user_credential_name(
+    user: Optional[models.User],
+    db: Optional[Session] = None,
+) -> Tuple[str, str, str]:
+    """Resolve a User record to (display_name, surname, other_names) preferring structured name fields."""
+    if user is None:
+        return "Obuma Ni-ebisu", "Obuma", "Ni-ebisu"
+
+    # 1. Explicit Surname + Other Name(s)
+    u_surname = (getattr(user, "surname", None) or "").strip()
+    u_other = (getattr(user, "other_names", None) or "").strip()
+    if u_surname or u_other:
+        return split_and_format_full_name(None, surname=u_surname, other_names=u_other)
+
+    # 2. Structured last_name / first_name -> Surname Other Name(s)
+    u_last = (getattr(user, "last_name", None) or "").strip()
+    u_first = (getattr(user, "first_name", None) or "").strip()
+    if u_last or u_first:
+        return split_and_format_full_name(None, surname=u_last or u_first, other_names=u_first if u_last else "")
+
+    # 3. Explicit full_name column on User
+    u_full = (getattr(user, "full_name", None) or "").strip()
+    if u_full:
+        return split_and_format_full_name(u_full)
+
+    # 4. Linked Student.full_name by email (if DB session available)
+    if db is not None and getattr(user, "email", None):
+        try:
+            student_rec = (
+                db.query(models.Student.full_name)
+                .filter(models.Student.email == user.email)
+                .first()
+            )
+            if student_rec and student_rec[0] and student_rec[0].strip():
+                return split_and_format_full_name(student_rec[0])
+        except Exception:
+            pass
+
+    # 5. Cleanly formatted fallback from username or email (never jammed lowercase)
+    fallback_raw = (getattr(user, "username", None) or getattr(user, "email", None) or f"Learner {user.id}")
+    return split_and_format_full_name(fallback_raw)
+
+
 def serialize_credential(
     row: models.StudentCredential,
     student_name: str,
+    surname: Optional[str] = None,
+    other_names: Optional[str] = None,
 ) -> schemas.StudentCredentialOut:
+    display_name, sur, oth = split_and_format_full_name(
+        student_name, surname=surname, other_names=other_names
+    )
     return schemas.StudentCredentialOut(
         id=row.id,
         user_id=row.user_id,
-        student_name=student_name,
+        student_name=display_name,
+        surname=sur or None,
+        other_names=oth or None,
         track_slug=row.track_slug,
         track_title=row.track_title,
         credential_type=row.credential_type,
@@ -173,20 +309,20 @@ def evaluate_and_issue_track_credentials(
 ) -> List[schemas.StudentCredentialOut]:
     """Auto-issue Week 4 Milestone Badge (at 100% Week 4) and Week 8 Final Certificate (at 100% Week 8)."""
     done_set = {int(w) for w in completed_weeks}
-    student_name = user.username or user.email or f"Learner #{user.id}"
+    student_name, surname, other_names = resolve_user_credential_name(user, db)
     newly_issued: List[schemas.StudentCredentialOut] = []
 
     # Milestone 1: Week 4 hits 100% (50% of 8-week track)
     if 4 in done_set or len(done_set) >= 4:
         badge_row, created = ensure_milestone_credential(db, user, track_slug, "milestone_badge")
         if created:
-            newly_issued.append(serialize_credential(badge_row, student_name))
+            newly_issued.append(serialize_credential(badge_row, student_name, surname, other_names))
 
     # Milestone 2: Week 8 hits 100% (100% of 8-week track)
     if 8 in done_set or len(done_set) >= 8:
         cert_row, created = ensure_milestone_credential(db, user, track_slug, "final_certificate")
         if created:
-            newly_issued.append(serialize_credential(cert_row, student_name))
+            newly_issued.append(serialize_credential(cert_row, student_name, surname, other_names))
 
     if newly_issued:
         db.commit()
@@ -238,7 +374,7 @@ def build_student_credentials_summary(
     user: models.User,
 ) -> schemas.StudentCredentialsSummaryOut:
     """List the current student's earned and locked Milestone Badges & Final Certificates."""
-    student_name = user.username or user.email or f"Learner #{user.id}"
+    student_name, surname, other_names = resolve_user_credential_name(user, db)
     weeks_by_track = _compute_user_completed_weeks_by_track(db, user.id)
 
     # Include the student's chosen signup course even if 0% started yet
@@ -265,7 +401,7 @@ def build_student_credentials_summary(
     cred_by_track: Dict[str, Dict[str, schemas.StudentCredentialOut]] = {}
     all_creds_out: List[schemas.StudentCredentialOut] = []
     for row in cred_rows:
-        serialized = serialize_credential(row, student_name)
+        serialized = serialize_credential(row, student_name, surname, other_names)
         all_creds_out.append(serialized)
         cred_by_track.setdefault(row.track_slug, {})[row.credential_type] = serialized
         weeks_by_track.setdefault(row.track_slug, [])
@@ -378,10 +514,14 @@ def build_admin_credentials_overview(
             if cert_row:
                 certificates_issued_count += 1
 
+            display_name, sur, oth = resolve_user_credential_name(u, db)
             rows.append(
                 schemas.AdminStudentCredentialRowOut(
                     user_id=u.id,
-                    student_name=u.username or u.email,
+                    student_name=display_name,
+                    surname=sur or None,
+                    other_names=oth or None,
+                    student_username=u.username,
                     student_email=u.email,
                     track_slug=slug,
                     track_title=get_track_display_title(slug),
@@ -421,11 +561,17 @@ def build_admin_credentials_overview(
 def build_sample_credentials_preview(
     track_slug: str = "modern-grooming",
     student_name: Optional[str] = None,
+    surname: Optional[str] = None,
+    other_names: Optional[str] = None,
 ) -> schemas.CredentialPreviewOut:
     """Return Founder/Admin sample Milestone Badge & Final Certificate preview data (location-neutral learner framing)."""
     canonical = normalize_credential_track_slug(track_slug)
     track_title = get_track_display_title(canonical)
-    display_name = (student_name or "").strip() or "Obuma Ni-ebisu"
+    display_name, clean_surname, clean_other = split_and_format_full_name(
+        student_name,
+        surname=surname,
+        other_names=other_names,
+    )
     now = datetime.now(timezone.utc)
     slug_tag = canonical.replace("-", "")[:4].upper()
 
@@ -434,6 +580,8 @@ def build_sample_credentials_preview(
 
     return schemas.CredentialPreviewOut(
         student_name=display_name,
+        surname=clean_surname,
+        other_names=clean_other,
         track_slug=canonical,
         track_title=track_title,
         issuer_name=ISSUER_PRODUCT_NAME,
@@ -444,6 +592,8 @@ def build_sample_credentials_preview(
             id=0,
             user_id=0,
             student_name=display_name,
+            surname=clean_surname or None,
+            other_names=clean_other or None,
             track_slug=canonical,
             track_title=track_title,
             credential_type="milestone_badge",
@@ -458,6 +608,8 @@ def build_sample_credentials_preview(
             id=0,
             user_id=0,
             student_name=display_name,
+            surname=clean_surname or None,
+            other_names=clean_other or None,
             track_slug=canonical,
             track_title=track_title,
             credential_type="final_certificate",
