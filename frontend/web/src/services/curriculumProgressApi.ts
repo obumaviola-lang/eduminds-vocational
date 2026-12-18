@@ -10,6 +10,7 @@
 import axios from 'axios'
 import { API_ORIGIN } from '../api/config'
 import { getStoredToken, getUserTier } from '../lib/auth'
+import type { CredentialVisualData } from '../components/CredentialVisuals'
 
 export interface WeekProgressState {
   week_number: number
@@ -30,7 +31,29 @@ export interface TrackProgressState {
   weeks: Record<string, WeekProgressState>
   completed_section_ids: string[]
   newly_unlocked_week?: number | null
+  newly_issued_credentials?: CredentialVisualData[]
   message?: string | null
+}
+
+export interface TrackCredentialsStatus {
+  track_slug: string
+  track_title: string
+  completed_weeks_count: number
+  total_weeks: number
+  progress_percent: number
+  milestone_badge_earned: boolean
+  milestone_badge?: CredentialVisualData | null
+  final_certificate_earned: boolean
+  final_certificate?: CredentialVisualData | null
+}
+
+export interface StudentCredentialsSummary {
+  user_id: number
+  student_name: string
+  total_earned_badges: number
+  total_earned_certificates: number
+  tracks: TrackCredentialsStatus[]
+  credentials: CredentialVisualData[]
 }
 
 export interface CompleteSectionPayload {
@@ -133,5 +156,24 @@ export async function persistSectionCompletion(
         ? err.response.data.detail
         : 'Could not sync section progress to server.'
     return { ok: false, error: detail }
+  }
+}
+
+export async function fetchMyCredentials(): Promise<StudentCredentialsSummary | null> {
+  const token = getStoredToken()
+  if (!token || !navigator.onLine) {
+    return null
+  }
+  try {
+    const res = await axios.get<StudentCredentialsSummary>(
+      `${API_ORIGIN}/api/v1/credentials/me`,
+      {
+        headers: buildHeaders(),
+        timeout: 8000,
+      }
+    )
+    return res.data || null
+  } catch {
+    return null
   }
 }

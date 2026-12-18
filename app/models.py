@@ -943,3 +943,40 @@ class StudentSectionProgress(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=True)
 
     user = relationship("User", foreign_keys=[user_id])
+
+
+class StudentCredential(Base):
+    """2-Milestone Credential System per student and 8-week vocational track.
+
+    - `milestone_badge`: automatically unlocked at 100% completion of Week 4 (50% of track)
+    - `final_certificate`: automatically unlocked at 100% completion of Week 8 (100% of track)
+    """
+
+    __tablename__ = "student_credentials"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "track_slug",
+            "credential_type",
+            name="uq_student_credential_user_track_type",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    track_slug = Column(String(100), nullable=False, index=True)
+    track_title = Column(String(200), nullable=False)
+    # "milestone_badge" | "final_certificate"
+    credential_type = Column(String(40), nullable=False, index=True)
+    credential_id = Column(String(64), unique=True, nullable=False, index=True)
+    title = Column(String(255), nullable=False)
+    milestone_week = Column(Integer, nullable=False, default=4)
+    issued_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+        index=True,
+    )
+
+    user = relationship("User", foreign_keys=[user_id])

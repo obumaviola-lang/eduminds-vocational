@@ -54,10 +54,11 @@ import UnifiedCourseVideoStudio from './UnifiedCourseVideoStudio'
 import AdminVideoUploader from './AdminVideoUploader'
 import AdminContentManager from './AdminContentManager'
 import FounderPracticalReviewQueue from './FounderPracticalReviewQueue'
+import AdminCredentialsPanel from './AdminCredentialsPanel'
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
-type ActiveTab = 'overview' | 'learners' | 'practical_reviews' | 'content_studio' | 'cms' | 'curriculum' | 'video_uploader' | 'video_studio' | 'barbing_studio' | 'team' | 'users'
+type ActiveTab = 'overview' | 'learners' | 'practical_reviews' | 'credentials' | 'content_studio' | 'cms' | 'curriculum' | 'video_uploader' | 'video_studio' | 'barbing_studio' | 'team' | 'users'
 
 type AnalyticsOverview = {
   total_students: number
@@ -746,6 +747,21 @@ export default function AdminDashboard() {
             </button>
 
             <button
+              onClick={() => setActiveTab('credentials')}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                activeTab === 'credentials'
+                  ? 'bg-gradient-to-r from-amber-500/25 via-yellow-500/20 to-emerald-500/20 text-amber-200 border border-amber-400/50 shadow-sm'
+                  : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
+              }`}
+            >
+              <Award size={15} className="text-amber-400" />
+              <span>Badges &amp; Certificates</span>
+              <span className="rounded-full bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                Preview
+              </span>
+            </button>
+
+            <button
               onClick={() => setActiveTab('content_studio')}
               className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
                 activeTab === 'content_studio'
@@ -1031,6 +1047,11 @@ export default function AdminDashboard() {
         {/* ── TAB: Founder Practical Assessment Review Queue ─────────────────── */}
         {activeTab === 'practical_reviews' && (
           <FounderPracticalReviewQueue onPendingCountChange={setPendingPracticalsCount} />
+        )}
+
+        {/* ── TAB: Badges & Certificates (2-Milestone Credentials Preview & Table) */}
+        {activeTab === 'credentials' && (
+          <AdminCredentialsPanel />
         )}
 
         {/* ── TAB 2: Chapter & Video Curriculum CMS ───────────────────────────── */}

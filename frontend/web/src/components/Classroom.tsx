@@ -62,12 +62,18 @@ import {
 } from '../lib/auth'
 import { MIN_VIDEO_WATCH_PERCENT } from '../config/progressConfig'
 import {
+  fetchMyCredentials,
   fetchTrackProgressState,
   loadLocalTrackProgress,
   persistSectionCompletion,
   saveLocalTrackProgress,
   type TrackProgressState,
 } from '../services/curriculumProgressApi'
+import {
+  MilestoneBadgeCard,
+  FinalCompletionCertificateCard,
+  type CredentialVisualData,
+} from './CredentialVisuals'
 import {
   StickyProgressTracker,
   SectionStatusBadge,
@@ -718,6 +724,20 @@ export default function Classroom() {
 
   const [celebrationCert, setCelebrationCert] = useState<CertificateInfo | null>(null)
   const [showCelebrationModal, setShowCelebrationModal] = useState(false)
+  const [earnedCredentials, setEarnedCredentials] = useState<CredentialVisualData[]>([])
+  const [activeCredentialModal, setActiveCredentialModal] = useState<CredentialVisualData | null>(null)
+
+  useEffect(() => {
+    let active = true
+    void fetchMyCredentials().then((summary) => {
+      if (active && summary?.credentials) {
+        setEarnedCredentials(summary.credentials)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [])
 
   const [aiTutor, setAiTutor] = useState<AITutorState>({
     question: '',
@@ -1642,6 +1662,18 @@ export default function Classroom() {
           weekNumber: result.state.newly_unlocked_week,
           message: `Week ${result.state.newly_unlocked_week} Unlocked!`,
         })
+      }
+      if (
+        result.state.newly_issued_credentials &&
+        result.state.newly_issued_credentials.length > 0
+      ) {
+        const issuedList = result.state.newly_issued_credentials
+        setEarnedCredentials((prev) => {
+          const seen = new Set(prev.map((c) => c.credential_id))
+          const additions = issuedList.filter((c) => !seen.has(c.credential_id))
+          return [...additions, ...prev]
+        })
+        setActiveCredentialModal(issuedList[0])
       }
     } else if (result.error && result.error.toLowerCase().includes('locked')) {
       setLockWarningToast(result.error)
@@ -4400,6 +4432,81 @@ export default function Classroom() {
                         Re-read Learning Notes ↑
                       </button>
                     </div>
+
+                    {/* 2-Milestone Credential Unlock Display (Week 4 Badge / Week 8 Certificate) */}
+                    {(() => {
+                      const trackBadge = earnedCredentials.find(
+                        (c) => c.track_slug === trackSlug && c.credential_type === 'milestone_badge'
+                      )
+                      const trackCert = earnedCredentials.find(
+                        (c) => c.track_slug === trackSlug && c.credential_type === 'final_certificate'
+                      )
+                      if (selectedWeek === 4 && trackBadge) {
+                        return (
+                          <div style={{ width: '100%', maxWidth: '640px', marginTop: '14px', textAlign: 'left' }}>
+                            <MilestoneBadgeCard data={trackBadge} />
+                          </div>
+                        )
+                      }
+                      if (selectedWeek === 8 && trackCert) {
+                        return (
+                          <div style={{ width: '100%', maxWidth: '760px', marginTop: '14px', textAlign: 'left' }}>
+                            <FinalCompletionCertificateCard data={trackCert} />
+                          </div>
+                        )
+                      }
+                      if (trackBadge || trackCert) {
+                        return (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center', marginTop: '8px' }}>
+                            {trackBadge && (
+                              <button
+                                type="button"
+                                onClick={() => setActiveCredentialModal(trackBadge)}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '6px',
+                                  padding: '8px 14px',
+                                  borderRadius: '10px',
+                                  background: 'rgba(245,158,11,0.16)',
+                                  border: '1px solid rgba(251,191,36,0.45)',
+                                  color: '#fde68a',
+                                  fontSize: '0.8rem',
+                                  fontWeight: 800,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                <Award size={14} />
+                                <span>View Week 4 Milestone Badge</span>
+                              </button>
+                            )}
+                            {trackCert && (
+                              <button
+                                type="button"
+                                onClick={() => setActiveCredentialModal(trackCert)}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '6px',
+                                  padding: '8px 14px',
+                                  borderRadius: '10px',
+                                  background: 'rgba(16,185,129,0.16)',
+                                  border: '1px solid rgba(52,211,153,0.45)',
+                                  color: '#a7f3d0',
+                                  fontSize: '0.8rem',
+                                  fontWeight: 800,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                <Award size={14} />
+                                <span>View Final Completion Certificate</span>
+                              </button>
+                            )}
+                          </div>
+                        )
+                      }
+                      return null
+                    })()}
                   </div>
                 ) : (
                   /* Step 4 Preview / Encouragement Card */
@@ -4833,6 +4940,70 @@ export default function Classroom() {
                 <span>View in Professional Portfolio</span>
               </Link>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* 2-Milestone Credential Modal (Week 4 Milestone Badge / Week 8 Final Certificate) */}
+      {activeCredentialModal && (
+        <div
+          onClick={() => setActiveCredentialModal(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1100,
+            background: 'rgba(2, 6, 23, 0.88)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: '820px',
+              width: '100%',
+              maxHeight: '92vh',
+              overflowY: 'auto',
+              borderRadius: '24px',
+              background: '#0b1220',
+              border: '1px solid rgba(255,255,255,0.14)',
+              padding: '20px',
+              position: 'relative',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
+              <span style={{ fontSize: '0.86rem', fontWeight: 800, color: '#fbbf24' }}>
+                {activeCredentialModal.credential_type === 'milestone_badge'
+                  ? 'Mid-Track Milestone Unlocked (Week 4 · 50%)'
+                  : 'Official Final Completion Certificate Unlocked (Week 8 · 100%)'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveCredentialModal(null)}
+                style={{
+                  background: 'rgba(255,255,255,0.08)',
+                  border: 'none',
+                  borderRadius: '9999px',
+                  width: '32px',
+                  height: '32px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#e2e8f0',
+                  cursor: 'pointer',
+                }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            {activeCredentialModal.credential_type === 'milestone_badge' ? (
+              <MilestoneBadgeCard data={activeCredentialModal} />
+            ) : (
+              <FinalCompletionCertificateCard data={activeCredentialModal} />
+            )}
           </div>
         </div>
       )}

@@ -388,6 +388,20 @@ def complete_section_with_lock_check(
         request=request,
     )
 
+    # Auto-issue 2-Milestone Credentials: Week 4 Milestone Badge (50%) & Week 8 Final Certificate (100%)
+    newly_issued_creds: List[schemas.StudentCredentialOut] = []
+    try:
+        from app.services.credentials_service import evaluate_and_issue_track_credentials
+
+        newly_issued_creds = evaluate_and_issue_track_credentials(
+            db=db,
+            user=user,
+            track_slug=canonical_slug,
+            completed_weeks=after_state.completed_weeks,
+        )
+    except Exception as cred_exc:
+        logger.warning("[CREDENTIALS] Non-fatal error evaluating milestone credentials: %s", cred_exc)
+
     was_week_complete = bool(prev_week_state and prev_week_state.is_completed)
     now_week_complete = bool(after_state.weeks.get(str(week_num)) and after_state.weeks[str(week_num)].is_completed)
     newly_unlocked: Optional[int] = None
@@ -398,5 +412,6 @@ def complete_section_with_lock_check(
         msg = f"Week {newly_unlocked} Unlocked!"
 
     after_state.newly_unlocked_week = newly_unlocked
+    after_state.newly_issued_credentials = newly_issued_creds
     after_state.message = msg
     return after_state

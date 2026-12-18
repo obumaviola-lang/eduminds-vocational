@@ -1355,6 +1355,23 @@ class WeekProgressStateOut(BaseModel):
     quiz_score: Optional[float] = None
 
 
+class StudentCredentialOut(BaseModel):
+    id: Optional[int] = None
+    user_id: Optional[int] = None
+    student_name: str
+    track_slug: str
+    track_title: str
+    credential_type: str  # "milestone_badge" | "final_certificate"
+    credential_id: str
+    title: str
+    milestone_week: int
+    issued_at: Optional[datetime] = None
+    verification_url: str = "https://learneduminds.com"
+    is_earned: bool = True
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class TrackProgressStateOut(BaseModel):
     track_slug: str
     total_weeks: int = 8
@@ -1365,7 +1382,67 @@ class TrackProgressStateOut(BaseModel):
     weeks: Dict[str, WeekProgressStateOut] = Field(default_factory=dict)
     completed_section_ids: List[str] = Field(default_factory=list)
     newly_unlocked_week: Optional[int] = None
+    newly_issued_credentials: List[StudentCredentialOut] = Field(default_factory=list)
     message: Optional[str] = None
+
+
+class TrackCredentialsStatusOut(BaseModel):
+    track_slug: str
+    track_title: str
+    completed_weeks_count: int = 0
+    total_weeks: int = 8
+    progress_percent: int = 0
+    milestone_badge_earned: bool = False
+    milestone_badge: Optional[StudentCredentialOut] = None
+    final_certificate_earned: bool = False
+    final_certificate: Optional[StudentCredentialOut] = None
+
+
+class StudentCredentialsSummaryOut(BaseModel):
+    user_id: int
+    student_name: str
+    total_earned_badges: int = 0
+    total_earned_certificates: int = 0
+    tracks: List[TrackCredentialsStatusOut] = Field(default_factory=list)
+    credentials: List[StudentCredentialOut] = Field(default_factory=list)
+
+
+class AdminStudentCredentialRowOut(BaseModel):
+    user_id: int
+    student_name: str
+    student_email: str
+    track_slug: str
+    track_title: str
+    completed_weeks_count: int = 0
+    current_week: int = 1
+    total_weeks: int = 8
+    progress_percent: int = 0
+    progress_label: str = "Week 1 — 0%"
+    milestone_badge_status: str = "Pending"  # "Earned" | "Pending"
+    milestone_badge_issued_at: Optional[datetime] = None
+    milestone_badge_code: Optional[str] = None
+    final_certificate_status: str = "Pending"  # "Issued" | "Pending"
+    final_certificate_issued_at: Optional[datetime] = None
+    final_certificate_code: Optional[str] = None
+
+
+class AdminCredentialsOverviewOut(BaseModel):
+    total_students: int = 0
+    badges_earned_count: int = 0
+    certificates_issued_count: int = 0
+    rows: List[AdminStudentCredentialRowOut] = Field(default_factory=list)
+
+
+class CredentialPreviewOut(BaseModel):
+    student_name: str
+    track_slug: str
+    track_title: str
+    issuer_name: str = "EduMinds Vocational"
+    issuer_entity: str = "EduMinds Vocational Venture"
+    head_office: str = "Yenagoa, Bayelsa State, Nigeria"
+    official_url: str = "https://learneduminds.com"
+    milestone_badge: StudentCredentialOut
+    final_certificate: StudentCredentialOut
 
 
 
